@@ -336,7 +336,6 @@ targets:
         Release:
           CODE_SIGN_STYLE: Manual
           STRIP_STYLE: non-global
-          "ARCHS[sdk=watchos*]": arm64_32
           CODE_SIGN_IDENTITY: "Apple Distribution"
           # 开发者门户待建: Sleepy Watch AppStore profile (步骤 6 前补, 未建则 Release 构建失败)
           PROVISIONING_PROFILE_SPECIFIER: "Sleepy Watch AppStore"
@@ -421,7 +420,6 @@ targets:
         Release:
           CODE_SIGN_STYLE: Manual
           STRIP_STYLE: non-global
-          "ARCHS[sdk=watchos*]": arm64_32
           CODE_SIGN_IDENTITY: "Apple Distribution"
           PROVISIONING_PROFILE_SPECIFIER: "Sleepy Watch Widgets AppStore"
 

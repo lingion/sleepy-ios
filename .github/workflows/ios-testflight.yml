@@ -153,9 +153,17 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -euo pipefail
+          set +e
           xcrun altool --upload-app -f build/export/export/Sleepy.ipa -t ios \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
-            2>&1 | tee build/upload.log
+            > build/upload.log 2>&1
+          upload_status=$?
+          set -e
+          cat build/upload.log
+          if [ "$upload_status" -ne 0 ] || grep -q "UPLOAD FAILED" build/upload.log; then
+            echo "altool upload failed (exit $upload_status)"
+            exit 1
+          fi
       - name: Upload diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v7
