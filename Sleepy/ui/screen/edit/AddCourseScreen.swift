@@ -673,16 +673,12 @@ struct AddCourseScreen: View {
     }
 
     // ← 保存: 校验 → 冲突报告 → 编辑行级 diff / 新建共享 groupId + 槽位暂存写回
-    /// 改组色确认落库: 只写组色源(GROUP 行 color), 刷新编辑回填的组色源显示
+    /// 改组色确认: 只进编辑页草稿并在页面预览, 保存课程时随同一事务落库 (与安卓 #487 草稿语义一致);
+    /// 不保存直接退出即丢弃。
     private func confirmGroupColor() {
         guard let hex = pendingGroupColorHex else { return }
         pendingGroupColorHex = nil
-        do {
-            guard let editorContext else { throw ScheduleRepository.TableEditSaveError.invalidCourseDraft }
-            groupSourceColorHex = try editorContext.setGroupColor(hex, repository: ScheduleRepository(AppDatabase.getShared()))
-        } catch {
-            validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("table_reminder_save_failed"))]
-        }
+        groupSourceColorHex = hex
     }
 
     private func save(forceAfterConflict: Bool = false) {
@@ -777,13 +773,19 @@ struct AddCourseScreen: View {
                 let gid = UUID().uuidString
                 for i in fixedDrafts.indices { fixedDrafts[i].groupId = gid }
             }
+            // 新建模式: 把改组色草稿写进跟随组色的草稿行 (编辑模式由 repository 事务统一写同组 GROUP 行)。
+            let colorDraft = groupSourceColorHex.isEmpty ? nil : groupSourceColorHex
+            if editingCourse == nil {
+                fixedDrafts = Self.applyGroupColorDraft(fixedDrafts, groupColorHex: colorDraft)
+            }
             let hasStagedSlots = !pendingEdgeInserts.isEmpty || !pendingEdgeEdits.isEmpty
             let timeChange = hasStagedSlots ? ScheduleRepository.CourseTimeChange(
                 expectedPeriodTableId: hydratedPeriodTableId,
                 originalTimeJson: hydratedTimeJson, updatedTimeJson: timeJson) : nil
-            // The repository reads the group, applies its row diff and writes staged
-            // slots to their real owner in one transaction and one undo action.
-            try context.save(drafts: fixedDrafts, timeChange: timeChange, repository: repo)
+            // The repository reads the group, applies its row diff, writes staged slots
+            // and the staged group color in one transaction and one undo action.
+            try context.save(drafts: fixedDrafts, timeChange: timeChange, repository: repo,
+                             pendingGroupColorHex: groupSourceColorHex.isEmpty ? nil : groupSourceColorHex)
         } catch {
             // 落库失败留在表单，不触发 onSaved 伪装成保存成功。
             validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("table_reminder_save_failed"))]
@@ -911,6 +913,33 @@ struct AddCourseScreen: View {
             startTime: ownTime ? block.startTime.trimmingCharacters(in: .whitespaces) : "",
             endTime: ownTime ? block.endTime.trimmingCharacters(in: .whitespaces) : "",
             alias: alias.trimmingCharacters(in: .whitespaces), fixedDate: fixedDate)
+    }
+
+    /// 把改组色草稿写进待保存的草稿行 (用户报障 2026-11-28: 改组色后点保存不生效)。
+    /// 只写跟随组色的行(colorMode=GROUP); AUTO 行色相随组色自动跟随, 不需要写; CUSTOM 行独立色不跟组。
+    /// groupColorHex 为 nil 表示这次没有改组色, 原样返回。
+    static func applyGroupColorDraft(_ drafts: [CourseEntity], groupColorHex: String?) -> [CourseEntity] {
+        guard let hex = groupColorHex else { return drafts }
+        return drafts.map { draft in
+            guard draft.colorMode == CourseColorMode.GROUP else { return draft }
+            var copy = draft
+            copy.color = hex
+            return copy
+        }
+    }
+
+    /// 编辑已有课程时, 给「跟随组色却没有颜色值」的待保存行补上已落库的组色。
+    /// 自己带着颜色值的行、自动散色行、自定义色行原样返回; groupColorHex 为 nil 时整份原样返回。
+    static func applySavedGroupColorToUncoloredRows(_ drafts: [CourseEntity], groupColorHex: String?) -> [CourseEntity] {
+        guard let hex = groupColorHex else { return drafts }
+        return drafts.map { draft in
+            let uncolored = draft.colorMode == CourseColorMode.GROUP &&
+                !CourseColorUtil.hasCustomColorHex(draft.color)
+            guard uncolored else { return draft }
+            var copy = draft
+            copy.color = hex
+            return copy
+        }
     }
 
     // ← validateCourseDraft (issue#23: 生效时间表唯一依据; 非常规卡独立校验)

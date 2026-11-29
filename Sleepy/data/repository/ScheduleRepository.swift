@@ -1108,9 +1108,11 @@ final class ScheduleRepository {
         let updatedTimeJson: String
     }
 
-    /// Course rows and their staged edge slots either commit together or remain a draft.
+    /// Course rows and their staged edge slots (plus any staged group color) commit
+    /// together or remain a draft.
     func saveCourseDrafts(tableId: Int64, editingGroupId: String?, drafts: [CourseEntity],
-                          timeChange: CourseTimeChange? = nil, editingCourseId: Int64? = nil) throws {
+                          timeChange: CourseTimeChange? = nil, editingCourseId: Int64? = nil,
+                          pendingGroupColorHex: String? = nil) throws {
         let newGroups = try writeWithUndo { db -> [CourseEntity] in
             guard let table = try TimeTableEntity.fetchOne(db, key: tableId) else { throw TableEditSaveError.missingTable }
             guard drafts.allSatisfy({ $0.tableId == tableId }) else { throw TableEditSaveError.invalidCourseDraft }
@@ -1141,6 +1143,17 @@ final class ScheduleRepository {
             } else {
                 inserted = try assignGroupIds(drafts, in: db)
                 _ = try courseDao.insertAllInDb(db, inserted)
+            }
+            // The group color draft lands only with the course save, inside this same
+            // transaction and the same undo action; not saving discards it.
+            if let hex = pendingGroupColorHex, let groupID = editingGroupId {
+                let group = try CourseEntity.fetchAll(db, sql: "SELECT * FROM courses WHERE tableId = ? AND groupId = ?",
+                                                     arguments: [tableId, groupID])
+                    .filter { $0.colorMode == CourseColorMode.GROUP && $0.color != hex }
+                for var row in group {
+                    row.color = hex
+                    try row.update(db)
+                }
             }
             if let change = timeChange, change.updatedTimeJson != change.originalTimeJson {
                 if var period {

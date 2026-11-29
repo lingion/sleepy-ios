@@ -60,7 +60,7 @@ struct CourseEditorContext {
     }
 
     func save(drafts: [CourseEntity], timeChange: ScheduleRepository.CourseTimeChange? = nil,
-              repository: ScheduleRepository) throws {
+              repository: ScheduleRepository, pendingGroupColorHex: String? = nil) throws {
         try validateEditingSource(in: repository)
         let ownedDrafts = drafts.map { draft -> CourseEntity in
             var copy = draft
@@ -70,7 +70,8 @@ struct CourseEditorContext {
         }
         try repository.saveCourseDrafts(tableId: table.id, editingGroupId: editingCourse?.groupId,
                                          drafts: ownedDrafts, timeChange: timeChange,
-                                         editingCourseId: editingCourse?.id)
+                                         editingCourseId: editingCourse?.id,
+                                         pendingGroupColorHex: pendingGroupColorHex)
     }
 
     func deleteGroup(repository: ScheduleRepository) throws {

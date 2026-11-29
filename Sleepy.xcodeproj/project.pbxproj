@@ -548,6 +548,7 @@
 		94E323D67EBC057F143C54A4 /* WidgetVendorActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FC3092F0599DF4E35D564E /* WidgetVendorActions.swift */; };
 		9504E6C4FC2E5062A82A3F90 /* Android1064DataParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A8111380B5AD24AFAC8882 /* Android1064DataParityTests.swift */; };
 		955AA3AAA68DB122F123785B /* CourseColorUtilTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F19B09B9CF4562AD9450D43 /* CourseColorUtilTests.swift */; };
+		1A2B3C4D5E6F708192A3B4C5 /* GroupColorDraftCommitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */; };
 		957652CBC786AA65FDF15CCD /* JwQzVariants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A552952CA5208B8A961BF4 /* JwQzVariants.swift */; };
 		963E94E8149A0B8F877D46D5 /* WebDAVBackupSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8162ACAF0855A0B3C7923A81 /* WebDAVBackupSection.swift */; };
 		965E03ACE06D588509AFF851 /* third_party in Resources */ = {isa = PBXBuildFile; fileRef = 447EE8D009783D60CBF37144 /* third_party */; };
@@ -1243,6 +1244,7 @@
 		5DDC90F60E5366C55756996B /* ImportReceiverActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportReceiverActivityTests.swift; sourceTree = "<group>"; };
 		5EF946406F0652046FD54EF6 /* ScheduleToolbarGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleToolbarGeometryTests.swift; sourceTree = "<group>"; };
 		5F19B09B9CF4562AD9450D43 /* CourseColorUtilTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseColorUtilTests.swift; sourceTree = "<group>"; };
+		6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupColorDraftCommitTests.swift; sourceTree = "<group>"; };
 		5F250CC5FA013950C3E50E5E /* SystemAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAppearance.swift; sourceTree = "<group>"; };
 		5F8589E7A5EA8C34355C1FFF /* CourseColorUtil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseColorUtil.swift; sourceTree = "<group>"; };
 		5FBCDC0D6D4C72569B6B45B0 /* TimeTableValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTableValidation.swift; sourceTree = "<group>"; };
@@ -2278,6 +2280,7 @@
 				0BB53AB9E6835DF8A6C070C8 /* CourseColorMigrationTests.swift */,
 				54F508425C2B7ED006CF2A11 /* CourseColorPreviewTests.swift */,
 				5F19B09B9CF4562AD9450D43 /* CourseColorUtilTests.swift */,
+				6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */,
 				D81A47CC19CD103543B9322D /* CourseColorWriteGlueTests.swift */,
 				4137A928F47C7A0A6EFD9C2D /* CourseCustomTimeContractTests.swift */,
 				425CDED54ED7F74106731E8F /* CourseDaoChainTests.swift */,
@@ -3617,6 +3620,7 @@
 				EC281CA8CDDCD6B370B3D7C2 /* CourseColorMigrationTests.swift in Sources */,
 				EEB496D14C5D19FEC6045674 /* CourseColorPreviewTests.swift in Sources */,
 				955AA3AAA68DB122F123785B /* CourseColorUtilTests.swift in Sources */,
+				1A2B3C4D5E6F708192A3B4C5 /* GroupColorDraftCommitTests.swift in Sources */,
 				48048B19335D586C4A1CF4B8 /* CourseColorWriteGlueTests.swift in Sources */,
 				4E4E619C364DDD1DAEF0F5A8 /* CourseCustomTimeContractTests.swift in Sources */,
 				2AB1C979346A5D643A0C2F16 /* CourseDaoChainTests.swift in Sources */,
