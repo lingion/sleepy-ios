@@ -109,7 +109,7 @@ jobs:
           cp -R build/export/Sleepy.xcarchive/Products/Applications/Sleepy.app build/export/Payload/
           (cd build/export && rm -f Sleepy.ipa && zip -9 -qry Sleepy.ipa Payload)
           ls -lh build/export/Sleepy.ipa
-          codesign -dv --verbose=2 build/export/Payload/Sleepy.app 2>&1 | grep -E 'Identifier|Authority' | head -5
+          codesign -dv --verbose=2 build/export/Payload/Sleepy.app 2>&1 || true
       - name: Upload to TestFlight
         shell: bash
         env:
