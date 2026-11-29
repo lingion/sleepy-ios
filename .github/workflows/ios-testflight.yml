@@ -69,7 +69,7 @@ jobs:
           mkdir -p ~/.appstoreconnect/private_keys
           printf '%s' "$ASC_PRIVATE_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
-          xcrun altool --list-providers --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" | tail -3
+          openssl pkey -in ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 -noout -check
       - name: Archive (automatic signing via ASC API)
         shell: bash
         env:
