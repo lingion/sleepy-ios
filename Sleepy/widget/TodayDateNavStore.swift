@@ -87,8 +87,17 @@ enum TodayDateNavStore {
     /// 读取存储解析出该 widget 应渲染的日期 (无状态 → today)。
     static func target(_ widgetId: String, _ today: Date) -> Date {
         let entry = read(widgetId)
-        let epoch = TodayDateNavCore.resolveTargetEpochDay(entry, Calendar.epochDay(today))
-        return Calendar.dateFromEpochDay(epoch)
+        let epoch = TodayDateNavCore.resolveTargetEpochDay(entry, localEpochDay(today))
+        let utc = Calendar.dateFromEpochDay(epoch)
+        let civil = CourseReminderCalendar(timeZone: TimeZone(secondsFromGMT: 0)!).civilDay(containing: utc)
+        return civil.flatMap { CourseReminderCalendar(timeZone: .current).instant(on: $0, wallSeconds: 0) } ?? today
+    }
+
+    private static func localEpochDay(_ date: Date) -> Int {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        return Int(floor((utc.date(from: components) ?? date).timeIntervalSince1970 / 86_400))
     }
 
     /// true 表示用户曾经手动翻过日期；自动周末切换不得覆盖这类导航态。
@@ -100,7 +109,7 @@ enum TodayDateNavStore {
     static func shift(_ widgetId: String, _ today: Date, _ deltaDays: Int) {
         lock.lock(); defer { lock.unlock() }
         let entry = read(widgetId)
-        let newEntry = TodayDateNavCore.shift(entry, Calendar.epochDay(today), deltaDays)
+        let newEntry = TodayDateNavCore.shift(entry, localEpochDay(today), deltaDays)
         var raw = loadAll()
         TodayDateNavCore.write(&raw, widgetId, newEntry)
         saveAll(raw)
