@@ -1,0 +1,133 @@
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build'
+        default: master
+        required: true
+
+concurrency:
+  group: ios-testflight-${{ inputs.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  TZ: Asia/Shanghai
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
+jobs:
+  upload:
+    name: Archive, sign and upload to TestFlight
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Cache Homebrew bottles
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: ios-brew-xcodegen-${{ runner.os }}
+      - name: Cache SwiftPM packages
+        uses: actions/cache@v6
+        with:
+          path: build/SourcePackages
+          key: ios-spm-${{ runner.os }}-${{ hashFiles('project.yml', 'Sleepy.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            ios-spm-${{ runner.os }}-
+      - name: Cache Xcode DerivedData
+        uses: actions/cache@v6
+        with:
+          path: build/DerivedData
+          key: ios-derived-${{ runner.os }}-xcode26.3-${{ hashFiles('project.yml') }}-${{ hashFiles('Sleepy/**/*.swift', 'SleepyWidget/**/*.swift', 'SleepyWatch/**/*.swift') }}
+          restore-keys: |
+            ios-derived-${{ runner.os }}-xcode26.3-${{ hashFiles('project.yml') }}-
+      - name: Record revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/ci
+          git rev-parse HEAD | tee build/ci/revision.txt
+          xcodebuild -version | tee build/ci/xcode.log
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Configure App Store Connect API key
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_PRIVATE_KEY && secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "$ASC_PRIVATE_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --list-providers --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" | tail -3
+      - name: Archive (automatic signing via ASC API)
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+          mkdir -p build/export
+          rm -rf build/export/Sleepy.xcarchive
+          xcodebuild archive \
+            -project Sleepy.xcodeproj \
+            -scheme Sleepy \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/export/Sleepy.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=D9UP75W466 \
+            CODE_SIGN_IDENTITY='Apple Distribution' \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            SWIFT_OPTIMIZATION_LEVEL=-Osize \
+            GCC_OPTIMIZATION_LEVEL=z \
+            STRINGS_FILE_OUTPUT_ENCODING=UTF-8 \
+            DEAD_CODE_STRIPPING=YES \
+            LLVM_LTO=NO \
+            OTHER_LDFLAGS='$(inherited) -Wl,-dead_strip -Wl,-dead_strip_dylibs' \
+            2>&1 | tee build/ipa-build.log
+      - name: Package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/export/Payload && mkdir -p build/export/Payload
+          cp -R build/export/Sleepy.xcarchive/Products/Applications/Sleepy.app build/export/Payload/
+          (cd build/export && rm -f Sleepy.ipa && zip -9 -qry Sleepy.ipa Payload)
+          ls -lh build/export/Sleepy.ipa
+          codesign -dv --verbose=2 build/export/Payload/Sleepy.app 2>&1 | grep -E 'Identifier|Authority' | head -5
+      - name: Upload to TestFlight
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcrun altool --upload-app -f build/export/Sleepy.ipa -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
+            2>&1 | tee build/upload.log
+          grep -iE 'UPLOAD SUCCEEDED|No errors|warning' build/upload.log | head -20
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sleepy-testflight-diagnostics-${{ github.run_id }}
+          path: |
+            build/ipa-build.log
+            build/upload.log
+          retention-days: 7
+          if-no-files-found: warn
