@@ -136,205 +136,11 @@ struct JwWebViewLoginScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // TopBar(校名 + 实时 URL / 地址栏编辑态)
-            HStack(spacing: 0) {
-                // ← navigationIcon IconButton: editingUrl 退编辑, 否则 onBack
-                Button(action: {
-                    if editingUrl { editingUrl = false } else { backOrDismiss() }
-                }) {
-                    AndroidSettingsIcon(name: .arrowBack, size: 24)   // ← 原 ArrowBack 默认 24dp regular
-                        .foregroundColor(colors.onBackground)
-                        .frame(width: style == .classic ? 48 : 34, height: style == .classic ? 48 : 34)
-                        .contentShape(Circle())
-                }
-                .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
-                .frame(width: 48, height: 48)
-                .contentShape(Circle())
-                .accessibilityLabel(L10n.format("back"))   // ← contentDescription = R.string.back
-                .accessibilityIdentifier("topbar_back")
-                // ← title: editingUrl ? OutlinedTextField(urlDraft) : Column(name, currentUrl)
-                if editingUrl {
-                    // ← OutlinedTextField state=urlDraft, SingleLine, placeholder=jw_url_hint,
-                    //   imeAction=Go → onSubmit 触发 submitUrl()
-                    TextField(L10n.format("jw_url_hint"), text: $urlDraft)
-                        .font(.system(size: 16))
-                        .foregroundColor(colors.onSurface)
-                        .submitLabel(.go)          // ← ImeAction.Go 等价
-                        .onSubmit(submitUrl)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4)
-                                .stroke(colors.outline, lineWidth: 1)
-                        )
-                        .accessibilityIdentifier("jw_url_input")
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(school.name)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(colors.onBackground)
-                        // ← 原版本 顶栏副标题 = currentUrl (实时导航 URL, maxLines=1),
-                        //   非协议名 (v1.0.61 对齐修正); 初始未导航时显示 school.url
-                        //   (← currentUrl = remember { mutableStateOf(school.url) })
-                        Text(currentUrl.isEmpty ? school.url : currentUrl)
-                            .font(.system(size: 12))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer()
-                // ← actions Edit/Check IconButton: 进编辑态(urlDraft := currentUrl)
-                //   或提交; enabled = webViewRef != null
-                if !locksImportEntry && school.type != JwProtocol.TYPE_SG_ASSET {
-                    Button(action: {
-                        if editingUrl {
-                            submitUrl()
-                        } else {
-                            urlDraft = currentUrl
-                            editingUrl = true
-                        }
-                    }) {
-                        Group {
-                            if editingUrl {
-                                AndroidMaterialIcon(name: .check, size: 24)
-                            } else {
-                                AndroidSettingsIcon(name: .edit, size: 24)
-                            }
-                        }   // ← M3 Icon 24dp
-                            .frame(width: style == .liquidGlass ? nil : 48,
-                                   height: style == .liquidGlass ? nil : 48)
-                            .contentShape(Circle())
-                            .foregroundColor(webViewCoordinator == nil
-                                ? colors.onSurface.opacity(0.38)
-                                : colors.onBackground)
-                    }
-                    .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-                    .disabled(webViewCoordinator == nil)
-                    .accessibilityLabel(L10n.format(editingUrl ? "jw_url_submit" : "jw_edit_url"))
-                    .accessibilityIdentifier("jw_edit_url")
-                }
-                if !editingUrl {
-                    if sgAdapterChoices.count > 1 && !locksImportEntry {
-                        Button { showSgAdapterChoices = true } label: {
-                            AndroidSettingsIcon(name: .school, size: 24)
-                                .foregroundColor(colors.onBackground)
-                                .frame(width: style == .classic ? 48 : 34, height: style == .classic ? 48 : 34)
-                        }
-                        .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
-                        .frame(width: 48, height: 48)
-                        .disabled(webViewCoordinator == nil)
-                        .accessibilityLabel(L10n.t("jw_sg_choose_adapter"))
-                        .accessibilityIdentifier("jw_select_adapter")
-                    }
-                    // ← actions UA IconButton(#18): 部分门户手机 UA 下无"个人课表"入口。
-                    // 图标随状态切换: 手机 UA → Computer(点了变桌面), 桌面 UA → PhoneMobile
-                    // (点了回手机); enabled = webViewRef != null
-                    Button(action: toggleDesktopUa) {
-                        AndroidSettingsIcon(name: desktopUa ? .phoneAndroid : .computer, size: 24)   // ← M3 Icon 24dp
-                            .frame(width: style == .liquidGlass ? nil : 48,
-                                   height: style == .liquidGlass ? nil : 48)
-                            .contentShape(Circle())
-                            .foregroundColor(webViewCoordinator == nil
-                                ? colors.onSurface.opacity(0.38)   // ← disabled: onSurface 38%
-                                : colors.onBackground)   // ← actionIconContentColor
-                    }
-                    .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-                    .disabled(webViewCoordinator == nil)
-                    // ← contentDescription: jw_toggle_mobile_ua / jw_toggle_desktop_ua
-                    .accessibilityLabel(L10n.format(desktopUa ? "jw_toggle_mobile_ua"
-                                                              : "jw_toggle_desktop_ua"))
-                    .accessibilityIdentifier("jw_toggle_ua")
-                    // ← actions 刷新 IconButton: webViewRef?.reload(); 刷新进度表现由
-                    // estimatedProgress KVO 驱动上方进度条(原 progress 1..99 同判)
-                    Button(action: { webViewCoordinator?.reload() }) {
-                        AndroidSettingsIcon(name: .refresh, size: 24)   // ← Icons.Outlined.Refresh
-                            .frame(width: style == .liquidGlass ? nil : 48,
-                                   height: style == .liquidGlass ? nil : 48)
-                            .contentShape(Circle())
-                            .foregroundColor(webViewCoordinator == nil
-                                ? colors.onSurface.opacity(0.38)
-                                : colors.onBackground)
-                    }
-                    .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-                    .disabled(webViewCoordinator == nil)
-                    .accessibilityLabel(L10n.format("jw_refresh"))   // ← contentDescription
-                    .accessibilityIdentifier("jw_refresh")
-                }
-            }
-            .padding(.horizontal, 4)
-            .frame(height: 64)
-            .background(colors.background)
-
-            ZStack(alignment: .top) {
-                JwWebView(
-                    url: school.url.isEmpty ? "https://www.baidu.com" : school.url,
-                    school: school,
-                    desktopUa: desktopUa,
-                    onProgressChange: { p in progress = p },
-                    // ← onNavigationUrlChanged: !editingUrl 时回写 currentUrl
-                    //   (编辑态不覆盖用户正在输入的草稿)
-                    onUrlChanged: { url in
-                        thuCaptureToken = UUID()
-                        if !editingUrl, let url = url, !url.isEmpty { currentUrl = url }
-                    },
-                    onCoordinatorCreated: { coordinator in
-                        webViewCoordinator = coordinator
-                        currentUrl = coordinator.currentURLString ?? school.url
-                        prepareSgAdapter(coordinator)
-                        onWebViewReady?(coordinator)   // 排查包导出通道 (dump JS 段引)
-                    },
-                    onHtmlCaptured: { html in onHtmlCaptured(html, school, [], "") },
-                    // ← onCaptureError 通道: FrameCaptureResult 状态路由的失败上抛
-                    onCaptureError: showCaptureError,
-                    onWiseduResult: handleWiseduResult)
-
-                if progress >= 1 && progress < 100 {
-                    ProgressView(value: progress / 100)
-                        .tint(colors.primary)
-                        .frame(height: 3)
-                        .padding(.top, 4)
-                }
-            }
-
-            // CaptureBar
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.format("jw_after_login"))
-                        .font(.system(size: 12))
-                        .foregroundColor(colors.onSurfaceVariant)
-                    Text(JwCaptureGuidance.navigationHint(for: school.type))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(colors.onSurface)
-                }
-                Spacer()
-                Button(action: capture) {
-                    HStack(spacing: 6) {
-                        AndroidSettingsIcon(name: .checkCircle, size: 24)   // ← 原 CheckCircle 默认 24dp
-                        Text(L10n.format("jw_import_page"))
-                    }
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(webViewCoordinator == nil
-                        ? colors.onSurface.opacity(0.38)   // ← 原 disabled: onSurface 38%
-                        : colors.onPrimary)
-                    .padding(.horizontal, style == .liquidGlass ? 0 : 24)   // ← M3 Button ContentPadding 24/8 (高 40)
-                    .padding(.vertical, style == .liquidGlass ? 0 : 8)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.extraLarge,
-                        tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
-                        prominent: true)
-                }
-                .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
-                .frame(minHeight: style == .liquidGlass ? 44 : nil)
-                .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
-                .disabled(webViewCoordinator == nil)   // ← 原 enabled = webViewRef != null
-            }
-            .padding(16)
-            .background(colors.surface)
+            // Split into sub-views: one flat expression exceeded the Swift
+            // type-checker budget (JwWebViewLoginScreen). Behaviour unchanged.
+            topBar
+            webArea
+            captureBar
         }
         .confirmationDialog(L10n.t("jw_sg_choose_adapter"), isPresented: $showSgAdapterChoices, titleVisibility: .visible) {
             ForEach(sgAdapterChoices) { adapter in
@@ -370,6 +176,215 @@ struct JwWebViewLoginScreen: View {
                     }
             }
         }
+    }
+
+
+    // MARK: - Sub-views (body split, see body)
+
+    /// TopBar(校名 + 实时 URL / 地址栏编辑态 + actions)
+    private var topBar: some View {
+        HStack(spacing: 0) {
+            // ← navigationIcon IconButton: editingUrl 退编辑, 否则 onBack
+            Button(action: {
+                if editingUrl { editingUrl = false } else { backOrDismiss() }
+            }) {
+                AndroidSettingsIcon(name: .arrowBack, size: 24)   // ← 原 ArrowBack 默认 24dp regular
+                    .foregroundColor(colors.onBackground)
+                    .frame(width: style == .classic ? 48 : 34, height: style == .classic ? 48 : 34)
+                    .contentShape(Circle())
+            }
+            .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
+            .frame(width: 48, height: 48)
+            .contentShape(Circle())
+            .accessibilityLabel(L10n.format("back"))   // ← contentDescription = R.string.back
+            .accessibilityIdentifier("topbar_back")
+            // ← title: editingUrl ? OutlinedTextField(urlDraft) : Column(name, currentUrl)
+            if editingUrl {
+                // ← OutlinedTextField state=urlDraft, SingleLine, placeholder=jw_url_hint,
+                //   imeAction=Go → onSubmit 触发 submitUrl()
+                TextField(L10n.format("jw_url_hint"), text: $urlDraft)
+                    .font(.system(size: 16))
+                    .foregroundColor(colors.onSurface)
+                    .submitLabel(.go)          // ← ImeAction.Go 等价
+                    .onSubmit(submitUrl)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(colors.outline, lineWidth: 1)
+                    )
+                    .accessibilityIdentifier("jw_url_input")
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(school.name)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundColor(colors.onBackground)
+                    // ← 原版本 顶栏副标题 = currentUrl (实时导航 URL, maxLines=1),
+                    //   非协议名 (v1.0.61 对齐修正); 初始未导航时显示 school.url
+                    //   (← currentUrl = remember { mutableStateOf(school.url) })
+                    Text(currentUrl.isEmpty ? school.url : currentUrl)
+                        .font(.system(size: 12))
+                        .foregroundColor(colors.onSurfaceVariant)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            // ← actions Edit/Check IconButton: 进编辑态(urlDraft := currentUrl)
+            //   或提交; enabled = webViewRef != null
+            if !locksImportEntry && school.type != JwProtocol.TYPE_SG_ASSET {
+                Button(action: {
+                    if editingUrl {
+                        submitUrl()
+                    } else {
+                        urlDraft = currentUrl
+                        editingUrl = true
+                    }
+                }) {
+                    Group {
+                        if editingUrl {
+                            AndroidMaterialIcon(name: .check, size: 24)
+                        } else {
+                            AndroidSettingsIcon(name: .edit, size: 24)
+                        }
+                    }   // ← M3 Icon 24dp
+                        .frame(width: style == .liquidGlass ? nil : 48,
+                               height: style == .liquidGlass ? nil : 48)
+                        .contentShape(Circle())
+                        .foregroundColor(webViewCoordinator == nil
+                            ? colors.onSurface.opacity(0.38)
+                            : colors.onBackground)
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
+                .frame(width: 48, height: 48)
+                .contentShape(Circle())
+                .disabled(webViewCoordinator == nil)
+                .accessibilityLabel(L10n.format(editingUrl ? "jw_url_submit" : "jw_edit_url"))
+                .accessibilityIdentifier("jw_edit_url")
+            }
+            if !editingUrl {
+                if sgAdapterChoices.count > 1 && !locksImportEntry {
+                    Button { showSgAdapterChoices = true } label: {
+                        AndroidSettingsIcon(name: .school, size: 24)
+                            .foregroundColor(colors.onBackground)
+                            .frame(width: style == .classic ? 48 : 34, height: style == .classic ? 48 : 34)
+                    }
+                    .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
+                    .frame(width: 48, height: 48)
+                    .disabled(webViewCoordinator == nil)
+                    .accessibilityLabel(L10n.t("jw_sg_choose_adapter"))
+                    .accessibilityIdentifier("jw_select_adapter")
+                }
+                // ← actions UA IconButton(#18): 部分门户手机 UA 下无"个人课表"入口。
+                // 图标随状态切换: 手机 UA → Computer(点了变桌面), 桌面 UA → PhoneMobile
+                // (点了回手机); enabled = webViewRef != null
+                Button(action: toggleDesktopUa) {
+                    AndroidSettingsIcon(name: desktopUa ? .phoneAndroid : .computer, size: 24)   // ← M3 Icon 24dp
+                        .frame(width: style == .liquidGlass ? nil : 48,
+                               height: style == .liquidGlass ? nil : 48)
+                        .contentShape(Circle())
+                        .foregroundColor(webViewCoordinator == nil
+                            ? colors.onSurface.opacity(0.38)   // ← disabled: onSurface 38%
+                            : colors.onBackground)   // ← actionIconContentColor
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
+                .frame(width: 48, height: 48)
+                .contentShape(Circle())
+                .disabled(webViewCoordinator == nil)
+                // ← contentDescription: jw_toggle_mobile_ua / jw_toggle_desktop_ua
+                .accessibilityLabel(L10n.format(desktopUa ? "jw_toggle_mobile_ua"
+                                                          : "jw_toggle_desktop_ua"))
+                .accessibilityIdentifier("jw_toggle_ua")
+                // ← actions 刷新 IconButton: webViewRef?.reload(); 刷新进度表现由
+                // estimatedProgress KVO 驱动上方进度条(原 progress 1..99 同判)
+                Button(action: { webViewCoordinator?.reload() }) {
+                    AndroidSettingsIcon(name: .refresh, size: 24)   // ← Icons.Outlined.Refresh
+                        .frame(width: style == .liquidGlass ? nil : 48,
+                               height: style == .liquidGlass ? nil : 48)
+                        .contentShape(Circle())
+                        .foregroundColor(webViewCoordinator == nil
+                            ? colors.onSurface.opacity(0.38)
+                            : colors.onBackground)
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
+                .frame(width: 48, height: 48)
+                .contentShape(Circle())
+                .disabled(webViewCoordinator == nil)
+                .accessibilityLabel(L10n.format("jw_refresh"))   // ← contentDescription
+                .accessibilityIdentifier("jw_refresh")
+            }
+        }
+            .padding(.horizontal, 4)
+            .frame(height: 64)
+            .background(colors.background)
+    }
+
+    private var webArea: some View {
+        ZStack(alignment: .top) {
+            JwWebView(
+                url: school.url.isEmpty ? "https://www.baidu.com" : school.url,
+                school: school,
+                desktopUa: desktopUa,
+                onProgressChange: { p in progress = p },
+                // ← onNavigationUrlChanged: !editingUrl 时回写 currentUrl
+                //   (编辑态不覆盖用户正在输入的草稿)
+                onUrlChanged: { url in
+                    thuCaptureToken = UUID()
+                    if !editingUrl, let url = url, !url.isEmpty { currentUrl = url }
+                },
+                onCoordinatorCreated: { coordinator in
+                    webViewCoordinator = coordinator
+                    currentUrl = coordinator.currentURLString ?? school.url
+                    prepareSgAdapter(coordinator)
+                    onWebViewReady?(coordinator)   // 排查包导出通道 (dump JS 段引)
+                },
+                onHtmlCaptured: { html in onHtmlCaptured(html, school, [], "") },
+                // ← onCaptureError 通道: FrameCaptureResult 状态路由的失败上抛
+                onCaptureError: showCaptureError,
+                onWiseduResult: handleWiseduResult)
+
+            if progress >= 1 && progress < 100 {
+                ProgressView(value: progress / 100)
+                    .tint(colors.primary)
+                    .frame(height: 3)
+                    .padding(.top, 4)
+            }
+        }
+    }
+
+    // CaptureBar
+    private var captureBar: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.format("jw_after_login"))
+                    .font(.system(size: 12))
+                    .foregroundColor(colors.onSurfaceVariant)
+                Text(JwCaptureGuidance.navigationHint(for: school.type))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(colors.onSurface)
+            }
+            Spacer()
+            Button(action: capture) {
+                HStack(spacing: 6) {
+                    AndroidSettingsIcon(name: .checkCircle, size: 24)   // ← 原 CheckCircle 默认 24dp
+                    Text(L10n.format("jw_import_page"))
+                }
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(webViewCoordinator == nil
+                    ? colors.onSurface.opacity(0.38)   // ← 原 disabled: onSurface 38%
+                    : colors.onPrimary)
+                .padding(.horizontal, style == .liquidGlass ? 0 : 24)   // ← M3 Button ContentPadding 24/8 (高 40)
+                .padding(.vertical, style == .liquidGlass ? 0 : 8)
+                .sleepyControlSurface(cornerRadius: SleepyShapes.extraLarge,
+                    tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
+                    prominent: true)
+            }
+            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
+            .frame(minHeight: style == .liquidGlass ? 44 : nil)
+            .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
+            .disabled(webViewCoordinator == nil)   // ← 原 enabled = webViewRef != null
+        }
+        .padding(16)
+        .background(colors.surface)
     }
 
     // ← BackHandler: editingUrl 退编辑 → wv.canGoBack() ? goBack() : onBack()

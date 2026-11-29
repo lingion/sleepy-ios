@@ -84,6 +84,41 @@ enum TodayDateNavCore {
 
 enum TodayDateNavStore {
 
+    static func widgetKey(kind: String, tableId: Int64?) -> String {
+        guard let tableId else { return kind }
+        return "\(kind)#\(tableId)"
+    }
+
+    static func navURL(delta: Int, widgetKey: String) -> URL {
+        var comps = URLComponents()
+        comps.scheme = "sleepy"
+        comps.host = "today-nav"
+        comps.queryItems = [
+            URLQueryItem(name: "delta", value: String(delta)),
+            URLQueryItem(name: "key", value: widgetKey),
+        ]
+        return comps.url ?? URL(string: "sleepy://today-nav?delta=\(delta)")!
+    }
+
+    @discardableResult
+    static func applyDeepLink(_ url: URL, now: Date = Date()) -> String? {
+        guard url.scheme == "sleepy", url.host == "today-nav",
+              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let deltaStr = comps.queryItems?.first(where: { $0.name == "delta" })?.value,
+              let delta = Int(deltaStr) else {
+            return nil
+        }
+        let rawKey = comps.queryItems?.first(where: { $0.name == "key" })?.value?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let widgetKey = (rawKey?.isEmpty == false) ? rawKey! : "TodayWidgetRV"
+        if delta == 0 {
+            remove(widgetKey)
+        } else {
+            shift(widgetKey, now, delta)
+        }
+        return widgetKey
+    }
+
     /// 读取存储解析出该 widget 应渲染的日期 (无状态 → today)。
     static func target(_ widgetId: String, _ today: Date) -> Date {
         let entry = read(widgetId)
