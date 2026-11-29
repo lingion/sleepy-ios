@@ -101,15 +101,51 @@ jobs:
             LLVM_LTO=NO \
             OTHER_LDFLAGS='$(inherited) -Wl,-dead_strip -Wl,-dead_strip_dylibs' \
             2>&1 | tee build/ipa-build.log
-      - name: Package IPA
+      - name: Export IPA for App Store distribution
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          cat > build/export/ExportOptions.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>D9UP75W466</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>destination</key>
+            <string>export</string>
+          </dict>
+          </plist>
+          PLIST
+          rm -rf build/export/export
+          xcodebuild -exportArchive \
+            -archivePath build/export/Sleepy.xcarchive \
+            -exportOptionsPlist build/export/ExportOptions.plist \
+            -exportPath build/export/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee build/export.log
+          ls -l build/export/export
+          test -f build/export/export/Sleepy.ipa
+      - name: Verify embedded provisioning profile
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf build/export/Payload && mkdir -p build/export/Payload
-          cp -R build/export/Sleepy.xcarchive/Products/Applications/Sleepy.app build/export/Payload/
-          (cd build/export && rm -f Sleepy.ipa && zip -9 -qry Sleepy.ipa Payload)
-          ls -lh build/export/Sleepy.ipa
-          codesign -dv --verbose=2 build/export/Payload/Sleepy.app 2>&1 || true
+          rm -rf build/export/check && mkdir -p build/export/check
+          unzip -q build/export/export/Sleepy.ipa -d build/export/check
+          ls -l build/export/check/Payload/Sleepy.app/embedded.mobileprovision
+          codesign -dv --verbose=2 build/export/check/Payload/Sleepy.app 2>&1 || true
       - name: Upload to TestFlight
         shell: bash
         env:
@@ -117,10 +153,9 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -euo pipefail
-          xcrun altool --upload-app -f build/export/Sleepy.ipa -t ios \
+          xcrun altool --upload-app -f build/export/export/Sleepy.ipa -t ios \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
             2>&1 | tee build/upload.log
-          grep -iE 'UPLOAD SUCCEEDED|No errors|warning' build/upload.log | head -20
       - name: Upload diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -128,6 +163,7 @@ jobs:
           name: sleepy-testflight-diagnostics-${{ github.run_id }}
           path: |
             build/ipa-build.log
+            build/export.log
             build/upload.log
           retention-days: 7
           if-no-files-found: warn
