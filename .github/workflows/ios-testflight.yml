@@ -70,7 +70,7 @@ jobs:
           printf '%s' "$ASC_PRIVATE_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           openssl pkey -in ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 -noout -check
-      - name: Archive with automatic signing and cloud distribution identity
+      - name: Archive with automatic signing
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -92,7 +92,6 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM=D9UP75W466 \
-            CODE_SIGN_IDENTITY= \
             PROVISIONING_PROFILE_SPECIFIER= \
             SWIFT_OPTIMIZATION_LEVEL=-Osize \
             GCC_OPTIMIZATION_LEVEL=z \
@@ -142,11 +141,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          exec > >(tee build/signing-verification.log) 2>&1
           rm -rf build/export/check && mkdir -p build/export/check
           unzip -q build/export/export/Sleepy.ipa -d build/export/check
           app_bundle="build/export/check/Payload/Sleepy.app"
           widget_bundle="$app_bundle/PlugIns/SleepyWidget.appex"
           expected_group="group.com.lingion.sleepy"
+          verification_status=0
+
+          fail_verification() {
+            echo "ERROR: $*" >&2
+            verification_status=1
+          }
 
           verify_bundle_group() {
             local bundle="$1"
@@ -155,41 +161,67 @@ jobs:
             local profile="$bundle/embedded.mobileprovision"
             local decoded_profile="$RUNNER_TEMP/${label}-profile.plist"
 
-            test -d "$bundle"
-            codesign --verify --strict --verbose=2 "$bundle"
-            codesign -d --entitlements :- "$bundle" 2>/dev/null > "$entitlements"
+            if [[ ! -d "$bundle" ]]; then
+              fail_verification "$label bundle is missing: $bundle"
+              return
+            fi
+
+            if ! codesign --verify --strict --verbose=2 "$bundle"; then
+              fail_verification "$label bundle signature verification failed"
+            fi
+
+            if ! codesign -d --entitlements :- "$bundle" 2>/dev/null > "$entitlements"; then
+              fail_verification "could not read $label signed entitlements"
+            fi
 
             if [[ ! -f "$profile" ]]; then
-              echo "Missing embedded provisioning profile for $label" >&2
-              exit 1
+              fail_verification "$label embedded provisioning profile is missing"
+            elif ! security cms -D -i "$profile" > "$decoded_profile"; then
+              fail_verification "could not decode $label provisioning profile"
             fi
-            security cms -D -i "$profile" > "$decoded_profile"
 
-            python3 - "$entitlements" "$decoded_profile" "$expected_group" "$label" <<'PY'
+            if ! python3 - "$entitlements" "$decoded_profile" "$expected_group" "$label" <<'PY'
           import plistlib
           import sys
 
           entitlement_path, profile_path, expected_group, label = sys.argv[1:]
 
-          def groups(plist, profile=False):
-              if profile:
-                  plist = plist.get("Entitlements", {})
-              value = plist.get("com.apple.security.application-groups", [])
-              return value if isinstance(value, list) else [value]
+          failed = False
+          for kind, path, profile in (
+              ("signed entitlements", entitlement_path, False),
+              ("provisioning profile", profile_path, True),
+          ):
+              try:
+                  with open(path, "rb") as stream:
+                      document = plistlib.load(stream)
+              except (OSError, plistlib.InvalidFileException) as error:
+                  print(f"{label}: could not read {kind}: {error}", file=sys.stderr)
+                  failed = True
+                  continue
 
-          for path, is_profile in ((entitlement_path, False), (profile_path, True)):
-              with open(path, "rb") as stream:
-                  plist = plistlib.load(stream)
-              if expected_group not in groups(plist, profile=is_profile):
-                  kind = "provisioning profile" if is_profile else "signed entitlements"
-                  raise SystemExit(f"{label}: {kind} does not authorize {expected_group}")
+              entitlements = document.get("Entitlements", {}) if profile else document
+              value = entitlements.get("com.apple.security.application-groups", [])
+              groups = value if isinstance(value, list) else [value]
+              groups = [group for group in groups if isinstance(group, str)]
+              application_id = entitlements.get("application-identifier", "(missing)")
+              team_id = document.get("TeamIdentifier", ["(missing)"]) if profile else entitlements.get("com.apple.developer.team-identifier", "(missing)")
+              print(f"{label}: {kind} application-identifier={application_id}")
+              print(f"{label}: {kind} team={team_id}")
+              print(f"{label}: {kind} app groups={groups or '(none)'}")
+              if expected_group not in groups:
+                  print(f"{label}: {kind} does not authorize {expected_group}", file=sys.stderr)
+                  failed = True
 
-          print(f"{label}: signed entitlements and provisioning profile authorize {expected_group}")
+          raise SystemExit(1 if failed else 0)
           PY
+            then
+              verification_status=1
+            fi
           }
 
           verify_bundle_group "$app_bundle" app
           verify_bundle_group "$widget_bundle" widget
+          exit "$verification_status"
       - name: Upload to TestFlight
         shell: bash
         env:
@@ -216,6 +248,7 @@ jobs:
           path: |
             build/ipa-build.log
             build/export.log
+            build/signing-verification.log
             build/upload.log
           retention-days: 7
           if-no-files-found: warn
