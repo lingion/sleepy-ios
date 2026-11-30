@@ -92,6 +92,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM=D9UP75W466 \
+            CODE_SIGN_IDENTITY='Apple Development' \
             PROVISIONING_PROFILE_SPECIFIER= \
             SWIFT_OPTIMIZATION_LEVEL=-Osize \
             GCC_OPTIMIZATION_LEVEL=z \
