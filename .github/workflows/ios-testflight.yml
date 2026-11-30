@@ -138,14 +138,58 @@ jobs:
             2>&1 | tee build/export.log
           ls -l build/export/export
           test -f build/export/export/Sleepy.ipa
-      - name: Verify embedded provisioning profile
+      - name: Verify App Group signing for app and widget
         shell: bash
         run: |
           set -euo pipefail
           rm -rf build/export/check && mkdir -p build/export/check
           unzip -q build/export/export/Sleepy.ipa -d build/export/check
-          ls -l build/export/check/Payload/Sleepy.app/embedded.mobileprovision
-          codesign -dv --verbose=2 build/export/check/Payload/Sleepy.app 2>&1 || true
+          app_bundle="build/export/check/Payload/Sleepy.app"
+          widget_bundle="$app_bundle/PlugIns/SleepyWidget.appex"
+          expected_group="group.com.lingion.sleepy"
+
+          verify_bundle_group() {
+            local bundle="$1"
+            local label="$2"
+            local entitlements="$RUNNER_TEMP/${label}-entitlements.plist"
+            local profile="$bundle/embedded.mobileprovision"
+            local decoded_profile="$RUNNER_TEMP/${label}-profile.plist"
+
+            test -d "$bundle"
+            codesign --verify --strict --verbose=2 "$bundle"
+            codesign -d --entitlements :- "$bundle" 2>/dev/null > "$entitlements"
+
+            if [[ ! -f "$profile" ]]; then
+              echo "Missing embedded provisioning profile for $label" >&2
+              exit 1
+            fi
+            security cms -D -i "$profile" > "$decoded_profile"
+
+            python3 - "$entitlements" "$decoded_profile" "$expected_group" "$label" <<'PY'
+          import plistlib
+          import sys
+
+          entitlement_path, profile_path, expected_group, label = sys.argv[1:]
+
+          def groups(plist, profile=False):
+              if profile:
+                  plist = plist.get("Entitlements", {})
+              value = plist.get("com.apple.security.application-groups", [])
+              return value if isinstance(value, list) else [value]
+
+          for path, is_profile in ((entitlement_path, False), (profile_path, True)):
+              with open(path, "rb") as stream:
+                  plist = plistlib.load(stream)
+              if expected_group not in groups(plist, profile=is_profile):
+                  kind = "provisioning profile" if is_profile else "signed entitlements"
+                  raise SystemExit(f"{label}: {kind} does not authorize {expected_group}")
+
+          print(f"{label}: signed entitlements and provisioning profile authorize {expected_group}")
+          PY
+          }
+
+          verify_bundle_group "$app_bundle" app
+          verify_bundle_group "$widget_bundle" widget
       - name: Upload to TestFlight
         shell: bash
         env:
