@@ -1,0 +1,12 @@
+{
+ "code": "1",
+ "Msg": "success~",
+ "data": [
+  {
+   "week": "abc"
+  },
+  {
+   "week": 2
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "code": 200,
+ "data": [
+  {
+   "courseName": "线性代数",
+   "week": 1,
+   "lessonNumber": 1,
+   "whichWeek": 1,
+   "classroomName": "B201",
+   "courseTeacher": [
+    {
+     "name": "李老师"
+    }
+   ]
+  },
+  {
+   "courseName": "线性代数",
+   "week": 1,
+   "lessonNumber": 2,
+   "whichWeek": 1,
+   "classroomName": "B201",
+   "courseTeacher": [
+    {
+     "name": "李老师"
+    }
+   ]
+  }
+ ]
+}
