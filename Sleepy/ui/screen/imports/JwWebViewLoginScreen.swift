@@ -518,7 +518,8 @@ struct JwWebViewLoginScreen: View {
         if school.type == JwProtocol.TYPE_KUST {
             coordinator.evaluateFetchWithTimeout(KustFetchJs.js); return
         }
-        // SWJTU YETHAN 逐专平台: CAS 登录后从 localStorage 取 ytoken, 同源 GET 课表 JSON
+        // SWJTU 逐专平台: ytoken 取 cookie 优先、localStorage 兜底, 取不到不阻断请求,
+        // 靠 credentials:'include' 同源 Cookie 与接口业务码判定登录态 (2026-12-01 审计修复)
         if school.type == JwProtocol.TYPE_YETHAN {
             coordinator.evaluateFetchWithTimeout(YethanFetchJs.js); return
         }
@@ -646,21 +647,18 @@ struct JwWebViewLoginScreen: View {
             // 实锤 data.termLessonStr = "08:00-08:45,08:50-09:35,…" (courseSysDayLesson 个
             // HH:MM-HH:MM 槽), data.termStartDate = 开学日 → 填 periods/startDate, 用户免手填节次。
             if periods.isEmpty, school.type == JwProtocol.TYPE_YETHAN {
-                if let cfg = (obj["yethanConfig"] as? [String: Any])?["data"] as? [String: Any] {
-                    let lessonStr = (cfg["termLessonStr"] as? String) ?? ""
-                    if !lessonStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        let slots = lessonStr.split(separator: ",").compactMap { seg -> (String, String)? in
-                            let p = seg.trimmingCharacters(in: .whitespacesAndNewlines)
-                                .split(separator: "-")
-                            return p.count == 2
-                                ? (String(p[0].trimmingCharacters(in: .whitespacesAndNewlines)),
-                                   String(p[1].trimmingCharacters(in: .whitespacesAndNewlines)))
-                                : nil
-                        }
-                        periods = slots.enumerated().map { (i, s) in (i + 1, s.0, s.1) }
-                    }
-                    let cfgStart = (cfg["termStartDate"] as? String) ?? ""
-                    if termStart.isEmpty, !cfgStart.isEmpty { termStart = cfgStart }
+                // 对齐 Android：config 业务码与 data 形状写入控制台日志，失败时用官方标准作息兜底。
+                let configCode = obj["yethanConfigCode"] as? String ?? ""
+                let cfgObj = obj["yethanConfig"] as? [String: Any]
+                let cfgKind = cfgObj == nil ? "no-yethanConfig"
+                    : (cfgObj?["data"] is [String: Any] ? "object" : "data-is-other")
+                NSLog("JwWebView yethan periods empty: configCode=%@ cfgKind=%@", configCode, cfgKind)
+                let configPeriods = JwYethanPeriods.from(config: cfgObj)
+                periods = configPeriods.periods
+                if termStart.isEmpty, !configPeriods.startDate.isEmpty { termStart = configPeriods.startDate }
+                if periods.isEmpty {
+                    periods = JwYethanPeriods.fallback
+                    snackMessage = L10n.format("jw_fetch_fallback_periods")
                 }
             }
             let effectiveStartDate = termStart.isEmpty ? termStartDate : termStart

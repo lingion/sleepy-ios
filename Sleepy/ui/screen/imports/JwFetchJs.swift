@@ -157,6 +157,9 @@ enum NeuFetchJs {
 // 并发取 student-course-schedule + common-config 两个 JSON 接口。
 // 区分微信扫码 / 账号密码登录页(不同错误文案, 2026-09-16 用户复测实锤)。
 enum YethanFetchJs {
+    // 与 Android v1.0.67 YETHAN_FETCH_JS 行为对齐：
+    // 逐专平台 JWT 实际只在 Cookie，localStorage 不一定有值。取不到 token 不再阻断请求，
+    // credentials:'include' 会自动携带 Cookie，用接口业务码判定登录态。
     static let js = """
     (function(){
       try {
@@ -165,12 +168,16 @@ enum YethanFetchJs {
           return;
         }
         var token = '';
-        try { token = localStorage.getItem('ytoken') || ''; } catch(e) {}
+        try {
+          var cm = document.cookie.match(/(?:^|;\\s*)ytoken=([^;]+)/);
+          if (cm) token = decodeURIComponent(cm[1]);
+        } catch(e) {}
         if (!token) {
-          // 按页面标记区分卡点 (2026-09-16 用户复测: 微信扫码页点导入, 旧文案不指路):
-          //   ① 微信扫码页: 「使用微信扫一扫登录」/「微信登录」入口标记
-          //   ② 账号密码页: password 输入框
-          //   ③ 其余: 通用文案
+          try { token = localStorage.getItem('ytoken') || ''; } catch(e) {}
+        }
+        var headers = {Accept:'application/json'};
+        if (token) headers['ytoken'] = token;
+        var loginHint = function() {
           var pageHint = '';
           try {
             var lower = (document.body ? document.body.innerText : '') || '';
@@ -180,11 +187,8 @@ enum YethanFetchJs {
               pageHint = '当前停在账号密码登录页：请输入学号密码和验证码完成登录，登录完成后再点导入';
             }
           } catch(e2) {}
-          if (!pageHint) pageHint = '未取到登录凭据，请先登录逐专平台后再点导入';
-          window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:false, err:pageHint})});
-          return;
-        }
-        var headers = {Accept:'application/json', 'ytoken':token};
+          return pageHint || '未取到登录凭据，请先登录逐专平台后再点导入';
+        };
         var get = function(path) {
           return fetch(path, {method:'GET', credentials:'include', headers:headers}).then(function(r) {
             return r.text().then(function(txt) {
@@ -201,12 +205,19 @@ enum YethanFetchJs {
           var config = JSON.parse(values[1]);
           if (!schedule || (schedule.code !== '00000' && schedule.code !== 0)) {
             var code = schedule && schedule.code ? String(schedule.code) : 'unknown';
+            if (code === '401' || code === 'A0230' || code === 'A0422') {
+              throw new Error('登录态已过期（' + code + '），请刷新重登后再点导入');
+            }
+            if (code === 'unknown') throw new Error(loginHint());
             throw new Error('课表接口返回 ' + code + '（登录态可能已过期，请刷新重登）');
           }
+          var configCode = '';
+          try { configCode = config && config.code != null ? String(config.code) : ''; } catch(e3) {}
           window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({
             ok:true,
             data:values[0],
-            yethanConfig:config
+            yethanConfig:config,
+            yethanConfigCode:configCode
           })});
         }).catch(function(e){
           window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:false, err:String(e)})});
@@ -218,6 +229,34 @@ enum YethanFetchJs {
     """
 }
 
+enum JwYethanPeriods {
+    // 西南交通大学官方通知《关于调整教学时间的通知》2025-2026 学年第一学期起执行的标准作息。
+    // 接口没有 termLessonStr 时兜底，避免用户导入后还要手填十三节课时间。
+    static let fallback: [(Int, String, String)] = [
+        (1, "08:00", "08:45"), (2, "08:50", "09:35"), (3, "09:50", "10:35"),
+        (4, "10:40", "11:25"), (5, "11:30", "12:15"), (6, "14:00", "14:45"),
+        (7, "14:50", "15:35"), (8, "15:40", "16:25"), (9, "16:40", "17:25"),
+        (10, "17:30", "18:15"), (11, "19:30", "20:15"), (12, "20:20", "21:05"),
+        (13, "21:10", "21:55")
+    ]
+
+    static func from(config: [String: Any]?) -> (periods: [(Int, String, String)], startDate: String) {
+        guard let data = config?["data"] as? [String: Any] else { return ([], "") }
+        var periods: [(Int, String, String)] = []
+        let lesson = (data["termLessonStr"] as? String) ?? ""
+        if !lesson.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let slots: [(String, String)] = lesson.split(separator: ",").compactMap { segment -> (String, String)? in
+                let parts = segment.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .split(separator: "-")
+                guard parts.count == 2 else { return nil }
+                return (String(parts[0]).trimmingCharacters(in: .whitespacesAndNewlines),
+                        String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            periods = slots.enumerated().map { (index, slot) in (index + 1, slot.0, slot.1) }
+        }
+        return (periods, (data["termStartDate"] as? String) ?? "")
+    }
+}
 // MARK: - CHAOXING_FETCH_JS(← JwWebViewLoginScreen.kt CHAOXING_FETCH_JS 原文移植)
 //
 // 超星/教务管理 (吉林工商 等 /admin 前缀部署): getMenuList 取学期 → queryKbForGrdb

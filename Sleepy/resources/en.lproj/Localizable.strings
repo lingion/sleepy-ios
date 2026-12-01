@@ -1263,3 +1263,4 @@
 "settings_undo_unlimited" = "Unlimited";
 "settings_undo_count_hint" = "Enter a positive number of steps.";
 "done" = "Done";
+"jw_fetch_fallback_periods" = "Period times were not returned by the portal; filled in automatically with the SWJTU standard timetable";

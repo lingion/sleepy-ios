@@ -1264,3 +1264,4 @@
 "settings_undo_unlimited" = "无限";
 "settings_undo_count_hint" = "请输入大于零的保留步数。";
 "done" = "完成";
+"jw_fetch_fallback_periods" = "节次时间接口未返回，已按西南交通大学标准作息自动填入";

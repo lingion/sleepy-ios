@@ -1263,3 +1263,4 @@
 "settings_undo_unlimited" = "無制限";
 "settings_undo_count_hint" = "保存する回数を正の整数で入力してください。";
 "done" = "完了";
+"jw_fetch_fallback_periods" = "ポータルが時限の時刻を返さなかったため、西南交通大学の標準時間割で自動補完しました";
