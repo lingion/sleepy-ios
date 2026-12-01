@@ -496,7 +496,10 @@ struct JwWebViewLoginScreen: View {
             }
             return
         }
-        if school.type == JwProtocol.TYPE_CLASSIC_EAMS {
+        // 安卓 v1.0.68 同闸 (kt 793-794): 仅 enableFetch=true 的 classic_eams 校走
+        // fetch 动线; 其余校落帧捕获通路 (selection 对 classic_eams 返回 nil, 经
+        // EAMS5/ZF_NEW 等全链 fall-through 后 captureWithRetry 兜底)。
+        if school.type == JwProtocol.TYPE_CLASSIC_EAMS && school.enableFetch {
             coordinator.evaluateFetchWithTimeout(JwClassicEamsFetch.js)
             return
         }
