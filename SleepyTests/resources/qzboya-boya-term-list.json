@@ -1,0 +1,19 @@
+{
+ "code": 200,
+ "data": [
+  {
+   "termName": "2026-2027-1",
+   "currentTerm": "是",
+   "weekEnd": "4",
+   "termBeginTime": "2026-09-07 00:00:00",
+   "termEndTime": "2027-01-09 00:00:00"
+  },
+  {
+   "termName": "2025-2026-2",
+   "currentTerm": "否",
+   "weekEnd": "18",
+   "termBeginTime": "2026-03-02 00:00:00",
+   "termEndTime": "2026-07-05 00:00:00"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "code": 200,
+ "data": [
+  {
+   "courseName": "学术英语",
+   "week": 5,
+   "lessonNumber": 6,
+   "whichWeek": 4,
+   "classroomName": "D404",
+   "courseTeacher": [
+    {
+     "name": "钱老师"
+    },
+    {
+     "name": "孙老师"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "code": "1",
+ "Msg": "success~",
+ "data": [
+  {
+   "date": [],
+   "courses": [
+    {
+     "courseName": "体育四",
+     "teacherName": "王老师",
+     "classroomNub": "操场",
+     "classTime": "50204",
+     "classWeek": "16-16"
+    }
+   ]
+  }
+ ]
+}

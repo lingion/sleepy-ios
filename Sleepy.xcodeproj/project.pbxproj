@@ -791,6 +791,12 @@
 		DBD0090B7762A68F7281C5B9 /* JwThuparserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A79C624B3024F416FCDF6D /* JwThuparserTests.swift */; };
 		DC5CE34D036E0C2093928DEE /* ConflictCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31ED92C2240B798F37A4F8A /* ConflictCard.swift */; };
 		DC6D920BC321ECAA71B85FC1 /* school_city_boundaries.bin.lzma in Resources */ = {isa = PBXBuildFile; fileRef = 529DBF33B4EC8E6447DBE016 /* school_city_boundaries.bin.lzma */; };
+		DD6A684CAD5F370E7102865D /* JwYethanFetchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81F7659031A49A2CF9AAF164 /* JwYethanFetchTests.swift */; };
+		3A1F0011AA11BB22CC33E005 /* JwClassicEamsFetchV1068Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1F0011AA11BB22CC33D005 /* JwClassicEamsFetchV1068Tests.swift */; };
+		3A1F0011AA11BB22CC33E001 /* JwZfNewFetchV1068Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1F0011AA11BB22CC33D001 /* JwZfNewFetchV1068Tests.swift */; };
+		3A1F0011AA11BB22CC33E002 /* JwChaoxingFetchV1068Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1F0011AA11BB22CC33D002 /* JwChaoxingFetchV1068Tests.swift */; };
+		3A1F0011AA11BB22CC33E003 /* JwWhutFetchV1068Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1F0011AA11BB22CC33D003 /* JwWhutFetchV1068Tests.swift */; };
+		3A1F0011AA11BB22CC33E004 /* JwQzBoyaFetchV1068Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1F0011AA11BB22CC33D004 /* JwQzBoyaFetchV1068Tests.swift */; };
 		DDA873DACCB0E068A5401B36 /* ScheduleParserTypeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A0AD0D0C5FA7C7D802C90AD /* ScheduleParserTypeTests.swift */; };
 		DDF0855DE843D230CA5BC500 /* ScheduleEditPolicyStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E90E5E329FD653EB6867546 /* ScheduleEditPolicyStateTests.swift */; };
 		DE3FB660ADE5B5FDA217917E /* DailyScheduleSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F12C8D2FC6223843AFE28CE /* DailyScheduleSummary.swift */; };
@@ -1450,6 +1456,12 @@
 		A7DC9AA7E9C052C705251AA6 /* ScheduleParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleParser.swift; sourceTree = "<group>"; };
 		A7FEE8627F23A972326DD0C3 /* UITestLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestLaunch.swift; sourceTree = "<group>"; };
 		A875266C336459C5DCABE8BB /* SleepyControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepyControls.swift; sourceTree = "<group>"; };
+		81F7659031A49A2CF9AAF164 /* JwYethanFetchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwYethanFetchTests.swift; sourceTree = "<group>"; };
+		3A1F0011AA11BB22CC33D005 /* JwClassicEamsFetchV1068Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwClassicEamsFetchV1068Tests.swift; sourceTree = "<group>"; };
+		3A1F0011AA11BB22CC33D001 /* JwZfNewFetchV1068Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwZfNewFetchV1068Tests.swift; sourceTree = "<group>"; };
+		3A1F0011AA11BB22CC33D002 /* JwChaoxingFetchV1068Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwChaoxingFetchV1068Tests.swift; sourceTree = "<group>"; };
+		3A1F0011AA11BB22CC33D003 /* JwWhutFetchV1068Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwWhutFetchV1068Tests.swift; sourceTree = "<group>"; };
+		3A1F0011AA11BB22CC33D004 /* JwQzBoyaFetchV1068Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwQzBoyaFetchV1068Tests.swift; sourceTree = "<group>"; };
 		A92AD4732D1CB6F326DFEAED /* JwYethanParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwYethanParserTests.swift; sourceTree = "<group>"; };
 		A96BF262488C60DF32EE682F /* ImportDraftRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportDraftRepositoryTests.swift; sourceTree = "<group>"; };
 		A9EF13BF3CB4BE66E49B57E8 /* EditTableHolidayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditTableHolidayUITests.swift; sourceTree = "<group>"; };
@@ -2390,6 +2402,12 @@
 				3A0E8FA435173DC2DF447D33 /* JwWakeUpCompatParserTests.swift */,
 				68B3C857EAD2A96B3332F08B /* JwWebViewConfigBuilderTests.swift */,
 				1AEFC2A0E1B4E3D771CDD8C2 /* JwWebViewFrameCaptureTests.swift */,
+				81F7659031A49A2CF9AAF164 /* JwYethanFetchTests.swift */,
+				3A1F0011AA11BB22CC33D005 /* JwClassicEamsFetchV1068Tests.swift */,
+				3A1F0011AA11BB22CC33D001 /* JwZfNewFetchV1068Tests.swift */,
+				3A1F0011AA11BB22CC33D002 /* JwChaoxingFetchV1068Tests.swift */,
+				3A1F0011AA11BB22CC33D003 /* JwWhutFetchV1068Tests.swift */,
+				3A1F0011AA11BB22CC33D004 /* JwQzBoyaFetchV1068Tests.swift */,
 				A92AD4732D1CB6F326DFEAED /* JwYethanParserTests.swift */,
 				8AE40361A480DFF698B89EDE /* LiteSQLiteTests.swift */,
 				B57469AF0CE273D87BED628C /* LiveActivitySelectionTests.swift */,
@@ -3729,6 +3747,12 @@
 				BEDC89614C251CBC4B52ACF2 /* JwWakeUpCompatParserTests.swift in Sources */,
 				257119BA1CFE153B0FD22311 /* JwWebViewConfigBuilderTests.swift in Sources */,
 				FC3C0CC5B97FA2D6955A06DC /* JwWebViewFrameCaptureTests.swift in Sources */,
+				DD6A684CAD5F370E7102865D /* JwYethanFetchTests.swift in Sources */,
+				3A1F0011AA11BB22CC33E005 /* JwClassicEamsFetchV1068Tests.swift in Sources */,
+				3A1F0011AA11BB22CC33E001 /* JwZfNewFetchV1068Tests.swift in Sources */,
+				3A1F0011AA11BB22CC33E002 /* JwChaoxingFetchV1068Tests.swift in Sources */,
+				3A1F0011AA11BB22CC33E003 /* JwWhutFetchV1068Tests.swift in Sources */,
+				3A1F0011AA11BB22CC33E004 /* JwQzBoyaFetchV1068Tests.swift in Sources */,
 				0BDD896335B193A908351842 /* JwYethanParserTests.swift in Sources */,
 				109D3F3690DB0B27D6B6B4AD /* LiteSQLiteTests.swift in Sources */,
 				F4078C0500501DDB216F8A9D /* LiveActivitySelectionTests.swift in Sources */,

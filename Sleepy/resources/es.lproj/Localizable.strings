@@ -1263,3 +1263,4 @@
 "settings_undo_unlimited" = "Ilimitado";
 "settings_undo_count_hint" = "Introduce un número positivo de pasos.";
 "done" = "Listo";
+"jw_fetch_fallback_periods" = "El portal no devolvió las horas de las franjas; se han rellenado automáticamente con el horario estándar de SWJTU";

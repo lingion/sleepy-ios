@@ -496,7 +496,10 @@ struct JwWebViewLoginScreen: View {
             }
             return
         }
-        if school.type == JwProtocol.TYPE_CLASSIC_EAMS {
+        // 安卓 v1.0.68 同闸 (kt 793-794): 仅 enableFetch=true 的 classic_eams 校走
+        // fetch 动线; 其余校落帧捕获通路 (selection 对 classic_eams 返回 nil, 经
+        // EAMS5/ZF_NEW 等全链 fall-through 后 captureWithRetry 兜底)。
+        if school.type == JwProtocol.TYPE_CLASSIC_EAMS && school.enableFetch {
             coordinator.evaluateFetchWithTimeout(JwClassicEamsFetch.js)
             return
         }
@@ -518,7 +521,8 @@ struct JwWebViewLoginScreen: View {
         if school.type == JwProtocol.TYPE_KUST {
             coordinator.evaluateFetchWithTimeout(KustFetchJs.js); return
         }
-        // SWJTU YETHAN 逐专平台: CAS 登录后从 localStorage 取 ytoken, 同源 GET 课表 JSON
+        // SWJTU 逐专平台: ytoken 取 cookie 优先、localStorage 兜底, 取不到不阻断请求,
+        // 靠 credentials:'include' 同源 Cookie 与接口业务码判定登录态 (2026-12-01 审计修复)
         if school.type == JwProtocol.TYPE_YETHAN {
             coordinator.evaluateFetchWithTimeout(YethanFetchJs.js); return
         }
@@ -646,21 +650,18 @@ struct JwWebViewLoginScreen: View {
             // 实锤 data.termLessonStr = "08:00-08:45,08:50-09:35,…" (courseSysDayLesson 个
             // HH:MM-HH:MM 槽), data.termStartDate = 开学日 → 填 periods/startDate, 用户免手填节次。
             if periods.isEmpty, school.type == JwProtocol.TYPE_YETHAN {
-                if let cfg = (obj["yethanConfig"] as? [String: Any])?["data"] as? [String: Any] {
-                    let lessonStr = (cfg["termLessonStr"] as? String) ?? ""
-                    if !lessonStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        let slots = lessonStr.split(separator: ",").compactMap { seg -> (String, String)? in
-                            let p = seg.trimmingCharacters(in: .whitespacesAndNewlines)
-                                .split(separator: "-")
-                            return p.count == 2
-                                ? (String(p[0].trimmingCharacters(in: .whitespacesAndNewlines)),
-                                   String(p[1].trimmingCharacters(in: .whitespacesAndNewlines)))
-                                : nil
-                        }
-                        periods = slots.enumerated().map { (i, s) in (i + 1, s.0, s.1) }
-                    }
-                    let cfgStart = (cfg["termStartDate"] as? String) ?? ""
-                    if termStart.isEmpty, !cfgStart.isEmpty { termStart = cfgStart }
+                // 对齐 Android：config 业务码与 data 形状写入控制台日志，失败时用官方标准作息兜底。
+                let configCode = obj["yethanConfigCode"] as? String ?? ""
+                let cfgObj = obj["yethanConfig"] as? [String: Any]
+                let cfgKind = cfgObj == nil ? "no-yethanConfig"
+                    : (cfgObj?["data"] is [String: Any] ? "object" : "data-is-other")
+                NSLog("JwWebView yethan periods empty: configCode=%@ cfgKind=%@", configCode, cfgKind)
+                let configPeriods = JwYethanPeriods.from(config: cfgObj)
+                periods = configPeriods.periods
+                if termStart.isEmpty, !configPeriods.startDate.isEmpty { termStart = configPeriods.startDate }
+                if periods.isEmpty {
+                    periods = JwYethanPeriods.fallback
+                    snackMessage = L10n.format("jw_fetch_fallback_periods")
                 }
             }
             let effectiveStartDate = termStart.isEmpty ? termStartDate : termStart
@@ -1478,8 +1479,8 @@ enum CquFetchJs {
 // 博雅研究生平台 (/pp/ 前端, 首校燕山大学研究生 yjsxt.ysu.edu.cn): currentUser 取当前
 // 学期名 → microForm/term 定学期 (termBeginTime/weekEnd 在此) → setting/current 取
 // lessonConfig 节次时间 → 逐周 byStudent 并发拉全学期排课行合并成 {term, rows}。
-// 实测不带 whichWeek 的 byStudent 只回不完整子集, 必须按 weekEnd 逐周抓; 单周偶发失败
-// 静默跳过, 但 401 登录失效必须中止 (否则以部分数据伪装完整课表)。
+// 实测不带 whichWeek 的 byStudent 只回不完整子集, 必须按 weekEnd 逐周抓; 逐周
+// Promise.all 任一周失败即整体中止 (401 登录失效同判, 禁以部分数据伪装完整课表)。
 // payload 额外带 startDate (termBeginTime 前 10 位) → 确认页开学日期预填。
 
 enum BoyaPpFetchJs {
@@ -1508,6 +1509,7 @@ enum BoyaPpFetchJs {
             if (!r.ok) throw new Error('接口请求失败 HTTP ' + r.status);
             return r.json();
           }).then(function(j){
+            if (j && String(j.code) === '401') throw new Error('登录态已失效，请重新登录研究生平台后再点导入');
             if (!j || (j.code !== 200 && j.code !== '200')) {
               throw new Error((j && j.message) ? j.message : '接口返回异常');
             }
@@ -1516,21 +1518,34 @@ enum BoyaPpFetchJs {
         };
         get('/api/login/currentUser')
         .then(function(u){ return (u && u.termName) ? String(u.termName) : ''; })
-        .catch(function(){ return ''; })
+        .catch(function(e){
+          if (String(e && e.message || '').indexOf('登录态已失效') >= 0) throw e;
+          return '';
+        })
         .then(function(termName){
           return get('/api/microForm/term').then(function(terms){
-            var list = terms || [];
-            var cur = null;
-            for (var i = 0; i < list.length; i++) {
-              if (termName && list[i].termName === termName) { cur = list[i]; break; }
-              if (!termName && String(list[i].currentTerm) === '是') { cur = list[i]; }
-            }
+            if (!Array.isArray(terms)) throw new Error('学期列表结构异常');
+            var selected = terms.filter(function(term){ return term && (termName ? term.termName === termName : String(term.currentTerm) === '是'); });
+            if (selected.length > 1) throw new Error('学期选择存在冲突，请重新进入本学期课表');
+            var cur = selected[0];
             if (!cur || !cur.termName) throw new Error('未找到当前学期，请确认已进入本学期课表页');
             return cur;
           });
         })
         .then(function(term){
           var T = term.termName;
+          // Calendar endpoints are inclusive: an end date on Monday still uses that week.
+          var rawWeekCount = String(term.weekEnd == null ? '' : term.weekEnd).trim();
+          var maxWeek;
+          if (rawWeekCount) {
+            maxWeek = Number(rawWeekCount);
+            if (!/^\\d+$/.test(rawWeekCount) || !(maxWeek >= 1 && maxWeek <= 30)) throw new Error('学期周数格式异常');
+          } else {
+            var firstDay = new Date(String(term.termBeginTime || '').slice(0, 10) + 'T00:00:00Z').getTime();
+            var lastDay = new Date(String(term.termEndTime || '').slice(0, 10) + 'T00:00:00Z').getTime();
+            maxWeek = Math.floor((lastDay - firstDay) / (7 * 24 * 3600 * 1000)) + 1;
+            if (!(maxWeek >= 1 && maxWeek <= 30)) throw new Error('未取得完整学期周数，请重新进入本学期课表');
+          }
           var periodsP = get('/api/schedule/class/setting/current?yearTerm=' + encodeURIComponent(T))
           .then(function(cfg){
             var periods = [];
@@ -1547,27 +1562,18 @@ enum BoyaPpFetchJs {
               periods.sort(function(a, b){ return a.node - b.node; });
             } catch(e) { periods = []; }
             return periods;
-          }).catch(function(){ return []; });
-          // 总周数: weekEnd 优先 ("19"), 兜底按起止日推算, 再兜底 30
-          var maxWeek = parseInt(term.weekEnd, 10);
-          if (!(maxWeek >= 1 && maxWeek <= 30)) {
-            try {
-              var ms = new Date(term.termEndTime) - new Date(term.termBeginTime);
-              maxWeek = Math.ceil(ms / (7 * 24 * 3600 * 1000));
-            } catch(e) { maxWeek = 0; }
-            if (!(maxWeek >= 1 && maxWeek <= 30)) maxWeek = 30;
-          }
+          }).catch(function(e){
+            if (String(e && e.message || '').indexOf('登录态已失效') >= 0) throw e;
+            return [];
+          });
           var weekReqs = [];
           for (var w = 1; w <= maxWeek; w++) {
             weekReqs.push(
               get('/api/schedule/table/byStudent?page=0&size=500&whichWeek=' + w +
                   '&yearTerm=' + encodeURIComponent(T))
-              .then(function(rows){ return rows || []; })
-              .catch(function(e){
-                // 单周偶发失败不致命, 静默跳过; 但 401 登录失效必须中止 —
-                // 否则会以部分数据伪装成完整课表
-                if (e && String(e.message || '').indexOf('登录态已失效') >= 0) throw e;
-                return [];
+              .then(function(rows){
+                if (!Array.isArray(rows)) throw new Error('逐周课表结构异常，请重试');
+                return rows;
               })
             );
           }
@@ -1602,7 +1608,7 @@ enum BoyaPpFetchJs {
 // 头请求。课表端点一次只回一周 (week= 空 = 当前教学周, data 恒单元素), 只抓当前周会把
 // 仅在后续周出现的课整门丢掉 — 先 POST /teachingWeek 取周数列表, 再并行逐周 POST
 // curriculum?week=w&kbjcmsid=, 合并成 {weeks:[<单次响应>…]} 组合源 (与燕大 boya_pp
-// 逐周方案同构)。401 一律中止 (禁以部分数据伪装完整课表), 单周失败静默跳过。
+// 逐周方案同构)。401 一律中止, 任一周失败即整体中止 (Promise.all 短路, 禁以部分数据伪装完整课表)。
 // JS 只做 fetch 与传输层状态路由, 协议字段解码全部在 JwQzAppParser (跨语言 invariant)。
 
 enum QzAppFetchJs {
@@ -1640,45 +1646,42 @@ static let js = """
                 method:'POST',
                 credentials:'include',
                 headers: { 'token': token }
-              }).then(function(r){ return r.text(); });
+              }).then(function(r){
+                if (r.status === 401) throw new Error('登录已过期: 请重新登录后再点导入');
+                if (!r.ok) throw new Error('课表接口 HTTP ' + r.status);
+                return r.text();
+              }).then(function(text){
+                var response = JSON.parse(text);
+                if (response && String(response.code) === '401') throw new Error('登录已过期: 请重新登录后再点导入');
+                if (!response || (String(response.code) !== '1' && String(response.code) !== '200')) {
+                  throw new Error('课表接口返回异常');
+                }
+                return response;
+              });
             };
             // 课表端点一次只回一周 (week= 空 = 当前教学周, data 单元素);
             // 只抓当前周会丢掉仅在后续周出现的课 — 先取 teachingWeek 周数列表,
             // 再并行逐周拉取合并 (与燕大 boya_pp 逐周方案同构)
-            return call('/teachingWeek').then(function(twText){
+            return call('/teachingWeek').then(function(tw){
+              if (!Array.isArray(tw.data) || !tw.data.length) throw new Error('未取得完整教学周列表，请进入本学期课表后重试');
               var weekNums = [];
-              try {
-                var tw = JSON.parse(twText);
-                if (tw && tw.code != '401' && tw.data && tw.data.length) {
-                  for (var i = 0; i < tw.data.length; i++) {
-                    var n = parseInt(tw.data[i].week, 10);
-                    if (n >= 1 && n <= 30) weekNums.push(n);
-                  }
-                }
-              } catch(e) {}
-              if (!weekNums.length) weekNums = [1];
-              var expired = false;
+              for (var i = 0; i < tw.data.length; i++) {
+                var raw = String(tw.data[i] && tw.data[i].week).trim();
+                var n = Number(raw);
+                if (!/^\\d+$/.test(String(raw)) || !(n >= 1 && n <= 30)) throw new Error('教学周列表格式异常');
+                if (weekNums.indexOf(n) < 0) weekNums.push(n);
+              }
               var reqs = weekNums.map(function(w){
                 return call('/student/curriculum?week=' + w + '&kbjcmsid=')
-                  .then(function(text){
-                    try { if (JSON.parse(text).code == '401') expired = true; } catch(e) {}
-                    return text;
-                  })
-                  .catch(function(){ return null; });
+                  .then(function(response){
+                    if (!Array.isArray(response.data) || response.data.some(function(grid){
+                      return !grid || !Array.isArray(grid.courses);
+                    })) throw new Error('第' + w + '周课表结构异常，请重试');
+                    return response;
+                  });
               });
-              return Promise.all(reqs).then(function(texts){
-                if (expired) {
-                  post({ok:false, err:'登录已过期: 请重新登录后再点导入'});
-                  return;
-                }
-                var ok = texts.filter(function(t){ return t !== null; });
-                if (!ok.length) {
-                  post({ok:false, err:'课表接口无响应: 请确认已登录并进入课表页'});
-                  return;
-                }
-                post({ok:true, data: JSON.stringify({weeks: ok.map(function(t){
-                  try { return JSON.parse(t); } catch(e) { return null; }
-                }).filter(function(j){ return j !== null; })})});
+              return Promise.all(reqs).then(function(weeks){
+                post({ok:true, data: JSON.stringify({weeks: weeks})});
               });
             });
           })

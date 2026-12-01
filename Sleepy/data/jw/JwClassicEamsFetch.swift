@@ -1,4 +1,8 @@
-// 南开 / 宁波城市职业技术学院：Android v1.0.63 ClassicEamsWebVpn 形态 B。
+// 南开 / 宁波城市职业技术学院: ClassicEamsWebVpn 形态, 已与安卓 v1.0.68 合并式对齐。
+// 安卓领先行为已移植: 南开 host 子串匹配 (WebVPN 改写域名可自动进入, issue #236)、
+// 候选 POST fail-continue (单候选 404/500 跳下一个候选, 全部耗尽才整体失败)。
+// iOS 优势保留: 深度 8 选帧、宽登录指纹 (/authserver/ 与 /cas/login)、response.ok
+// 检查、密码框检测、已含课表免冗余 POST。新文案 JS 内硬编码中文。
 // 只抓取同源原文，不在 JS 解码课程；JwClassicEamsParser 为唯一解析落点。
 import Foundation
 
@@ -30,6 +34,7 @@ enum JwClassicEamsFetch {
       window.__sleepyClassicCancel = function(){finished = true; clearTimeout(timer);};
       timer = setTimeout(function(){fail('教务课表抓取超时，请重新登录后重试');}, 20000);
       var loginRe = /\/login(?:[/?#]|$)|\/users\/sign_in|\/authserver\/|\/cas\/login/i;
+      var passwordRe = /<input[^>]*type\s*=\s*["']password["']/i;
       var idsRe = /\#(idsPattern)/;
       var semesterRe = /\#(semesterPattern)/;
       var origin = location.origin;
@@ -75,15 +80,12 @@ enum JwClassicEamsFetch {
         }
         return null;
       }
-      function read(response){
-        if (loginRe.test(response.url)) throw new Error('登录态已失效，请在 WebView 内重新登录后再试');
-        if (!response.ok) throw new Error('教务服务器返回 HTTP ' + response.status);
+      function probe(response){
         return response.text().then(function(text){
-          if (/<input[^>]*type\s*=\s*["']password["']/i.test(text) && !hasCourses(text))
-            throw new Error('登录态已失效，请在 WebView 内重新登录后再试');
-          return {text:text, url:response.url};
+          return {ok:response.ok, status:response.status, url:response.url, text:text};
         });
       }
+      function sessionExpired(){fail('登录态已失效，请在 WebView 内重新登录后再试');}
       function run(ctx){
         if (finished) return;
         if (ctx.courses) {success(ctx.courses); return;}
@@ -103,8 +105,12 @@ enum JwClassicEamsFetch {
           fetch(endpoint, {method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},
             body:candidates[i]})
-          .then(read).then(function(response){
-            if (hasCourses(response.text)) success(response.text); else next(i+1);
+          .then(probe).then(function(res){
+            if (loginRe.test(res.url)) {sessionExpired(); return;}
+            if (!res.ok) {next(i+1); return;}
+            if (passwordRe.test(res.text) && !hasCourses(res.text)) {sessionExpired(); return;}
+            if (hasCourses(res.text)) {success(res.text); return;}
+            next(i+1);
           }).catch(function(error){fail(String(error));});
         }
         next(0);
@@ -112,15 +118,18 @@ enum JwClassicEamsFetch {
       try {
         var ctx = find(document, location.href, 0);
         if (ctx) {run(ctx); return;}
-        // 仅南开固定 host 自动进入课表；NBCC 门户需要用户先点 PC 教务。
-        if (location.hostname.toLowerCase() !== 'eamis.nankai.edu.cn') {
+        // 安卓 v1.0.68: hostname 含 eamis.nankai.edu.cn 即命中自动动线, 容纳 WebVPN 改写域名。
+        if (location.hostname.toLowerCase().indexOf('eamis.nankai.edu.cn') < 0) {
           fail('请先在门户进入教务管理→我的课表页面后再点导入'); return;
         }
         var entry = new URL('\#(entryPath)', location.href).href;
         fetch(entry, {credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}})
-        .then(read).then(function(response){
-          var doc = new DOMParser().parseFromString(response.text, 'text/html');
-          var found = context(doc, response.url || entry);
+        .then(probe).then(function(res){
+          if (loginRe.test(res.url)) {sessionExpired(); return;}
+          if (!res.ok) {fail('教务服务器返回 HTTP ' + res.status); return;}
+          if (passwordRe.test(res.text) && !hasCourses(res.text)) {sessionExpired(); return;}
+          var doc = new DOMParser().parseFromString(res.text, 'text/html');
+          var found = context(doc, res.url || entry);
           if (found) run(found); else fail('未能从课表入口提取学号和学期，请登录后进入我的课表');
         }).catch(function(error){fail(String(error));});
       } catch(error){fail(String(error));}

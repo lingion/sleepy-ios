@@ -5,15 +5,37 @@
 
 import Foundation
 
-// MARK: - WHUT_FETCH_JS(← JwWebViewLoginScreen.kt WHUT_FETCH_JS 原文移植)
+// MARK: - WHUT_FETCH_JS(← JwWebViewLoginScreen.kt v1.0.68 WHUT_FETCH_JS 原文移植)
 //
-// 武汉理工大学 (whut.edu.cn, EMAP homeapp 角色机制): 切本科生 appRole → currentUser
-// 取学期 → jcjcx.do 做 DM→物理节映射 → wdkbby/cxxszhxqkb.do 主通道, 空时回退
-// 旧 kcbcxby/cxxskcb.do。
+// 武汉理工大学 (whut.edu.cn, EMAP homeapp 角色机制): legacyFrame 找 `#xqkb
+// .table-class-even` 旧版页面 (检查在 hostname 守卫之前, 命中即回传整页 HTML)
+// → 切本科生 appRole → currentUser 取学期 → jcjcx.do 做 DM→物理节动态映射
+// → wdkbby/cxxszhxqkb.do 主通道, 空时回退旧 kcbcxby/cxxskcb.do。
+// v1.0.68 契约: JS 不换算节次 — KSJC/JSJC 原始 DM 原样透传, payload 附
+// sleepyWhutSectionMap; 换算唯一责任在 native parser (iOS JwWhutParser
+// dynamicSections 优先 / SECTION_DM_TO_NODE 兜底), JS 端无 applyMap。
+// 桥拼写保持 iOS 形态 (window.webkit.messageHandlers.__sleepyBridge.postMessage);
+// 生产由 scopeJwFetchScript 包裹注入 captureId, enum 内容不含包裹层。
 enum WhutFetchJs {
     static let js = """
     (function(){
       try {
+        function legacyFrame(w, depth) {
+          if (!w || depth > 8) return null;
+          try {
+            if (w.document.querySelector('#xqkb .table-class-even')) return w;
+            for (var i=0; i<w.frames.length; i++) {
+              var found = legacyFrame(w.frames[i], depth+1);
+              if (found) return found;
+            }
+          } catch(e) {}
+          return null;
+        }
+        var legacy = legacyFrame(window, 0);
+        if (legacy) {
+          window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:true, data:legacy.document.documentElement.outerHTML, periods:[]})});
+          return;
+        }
         if (location.hostname.indexOf('whut.edu.cn') < 0) {
           window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:false, err:'请先登录并进入武汉理工教务后再点导入'})});
           return;
@@ -55,13 +77,6 @@ enum WhutFetchJs {
               if (n < 10) sectionMap = fallbackMap;
             } catch(e) { sectionMap = fallbackMap; }
           }).catch(function(){ sectionMap = fallbackMap; });
-          var applyMap = function(rows){
-            for (var i = 0; i < rows.length; i++) {
-              var r = rows[i];
-              if (sectionMap[r.KSJC] != null) r.KSJC = String(sectionMap[r.KSJC]);
-              if (sectionMap[r.JSJC] != null) r.JSJC = String(sectionMap[r.JSJC]);
-            }
-          };
           return mapReady.then(function(){
             // 3) 主通道: wdkbby/学生课程表 cxxszhxqkb.do (2026-09 用户采集包实锤 —
             //    学生"我的课表"页面走这条: POST XNXQDM → datas.cxxszhxqkb.rows[],
@@ -71,7 +86,8 @@ enum WhutFetchJs {
             .then(function(k){
               var rows = (k.datas && k.datas.cxxszhxqkb && k.datas.cxxszhxqkb.rows) || [];
               if (rows.length > 0) {
-                applyMap(rows);
+                // Preserve raw DM values. Kotlin owns the only DM-to-period conversion.
+                k.sleepyWhutSectionMap = sectionMap;
                 window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:true, data:JSON.stringify(k), periods:[]})});
                 return null;
               }
@@ -80,7 +96,7 @@ enum WhutFetchJs {
               .then(function(k2){
                 var rows2 = (k2.datas && k2.datas.cxxskcb && k2.datas.cxxskcb.rows) || [];
                 if (rows2.length === 0) throw new Error('课表为空: 请确认已在教务"我的课表"页可见本学期课程');
-                applyMap(rows2);
+                k2.sleepyWhutSectionMap = sectionMap;
                 window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:true, data:JSON.stringify(k2), periods:[]})});
               });
             });
@@ -96,7 +112,6 @@ enum WhutFetchJs {
     })();
     """
 }
-
 // MARK: - EAMS5_FETCH_JS(← JwWebViewLoginScreen.kt EAMS5_FETCH_JS 原文移植, v1.0.61 v2 四段链)
 //
 // 合肥工业大学 (jxglstu.hfut.edu.cn) EAMS5: course-table 拿 studentId(+finalUrl 学号兜底)
