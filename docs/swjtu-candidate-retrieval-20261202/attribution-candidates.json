@@ -1,0 +1,38 @@
+[
+  {
+    "repo": "ShiGuangSchedule/shiguang_warehouse",
+    "license": "MIT",
+    "credited_in": "Sleepy/ui/screen/mine/LicenseScreen.swift foundational shiguang entry",
+    "role": "SWJTU 适配 swjtu_yhxt.js: 端点/cookie-first ytoken/classTime1..40/13 节作息表/宽周次文法独立旁证 (2026-12 检索矩阵实测批次)"
+  },
+  {
+    "repo": "Sonnety14/qqbot-plugin-courses",
+    "license": "MIT",
+    "credited_in": "Sleepy/ui/screen/mine/LicenseScreen.swift school-swjtu entry",
+    "role": "parser.py: classTime1..40 文法(可选第字/finditer 多段/仅周次形态)与 13 节作息表活体旁证"
+  },
+  {
+    "repo": "Sonnety14/qqbot-plugin-chato",
+    "license": "Apache-2.0",
+    "credited_in": "Sleepy/ui/screen/mine/LicenseScreen.swift school-swjtu entry",
+    "role": "course-capture.js + swjtu-bridge.user.js: cookie-first ytoken 与 data/data.list 双形态独立印证"
+  },
+  {
+    "repo": "IMSX3D/Classy",
+    "license": "GPL-3.0",
+    "credited_in": "Sleepy/ui/screen/mine/LicenseScreen.swift school-swjtu entry",
+    "role": "SwjtuPeriodFallback 13 节兜底作息表独立实现, 引官方作息公告"
+  },
+  {
+    "repo": "chapwpzip/EasyKeBiao",
+    "license": "GPL-3.0",
+    "credited_in": "Sleepy/ui/screen/mine/LicenseScreen.swift school-swjtu entry",
+    "role": "SwjtuPeriodFallback 13 节兜底作息表独立实现"
+  },
+  {
+    "repo": "swjtuhub/swjtu-wiki",
+    "license": "MIT",
+    "credited_in": "Sleepy/ui/screen/mine/LicenseScreen.swift school-swjtu entry",
+    "role": "扬华学堂门户命名佐证 (无协议内容)"
+  }
+]
