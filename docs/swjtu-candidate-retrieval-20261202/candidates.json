@@ -1,0 +1,612 @@
+[
+  {
+    "full_name": "949144093/SWJTU-JiaoWuAutoLogin",
+    "stars": "2",
+    "lang": "Python",
+    "pushed_at": "2021-11-04T08:01:56Z",
+    "archived": "false",
+    "description": "西南交通大学教务验证码自动识别登录系统",
+    "hit_by": "A1",
+    "html_url": "https://github.com/949144093/SWJTU-JiaoWuAutoLogin"
+  },
+  {
+    "full_name": "AKFahim110/Retinal_Vessel_Segmentation-DR_Classification",
+    "stars": "2",
+    "lang": "Jupyter Notebook",
+    "pushed_at": "2025-09-10T16:18:10Z",
+    "archived": "false",
+    "description": "This repository contains my First Prize-winning undergraduate thesis from Sichuan University (2025): \"Retinal Vessel Segmentation and Diabetic Retinopathy Classification Using a Vessel Graph-Based U-Net Approach.\"  I am currently a Master's student in Software Engineering at Southwest Jiaotong University, focusing on Computer Vision research.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/AKFahim110/Retinal_Vessel_Segmentation-DR_Classification"
+  },
+  {
+    "full_name": "AMS1117-5/SWJTU-electronic-hourglass",
+    "stars": "0",
+    "lang": "C",
+    "pushed_at": "2026-09-23T11:56:26Z",
+    "archived": "false",
+    "description": "A fun and useful rechargeable electronic hourglass for the new faces at the Electronic Science and Technology Association of Southwest Jiaotong University (SWJTU).",
+    "hit_by": "B2",
+    "html_url": "https://github.com/AMS1117-5/SWJTU-electronic-hourglass"
+  },
+  {
+    "full_name": "AlexanderFeng2002/AlexanderFeng",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2022-10-13T12:42:00Z",
+    "archived": "false",
+    "description": "I am a student in Southwest Jiaotong University in Chengdu, China.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/AlexanderFeng2002/AlexanderFeng"
+  },
+  {
+    "full_name": "AmaneSuzuha000/SWJTU_Login",
+    "stars": "2",
+    "lang": "Python",
+    "pushed_at": "2026-09-10T14:17:11Z",
+    "archived": "false",
+    "description": "A Python tool to log in to the Southwest Jiaotong University (SWJTU) CAS system and establish a session with the university's academic system (JWC).",
+    "hit_by": "B2",
+    "html_url": "https://github.com/AmaneSuzuha000/SWJTU_Login"
+  },
+  {
+    "full_name": "AmaneSuzuha000/Tieba_Sign_SWJTU",
+    "stars": "2",
+    "lang": "Python",
+    "pushed_at": "2026-06-01T14:43:50Z",
+    "archived": "false",
+    "description": "An automated Baidu Tieba daily sign-in script based on the mobile API flow extracted from 0ranko0P/TiebaLite. It is designed for a normal GitHub repository and can run on GitHub Actions on a schedule.",
+    "hit_by": "C3",
+    "html_url": "https://github.com/AmaneSuzuha000/Tieba_Sign_SWJTU"
+  },
+  {
+    "full_name": "Balsam1213/bitter-melon-timetable",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/Balsam1213/bitter-melon-timetable"
+  },
+  {
+    "full_name": "BromineBr/Smart-Home",
+    "stars": "0",
+    "lang": "C++",
+    "pushed_at": "2023-07-07T23:30:20Z",
+    "archived": "false",
+    "description": "A Project for Sophomore practice of New Energy Science and Engineering of Southwest Jiaotong University",
+    "hit_by": "B2",
+    "html_url": "https://github.com/BromineBr/Smart-Home"
+  },
+  {
+    "full_name": "Dream-build/Openbci--disk-motor-imaginary-robot-conteol-system-using-neuropype-python-and-arduino",
+    "stars": "4",
+    "lang": "null",
+    "pushed_at": "2023-05-03T04:25:39Z",
+    "archived": "false",
+    "description": "We are now on a project using motor imaginary to control a unique robot in order to assist human working in certain conditions. What special about our project on using motor imaginary is that we develop a new method in using MI to control devices, in which we called it: \"the steering wheel\". When the accumulation of the user's focus(R/L) is exceeding a certain number on the py script, it will rotate the pointer on the plate and deliver commands to the robot. Details of it's been attached here: https://b23.tv/OOLmST Video recording of our project:  https://www. bilili. com/video/BV1 ap4y1x7ZJ https://www.bilili.com/video/BV1fz4y1z7q3 We are a team from the Southwest Jiaotong University's Maker AssQ, one of the largest university maker asso in China, with the best equipments, resources and teachers in the university. Our project prototype have won some prices including Thales Tech Challenge Champion and Junction Hackerson Champion.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/Dream-build/Openbci--disk-motor-imaginary-robot-conteol-system-using-neuropype-python-and-arduino"
+  },
+  {
+    "full_name": "EakerZT/xnjdwork",
+    "stars": "2",
+    "lang": "Python",
+    "pushed_at": "2018-10-23T05:13:18Z",
+    "archived": "false",
+    "description": "西南交大希望学院教务网课后习题自动完成脚本",
+    "hit_by": "A4",
+    "html_url": "https://github.com/EakerZT/xnjdwork"
+  },
+  {
+    "full_name": "EasyPhdSniper/TRB-poster",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2023-12-19T09:57:04Z",
+    "archived": "false",
+    "description": "An unofficial TRB poster template for Southwest Jiaotong University - with the guidance of the TRB conference posters - with some examples of LaTex usage.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/EasyPhdSniper/TRB-poster"
+  },
+  {
+    "full_name": "HackSwjtu/HackSwjtuDeanPK-ff",
+    "stars": "1",
+    "lang": "JavaScript",
+    "pushed_at": "2016-12-19T05:35:57Z",
+    "archived": "false",
+    "description": "西南交通大学教务网系统一键评课 firefox 插件",
+    "hit_by": "A1",
+    "html_url": "https://github.com/HackSwjtu/HackSwjtuDeanPK-ff"
+  },
+  {
+    "full_name": "HackSwjtu/Postime",
+    "stars": "32",
+    "lang": "JavaScript",
+    "pushed_at": "2017-03-24T08:40:20Z",
+    "archived": "false",
+    "description": "🐸 西南交通大学教务网系统一键评课 & 自动登录 chrome 插件",
+    "hit_by": "A1",
+    "html_url": "https://github.com/HackSwjtu/Postime"
+  },
+  {
+    "full_name": "IMSX3D/Classy",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/IMSX3D/Classy"
+  },
+  {
+    "full_name": "Kerry1020/sleepy-liquid-glass",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/Kerry1020/sleepy-liquid-glass"
+  },
+  {
+    "full_name": "Krignd/KAgenda",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/Krignd/KAgenda"
+  },
+  {
+    "full_name": "Kurosu-Ti01/SleepIn-ImportPresets",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/Kurosu-Ti01/SleepIn-ImportPresets"
+  },
+  {
+    "full_name": "Linux-Multi-Architecture-Store/SWJTU-Calendar",
+    "stars": "5",
+    "lang": "Python",
+    "pushed_at": "2023-02-14T10:18:50Z",
+    "archived": "false",
+    "description": "SWJTU-课表导出小工具",
+    "hit_by": "C1",
+    "html_url": "https://github.com/Linux-Multi-Architecture-Store/SWJTU-Calendar"
+  },
+  {
+    "full_name": "NaroZeol/GetNoticeFromSWJTU",
+    "stars": "5",
+    "lang": "C#",
+    "pushed_at": "2024-09-08T07:23:45Z",
+    "archived": "false",
+    "description": "从西南交通大学官方网站获取通知，目前实现对教务网，计院官网，扬华素质网的支持",
+    "hit_by": "A1",
+    "html_url": "https://github.com/NaroZeol/GetNoticeFromSWJTU"
+  },
+  {
+    "full_name": "Oak-barrel/End2end_selfdriving",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2021-05-19T14:15:06Z",
+    "archived": "false",
+    "description": "2021, Chengdu Southwest JiaoTong University, we created an automous vehicle by Deep learning, it can drive safely for a long distance independently . In additon ,our automous vehicle shows strong generalization characteristics on unfamiliar roads .",
+    "hit_by": "B2",
+    "html_url": "https://github.com/Oak-barrel/End2end_selfdriving"
+  },
+  {
+    "full_name": "OmenKiZhu/OmenKiZhu",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2025-06-20T09:11:06Z",
+    "archived": "false",
+    "description": "I am a graduate student at Southwest Jiaotong University, majoring in Computer Science. I'm very happy to be sharing code repositories and learning resources from experienced developers on GitHub. My main focus is on Java and Python, and I am currently interning in Shanghai. Prefer looking for 2025 SDE Internship.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/OmenKiZhu/OmenKiZhu"
+  },
+  {
+    "full_name": "PYZ-Moustache/SWJTU-OSU_BSCV",
+    "stars": "3",
+    "lang": "null",
+    "pushed_at": "2025-05-19T10:21:40Z",
+    "archived": "false",
+    "description": "For the SWJTU-OSU (Southwest Jiaotong University & Oklahoma State University) joint program on BSCV (Environmental Engineering / Civil Engineering)",
+    "hit_by": "B2",
+    "html_url": "https://github.com/PYZ-Moustache/SWJTU-OSU_BSCV"
+  },
+  {
+    "full_name": "Pungjay/swjtuReport",
+    "stars": "6",
+    "lang": "TeX",
+    "pushed_at": "2024-06-08T01:23:02Z",
+    "archived": "false",
+    "description": "LaTeX Template of Southwest Jiaotong University Student Course Report",
+    "hit_by": "B2",
+    "html_url": "https://github.com/Pungjay/swjtuReport"
+  },
+  {
+    "full_name": "RFYoung/swjtu-course-schedule-kit",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2022-03-14T17:54:04Z",
+    "archived": "false",
+    "description": "Export and upload icalendar course schedule from the Dean system of SWJTU",
+    "hit_by": "C3",
+    "html_url": "https://github.com/RFYoung/swjtu-course-schedule-kit"
+  },
+  {
+    "full_name": "Rikka-666/leeds-ai-interview",
+    "stars": "0",
+    "lang": "HTML",
+    "pushed_at": "2026-11-24T02:25:18Z",
+    "archived": "false",
+    "description": "This is a competition entry by Rikka-666 from SouthWest Jiaotong University-Leeds joint school, DO NOT use it in production environment",
+    "hit_by": "B2",
+    "html_url": "https://github.com/Rikka-666/leeds-ai-interview"
+  },
+  {
+    "full_name": "ShiGuangSchedule/shiguang_warehouse",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/ShiGuangSchedule/shiguang_warehouse"
+  },
+  {
+    "full_name": "Sonnety14/qqbot-plugin-chato",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/Sonnety14/qqbot-plugin-chato"
+  },
+  {
+    "full_name": "Sonnety14/qqbot-plugin-courses",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2026-10-24T13:36:44Z",
+    "archived": "false",
+    "description": "针对 SWJTU 新教务网 yhxt 的课表绑定与推送插件，用于 qqbot。",
+    "hit_by": ",C1",
+    "html_url": "https://github.com/Sonnety14/qqbot-plugin-courses"
+  },
+  {
+    "full_name": "Sophie10001b/swjtuThesisV3.0",
+    "stars": "81",
+    "lang": "TeX",
+    "pushed_at": "2026-05-27T11:48:32Z",
+    "archived": "false",
+    "description": "V3.0 LaTeX Template for PhD/MA Thesis of Southwest Jiaotong University (SWJTU) / 西南交通大学研究生学位论文LaTeX模板(V3.0)",
+    "hit_by": "B2",
+    "html_url": "https://github.com/Sophie10001b/swjtuThesisV3.0"
+  },
+  {
+    "full_name": "Studio513/swjtuThesis",
+    "stars": "39",
+    "lang": "TeX",
+    "pushed_at": "2015-12-08T21:32:52Z",
+    "archived": "false",
+    "description": "LaTeX Template of Southwest Jiaotong University Graduate Student Thesis",
+    "hit_by": "B2",
+    "html_url": "https://github.com/Studio513/swjtuThesis"
+  },
+  {
+    "full_name": "Vince-9/SWJTU-AutofillCourseEvaluation",
+    "stars": "16",
+    "lang": "JavaScript",
+    "pushed_at": "2020-02-04T12:54:16Z",
+    "archived": "false",
+    "description": "西南交大教务网课程评价半自动填写脚本",
+    "hit_by": "A4",
+    "html_url": "https://github.com/Vince-9/SWJTU-AutofillCourseEvaluation"
+  },
+  {
+    "full_name": "Vince-9/SWJTU-dean-score-crawler",
+    "stars": "23",
+    "lang": "JavaScript",
+    "pushed_at": "2020-09-06T05:44:11Z",
+    "archived": "false",
+    "description": "这是一整套完整的西南交大教务网自动查询成绩和自动通过邮件来通知新成绩的系统，可以和小伙伴们一起用",
+    "hit_by": "A4",
+    "html_url": "https://github.com/Vince-9/SWJTU-dean-score-crawler"
+  },
+  {
+    "full_name": "Wangxiaolu0716/class-schedule",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/Wangxiaolu0716/class-schedule"
+  },
+  {
+    "full_name": "aticejiang/data-analysis-python",
+    "stars": "0",
+    "lang": "Jupyter Notebook",
+    "pushed_at": "2021-05-28T03:44:36Z",
+    "archived": "false",
+    "description": "西南交通大学课程(课程代码：TRAL018812)数据分析与计算的相关程序。 The programs of course: data analysis and calculation, Southwest Jiaotong University (Course Code: tral018812) .",
+    "hit_by": "B2",
+    "html_url": "https://github.com/aticejiang/data-analysis-python"
+  },
+  {
+    "full_name": "bloomlj/zen-of-bicycle-travel",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2017-06-10T11:03:14Z",
+    "archived": "false",
+    "description": "A course about bicycle travel at Southwest Jiaotong University.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/bloomlj/zen-of-bicycle-travel"
+  },
+  {
+    "full_name": "chapwpzip/EasyKeBiao",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/chapwpzip/EasyKeBiao"
+  },
+  {
+    "full_name": "chris-r-uol/swjtu_computing_ai",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2026-11-30T10:41:51Z",
+    "archived": "false",
+    "description": "Computing with AI — an introduction to Python, AI-assisted development and machine learning through transport data. Southwest Jiaotong University × ITS Leeds.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/chris-r-uol/swjtu_computing_ai"
+  },
+  {
+    "full_name": "cshaowang/swjtuThesisV2.0",
+    "stars": "12",
+    "lang": "TeX",
+    "pushed_at": "2024-06-27T14:01:48Z",
+    "archived": "false",
+    "description": "A LaTeX Template for PhD/MA Thesis of Southwest Jiaotong University (SWJTU) / 西南交通大学研究生学位论文LaTeX模板",
+    "hit_by": "B2",
+    "html_url": "https://github.com/cshaowang/swjtuThesisV2.0"
+  },
+  {
+    "full_name": "faf4r/SWJTU-auto-assess",
+    "stars": "1",
+    "lang": "Jupyter Notebook",
+    "pushed_at": "2023-09-26T04:00:49Z",
+    "archived": "false",
+    "description": "西南交大 自动完成教务处评价系统",
+    "hit_by": "A4",
+    "html_url": "https://github.com/faf4r/SWJTU-auto-assess"
+  },
+  {
+    "full_name": "fayeYMO/normal-Defect-free-road-image-dataset",
+    "stars": "1",
+    "lang": "null",
+    "pushed_at": "2025-05-25T07:04:21Z",
+    "archived": "false",
+    "description": "Defect-free road images collected by Redmi mobile phones around Southwest Jiaotong University are used for unsupervised learning to achieve road defect detection",
+    "hit_by": "B2",
+    "html_url": "https://github.com/fayeYMO/normal-Defect-free-road-image-dataset"
+  },
+  {
+    "full_name": "harrywang9917/Enhancers-HMEC-MCF-7-Cells",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2025-05-04T13:00:34Z",
+    "archived": "false",
+    "description": "Southwest Jiaotong University -- Provincial SRTP (Student Research Training Program)",
+    "hit_by": "B2",
+    "html_url": "https://github.com/harrywang9917/Enhancers-HMEC-MCF-7-Cells"
+  },
+  {
+    "full_name": "harrywang9917/Motion-Recognition-ML",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2025-05-04T13:17:19Z",
+    "archived": "false",
+    "description": "Southwest Jiaotong University Summer Project",
+    "hit_by": "B2",
+    "html_url": "https://github.com/harrywang9917/Motion-Recognition-ML"
+  },
+  {
+    "full_name": "harrywang9917/NYC-For-Hire-Vehicle",
+    "stars": "0",
+    "lang": "Jupyter Notebook",
+    "pushed_at": "2025-05-04T13:00:18Z",
+    "archived": "false",
+    "description": "Southwest Jiaotong University -- University SRTP (Student Research Training Program)",
+    "hit_by": "B2",
+    "html_url": "https://github.com/harrywang9917/NYC-For-Hire-Vehicle"
+  },
+  {
+    "full_name": "iuun05/spider",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2025-08-25T06:47:42Z",
+    "archived": "false",
+    "description": "爬取西南交大教务网的期末考试信息",
+    "hit_by": "A4",
+    "html_url": "https://github.com/iuun05/spider"
+  },
+  {
+    "full_name": "kakasearch/course_download",
+    "stars": "0",
+    "lang": "Python",
+    "pushed_at": "2020-11-21T13:52:58Z",
+    "archived": "false",
+    "description": "下载西南交通大学的教务网教学资源",
+    "hit_by": "A1",
+    "html_url": "https://github.com/kakasearch/course_download"
+  },
+  {
+    "full_name": "kashaku/no-vatuu-evaluation",
+    "stars": "4",
+    "lang": "JavaScript",
+    "pushed_at": "2026-05-19T06:55:32Z",
+    "archived": "false",
+    "description": "西南交通大学教务网 课程自动评分脚本",
+    "hit_by": "A1",
+    "html_url": "https://github.com/kashaku/no-vatuu-evaluation"
+  },
+  {
+    "full_name": "kuailiaojie/classtable",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/kuailiaojie/classtable"
+  },
+  {
+    "full_name": "lingion/sleepy",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/lingion/sleepy"
+  },
+  {
+    "full_name": "liumengwanlhf-design/liumengwanlhf-design",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2026-09-16T15:25:29Z",
+    "archived": "false",
+    "description": "CS undergraduate at Southwest Jiaotong University; small tools, local AI experiments and open-source fixes.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/liumengwanlhf-design/liumengwanlhf-design"
+  },
+  {
+    "full_name": "maskboy55/swjtu-journal-downloads",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2026-09-07T02:20:01Z",
+    "archived": "false",
+    "description": "Public download files for authors of Journal of Southwest Jiaotong University",
+    "hit_by": "B2",
+    "html_url": "https://github.com/maskboy55/swjtu-journal-downloads"
+  },
+  {
+    "full_name": "swjtu-maker/mac",
+    "stars": "1",
+    "lang": "null",
+    "pushed_at": "2016-03-22T02:53:30Z",
+    "archived": "false",
+    "description": "Pages for Model Aircraft Club of Southwest Jiaotong University",
+    "hit_by": "B2",
+    "html_url": "https://github.com/swjtu-maker/mac"
+  },
+  {
+    "full_name": "swjtu-maker/xrobot",
+    "stars": "1",
+    "lang": "Python",
+    "pushed_at": "2015-12-23T07:57:14Z",
+    "archived": "false",
+    "description": "A Mobile Robot Project From Southwest Jiaotong University Makerspace Robotics Research Team.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/swjtu-maker/xrobot"
+  },
+  {
+    "full_name": "swjtu-zip/SWJTU-CLI",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/swjtu-zip/SWJTU-CLI"
+  },
+  {
+    "full_name": "swjtuhub/swjtu-wiki",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/swjtuhub/swjtu-wiki"
+  },
+  {
+    "full_name": "tsdworks/RollingStockDatabaseClient",
+    "stars": "0",
+    "lang": "C#",
+    "pushed_at": "2018-04-06T06:50:12Z",
+    "archived": "false",
+    "description": "The client of Chinese Rolling Stock Database,the database is being maintained by several railway fans from Southwest Jiaotong University.",
+    "hit_by": "B2",
+    "html_url": "https://github.com/tsdworks/RollingStockDatabaseClient"
+  },
+  {
+    "full_name": "wangshiyulin/qingluan-schedule",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/wangshiyulin/qingluan-schedule"
+  },
+  {
+    "full_name": "wuanzheng/wuan",
+    "stars": "0",
+    "lang": "null",
+    "pushed_at": "2016-11-24T07:08:00Z",
+    "archived": "false",
+    "description": "southwest jiaotong university",
+    "hit_by": "B2",
+    "html_url": "https://github.com/wuanzheng/wuan"
+  },
+  {
+    "full_name": "xiaomanjun233/SleepDown-Schedule",
+    "stars": "0",
+    "lang": null,
+    "pushed_at": null,
+    "archived": "false",
+    "description": null,
+    "hit_by": "",
+    "html_url": "https://github.com/xiaomanjun233/SleepDown-Schedule"
+  },
+  {
+    "full_name": "zhewang95/pos",
+    "stars": "7",
+    "lang": "JavaScript",
+    "pushed_at": "2017-03-31T14:58:02Z",
+    "archived": "false",
+    "description": "plus one second: 我为长者续一秒，西南交大教务网登录验证码自动识别chrome插件",
+    "hit_by": "A4",
+    "html_url": "https://github.com/zhewang95/pos"
+  },
+  {
+    "full_name": "zx1411057234/VatuuSpider",
+    "stars": "3",
+    "lang": "null",
+    "pushed_at": "2019-07-27T13:00:30Z",
+    "archived": "false",
+    "description": "利用Python爬取西南交通大学教务网 模拟学生登录 利用百度AI通用文字识别接口识别验证码实现自动登录 最后获取学生信息",
+    "hit_by": "A1",
+    "html_url": "https://github.com/zx1411057234/VatuuSpider"
+  },
+  {
+    "full_name": "zxh111flame/A-script",
+    "stars": "0",
+    "lang": "JavaScript",
+    "pushed_at": "2026-06-01T07:44:15Z",
+    "archived": "false",
+    "description": "A script for automatically generating comments on the educational administration website of Southwest Jiaotong University",
+    "hit_by": "B2",
+    "html_url": "https://github.com/zxh111flame/A-script"
+  }
+]

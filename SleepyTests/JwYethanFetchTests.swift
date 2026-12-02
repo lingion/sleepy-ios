@@ -179,4 +179,76 @@ final class JwYethanFetchTests: XCTestCase {
         let capture = try run(YethanFetchJs.js, schedule: "yethan-schedule-live-20261008", config: "yethan-config-empty", cookieToken: "cookie-jwt", localStorageToken: nil)
         XCTAssertEqual(capture.payload["yethanConfigCode"] as? String, "00000")
     }
+
+    // MARK: - 2026-12-02 西南交大候选仓检索实测 (jw-cross-verify-sop Step 2 检索矩阵实测批次)
+    //
+    // 证据源(致谢已落 LicenseScreen school-swjtu 与 foundational shiguang 条目):
+    // 拾光 swjtu_yhxt.js (MIT, sha256 ba2b0afa), Sonnety14/qqbot-plugin-courses parser.py (MIT,
+    // 2026-10 活体旁证), Sonnety14/qqbot-plugin-chato course-capture.js (Apache-2.0),
+    // IMSX3D/Classy 与 chapwpzip/EasyKeBiao SwjtuPeriodFallback.kt (GPL-3.0),
+    // 官方公告 news.swjtu.edu.cn/info/1020/80965.htm。
+    // 多源零分歧印证现行实现: 端点 / cookie-first ytoken / 00000 业务码 / classTime1..40 上界 /
+    // 13 节官方兜底作息(四方实现与官方公告逐分钟一致)。候选仓揭示的宽文法形态(data.list 包裹 /
+    // 课名 courseName||name||kcmc 回退 / staffNameOther / campusName 地点回退 / 逗号分号周段 /
+    // 波浪线至区间 / 单双周 / 括号单双周 / 可选第字 / 多段 finditer / borrow 二进制位图周课表)
+    // 双端(iOS 与 Android v1.0.68)均不处理, 属双端共同协议范围而非 iOS 回归;
+    // 宽化归安卓侧协议扩展批次, iOS 随后对齐。本批不锁双端共同的未支持形态。
+
+    func testCandidateClassTimeUpperBound40EndToEnd() throws {
+        let ios = try run(YethanFetchJs.js, schedule: "yethan-schedule-candidate-ct40", config: "yethan-config-empty", cookieToken: "cookie-jwt", localStorageToken: nil)
+        let android = try run(androidScript, schedule: "yethan-schedule-candidate-ct40", config: "yethan-config-empty", cookieToken: "cookie-jwt", localStorageToken: nil)
+        XCTAssertEqual(NSDictionary(dictionary: ios.payload), NSDictionary(dictionary: android.payload))
+        XCTAssertEqual(NSArray(array: ios.requests), NSArray(array: android.requests))
+        XCTAssertEqual(ios.payload["ok"] as? Bool, true)
+        let data = try XCTUnwrap(ios.payload["data"] as? String)
+        let courses = try JwYethanParser(data).generateCourseList()
+        XCTAssertEqual(courses.count, 1)
+        let c = try XCTUnwrap(courses.first)
+        XCTAssertEqual(c.name, "候选校验课")
+        XCTAssertEqual(c.teacher, "教师甲")
+        XCTAssertEqual(c.room, "X404")
+        XCTAssertEqual(c.day, 4)
+        XCTAssertEqual(c.startNode, 9)
+        XCTAssertEqual(c.endNode, 9)
+        XCTAssertEqual(c.startWeek, 10)
+        XCTAssertEqual(c.endWeek, 12)
+    }
+
+    func testCandidateOfficialFallbackTableMatchesFourIndependentSources() throws {
+        let expected: [(Int, String, String)] = [
+            (1, "08:00", "08:45"), (2, "08:50", "09:35"), (3, "09:50", "10:35"),
+            (4, "10:40", "11:25"), (5, "11:30", "12:15"), (6, "14:00", "14:45"),
+            (7, "14:50", "15:35"), (8, "15:40", "16:25"), (9, "16:40", "17:25"),
+            (10, "17:30", "18:15"), (11, "19:30", "20:15"), (12, "20:20", "21:05"),
+            (13, "21:10", "21:55")
+        ]
+        XCTAssertEqual(JwYethanPeriods.fallback.map { "\($0.0)|\($0.1)|\($0.2)" },
+                       expected.map { "\($0.0)|\($0.1)|\($0.2)" })
+    }
+
+    func testCandidateConfigTermLessonStrBuildsPeriodsAndStartDate() throws {
+        let configText = try resource("yethan-config-candidate", ext: "json")
+        let obj = try XCTUnwrap((try JSONSerialization.jsonObject(with: Data(configText.utf8))) as? [String: Any])
+        let result = JwYethanPeriods.from(config: obj)
+        XCTAssertEqual(result.startDate, "2026-09-07")
+        let expected: [(Int, String, String)] = [
+            (1, "08:00", "08:45"), (2, "08:50", "09:35"), (3, "09:50", "10:35"),
+            (4, "10:40", "11:25"), (5, "11:30", "12:15"), (6, "14:00", "14:45"),
+            (7, "14:50", "15:35"), (8, "15:40", "16:25"), (9, "16:40", "17:25"),
+            (10, "17:30", "18:15"), (11, "19:30", "20:15"), (12, "20:20", "21:05"),
+            (13, "21:10", "21:55")
+        ]
+        XCTAssertEqual(result.periods.map { "\($0.0)|\($0.1)|\($0.2)" },
+                       expected.map { "\($0.0)|\($0.1)|\($0.2)" })
+    }
+
+    func testCandidateEnvelopeDataListFetchStageParity() throws {
+        // data.list 包裹形态: 抓取层双端原样透传(桥输出逐字段一致)。解析层宽度属双端共同
+        // 协议范围, 本批不锁, 备案与决策记录见 docs/swjtu-candidate-retrieval-20261202/。
+        let ios = try run(YethanFetchJs.js, schedule: "yethan-schedule-candidate-datalist", config: "yethan-config-empty", cookieToken: "cookie-jwt", localStorageToken: nil)
+        let android = try run(androidScript, schedule: "yethan-schedule-candidate-datalist", config: "yethan-config-empty", cookieToken: "cookie-jwt", localStorageToken: nil)
+        XCTAssertEqual(NSDictionary(dictionary: ios.payload), NSDictionary(dictionary: android.payload))
+        XCTAssertEqual(NSArray(array: ios.requests), NSArray(array: android.requests))
+        XCTAssertEqual(ios.payload["ok"] as? Bool, true)
+    }
 }

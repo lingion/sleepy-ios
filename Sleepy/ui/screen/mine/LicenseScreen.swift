@@ -76,7 +76,7 @@ private let foundationalEntries: [FoundationalEntry] = [
     FoundationalEntry(
         title: "ShiGuangSchedule/shiguang_warehouse (星河欲转 / XingHeYuZhuan)",
         meta: "MIT",
-        usage: "武汉理工大学 kcbcxby、经典金智 EAMS 与新正方网格协议参考；拾光学校脚本随应用分发。来源：https://github.com/ShiGuangSchedule/shiguang_warehouse ，许可原文：third_party/shiguang/LICENSE-MIT.txt。"
+                usage: "武汉理工大学 kcbcxby、经典金智 EAMS 与新正方网格协议参考；拾光学校脚本随应用分发。西南交通大学 swjtu_yhxt.js 为 SWJTU 协议形态独立旁证 (2026-12 检索矩阵实测批次)。来源：https://github.com/ShiGuangSchedule/shiguang_warehouse ，许可原文：third_party/shiguang/LICENSE-MIT.txt。"
     ),
     FoundationalEntry(
         title: "zfn_api (openschoolcn)",
@@ -259,7 +259,7 @@ private let perSchoolEntries: [PerSchoolEntry] = [
     ),
     PerSchoolEntry(
         id: "school-swjtu", title: "西南交通大学 SWJTU",
-        usage: "AmaneSuzuha000/SWJTU_Login (YHXT CAS + ytoken cookie + common API 直接证据)\n1-nuo/swjtu-course-grabber (ytoken 请求头 + JWT sub 学号 + SM2 选课加密)\nArex-lbb/auto-course-grabber (JWT + SM2 + A0422 失效码)\n1837634311/SWJTU-Course-Management-Script (GPL-3.0, TMS/vatuu 反向证据)\nHackSwjtu/Postime (MIT, 老教务网反向证据)\nlpzams/swjtu-course-crawler (旧 vatuu 反向证据)\n949144093/SWJTU-JiaoWuAutoLogin (旧 vatuu 反向证据)\nkakasearch/course_download (旧 vatuu 反向证据)\nzx1411057234/VatuuSpider (旧 vatuu 反向证据)\nkashaku/no-vatuu-evaluation (旧 vatuu 反向证据)\nJoe-create-star/swjtu-dektx-reminder (MIT, OCW/YETHAN 多租户旁证)"
+        usage: "AmaneSuzuha000/SWJTU_Login (YHXT CAS + ytoken cookie + common API 直接证据)\n1-nuo/swjtu-course-grabber (ytoken 请求头 + JWT sub 学号 + SM2 选课加密)\nArex-lbb/auto-course-grabber (JWT + SM2 + A0422 失效码)\n1837634311/SWJTU-Course-Management-Script (GPL-3.0, TMS/vatuu 反向证据)\nHackSwjtu/Postime (MIT, 老教务网反向证据)\nlpzams/swjtu-course-crawler (旧 vatuu 反向证据)\n949144093/SWJTU-JiaoWuAutoLogin (旧 vatuu 反向证据)\nkakasearch/course_download (旧 vatuu 反向证据)\nzx1411057234/VatuuSpider (旧 vatuu 反向证据)\nkashaku/no-vatuu-evaluation (旧 vatuu 反向证据)\nJoe-create-star/swjtu-dektx-reminder (MIT, OCW/YETHAN 多租户旁证)\n2026-12 候选仓检索实测批次新增:\nSonnety14/qqbot-plugin-courses (MIT, yhxt 课表独立解析器 parser.py: classTime1..40 文法与 13 节作息表活体旁证)\nSonnety14/qqbot-plugin-chato (Apache-2.0, cookie-first ytoken 与 data/data.list 双形态独立印证)\nIMSX3D/Classy (GPL-3.0, SwjtuPeriodFallback 13 节兜底表独立实现, 引官方作息公告)\nchapwpzip/EasyKeBiao (GPL-3.0, SwjtuPeriodFallback 13 节兜底表独立实现)\nswjtuhub/swjtu-wiki (MIT, 扬华学堂门户命名佐证)\n拾光 SWJTU 适配 swjtu_yhxt.js (MIT, Weedy233: 端点/cookie-first ytoken/13 节作息/classTime1..40 独立旁证)"
     ),
     PerSchoolEntry(
         id: "school-kingo-zx", title: "新青果 super 协议适配（2026-10）",
