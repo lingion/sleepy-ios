@@ -1,0 +1,20 @@
+{
+  "code": "00000",
+  "data": [
+    {
+      "courseName": "候选校验课",
+      "staffName": "教师甲",
+      "staffNameOther": "助教乙",
+      "name": "备用名形态",
+      "kcmc": "别名形态",
+      "campusName": "犀浦校区",
+      "classTime40": "10-12周 星期四 9节",
+      "classPlace40": "X404"
+    },
+    {
+      "courseName": "越界课",
+      "classTime41": "10-12周 星期四 9节",
+      "classPlace41": "越界位"
+    }
+  ]
+}
