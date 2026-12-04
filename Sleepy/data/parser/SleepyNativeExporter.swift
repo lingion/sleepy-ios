@@ -157,7 +157,7 @@ enum SleepyNativeExporter {
         sb += "C" + SleepyNativeFormat.escape(c.courseName)
         sb += "|" + String(c.day)
         sb += "|" + "\(c.startNode)-\(c.startNode + c.step - 1)"
-        sb += "|" + SleepyNativeFormat.weekSpecToToken(c.startWeek, c.endWeek, c.type)
+        sb += "|" + SleepyNativeFormat.weekSpecToToken(c.startWeek, c.endWeek, c.type, selected: c.explicitWeeks())
         sb += "|" + SleepyNativeFormat.escape(c.teacher)
         sb += "|" + SleepyNativeFormat.escape(c.room)
         sb += "|" + SleepyNativeFormat.colorToToken(c.color)

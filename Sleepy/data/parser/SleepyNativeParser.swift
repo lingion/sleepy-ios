@@ -481,7 +481,8 @@ enum SleepyNativeParser {
             ownTime: ownTime,
             startTime: startTime,
             endTime: endTime,
-            alias: alias, fixedDate: fixedDate))
+            alias: alias, fixedDate: fixedDate,
+            selectedWeeks: encodeSelectedWeeks(weekParsed.selected ?? [])))
         tokenByIndex[courses.count - 1] = token
     }
 

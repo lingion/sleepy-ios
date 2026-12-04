@@ -69,6 +69,8 @@ struct CourseEntity: Codable, Identifiable, Hashable {
     var id: Int64 = 0
     /// 固定自然日，不参与调休映射；nil 保留按教学周重复的语义。
     var fixedDate: String? = nil
+    /// type=3 的显式周集合, 逗号分隔升序周号(如 "3,5,7")。空串 = 未设置, 沿用 startWeek..endWeek 区间。
+    var selectedWeeks: String = ""
 
     /// GRDB: 自增主键插入后回填
     #if !WIDGET_EXT && !WATCH_APP
@@ -103,6 +105,7 @@ struct CourseEntity: Codable, Identifiable, Hashable {
         container["credit"] = credit
         container["level"] = level
         container["fixedDate"] = fixedDate
+        container["selectedWeeks"] = selectedWeeks
     }
     #endif
 }
@@ -124,10 +127,20 @@ extension CourseEntity {
         return !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// 显式周集合; 未设置或全部非法 → nil。
+    func explicitWeeks() -> Set<Int>? {
+        guard let decoded = decodeSelectedWeeks(selectedWeeks) else { return nil }
+        let filtered = Set(decoded.filter { $0 >= startWeek && $0 <= endWeek })
+        return filtered.isEmpty ? nil : filtered
+    }
+
     /// 第 N 周是否上这门课
     /// Kotlin: fun inWeek(week: Int): Boolean
     func inWeek(_ week: Int) -> Bool {
         if week < startWeek || week > endWeek { return false }
+        if type == 3, let explicit = explicitWeeks() {
+            return explicit.contains(week)
+        }
         switch type {
         case 0: return true   // 每周
         case 1: return week % 2 == 1  // 单周
@@ -159,4 +172,16 @@ extension CourseEntity {
         copy.step = mapped.1
         return copy
     }
+}
+
+/// 把周集合编码为存储串: 去重、升序、逗号分隔; 空集合 → 空串。
+func encodeSelectedWeeks<S: Sequence>(_ weeks: S) -> String where S.Element == Int {
+    Array(Set(weeks.filter { $0 > 0 })).sorted().map(String.init).joined(separator: ",")
+}
+
+/// 解码存储串为周集合; 空或无有效项 → null。
+func decodeSelectedWeeks(_ raw: String) -> Set<Int>? {
+    if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
+    let set = Set(raw.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.filter { $0 > 0 })
+    return set.isEmpty ? nil : set
 }

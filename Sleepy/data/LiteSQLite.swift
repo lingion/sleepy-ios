@@ -172,7 +172,7 @@ final class LiteDatabase {
                 "jwSchoolSourceVerified",
             ]),
             ("courses", [
-                "colorMode", "isIrregularNode", "isIrregularTime", "alias", "fixedDate",
+                "colorMode", "isIrregularNode", "isIrregularTime", "alias", "fixedDate", "selectedWeeks",
             ]),
             ("period_tables", ["comboScheduleJson"]),
             ("course_colors", ["tableKey", "groupId", "hue"]),
@@ -239,7 +239,8 @@ final class LiteDatabase {
                     isIrregularNode INTEGER NOT NULL DEFAULT 0,
                     isIrregularTime INTEGER NOT NULL DEFAULT 0,
                     alias TEXT NOT NULL DEFAULT '',
-                    fixedDate TEXT DEFAULT NULL
+                    fixedDate TEXT DEFAULT NULL,
+                    selectedWeeks TEXT NOT NULL DEFAULT ''
                 );
             """)
             try conn.execute("""
@@ -277,6 +278,7 @@ final class LiteDatabase {
                 ("isIrregularTime", "INTEGER NOT NULL DEFAULT 0"),
                 ("alias", "TEXT NOT NULL DEFAULT ''"),
                 ("fixedDate", "TEXT DEFAULT NULL"),
+                ("selectedWeeks", "TEXT NOT NULL DEFAULT ''"),
             ])
             try addMissingColumns(conn, table: "period_tables", columns: [
                 ("comboScheduleJson", "TEXT NOT NULL DEFAULT ''"),

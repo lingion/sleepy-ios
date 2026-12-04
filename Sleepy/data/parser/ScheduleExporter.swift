@@ -138,6 +138,7 @@ enum ScheduleExporter {
                 fields.append(("startTime", .string(c.startTime)))
                 fields.append(("endTime", .string(c.endTime)))
             }
+            if !c.selectedWeeks.isEmpty { fields.append(("selectedWeeks", .string(c.selectedWeeks))) }
             if let fixedDate = c.fixedDate { fields.append(("fixedDate", .string(fixedDate))) }
             items.append(.object(fields))
         }
