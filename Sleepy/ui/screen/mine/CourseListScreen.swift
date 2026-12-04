@@ -5,19 +5,32 @@
 
 import SwiftUI
 
-/// 课程组 — 名+老师归组; 组内再按地点分组。
-private struct CourseGroup: Identifiable {
+/// 课程组 — 按课程名聚合；组内所有行共享同一老师和地点时只展示一次，否则按安排逐行展示。
+struct CourseGroup: Identifiable {
     let name: String
-    let teacher: String
-    let locations: [CourseLocation]
+    let rows: [CourseEntity]
 
-    // ← 复合 ID: 同名不同老师会产生两张卡, id 必须含 teacher 才不重复
-    var id: String { name + "\u{1F}" + teacher }
+    var id: String { name }
+
+    var hasSharedTeacherAndRoom: Bool {
+        guard let first = rows.first else { return true }
+        let t = first.teacher.trimmingCharacters(in: .whitespacesAndNewlines)
+        let r = first.room.trimmingCharacters(in: .whitespacesAndNewlines)
+        return rows.allSatisfy {
+            $0.teacher.trimmingCharacters(in: .whitespacesAndNewlines) == t &&
+            $0.room.trimmingCharacters(in: .whitespacesAndNewlines) == r
+        }
+    }
 }
 
-private struct CourseLocation {
-    let room: String
-    let rows: [CourseEntity]
+func groupCoursesForList(_ courses: [CourseEntity]) -> [CourseGroup] {
+    var dict: [String: [CourseEntity]] = [:]
+    for row in courses {
+        let key = row.courseName.isBlank ? row.groupId : row.courseName
+        dict[key, default: []].append(row)
+    }
+    return dict.map { name, rows in CourseGroup(name: name, rows: rows) }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 }
 
 struct CourseListScreen: View {
@@ -26,36 +39,8 @@ struct CourseListScreen: View {
 
     @EnvironmentObject var viewModel: ScheduleViewModel
 
-    /// 课程卡先按课程名和老师归组;同一张卡内部再按上课地点分组,
-    /// 避免不同地点混在同一行,也保留同名不同老师的独立课程卡。
     private var grouped: [CourseGroup] {
-        var dict: [String: [(String, [CourseEntity])]] = [:]   // name -> [(teacher, rows)]
-        for row in viewModel.state.courses {
-            let name = row.courseName.isBlank ? row.groupId : row.courseName
-            let teacher = row.teacher.trimmingCharacters(in: .whitespacesAndNewlines)
-            var teacherList = dict[name] ?? []
-            if let idx = teacherList.firstIndex(where: { $0.0 == teacher }) {
-                teacherList[idx].1.append(row)
-            } else {
-                teacherList.append((teacher, [row]))
-            }
-            dict[name] = teacherList
-        }
-        let groups: [CourseGroup] = dict.flatMap { name, teacherList in
-            teacherList.map { teacher, rows -> CourseGroup in
-                let displayName = rows[0].courseName.isBlank ? name : rows[0].courseName
-                var locDict: [String: [CourseEntity]] = [:]
-                for r in rows {
-                    let room = r.room.trimmingCharacters(in: .whitespacesAndNewlines)
-                    locDict[room, default: []].append(r)
-                }
-                let locations = locDict.map { room, locationRows in
-                    CourseLocation(room: room, rows: locationRows)
-                }.sorted { $0.room < $1.room }
-                return CourseGroup(name: displayName, teacher: rows[0].teacher, locations: locations)
-            }
-        }
-        return groups.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        groupCoursesForList(viewModel.state.courses)
     }
 
     var body: some View {
@@ -96,20 +81,20 @@ private struct CourseGroupCard: View {
             Text(group.name.isBlank ? L10n.t("course_detail_title") : group.name)
                 .font(.system(size: 16, weight: .semibold)) // ← titleMedium(16).copy(SemiBold)
                 .foregroundColor(colors.onSurface)
-            if !group.teacher.isBlank {
-                MetaRow(icon: .person, text: group.teacher)
+            if group.hasSharedTeacherAndRoom, let first = group.rows.first {
+                TeacherAndRoomView(row: first)
             }
-            ForEach(group.locations, id: \.room) { location in
-                if !location.room.isBlank {
-                    MetaRow(icon: .locationOn, text: location.room)
-                }
-                Text(L10n.format("course_list_arrangements", location.rows.count))
-                    .font(SleepyTypography.labelSmall) // ← labelSmall(11sp Medium)
-                    .foregroundColor(colors.onSurfaceVariant)
-                // 每个地点单独列出该地点的全部上课安排。
-                VStack(spacing: 2) {
-                    ForEach(location.rows, id: \.id) { row in
+            Text(L10n.format("course_list_arrangements", group.rows.count))
+                .font(SleepyTypography.labelSmall) // ← labelSmall(11sp Medium)
+                .foregroundColor(colors.onSurfaceVariant)
+            VStack(alignment: .leading, spacing: group.hasSharedTeacherAndRoom ? 2 : 8) {
+                ForEach(group.rows, id: \.id) { row in
+                    VStack(alignment: .leading, spacing: 2) {
                         ArrangementRowView(row: row)
+                        if !group.hasSharedTeacherAndRoom {
+                            TeacherAndRoomView(row: row)
+                                .padding(.leading, 16)
+                        }
                     }
                 }
             }
@@ -118,6 +103,21 @@ private struct CourseGroupCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large) // ← 16, 对齐原实现 shapes.large 及兄弟文件惯例
+    }
+}
+
+private struct TeacherAndRoomView: View {
+    let row: CourseEntity
+
+    var body: some View {
+        let teacher = row.teacher.trimmingCharacters(in: .whitespacesAndNewlines)
+        let room = row.room.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !teacher.isEmpty {
+            MetaRow(icon: .person, text: teacher)
+        }
+        if !room.isEmpty {
+            MetaRow(icon: .locationOn, text: room)
+        }
     }
 }
 

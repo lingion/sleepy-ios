@@ -50,6 +50,7 @@ enum MigrationDatabaseCodec {
         var credit: Double = 0
         var level: Int = 0
         var fixedDate: String? = nil
+        var selectedWeeks: String = ""
     }
 
     struct TimeTableRow: Codable, Equatable {
@@ -126,7 +127,8 @@ enum MigrationDatabaseCodec {
             startNode: e.startNode, step: e.step, startWeek: e.startWeek, endWeek: e.endWeek,
             type: e.type, color: e.color, colorMode: e.colorMode, ownTime: e.ownTime,
             isIrregularNode: e.isIrregularNode, isIrregularTime: e.isIrregularTime,
-            startTime: e.startTime, endTime: e.endTime, credit: e.credit, level: e.level, fixedDate: e.fixedDate
+            startTime: e.startTime, endTime: e.endTime, credit: e.credit, level: e.level, fixedDate: e.fixedDate,
+            selectedWeeks: e.selectedWeeks
         )
     }
 
@@ -168,7 +170,7 @@ enum MigrationDatabaseCodec {
             isIrregularNode: r.isIrregularNode, isIrregularTime: r.isIrregularTime,
             ownTime: r.ownTime, startTime: r.startTime, endTime: r.endTime,
             alias: r.alias, credit: r.credit, level: r.level,
-            id: r.id, fixedDate: r.fixedDate
+            id: r.id, fixedDate: r.fixedDate, selectedWeeks: r.selectedWeeks
         )
     }
 
@@ -318,7 +320,7 @@ private extension CourseEntity {
             isIrregularNode: isIrregularNode, isIrregularTime: isIrregularTime,
             ownTime: ownTime, startTime: startTime, endTime: endTime,
             alias: alias, credit: credit, level: level,
-            id: newId, fixedDate: fixedDate
+            id: newId, fixedDate: fixedDate, selectedWeeks: selectedWeeks
         )
     }
     func withTableId(_ newId: Int64) -> CourseEntity {
@@ -333,7 +335,7 @@ private extension CourseEntity {
             isIrregularNode: isIrregularNode, isIrregularTime: isIrregularTime,
             ownTime: ownTime, startTime: startTime, endTime: endTime,
             alias: alias, credit: credit, level: level,
-            id: id, fixedDate: fixedDate
+            id: id, fixedDate: fixedDate, selectedWeeks: selectedWeeks
         )
     }
 }
@@ -372,7 +374,7 @@ extension MigrationDatabaseCodec.CourseRow {
         case id, groupId, tableId, courseName, teacher, room, note, alias,
              day, startNode, step, startWeek, endWeek, type, color, colorMode,
              ownTime, isIrregularNode, isIrregularTime, startTime, endTime,
-             credit, level, fixedDate
+             credit, level, fixedDate, selectedWeeks
     }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: CodingKeys.self)
@@ -400,6 +402,7 @@ extension MigrationDatabaseCodec.CourseRow {
         credit = try k.decodeIfPresent(Double.self, forKey: .credit) ?? 0
         level = try k.decodeIfPresent(Int.self, forKey: .level) ?? 0
         fixedDate = try k.decodeIfPresent(String.self, forKey: .fixedDate)
+        selectedWeeks = try k.decodeIfPresent(String.self, forKey: .selectedWeeks) ?? ""
     }
 }
 

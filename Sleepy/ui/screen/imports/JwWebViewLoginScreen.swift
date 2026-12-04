@@ -89,6 +89,7 @@ struct JwWebViewLoginScreen: View {
     // 默认 nil = 本屏以 snackbar 呈现 hint (不落 onHtmlCaptured 伪"0 课")。
     // 接线对话框归集成者(JwImportFlow 侧), 见 needs_shared_wiring。
     var onCaptureError: ((FrameCaptureResult, String) -> Void)? = nil
+    var onCaptureSnapshotResult: ((FrameCaptureResult) -> Void)? = nil
 
     var selectedSgAdapterId: String = ""
     var onSgAdapterSelected: ((String) -> Void)? = nil
@@ -111,6 +112,9 @@ struct JwWebViewLoginScreen: View {
     @State private var editingUrl = false
     @State private var urlDraft: String = ""
     @State private var enteredImportURL: String?
+    @State private var glassToolbarExpanded = false
+    @State private var captureDragOffset: CGSize = .zero
+    @GestureState private var captureLiveDrag: CGSize = .zero
 
     init(school: JwSchoolInfo,
          onHtmlCaptured: @escaping (String, JwSchoolInfo, [(Int, String, String)], String) -> Void,
@@ -118,6 +122,7 @@ struct JwWebViewLoginScreen: View {
          onDismiss: @escaping () -> Void,
          onWebViewReady: ((WebViewCoordinator) -> Void)? = nil,
          onCaptureError: ((FrameCaptureResult, String) -> Void)? = nil,
+         onCaptureSnapshotResult: ((FrameCaptureResult) -> Void)? = nil,
          selectedSgAdapterId: String = "",
          onSgAdapterSelected: ((String) -> Void)? = nil,
          locksImportEntry: Bool = false) {
@@ -127,6 +132,7 @@ struct JwWebViewLoginScreen: View {
         self.onDismiss = onDismiss
         self.onWebViewReady = onWebViewReady
         self.onCaptureError = onCaptureError
+        self.onCaptureSnapshotResult = onCaptureSnapshotResult
         self.selectedSgAdapterId = selectedSgAdapterId
         self.onSgAdapterSelected = onSgAdapterSelected
         self.locksImportEntry = locksImportEntry
@@ -135,12 +141,28 @@ struct JwWebViewLoginScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Split into sub-views: one flat expression exceeded the Swift
-            // type-checker budget (JwWebViewLoginScreen). Behaviour unchanged.
-            topBar
-            webArea
-            captureBar
+        Group {
+            if style == .liquidGlass {
+                ZStack {
+                    webArea
+                    VStack(spacing: 0) {
+                        glassFloatingTopBar
+                        Spacer()
+                        glassFloatingCaptureBar
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
+                }
+            } else {
+                VStack(spacing: 0) {
+                    // Split into sub-views: one flat expression exceeded the Swift
+                    // type-checker budget (JwWebViewLoginScreen). Behaviour unchanged.
+                    topBar
+                    webArea
+                    captureBar
+                }
+            }
         }
         .confirmationDialog(L10n.t("jw_sg_choose_adapter"), isPresented: $showSgAdapterChoices, titleVisibility: .visible) {
             ForEach(sgAdapterChoices) { adapter in
@@ -180,6 +202,153 @@ struct JwWebViewLoginScreen: View {
 
 
     // MARK: - Sub-views (body split, see body)
+
+    /// Liquid Glass 模式右锚可折叠浮层顶栏（默认收起，点击展开弹性动画）
+    private var glassFloatingTopBar: some View {
+        HStack(spacing: 8) {
+            Spacer()
+            if glassToolbarExpanded || editingUrl {
+                HStack(spacing: 4) {
+                    Button(action: {
+                        if editingUrl { editingUrl = false } else { backOrDismiss() }
+                    }) {
+                        AndroidSettingsIcon(name: .arrowBack, size: 22)
+                            .foregroundColor(colors.onBackground)
+                            .frame(width: 36, height: 36)
+                    }
+                    .sleepyPlatformButtonStyle(cornerRadius: 18, compact: true, shape: .circle)
+                    .accessibilityIdentifier("topbar_back")
+
+                    if editingUrl {
+                        TextField(L10n.format("jw_url_hint"), text: $urlDraft)
+                            .font(.system(size: 14))
+                            .foregroundColor(colors.onSurface)
+                            .submitLabel(.go)
+                            .onSubmit(submitUrl)
+                            .frame(minWidth: 120, maxWidth: 200)
+                            .accessibilityIdentifier("jw_url_input")
+                    } else {
+                        Text(school.name)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(colors.onBackground)
+                            .lineLimit(1)
+                            .frame(maxWidth: 140, alignment: .leading)
+                    }
+
+                    if !locksImportEntry && school.type != JwProtocol.TYPE_SG_ASSET {
+                        Button(action: {
+                            if editingUrl {
+                                submitUrl()
+                            } else {
+                                urlDraft = currentUrl
+                                editingUrl = true
+                            }
+                        }) {
+                            Group {
+                                if editingUrl {
+                                    AndroidMaterialIcon(name: .check, size: 20)
+                                } else {
+                                    AndroidSettingsIcon(name: .edit, size: 20)
+                                }
+                            }
+                            .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                            .frame(width: 34, height: 34)
+                        }
+                        .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
+                        .disabled(webViewCoordinator == nil)
+                        .accessibilityIdentifier("jw_edit_url")
+                    }
+
+                    if !editingUrl {
+                        if sgAdapterChoices.count > 1 && !locksImportEntry {
+                            Button { showSgAdapterChoices = true } label: {
+                                AndroidSettingsIcon(name: .school, size: 20)
+                                    .foregroundColor(colors.onBackground)
+                                    .frame(width: 34, height: 34)
+                            }
+                            .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
+                            .disabled(webViewCoordinator == nil)
+                            .accessibilityIdentifier("jw_select_adapter")
+                        }
+                        Button(action: toggleDesktopUa) {
+                            AndroidSettingsIcon(name: desktopUa ? .phoneAndroid : .computer, size: 20)
+                                .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                                .frame(width: 34, height: 34)
+                        }
+                        .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
+                        .disabled(webViewCoordinator == nil)
+                        .accessibilityIdentifier("jw_toggle_ua")
+
+                        Button(action: { webViewCoordinator?.reload() }) {
+                            AndroidSettingsIcon(name: .refresh, size: 20)
+                                .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                                .frame(width: 34, height: 34)
+                        }
+                        .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
+                        .disabled(webViewCoordinator == nil)
+                        .accessibilityIdentifier("jw_refresh")
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.ultraThinMaterial, in: Capsule())
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+
+            Button {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                    glassToolbarExpanded.toggle()
+                    if !glassToolbarExpanded { editingUrl = false }
+                }
+            } label: {
+                Image(systemName: glassToolbarExpanded ? "chevron.right" : "ellipsis")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(colors.onBackground)
+                    .frame(width: 40, height: 40)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
+            .accessibilityIdentifier("jw_glass_toolbar_toggle")
+        }
+    }
+
+    /// Liquid Glass 模式悬浮导入按钮，支持长按/拖拽原地停靠。
+    private var glassFloatingCaptureBar: some View {
+        HStack {
+            Spacer()
+            Button(action: capture) {
+                HStack(spacing: 6) {
+                    AndroidSettingsIcon(name: .checkCircle, size: 22)
+                    Text(L10n.format("jw_import_page"))
+                }
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onPrimary)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .sleepyControlSurface(
+                    cornerRadius: SleepyShapes.extraLarge,
+                    tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
+                    prominent: true
+                )
+            }
+            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
+            .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
+            .disabled(webViewCoordinator == nil)
+            .offset(x: captureDragOffset.width + captureLiveDrag.width,
+                    y: captureDragOffset.height + captureLiveDrag.height)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .updating($captureLiveDrag) { value, state, _ in
+                        state = value.translation
+                    }
+                    .onEnded { value in
+                        captureDragOffset.width += value.translation.width
+                        captureDragOffset.height += value.translation.height
+                    }
+            )
+            .accessibilityIdentifier("jw_glass_capture_btn")
+        }
+    }
 
     /// TopBar(校名 + 实时 URL / 地址栏编辑态 + actions)
     private var topBar: some View {
@@ -586,6 +755,7 @@ struct JwWebViewLoginScreen: View {
             let hint = JwCaptureGuidance.errorHint(for: r, schoolType: school.type, currentURL: liveURL)
             switch r.status {
             case .ok, .emptySemester:
+                onCaptureSnapshotResult?(r)
                 if school.type == JwProtocol.TYPE_THU {
                     Task { @MainActor in
                         do {

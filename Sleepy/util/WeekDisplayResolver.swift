@@ -19,6 +19,14 @@ enum WeekDisplayStatus {
     case nearestBusyDay
 }
 
+/// 触发「最近有课的一天」自动跳转的条件：
+/// - `afterClasses`: 今天剩余课程全部结束后即跳转（默认）
+/// - `emptyDay`: 仅今天全天无课时跳转（今天上完课仍停留在今天）
+enum NearestBusyDayTrigger: String {
+    case afterClasses
+    case emptyDay
+}
+
 struct WeekDisplayContext {
     /// 当前学期周数（不随开关或跳转变化）。
     let actualWeek: Int
@@ -43,7 +51,8 @@ enum WeekDisplayResolver {
         timeJson: String,
         enabled: Bool,
         transfers: [HolidayTransferEntry] = [],
-        civilTimeZone: TimeZone? = nil
+        civilTimeZone: TimeZone? = nil,
+        trigger: NearestBusyDayTrigger = .afterClasses
     ) -> WeekDisplayContext {
         let safeMaxWeek = max(maxWeek, 1)
         let today = civilTimeZone.flatMap { CourseReminderCalendar(timeZone: $0).civilDay(containing: now) }
@@ -68,12 +77,19 @@ enum WeekDisplayResolver {
         // ← Kotlin: todayHasRemaining 改走 coursesForDate(today) 调休感知口径
         // (非开关门控的 semesterStatus==IN_RANGE && hasRemainingCourse 旧式):
         // 放假日挪走后当天无课 → 应跳最近有课日; 旧口径仍按自然星期算"有课"。
-        let todayHasRemaining = HolidayTransferOps.coursesForDate(
+        let todayCourses = HolidayTransferOps.coursesForDate(
             today, startDate: startDate, maxWeek: safeMaxWeek,
             courses: courses, transfers: transfers
-        ).contains { course in
-            guard let end = bells.bounds(for: course).end else { return true }
-            return end / 60 > nowMinute
+        )
+        let todayHasRemaining: Bool
+        switch trigger {
+        case .afterClasses:
+            todayHasRemaining = todayCourses.contains { course in
+                guard let end = bells.bounds(for: course).end else { return true }
+                return end / 60 > nowMinute
+            }
+        case .emptyDay:
+            todayHasRemaining = !todayCourses.isEmpty
         }
 
         let targetDate: Date

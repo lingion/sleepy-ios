@@ -121,7 +121,7 @@ enum FrameTraversalTree {
     static let ANCHORS: [String] = [
         "Table1", "blacktab", "kbtable", "kbgrid_table_0", "kblist_table",
         "kbList", "kbxx", "timetable", "_dgdata", "pageRpt", "mytable",
-        "reportArea", "xkinfo", "sample-table-1", "manualArrangeCourseTable", "Table6", "table_tb", "kbgrid_table"
+        "reportArea", "xkinfo", "kbDiv", "sample-table-1", "manualArrangeCourseTable", "Table6", "table_tb", "kbgrid_table"
     ]
 
     private static func anchorNeedle(_ anchor: String) -> [String] {

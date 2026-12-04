@@ -117,7 +117,10 @@ enum JwSourcePeriods {
         if !captured.isEmpty { return captured }
         if type == JwProtocol.TYPE_EAMS5 && schoolName.contains("安徽大学") { return JwAhuSourcePeriods.resolve(source) }
         if [JwProtocol.TYPE_ECUPL_SCRIPT, JwProtocol.TYPE_ECUPL, JwProtocol.TYPE_ECUPL_SUPER, JwProtocol.TYPE_CLASSIC_EAMS].contains(type ?? "") {
-            let annualSelected = [JwProtocol.TYPE_ECUPL, JwProtocol.TYPE_ECUPL_SUPER].contains(type ?? "") && source.contains("new TaskActivity(") && source.contains("table0.marshalTable") && source.range(of: #"(?i)<table[^>]*id=[\"']?listTable"#, options: .regularExpression) != nil && !((try? JwEcuplParser(source).generateCourseList()) ?? []).isEmpty
+            let annualSelected = [JwProtocol.TYPE_ECUPL, JwProtocol.TYPE_ECUPL_SUPER].contains(type ?? "")
+                && JwEcuplParser(source).hasAnnualScheduleData()
+                && JwEcuplParser.contains(JwEcuplParser.reListTable, source)
+                && !((try? JwEcuplParser(source).generateCourseList()) ?? []).isEmpty
             if !annualSelected { let rows = JwEcuplScriptParser.sourcePeriods(source); if !rows.isEmpty { return rows } }
         }
         if type == JwProtocol.TYPE_ECUPL || type == JwProtocol.TYPE_ECUPL_SUPER { return JwEcuplSourcePeriods.resolve(source) }

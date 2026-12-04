@@ -569,7 +569,8 @@ enum ScheduleParser {
                 endTime: ownTime ? ownEnd : "",
                 fixedDate: (obj["fixedDate"] as? String).flatMap { value in
                     CourseOccurrences.parseDate(value) == nil ? nil : value
-                }
+                },
+                selectedWeeks: encodeSelectedWeeks(decodeSelectedWeeks((obj["selectedWeeks"] as? String) ?? "") ?? [])
             )
         }
 
@@ -621,7 +622,8 @@ enum ScheduleParser {
                 endTime: ownTime ? ownEnd : "",
                 fixedDate: (obj["fixedDate"] as? String).flatMap { value in
                     CourseOccurrences.parseDate(value) == nil ? nil : value
-                }
+                },
+                selectedWeeks: encodeSelectedWeeks(decodeSelectedWeeks((obj["selectedWeeks"] as? String) ?? "") ?? [])
             )
         }
     }

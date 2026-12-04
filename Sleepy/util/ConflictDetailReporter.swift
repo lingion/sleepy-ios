@@ -58,8 +58,8 @@ public enum ConflictDetailReporter {
         for (idx, draft) in drafts.enumerated() {
             let nDraft = normalizedDrafts[idx]
             guard let candidates = byDay[nDraft.day] else { continue }
-            // (existing course, (node range, parity?))
-            var hits: [(CourseEntityLite, (ClosedRange<Int>, Int?))] = []
+            // (existing course, CommonWeeks)
+            var hits: [(CourseEntityLite, CommonWeeks)] = []
             for s in candidates {
                 guard let commonWeeks = commonWeeks(nDraft, s) else { continue }
                 if coursesOverlap(nDraft, s, timeJson) {
@@ -91,7 +91,11 @@ public enum ConflictDetailReporter {
         return String(format: template, d.dayText, d.nodeRangeText, d.weekText, d.existingName)
     }
 
-    // MARK: - 内部: 区间与周次判定
+    private struct CommonWeeks {
+        let weeks: [Int]
+        let parity: Int?
+        let hasExplicitSelection: Bool
+    }
 
     private static func nodesOverlap(_ a: CourseEntityLite, _ b: CourseEntityLite) -> Bool {
         let aEnd = a.startNode + a.step - 1
@@ -128,8 +132,8 @@ public enum ConflictDetailReporter {
         return lo <= hi ? lo...hi : nil
     }
 
-    /// 公共上课周: 返回(实际命中闭区间, 奇偶限定) 二元组;无公共周返回 nil
-    private static func commonWeeks(_ a: CourseEntityLite, _ b: CourseEntityLite) -> (ClosedRange<Int>, Int?)? {
+    /// 公共上课周: 返回命中周序列与奇偶限定; 无公共周返回 nil
+    private static func commonWeeks(_ a: CourseEntityLite, _ b: CourseEntityLite) -> CommonWeeks? {
         let lo = max(a.startWeek, b.startWeek)
         let hi = min(a.endWeek, b.endWeek)
         guard lo <= hi else { return nil }
@@ -138,23 +142,28 @@ public enum ConflictDetailReporter {
             if a.type == 2 || b.type == 2 { return 2 }
             return nil
         }()
-        func hits(_ week: Int, _ type: Int) -> Bool {
-            switch type {
+        func hits(_ week: Int, _ c: CourseEntityLite) -> Bool {
+            if week < c.startWeek || week > c.endWeek { return false }
+            if c.type == 3, let explicit = c.explicitWeeks() {
+                return explicit.contains(week)
+            }
+            switch c.type {
             case 1: return week % 2 == 1
             case 2: return week % 2 == 0
             default: return true
             }
         }
-        var first = -1
-        var last = -1
+        var weeks: [Int] = []
         for week in lo...hi {
-            if hits(week, a.type) && hits(week, b.type) {
-                if first < 0 { first = week }
-                last = week
+            if hits(week, a) && hits(week, b) {
+                weeks.append(week)
             }
         }
-        guard first >= 0 else { return nil }
-        return (first...last, parity)
+        guard !weeks.isEmpty else { return nil }
+        let hasExplicitSelection =
+            (a.type == 3 && a.explicitWeeks() != nil) ||
+            (b.type == 3 && b.explicitWeeks() != nil)
+        return CommonWeeks(weeks: weeks, parity: parity, hasExplicitSelection: hasExplicitSelection)
     }
 
     private static func nodeRangeText(_ draft: CourseEntityLite, _ s: CourseEntityLite) -> String {
@@ -167,16 +176,27 @@ public enum ConflictDetailReporter {
      *   「第1-16周」/「第5-8周」/「单周 第1-15周」/「双周 第2-14周」/单周点「第5周」。
      * 留 formatGap 钩子供 i18n; 当前实现保留 Kotlin 模板: 单周/双周 前缀 + 第X-Y周
      */
-    private static func weekText(_ weeks: (ClosedRange<Int>, Int?)) -> String {
-        let (r, parity) = weeks
-        let range = r.lowerBound == r.upperBound ? "\(r.lowerBound)" : "\(r.lowerBound)-\(r.upperBound)"
-        let prefix: String
-        switch parity {
-        case 1: prefix = "单周 "
-        case 2: prefix = "双周 "
-        default: prefix = ""
+    private static func weekText(_ common: CommonWeeks) -> String {
+        let weeks = common.weeks
+        let weekLabel: String
+        if common.hasExplicitSelection {
+            weekLabel = weeks.map(String.init).joined(separator: ",")
+        } else if weeks.count == 1, let single = weeks.first {
+            weekLabel = "\(single)"
+        } else {
+            weekLabel = "\(weeks.first ?? 1)-\(weeks.last ?? 1)"
         }
-        return "\(prefix)第\(range)周"
+        let prefix: String
+        if common.hasExplicitSelection {
+            prefix = ""
+        } else {
+            switch common.parity {
+            case 1: prefix = "单周 "
+            case 2: prefix = "双周 "
+            default: prefix = ""
+            }
+        }
+        return "\(prefix)第\(weekLabel)周"
     }
 
     /// iOS 0-indexed -> 1-indexed day lookup
@@ -203,11 +223,13 @@ public struct CourseEntityLite {
     /// issue#23 §5: 边缘槽位卡 — 网格位置 = 槽位编号本身, 禁止按时间重映射
     /// (CourseEntity.kt normalizeNode 首闸 `if (isIrregularNode) return this`)
     public let isIrregularNode: Bool
+    public let selectedWeeks: String
 
     public init(courseName: String, day: Int, startNode: Int, step: Int,
                 startWeek: Int, endWeek: Int, type: Int,
                 ownTime: Bool = false, startTime: String = "", endTime: String = "",
-                isIrregularTime: Bool = false, isIrregularNode: Bool = false) {
+                isIrregularTime: Bool = false, isIrregularNode: Bool = false,
+                selectedWeeks: String = "") {
         self.courseName = courseName
         self.day = day
         self.startNode = startNode
@@ -220,6 +242,13 @@ public struct CourseEntityLite {
         self.endTime = endTime
         self.isIrregularTime = isIrregularTime
         self.isIrregularNode = isIrregularNode
+        self.selectedWeeks = selectedWeeks
+    }
+
+    func explicitWeeks() -> Set<Int>? {
+        guard let decoded = decodeSelectedWeeks(selectedWeeks) else { return nil }
+        let filtered = Set(decoded.filter { $0 >= startWeek && $0 <= endWeek })
+        return filtered.isEmpty ? nil : filtered
     }
 
     /// issue#23 Fix 3: ownTime 课程/草稿的 startNode 只是 UI 占位, 真实网格位置
@@ -238,7 +267,8 @@ public struct CourseEntityLite {
         return CourseEntityLite(courseName: courseName, day: day, startNode: mapped.0, step: mapped.1,
                                 startWeek: startWeek, endWeek: endWeek, type: type,
                                 ownTime: ownTime, startTime: startTime, endTime: endTime,
-                                isIrregularTime: isIrregularTime, isIrregularNode: isIrregularNode)
+                                isIrregularTime: isIrregularTime, isIrregularNode: isIrregularNode,
+                                selectedWeeks: selectedWeeks)
     }
 
     /// Kotlin `isNotBlank()` 等价(纯空白串视为空), 与 CourseEntity.swift:111 同实现

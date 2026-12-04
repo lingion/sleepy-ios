@@ -24,12 +24,13 @@ struct WidgetWeekSource {
 
     static func resolve(table: TimeTableEntity, courses: [CourseEntity], period: PeriodTableEntity?,
                         transfers: [HolidayTransferEntry], now: Date, nearestBusyDay: Bool,
-                        timeZone: TimeZone = .current) -> WidgetWeekSource {
+                        timeZone: TimeZone = .current,
+                        trigger: NearestBusyDayTrigger = .afterClasses) -> WidgetWeekSource {
         let day = CourseReminderCalendar(timeZone: timeZone).civilDay(containing: now) ?? now
         let effective = table.hydratedWith(period, forDateKey: HolidayTransferOps.dayKey(day))
         let display = WeekDisplayResolver.resolve(startDate: table.startDate, maxWeek: table.maxWeek, now: now,
             courses: courses, timeJson: effective.timeJson, enabled: nearestBusyDay,
-            transfers: transfers, civilTimeZone: timeZone)
+            transfers: transfers, civilTimeZone: timeZone, trigger: trigger)
         return WidgetWeekSource(table: table.hydratedWith(period), courses: courses, display: display,
                                 transfers: transfers, periodTable: period, wallTimeZone: timeZone)
     }
@@ -131,7 +132,23 @@ enum WidgetWeekDataLoader {
         let period = table.periodTableId.flatMap { try? repo.getPeriodTable($0) }
         let courses = (try? repo.getCourses(table.id)) ?? []
         let transfers = AppPrefs.shared.getHolidayTransfers(table.id)
+        let nearestBusyDayEnabled: Bool
+        switch appWidgetId {
+        case "TodayWidgetRV":
+            nearestBusyDayEnabled = AppPrefs.shared.isNearestBusyDayEnabledForWidgetToday()
+        case "TwoDayWidgetRV":
+            nearestBusyDayEnabled = AppPrefs.shared.isNearestBusyDayEnabledForWidgetTwoDay()
+        case "WeekGridWidgetV19",
+             WeekGridWideMode.vertical.widgetKind,
+             WeekGridWideMode.horizontal.widgetKind:
+            nearestBusyDayEnabled = AppPrefs.shared.isNearestBusyDayEnabledForWidgetWeekGrid()
+        case "WeekListWidgetRV", "WeekViewWidgetRV":
+            nearestBusyDayEnabled = AppPrefs.shared.isNearestBusyDayEnabledForWidgetWeekList()
+        default:
+            nearestBusyDayEnabled = AppPrefs.shared.isNearestBusyDay()
+        }
         return WidgetWeekSource.resolve(table: table, courses: courses, period: period, transfers: transfers,
-            now: now, nearestBusyDay: AppPrefs.shared.isNearestBusyDay())
+            now: now, nearestBusyDay: nearestBusyDayEnabled,
+            trigger: AppPrefs.shared.getNearestBusyDayTrigger())
     }
 }

@@ -37,18 +37,18 @@ final class JwCatalogueTests: XCTestCase {
     // MARK: - 目录规模闸
 
     func testCatalogueSizePreservesIdentitiesInV1064() throws {
-        // v1.0.64 保留稳定身份，按固定源版本同步入口元数据。
+        // #500 剔除无 URL 的 pending 条目后保留 2890 条带可用入口的学校。
         let list = try loadSchools()
-        XCTAssertEqual(4140, list.count)
+        XCTAssertEqual(2890, list.count)
         XCTAssertFalse(list[0].name.isEmpty)
     }
 
     func testOnlyEntriesWithUrlAreImportable() throws {
-        // ← 原版本 loadSchools: 只显示有 URL 的学校(避免用户看到大量不可用选项)
+        // #500 目录已剔除无 URL 条目，所有保留条目均带有效 URL。
         let all = try loadSchools()
         let withUrl = try loadImportableSchools()
-        XCTAssertEqual(2881, withUrl.count)
-        XCTAssertLessThan(withUrl.count, all.count)
+        XCTAssertEqual(2890, withUrl.count)
+        XCTAssertEqual(withUrl.count, all.count)
         // 无 URL 的条目一律不可导入
         for school in all where school.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             XCTAssertFalse(school.canImport, "\(school.name) 无 URL 不应可导入")
@@ -56,19 +56,17 @@ final class JwCatalogueTests: XCTestCase {
     }
 
     func testStatusDistributionMatchesPinnedV1064() throws {
-        // 有URL2881 = supported353 + grad_supported2 + unverified2478 + grad_unverified48。
-        // 无URL1259 = pending1006 + grad_pending253；入口数不是成功导入学校数。
+        // #500 + #477 + #480 后有URL2890 = supported354 + grad_supported3 + unverified2482 + grad_unverified51。
         let all = try loadSchools()
         let withUrl = try loadImportableSchools()
         let noUrl = all.filter { $0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-        XCTAssertEqual(353, withUrl.filter { $0.isSupported && $0.status == JwSchoolInfo.STATUS_SUPPORTED }.count)
-        XCTAssertEqual(2, withUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_SUPPORTED }.count)
-        XCTAssertEqual(2526, withUrl.filter { $0.isUnverified }.count)
-        XCTAssertEqual(2478, withUrl.filter { $0.status == JwSchoolInfo.STATUS_UNVERIFIED }.count)
-        XCTAssertEqual(48, withUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_UNVERIFIED }.count)
-        XCTAssertEqual(1006, noUrl.filter { $0.status == JwSchoolInfo.STATUS_PENDING }.count)
-        XCTAssertEqual(253, noUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_PENDING }.count)
+        XCTAssertEqual(354, withUrl.filter { $0.isSupported && $0.status == JwSchoolInfo.STATUS_SUPPORTED }.count)
+        XCTAssertEqual(3, withUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_SUPPORTED }.count)
+        XCTAssertEqual(2533, withUrl.filter { $0.isUnverified }.count)
+        XCTAssertEqual(2482, withUrl.filter { $0.status == JwSchoolInfo.STATUS_UNVERIFIED }.count)
+        XCTAssertEqual(51, withUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_UNVERIFIED }.count)
+        XCTAssertEqual(0, noUrl.count)
     }
 
     func testEveryEntryCarriesCatalogIdAndUniqueStableKey() throws {

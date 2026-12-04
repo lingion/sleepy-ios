@@ -210,6 +210,7 @@ struct JwImportFlow: View {
     @State private var exitDraftState = ExitDraftState()
     // 排查全量包导出: 错误弹窗「导出排查全量包」→ JwCaptureDump 落 zip
     @State private var lastCaptureResult: FrameCaptureResult? = nil
+    @State private var lastDiagnosticSnapshot: JwDiagnosticSnapshot? = nil
     @State private var webViewForDump: WebViewCoordinator? = nil
     @State private var dumpProgress: DiagDumpProgress? = nil
     // 解析后的课程暂存 + 配置确认状态
@@ -295,9 +296,13 @@ struct JwImportFlow: View {
                 JwImportReportDialog(
                     school: school,
                     courseCount: parsedCourses.count,
+                    dumpProgress: dumpProgress,
                     onDismiss: { closeReportDialog() },
                     onCopyReport: { copyTextToClipboard(currentReportText()) },
-                    onJoinQq: { launchQqGroupJoin() })
+                    onJoinQq: { launchQqGroupJoin() },
+                    onExportDiagnostics: (lastDiagnosticSnapshot != nil || lastCaptureResult != nil)
+                        ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
+                        : nil)
                     .transition(.opacity)
                     .zIndex(4)
             }
@@ -519,6 +524,12 @@ struct JwImportFlow: View {
                     onWebViewReady: { webViewForDump = $0 },
                     onCaptureError: { result, hint in
                         handleCaptureError(result, hint)
+                    },
+                    onCaptureSnapshotResult: { result in
+                        lastCaptureResult = result
+                        Task { @MainActor in
+                            lastDiagnosticSnapshot = await captureSuccessfulDiagnosticSnapshot(result)
+                        }
                     }, selectedSgAdapterId: selectedSgAdapterId,
                     onSgAdapterSelected: { selectedSgAdapterId = $0; checkpointDraft() },
                     locksImportEntry: updateExistingCourses)
@@ -556,6 +567,9 @@ struct JwImportFlow: View {
                     if targetTableId != nil {
                         if courseSelectionConfirmed {
                             ImportPreviewDialog(preview: preview, courseDecision: true,
+                                onExportDiagnostics: (lastDiagnosticSnapshot != nil || lastCaptureResult != nil)
+                                    ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
+                                    : nil,
                                 onCourseApply: { decision in applySelectedCourses(preview, decision: decision) },
                                 onDismiss: { requestExit() }, onApply: { _ in })
                                 .disabled(isApplying)
@@ -572,6 +586,9 @@ struct JwImportFlow: View {
                     } else {
                         JwImportPreviewDialog(preview: preview,
                                               isApplying: isApplying,
+                                              onExportDiagnostics: (lastDiagnosticSnapshot != nil || lastCaptureResult != nil)
+                                                  ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
+                                                  : nil,
                                               onDismiss: { requestExit() },
                                               onApply: onPreviewApply)
                     }
@@ -1472,9 +1489,42 @@ struct JwImportFlow: View {
     // MARK: - 排查全量包导出 (← exportDiagnosticDump / JwImportDiagnosticsFlow.run)
 
     private func exportDiagnosticDump(_ school: JwSchoolInfo?) {
-        guard let result = lastCaptureResult else {
+        if dumpProgress != nil { return }
+        let snapshot = lastDiagnosticSnapshot
+        guard let result = snapshot?.result ?? lastCaptureResult else {
             // ← 原版本: statusMsg = jw_diag_export_failed("无抓取记录")
             statusMsg = L10n.format("jw_diag_export_failed", "无抓取记录")
+            return
+        }
+        if let snapshot = snapshot {
+            dumpProgress = DiagDumpProgress(stage: .zipAssembly, stepsDone: 7)
+            Task { @MainActor in
+                let dumpResult: JwCaptureDump.DumpResult
+                if let school = school {
+                    dumpResult = await Task.detached(priority: .userInitiated) {
+                        JwCaptureDump.exportDump(
+                            school: school,
+                            result: snapshot.result,
+                            domInventoryJson: snapshot.domInventoryJson,
+                            cookiesFull: snapshot.cookiesFull,
+                            storageJson: snapshot.storageJson,
+                            linksJson: snapshot.linksJson,
+                            resourceReplayJson: snapshot.resourceReplayJson,
+                            networkLiveJson: snapshot.networkLiveJson)
+                    }.value
+                } else {
+                    dumpResult = .fail(reason: "未选择学校")
+                }
+                switch dumpResult {
+                case .ok(let zipName, let url):
+                    dumpProgress = nil
+                    statusMsg = L10n.format("jw_diag_export_saved", zipName)
+                    JwCaptureDump.share(url: url)
+                case .fail(let reason):
+                    dumpProgress = nil
+                    statusMsg = L10n.format("jw_diag_export_failed", reason)
+                }
+            }
             return
         }
         dumpProgress = nil
@@ -1547,6 +1597,50 @@ struct JwImportFlow: View {
                 failFmt: { reason in L10n.format("jw_diag_export_failed", reason) },
                 savedFmt: { zipName in L10n.format("jw_diag_export_saved", zipName) })
         }
+    }
+
+    @MainActor
+    private func captureSuccessfulDiagnosticSnapshot(_ result: FrameCaptureResult) async -> JwDiagnosticSnapshot {
+        guard let coordinator = webViewForDump, coordinator.webView != nil else {
+            return JwDiagnosticSnapshot(result: result)
+        }
+        func evalJs(_ js: String) async -> String? {
+            await withCheckedContinuation { cont in
+                guard coordinator.webView != nil else {
+                    cont.resume(returning: nil)
+                    return
+                }
+                coordinator.evaluate(js) { raw in
+                    cont.resume(returning: JwImportDiagnosticsFlow.unwrapEvalResult(raw))
+                }
+            }
+        }
+        let inventoryJson = await evalJs(DomInventoryJs.js)
+        let storageJson = await evalJs(StorageJs.js)
+        let linksJson = await evalJs(LinksJs.js)
+        let networkLiveJson = await evalJs(DiagNetworkSnapshotJs.js)
+        let cookiesFull: String? = await withCheckedContinuation { cont in
+            let store = WKWebsiteDataStore.default().httpCookieStore
+            store.getAllCookies { cookies in
+                let host = coordinator.webView?.url?.host ?? ""
+                let page = coordinator.webView?.url
+                let visible = cookies.filter { c in
+                    guard let url = page, !host.isEmpty else { return false }
+                    let d = c.domain.hasPrefix(".") ? String(c.domain.dropFirst()) : c.domain
+                    return (host == d || host.hasSuffix(".\(d)")) && c.isValidFor(url)
+                }
+                let joined = visible.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+                cont.resume(returning: joined.isEmpty ? nil : joined)
+            }
+        }
+        return JwDiagnosticSnapshot(
+            result: result,
+            domInventoryJson: inventoryJson,
+            cookiesFull: cookiesFull,
+            storageJson: storageJson,
+            linksJson: linksJson,
+            networkLiveJson: networkLiveJson
+        )
     }
 }
 
@@ -1658,8 +1752,10 @@ struct JwImportPreviewDialog: View {
     @Environment(\.sleepyUIStyle) private var style
     let preview: ImportPreview
     let isApplying: Bool
+    var onExportDiagnostics: (() -> Void)? = nil
     let onDismiss: () -> Void
     let onApply: (ImportApplyMode) -> Void
+    @State private var diagnosticsExpanded = false
 
     private var targetIsCurrent: Bool { preview.targetTableId != 0 }
 
@@ -1765,6 +1861,29 @@ struct JwImportPreviewDialog: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(colors.surfaceContainer)
                             .cornerRadius(SleepyShapes.large)
+                        }
+                        if let exportDiagnostics = onExportDiagnostics {
+                            VStack(spacing: 4) {
+                                Button(action: { diagnosticsExpanded.toggle() }) {
+                                    Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(colors.primary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                }
+                                .accessibilityIdentifier("import_preview_diagnostics_toggle")
+                                if diagnosticsExpanded {
+                                    Button(action: exportDiagnostics) {
+                                        Text(L10n.t("jw_diag_export_btn"))
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundColor(colors.primary)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 6)
+                                    }
+                                    .disabled(isApplying)
+                                    .accessibilityIdentifier("import_preview_diagnostics_export")
+                                }
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -2240,9 +2359,12 @@ struct JwImportReportDialog: View {
     @Environment(\.localWakeUpColors) private var colors
     let school: JwSchoolInfo
     let courseCount: Int
+    var dumpProgress: DiagDumpProgress? = nil
     var onDismiss: () -> Void          // 完成 / 点外 = 同一收口
     var onCopyReport: () -> Void       // 只写剪贴板, 不拉起任何应用
     var onJoinQq: () -> Void           // 拉起 QQ 群(不覆盖剪贴板)
+    var onExportDiagnostics: (() -> Void)? = nil
+    @State private var diagnosticsExpanded = false
 
     private var qqGroup: String { L10n.t("about_qq_group_number") }
 
@@ -2285,6 +2407,30 @@ struct JwImportReportDialog: View {
                         .frame(maxHeight: 220)
                         .background(RoundedRectangle(cornerRadius: SleepyShapes.large)
                             .fill(colors.surfaceVariant))
+                        if let exportDiagnostics = onExportDiagnostics {
+                            Spacer().frame(height: 10)
+                            VStack(spacing: 4) {
+                                Button(action: { diagnosticsExpanded.toggle() }) {
+                                    Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(colors.primary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                }
+                                .accessibilityIdentifier("jw_report_diagnostics_toggle")
+                                if diagnosticsExpanded {
+                                    Button(action: exportDiagnostics) {
+                                        Text(L10n.t("jw_diag_export_btn"))
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundColor(colors.primary)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 6)
+                                    }
+                                    .disabled(dumpProgress != nil)
+                                    .accessibilityIdentifier("jw_report_diagnostics_export")
+                                }
+                            }
+                        }
                         Spacer().frame(height: 20)
                         DialogActionButtons(
                             confirmText: L10n.t("jw_import_report_done"),

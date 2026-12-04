@@ -145,11 +145,10 @@ private struct GalleryCard: View {
                 WidgetGalleryPreview(card: card)
                     .aspectRatio(boxAspectRatio, contentMode: .fit)
                     .frame(maxWidth: .infinity)
-                    .opacity(enabled ? 1 : 0.5)
                     .accessibilityHidden(true)
                 Text(title ?? L10n.format(card.variant.displayNameKey))
                     .font(SleepyTypography.titleSmall)
-                    .foregroundColor(enabled ? colors.onSurface : colors.onSurfaceVariant)
+                    .foregroundColor(colors.onSurface)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }

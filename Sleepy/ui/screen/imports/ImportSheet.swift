@@ -1261,8 +1261,10 @@ struct ImportPreviewDialog: View {
     let preview: ImportPreview
     var courseDecision = false
     var isApplying = false
+    var onExportDiagnostics: (() -> Void)? = nil
     var onCourseApply: (CourseImportDecision) -> Void = { _ in }
     @State private var decision = CourseImportDecision()
+    @State private var diagnosticsExpanded = false
     var showConfirm: Bool = false
     var onConfirmDismiss: () -> Void = {}
     var confirmContent: () -> AnyView = { AnyView(EmptyView()) }
@@ -1353,6 +1355,29 @@ struct ImportPreviewDialog: View {
                         .foregroundColor(colors.onSecondaryContainer)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
+                    }
+                    if let exportDiagnostics = onExportDiagnostics {
+                        VStack(spacing: 4) {
+                            Button(action: { diagnosticsExpanded.toggle() }) {
+                                Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(colors.primary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                            }
+                            .accessibilityIdentifier("import_preview_diagnostics_toggle")
+                            if diagnosticsExpanded {
+                                Button(action: exportDiagnostics) {
+                                    Text(L10n.t("jw_diag_export_btn"))
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(colors.primary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                }
+                                .disabled(isApplying)
+                                .accessibilityIdentifier("import_preview_diagnostics_export")
+                            }
+                        }
                     }
                 }
             }

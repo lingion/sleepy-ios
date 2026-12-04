@@ -655,6 +655,7 @@ struct FieldTextField: View {
     var keyboardType: UIKeyboardType = .default
     var identifier: String? = nil
     var isError: Bool = false
+    var focusTrigger: Int = 0
     @FocusState private var focused: Bool
 
     private var floatingLabelVisible: Bool { focused || !text.isEmpty || !placeholder.isEmpty }
@@ -671,6 +672,7 @@ struct FieldTextField: View {
                 .font(.system(size: 16))
                 .foregroundColor(colors.onSurface)
                 .focused($focused)
+                .onChange(of: focusTrigger) { _ in focused = true }
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier ?? "field_\(label)")
         }

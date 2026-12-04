@@ -367,6 +367,15 @@ struct SettingsTopBar<Trailing: View>: View {
             trailing()
         }
         .frame(height: 64)   // ← TopAppBarSmallTokens.ContainerHeight 64dp
-        .background(colors.background)
+        .background(
+            Group {
+                if uiStyle == .liquidGlass {
+                    Rectangle().fill(.ultraThinMaterial)
+                        .overlay(colors.background.opacity(0.65))
+                } else {
+                    colors.background
+                }
+            }
+        )
     }
 }

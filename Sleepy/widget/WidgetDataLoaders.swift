@@ -179,6 +179,9 @@ enum WeekGridWideDataLoader {
         data.visibleDays = Set(data.days.map(\.dayOfWeek))
         data.semesterStatus = data.days.contains { !$0.courses.isEmpty } && source.display.semesterStatus == .afterEnd
             ? .inRange : source.display.semesterStatus
+        data.weekDisplayStatus = source.display.status
+        data.nearestBusyTargetDate = source.display.status == .nearestBusyDay
+            ? source.localDate(onCivilDay: source.display.targetDate) : nil
         return data
     }
 }

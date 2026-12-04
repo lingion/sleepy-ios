@@ -372,7 +372,31 @@ enum SleepyNativeFormat {
     // MARK: - 周次
 
     /// 周次五形态 + 容忍后缀 → WeekSpec; 形状非法 → nil。反写区间 (E<S) 交调用方钳制。
-    struct WeekSpec { let start: Int; let end: Int; let type: Int }
+    struct WeekSpec {
+        let start: Int
+        let end: Int
+        let type: Int
+        var selected: Set<Int>? = nil
+    }
+
+    private static let EXPLICIT_WEEKS_RE = try! NSRegularExpression(
+        pattern: "^([0-9]+(?:-[0-9]+)?(?:[,，、][0-9]+(?:-[0-9]+)?)+)定$")
+
+    private static func explicitWeekList(_ body: String) -> [Int]? {
+        var weeks = Set<Int>()
+        for part in body.components(separatedBy: CharacterSet(charactersIn: ",，、")) {
+            let ends = part.split(separator: "-", omittingEmptySubsequences: false).map { kotlinInt(String($0)) }
+            guard let first = ends.first ?? nil, let last = ends.last ?? nil else { return nil }
+            let lo = min(first, last)
+            let hi = max(first, last)
+            let clampedLo = max(lo, 1)
+            let clampedHi = min(hi, 300)
+            if clampedLo <= clampedHi {
+                for w in clampedLo...clampedHi { weeks.insert(w) }
+            }
+        }
+        return weeks.isEmpty ? nil : weeks.sorted()
+    }
 
     private static let WEEK_SPEC_RE = try! NSRegularExpression(
         pattern: "^([0-9]+)(?:([-~–—〜至])([0-9]+))?(单|双|定|散|奇|偶|o|odd|e|even)?$")
@@ -381,6 +405,11 @@ enum SleepyNativeFormat {
         let t = trimJava(s)
         if t.isEmpty { return nil }
         let ns = t as NSString
+        if let em = EXPLICIT_WEEKS_RE.firstMatch(in: t, range: NSRange(location: 0, length: ns.length)) {
+            let body = ns.substring(with: em.range(at: 1))
+            guard let weeks = explicitWeekList(body), let first = weeks.first, let last = weeks.last else { return nil }
+            return WeekSpec(start: first, end: last, type: 3, selected: Set(weeks))
+        }
         guard let m = WEEK_SPEC_RE.firstMatch(in: t, range: NSRange(location: 0, length: ns.length)) else { return nil }
         guard let start = kotlinInt(ns.substring(with: m.range(at: 1))) else { return nil }
         let hasEnd = m.range(at: 3).location != NSNotFound
@@ -402,8 +431,23 @@ enum SleepyNativeFormat {
     // MARK: - 周次导出(§4 规范形)
 
     /// (S,E,type) → 规范形 token。type 0 恒带横线(8-8); type 3 恒带后缀(单值写 S定)。
-    static func weekSpecToToken(_ startWeek: Int, _ endWeek: Int, _ type: Int) -> String {
+    static func weekSpecToToken(_ startWeek: Int, _ endWeek: Int, _ type: Int, selected: Set<Int>? = nil) -> String {
         let range = "\(startWeek)-\(endWeek)"
+        // 显式周集合必须保留可识别的逗号形态, 防止连续选周退化为旧区间 token。
+        if type == 3, let selected = selected, !selected.isEmpty {
+            let sorted = selected.sorted()
+            if sorted.count == 1 { return "\(sorted[0])定" }
+            var parts: [String] = []
+            var i = 0
+            while i < sorted.count {
+                var j = i
+                while j + 1 < sorted.count && sorted[j + 1] == sorted[j] + 1 { j += 1 }
+                parts.append(i == j ? "\(sorted[i])" : "\(sorted[i])-\(sorted[j])")
+                i = j + 1
+            }
+            let body = parts.count == 1 ? sorted.map(String.init).joined(separator: ",") : parts.joined(separator: ",")
+            return body + "定"
+        }
         switch type {
         case 1: return range + "单"
         case 2: return range + "双"

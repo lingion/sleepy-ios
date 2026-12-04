@@ -10,7 +10,7 @@ import SwiftUI
 // isIrregularTime 开关时已移除该字段 (kt L127-181 无 mode); 开关 OFF 分支不再置 mode,
 // 卡形态只由 isIrregularNode / isIrregularTime 两个开关决定 (issue#23 §4)。
 struct MeetingBlockDraft: Identifiable {
-    let id: Int
+    var id: Int
     var days: Set<Int>
     var startNode: Int
     var step: Int
@@ -19,6 +19,8 @@ struct MeetingBlockDraft: Identifiable {
     var startWeek: Int
     var endWeek: Int
     var weekType: Int
+    /// 按周次模式 (weekType=3) 的显式周集合, 取值 1..maxWeek; 其余模式忽略。
+    var selectedWeeks: Set<Int> = []
     /// issue#22: 老师/地点/备注/颜色下沉到每时段独立编辑 — 同名同周次不同地点不再相互覆盖
     var room: String = ""
     var teacher: String = ""
@@ -40,6 +42,13 @@ struct MeetingBlockDraft: Identifiable {
     private(set) var initialStep: Int? = nil
     private(set) var initialStartWeek: Int? = nil
     private(set) var initialEndWeek: Int? = nil
+    var blankSignature: String? = nil
+
+    func savedSignature() -> String {
+        let daysKey = days.sorted().map(String.init).joined(separator: ",")
+        let weeksKey = selectedWeeks.sorted().map(String.init).joined(separator: ",")
+        return "\(daysKey)|\(startNode)|\(step)|\(startTime)|\(endTime)|\(startWeek)|\(endWeek)|\(weekType)|\(weeksKey)|\(room)|\(teacher)|\(note)|\(color)|\(colorMode)|\(isIrregularNode)|\(selectedEdgeNode)|\(isIrregularTime)|\(fixedDate ?? "")"
+    }
 
     /// ← 原 `irregularOptionsExpanded by mutableStateOf(isIrregularNode || isIrregularTime)`:
     /// 非常规选项折叠栏 — 编辑已启用任一非常规项的卡时自动展开, 否则默认收起
@@ -105,13 +114,14 @@ struct AddCourseScreen: View {
     var targetTableId: Int64? = nil
 
     @State private var loadedForId: Int64 = -1
+    @State private var adoptedEditingCourse: CourseEntity? = nil
+    @State private var courseNameFocusTrigger = 0
     @State private var showsFullQuickAdd = false
     @State private var courseName = ""
     /// issue#26: 课程别名(可选) — 空串 = 处处显示原名; 组级属性, 编辑页保存时整组覆盖
     @State private var courseAlias = ""
     @State private var startWeek = 1
     @State private var endWeek = 16
-    @State private var nextBlockId = 2
     @State private var validationIssues: [ValidationIssue] = []
     @State private var meetingBlocks: [MeetingBlockDraft] = []
     @State private var showDeleteConfirm = false
@@ -137,8 +147,15 @@ struct AddCourseScreen: View {
     @State private var newSlotTarget: NewSlotTarget? = nil
     @State private var slotEditTarget: SlotEditTarget? = nil
 
+    private var effectiveEditingCourse: CourseEntity? { editingCourse ?? adoptedEditingCourse }
+
+    private var sameNameCourse: CourseEntity? {
+        guard effectiveEditingCourse == nil else { return nil }
+        return Self.findSameNameCourse(viewModel.state.courses, courseName: courseName)
+    }
+
     private var canSave: Bool {
-        groupLoaded && !courseName.trimmingCharacters(in: .whitespaces).isEmpty && !meetingBlocks.isEmpty
+        groupLoaded && !courseName.trimmingCharacters(in: .whitespaces).isEmpty && !meetingBlocks.isEmpty && sameNameCourse == nil
     }
 
     private var maxWeek: Int { min(30, max(1, editorContext?.table.maxWeek ?? 30)) }
@@ -228,7 +245,7 @@ struct AddCourseScreen: View {
             }
             Button(L10n.format("cancel"), role: .cancel) {}
         } message: {
-            Text(L10n.format("delete_course_confirm", editingCourse?.courseName ?? ""))
+            Text(L10n.format("delete_course_confirm", effectiveEditingCourse?.courseName ?? ""))
         }
         .alert(L10n.format("conflict_detail_title"), isPresented: $showConflictConfirm) {
             Button(L10n.format("conflict_detail_save_anyway")) {
@@ -337,13 +354,15 @@ struct AddCourseScreen: View {
 
                 // 新增时段按钮 (← 原版本: LazyColumn 独立 item, spacing 14)
                 Button {
-                    meetingBlocks.append(MeetingBlockDraft(
-                        id: nextBlockId, days: [2],
+                    let nextId = (meetingBlocks.map(\.id).max() ?? 0) + 1
+                    var newBlock = MeetingBlockDraft(
+                        id: nextId, days: [2],
                         startNode: 3, step: 2, startTime: "10:00", endTime: "11:40",
                         // ← 原版本: 新卡默认固定 1..16, 不做 min/max 交换 (周次卡顶部值
                         // 经「应用到全部时段」显式下发, 倒挂交 slot_week_order 校验)
-                        startWeek: 1, endWeek: 16, weekType: 0, isExpanded: true))
-                    nextBlockId += 1
+                        startWeek: 1, endWeek: 16, weekType: 0, isExpanded: true)
+                    newBlock.blankSignature = newBlock.savedSignature()
+                    meetingBlocks.append(newBlock)
                 } label: {
                     HStack(spacing: 8) {
                         AndroidMaterialIcon(name: .add, size: 24)
@@ -364,7 +383,7 @@ struct AddCourseScreen: View {
                 Button(action: { save() }) {
                     HStack(spacing: 8) {
                         AndroidMaterialIcon(name: .check, size: 24)
-                        Text(L10n.format(editingCourse != nil ? "save_course" : "create_course_btn"))
+                        Text(L10n.format(effectiveEditingCourse != nil ? "save_course" : "create_course_btn"))
                     }
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(colors.onPrimary)
@@ -417,7 +436,13 @@ struct AddCourseScreen: View {
                             .foregroundColor(colors.onSurfaceVariant)
                             .font(.subheadline)
                             .accessibilityIdentifier("course_quick_add_summary")
-                        FieldTextField(text: $courseName, label: L10n.format("course_name_required"))
+                        FieldTextField(text: $courseName, label: L10n.format("course_name_required"),
+                                       isError: sameNameCourse != nil, focusTrigger: courseNameFocusTrigger)
+                        if let existing = sameNameCourse {
+                            SameNameCoursePrompt(
+                                onRename: { courseNameFocusTrigger += 1 },
+                                onModifyExisting: { adoptExistingCourse(existing) })
+                        }
                         FieldTextField(text: $courseAlias, label: L10n.format("course_alias"))
                         FieldTextField(text: block.teacher, label: L10n.format("course_teacher"))
                         FieldTextField(text: block.room, label: L10n.format("course_room"))
@@ -487,7 +512,13 @@ struct AddCourseScreen: View {
         CardSection(title: L10n.format("course_basic_info"),
                     subtitle: L10n.format("course_basic_info_sub")) {
             VStack(spacing: 12) {
-                FieldTextField(text: $courseName, label: L10n.format("course_name_required"))
+                FieldTextField(text: $courseName, label: L10n.format("course_name_required"),
+                               isError: sameNameCourse != nil, focusTrigger: courseNameFocusTrigger)
+                if let existing = sameNameCourse {
+                    SameNameCoursePrompt(
+                        onRename: { courseNameFocusTrigger += 1 },
+                        onModifyExisting: { adoptExistingCourse(existing) })
+                }
                 // issue#26: 别名输入(可选) — 空 = 原名; 语义是"展示名", 不参与身份/匹配
                 FieldTextField(text: $courseAlias, label: L10n.format("course_alias"))
                 // 组色 — 前置课程级色源 (2026-09-15 用户令二次修正): 基础信息卡
@@ -576,11 +607,11 @@ struct AddCourseScreen: View {
         let key = editingCourse?.id ?? 0
         guard loadedForId != key else { return }
         loadedForId = key
+        adoptedEditingCourse = nil
         showsFullQuickAdd = false
         groupLoaded = false
         editorContext = nil
         groupSourceColorHex = ""
-        nextBlockId = 2
         validationIssues = []
         pendingEdgeInserts = []
         pendingEdgeEdits = []
@@ -600,6 +631,9 @@ struct AddCourseScreen: View {
         endWeek = source?.endWeek ?? 16
         var firstBlock = Self.initialMeetingBlock(source)
         firstBlock.isExpanded = source == nil
+        if source == nil {
+            firstBlock.blankSignature = firstBlock.savedSignature()
+        }
         meetingBlocks = [firstBlock]
         hydratedTimeJson = editorContext?.table.timeJson ?? TimeTableUtils.DEFAULT_TIME_JSON
         hydratedPeriodTableId = editorContext?.table.periodTableId
@@ -649,6 +683,7 @@ struct AddCourseScreen: View {
                     endTime: first.endTime.isEmpty ? "09:40" : first.endTime,
                     startWeek: first.startWeek, endWeek: first.endWeek,
                     weekType: first.type,
+                    selectedWeeks: first.explicitWeeks() ?? (first.type == 3 ? Set(first.startWeek...first.endWeek) : []),
                     room: first.room, teacher: first.teacher,
                     note: first.note, color: first.color,
                     colorMode: first.colorMode,
@@ -679,6 +714,78 @@ struct AddCourseScreen: View {
         guard let hex = pendingGroupColorHex else { return }
         pendingGroupColorHex = nil
         groupSourceColorHex = hex
+    }
+
+    /// 「在同名课程基础上修改」: 本页填过的时段、组色草稿、暂存的槽位一起带过去, 页面就地转成那门课的编辑页。
+    private func adoptExistingCourse(_ existing: CourseEntity) {
+        let repo = ScheduleRepository(AppDatabase.getShared())
+        guard let loaded = try? CourseEditorContext.load(
+            editingCourse: existing,
+            targetTableId: existing.tableId,
+            initialSlot: nil,
+            selectedTableId: existing.tableId,
+            repository: repo
+        ), !loaded.groupCourses.isEmpty else {
+            validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("edit_table_not_found"))]
+            return
+        }
+        adoptedEditingCourse = loaded.editingCourse ?? existing
+        editorContext = loaded
+        showsFullQuickAdd = true
+        courseName = existing.courseName
+        courseAlias = existing.alias
+        startWeek = existing.startWeek
+        endWeek = existing.endWeek
+        if groupSourceColorHex.isEmpty {
+            groupSourceColorHex = CourseColorUtil.groupSourceColorHex(loaded.groupCourses)
+        }
+        let edgeNodes = Set(TimeTableUtils.parseTimeSlotRows(hydratedTimeJson)
+            .filter { $0.edgeClass != nil }.map(\.node))
+        let slots = Self.groupSlotsForEdit(loaded.groupCourses)
+        var existingBlocks: [MeetingBlockDraft] = []
+        var bid = 1
+        for courses in slots {
+            let first = courses[0]
+            let isEdge = edgeNodes.contains(first.startNode)
+            var b = MeetingBlockDraft(
+                id: bid,
+                days: Set(courses.map(\.day)),
+                startNode: first.startNode,
+                step: first.step,
+                startTime: first.startTime.isEmpty ? "08:00" : first.startTime,
+                endTime: first.endTime.isEmpty ? "09:40" : first.endTime,
+                startWeek: first.startWeek, endWeek: first.endWeek,
+                weekType: first.type,
+                selectedWeeks: first.explicitWeeks() ?? (first.type == 3 ? Set(first.startWeek...first.endWeek) : []),
+                room: first.room, teacher: first.teacher,
+                note: first.note, color: first.color,
+                colorMode: first.colorMode,
+                isIrregularNode: isEdge,
+                selectedEdgeNode: isEdge ? first.startNode : 0,
+                isIrregularTime: first.ownTime,
+                fixedDate: first.fixedDate,
+                isExpanded: false,
+                initialStartNode: first.startNode, initialStep: first.step,
+                initialStartWeek: first.startWeek, initialEndWeek: first.endWeek)
+            if b.isIrregularTime {
+                b.durationText = String(Self.minutesBetween(b.startTime, b.endTime) ?? 0)
+                if Int(b.durationText) == 0 { b.durationText = "" }
+            }
+            existingBlocks.append(b)
+            bid += 1
+        }
+        let carried = meetingBlocks.filter { !Self.isUntouchedBlankCard($0) }.enumerated().map { offset, raw in
+            var copy = raw
+            copy.id = bid + offset
+            copy.isExpanded = true
+            copy.blankSignature = nil
+            return copy
+        }
+        if carried.isEmpty, !existingBlocks.isEmpty {
+            existingBlocks[0].isExpanded = true
+        }
+        meetingBlocks = existingBlocks + carried
+        validationIssues = []
     }
 
     private func save(forceAfterConflict: Bool = false) {
@@ -737,7 +844,7 @@ struct AddCourseScreen: View {
         if !forceAfterConflict {
             let storedRows: [CourseEntity]
             do {
-                storedRows = try repo.getCourses(tableId).filter { editingCourse?.groupId != $0.groupId }
+                storedRows = try repo.getCourses(tableId).filter { effectiveEditingCourse?.groupId != $0.groupId }
             } catch {
                 validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("table_reminder_save_failed"))]
                 return
@@ -766,7 +873,7 @@ struct AddCourseScreen: View {
         var fixedDrafts = drafts
         for i in fixedDrafts.indices { fixedDrafts[i].tableId = tableId }
         do {
-            if let eg = editingCourse {
+            if let eg = effectiveEditingCourse {
                 for i in fixedDrafts.indices { fixedDrafts[i].groupId = eg.groupId }
             } else {
                 // 新建: 所有草稿共享同一个 groupId
@@ -775,7 +882,7 @@ struct AddCourseScreen: View {
             }
             // 新建模式: 把改组色草稿写进跟随组色的草稿行 (编辑模式由 repository 事务统一写同组 GROUP 行)。
             let colorDraft = groupSourceColorHex.isEmpty ? nil : groupSourceColorHex
-            if editingCourse == nil {
+            if effectiveEditingCourse == nil {
                 fixedDrafts = Self.applyGroupColorDraft(fixedDrafts, groupColorHex: colorDraft)
             }
             let hasStagedSlots = !pendingEdgeInserts.isEmpty || !pendingEdgeEdits.isEmpty
@@ -802,7 +909,7 @@ struct AddCourseScreen: View {
         var order: [String] = []
         var groups: [String: [CourseEntity]] = [:]
         for c in courses {
-            let key = "\(c.ownTime)|\(c.startNode)|\(c.step)|\(c.startTime)|\(c.endTime)|\(c.startWeek)|\(c.endWeek)|\(c.type)|\(c.room)|\(c.teacher)|\(c.fixedDate ?? "")"
+            let key = "\(c.ownTime)|\(c.startNode)|\(c.step)|\(c.startTime)|\(c.endTime)|\(c.startWeek)|\(c.endWeek)|\(c.type)|\(c.selectedWeeks)|\(c.room)|\(c.teacher)|\(c.fixedDate ?? "")"
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(c)
         }
@@ -838,6 +945,7 @@ struct AddCourseScreen: View {
                                  endTime: course.endTime.isEmpty ? "09:40" : course.endTime,
                                  startWeek: course.startWeek, endWeek: course.endWeek,
                                  weekType: course.type,
+                                 selectedWeeks: course.explicitWeeks() ?? (course.type == 3 ? Set(course.startWeek...course.endWeek) : []),
                                  room: course.room, teacher: course.teacher,
                                  note: course.note, color: course.color,
                                  colorMode: course.colorMode,
@@ -858,6 +966,25 @@ struct AddCourseScreen: View {
             : L10n.format("slot_summary_period_range", range.start, range.end, count)
     }
 
+    static func findSameNameCourse(_ existing: [CourseEntity], courseName: String) -> CourseEntity? {
+        if courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
+        let wanted = ImportRoster.importNameKey(courseName)
+        return existing
+            .filter { ImportRoster.importNameKey($0.courseName) == wanted }
+            .min(by: { $0.id < $1.id })
+    }
+
+    static func isUntouchedBlankCard(_ block: MeetingBlockDraft) -> Bool {
+        guard let blank = block.blankSignature else { return false }
+        return block.savedSignature() == blank
+    }
+
+    static func weekBoundsForSave(_ block: MeetingBlockDraft) -> (Int, Int) {
+        if block.weekType != 3 { return (block.startWeek, block.endWeek) }
+        let picked = block.selectedWeeks.filter { $0 > 0 }
+        return (picked.min() ?? block.startWeek, picked.max() ?? block.endWeek)
+    }
+
     // ← buildCourseEntity (issue#26 alias 参数; 用户报障 2026-09-10: ownTime 落库前反算真实节点)
     static func buildCourseEntity(tableId: Int64, groupId: String, courseName: String,
                                   day: Int, block: MeetingBlockDraft,
@@ -866,6 +993,7 @@ struct AddCourseScreen: View {
                                   // (timeToNode), 时间零交集的 ownTime 课对不再共享相同节点区间 —
                                   // 裸节点消费方(今日页/小组件/详情页/prune)从此拿到自洽坐标。
                                   timeJson: String = "", tableStartDate: String? = nil) -> CourseEntity {
+        let savedWeekBounds = weekBoundsForSave(block)
         // issue#22: color/colorMode 从 block 取;AUTO 模式 color 留空(渲染时按 hash 取)
         let finalColor: String
         switch block.colorMode {
@@ -904,15 +1032,16 @@ struct AddCourseScreen: View {
             startNode: finalPair.0,
             step: finalPair.1,
             // 「应用到全部时段」原样下发, 倒挂由 slot_week_order 校验拦截 (对齐 原版本)
-            startWeek: block.startWeek,
-            endWeek: block.endWeek, type: block.weekType,
+            startWeek: savedWeekBounds.0,
+            endWeek: savedWeekBounds.1, type: block.weekType,
             color: finalColor, colorMode: block.colorMode,
             isIrregularNode: block.isIrregularNode,
             isIrregularTime: block.isIrregularTime,
             ownTime: ownTime,
             startTime: ownTime ? block.startTime.trimmingCharacters(in: .whitespaces) : "",
             endTime: ownTime ? block.endTime.trimmingCharacters(in: .whitespaces) : "",
-            alias: alias.trimmingCharacters(in: .whitespaces), fixedDate: fixedDate)
+            alias: alias.trimmingCharacters(in: .whitespaces), fixedDate: fixedDate,
+            selectedWeeks: block.weekType == 3 ? encodeSelectedWeeks(block.selectedWeeks) : "")
     }
 
     /// 把改组色草稿写进待保存的草稿行 (用户报障 2026-11-28: 改组色后点保存不生效)。
@@ -964,7 +1093,12 @@ struct AddCourseScreen: View {
             if block.days.isEmpty {
                 issues.append(ValidationIssue(blockId: block.id, message: L10n.format("slot_at_least_one_day", index + 1)))
             }
-            if block.startWeek <= 0 || block.endWeek <= 0 || block.startWeek > block.endWeek {
+            if block.weekType == 3 {
+                if block.selectedWeeks.filter({ $0 > 0 }).isEmpty {
+                    issues.append(ValidationIssue(blockId: block.id,
+                                                  message: L10n.format("slot_weeks_required", index + 1)))
+                }
+            } else if block.startWeek <= 0 || block.endWeek <= 0 || block.startWeek > block.endWeek {
                 issues.append(ValidationIssue(blockId: block.id,
                                               message: L10n.format("slot_week_order", index + 1)))
             }
@@ -1043,7 +1177,8 @@ struct AddCourseScreen: View {
                          type: course.type,
                          ownTime: course.ownTime, startTime: course.startTime,
                          endTime: course.endTime, isIrregularTime: course.isIrregularTime,
-                         isIrregularNode: course.isIrregularNode)
+                         isIrregularNode: course.isIrregularNode,
+                         selectedWeeks: course.selectedWeeks)
     }
 
     // ← blockRangeMinutes (§3.3 契约的分钟化: 本卡生效起止 → [startMin, endMin))
@@ -1345,25 +1480,45 @@ private struct MeetingBlockEditor: View {
                 }
             }
 
-            let shownWeeks = IntSliderRange(start: block.startWeek, end: block.endWeek, minimum: 1, maximum: maxWeek)
-            IntRangeSlider(summary: AddCourseScreen.weekRangeSummary(shownWeeks), minValue: 1, maxValue: maxWeek,
-                startValue: shownWeeks.start, endValue: shownWeeks.end,
-                onValueChange: { block.startWeek = $0; block.endWeek = $1 },
-                initialStart: block.initialStartWeek, initialEnd: block.initialEndWeek,
-                startLabel: L10n.format("start_week"), endLabel: L10n.format("end_week"),
-                identifier: "course_slot_\(block.id)_weeks")
-            HStack(spacing: 12) {
-                NumberStepperField(label: L10n.format("slot_week_range") + " " + L10n.format("start_week"), value: $block.startWeek, minV: 1, maxV: 30)
-                    .frame(maxWidth: .infinity)
-                NumberStepperField(label: L10n.format("slot_week_range") + " " + L10n.format("end_week"), value: $block.endWeek, minV: 1, maxV: 30)
-                    .frame(maxWidth: .infinity)
-            }
             SegmentedSwitcher(options: [
                 (0, L10n.format("week_every")),
                 (1, L10n.format("week_odd")),
                 (2, L10n.format("week_even")),
                 (3, L10n.format("week_custom"))
-            ], selected: block.weekType, onSelect: { block.weekType = $0 })
+            ], selected: block.weekType, onSelect: { newType in
+                block.weekType = newType
+                if newType == 3 && block.selectedWeeks.isEmpty {
+                    let lo = max(1, min(block.startWeek, block.endWeek))
+                    let hi = min(maxWeek, max(block.startWeek, block.endWeek))
+                    if lo <= hi {
+                        block.selectedWeeks = Set(lo...hi)
+                    }
+                }
+            })
+
+            if block.weekType == 3 {
+                MultiWeekPicker(maxWeek: maxWeek, selectedWeeks: block.selectedWeeks) { week in
+                    if block.selectedWeeks.contains(week) {
+                        block.selectedWeeks.remove(week)
+                    } else {
+                        block.selectedWeeks.insert(week)
+                    }
+                }
+            } else {
+                let shownWeeks = IntSliderRange(start: block.startWeek, end: block.endWeek, minimum: 1, maximum: maxWeek)
+                IntRangeSlider(summary: AddCourseScreen.weekRangeSummary(shownWeeks), minValue: 1, maxValue: maxWeek,
+                    startValue: shownWeeks.start, endValue: shownWeeks.end,
+                    onValueChange: { block.startWeek = $0; block.endWeek = $1 },
+                    initialStart: block.initialStartWeek, initialEnd: block.initialEndWeek,
+                    startLabel: L10n.format("start_week"), endLabel: L10n.format("end_week"),
+                    identifier: "course_slot_\(block.id)_weeks")
+                HStack(spacing: 12) {
+                    NumberStepperField(label: L10n.format("slot_week_range") + " " + L10n.format("start_week"), value: $block.startWeek, minV: 1, maxV: 30)
+                        .frame(maxWidth: .infinity)
+                    NumberStepperField(label: L10n.format("slot_week_range") + " " + L10n.format("end_week"), value: $block.endWeek, minV: 1, maxV: 30)
+                        .frame(maxWidth: .infinity)
+                }
+            }
 
             // issue#22: 老师/地点/备注下沉到每时段独立编辑
             // (嵌套 Group — ViewBuilder 单 builder 10 子视图上限)
@@ -1752,6 +1907,97 @@ private struct GroupColorSwatch: View {
 }
 
 // ← MultiDayPicker(AddCourseScreen.kt L1981): 4+3 芯片网格, 与 原版本对齐
+struct SameNameCoursePrompt: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let onRename: () -> Void
+    let onModifyExisting: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.t("course_name_exists"))
+                .font(.system(size: 12))
+                .foregroundColor(colors.error)
+                .accessibilityIdentifier("same_name_course_prompt_text")
+            HStack(spacing: 8) {
+                Button(action: onRename) {
+                    Text(L10n.t("course_name_rename"))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(colors.onSecondaryContainer)
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
+                        .background(colors.secondaryContainer)
+                        .cornerRadius(SleepyShapes.large)
+                }
+                .buttonStyle(SleepyButtonStyle())
+                .accessibilityIdentifier("same_name_course_rename")
+
+                Button(action: onModifyExisting) {
+                    Text(L10n.t("course_name_modify_existing"))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(colors.onSecondaryContainer)
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
+                        .background(colors.secondaryContainer)
+                        .cornerRadius(SleepyShapes.large)
+                }
+                .buttonStyle(SleepyButtonStyle())
+                .accessibilityIdentifier("same_name_course_modify_existing")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 按周次多选: 1..maxWeek 每行 7 个, 不透明色块, 不叠加玻璃。
+private struct MultiWeekPicker: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var style
+    let maxWeek: Int
+    let selectedWeeks: Set<Int>
+    let onToggleWeek: (Int) -> Void
+
+    private var weekRows: [[Int]] {
+        let all = Array(1...max(1, maxWeek))
+        return stride(from: 0, to: all.count, by: 7).map {
+            Array(all[$0..<min($0 + 7, all.count)])
+        }
+    }
+
+    var body: some View {
+        let cornerRadius: CGFloat = style == .liquidGlass ? 12 : SleepyShapes.medium
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.format("week_pick_summary", selectedWeeks.filter { $0 >= 1 && $0 <= maxWeek }.count))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(colors.onSurfaceVariant)
+            ForEach(Array(weekRows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 6) {
+                    ForEach(row, id: \.self) { week in
+                        let selected = selectedWeeks.contains(week)
+                        Button { onToggleWeek(week) } label: {
+                            Text("\(week)")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(selected ? colors.onPrimary : colors.onSurface)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                                .background(selected ? colors.primary : colors.surfaceContainerHighest)
+                                .cornerRadius(cornerRadius)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(SleepyButtonStyle())
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("week_pick_\(week)")
+                    }
+                    if row.count < 7 {
+                        ForEach(0..<(7 - row.count), id: \.self) { _ in
+                            Spacer().frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // 选中=primary 底 + onPrimary 字, 未选=surfaceContainerHighest 底 + onSurface 字; 无勾选符号。
 private struct MultiDayPicker: View {
     @Environment(\.localWakeUpColors) private var colors

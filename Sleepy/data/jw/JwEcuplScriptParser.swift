@@ -16,6 +16,7 @@
 //   d. Long 位图 toLongOrNull → Int64(s); 超出 Long 域同样判 nil 跳过。
 
 import Foundation
+import SwiftSoup
 
 final class JwEcuplScriptParser: JwParser, JwParserConfidenceReporting {
 
@@ -30,7 +31,7 @@ final class JwEcuplScriptParser: JwParser, JwParserConfidenceReporting {
     /// R5 — CourseTable 起始日 + 时间矩阵 (参数间允许空白/换行, WakeUp smali
     /// 调用常跨多行; DOT_MATCHES_ALL → .dotMatchesLineSeparators)。
     static let reCourseTable = try! NSRegularExpression(
-        pattern: "new CourseTable\\(\\s*'([-0-9]+?)'\\s*,\\s*\\[([0-9\\[\\],\\s]+)]\\s*\\)",
+        pattern: "new\\s+CourseTable\\s*\\(\\s*['\"]([-0-9]+?)['\"]\\s*,\\s*\\[([0-9\\[\\],\\s]+)]\\s*\\)",
         options: [.dotMatchesLineSeparators])
     /// R6 — 时间矩阵 [start_min, end_min]。
     static let reTimePair = try! NSRegularExpression(
@@ -58,74 +59,100 @@ final class JwEcuplScriptParser: JwParser, JwParserConfidenceReporting {
     private static let reTrailingIndex = try! NSRegularExpression(
         pattern: "\\([0-9]+\\)$")
 
+    private struct ScriptSource {
+        let semester: (Int, Int, Int)
+        let periods: [(Int, Int)]
+        let script: JwScriptSource
+    }
+
+    private static func declaredSource(_ source: String) -> ScriptSource? {
+        guard source.drop(while: { $0.isWhitespace }).first == "<",
+              let doc = try? SwiftSoup.parse(source),
+              let scripts = try? doc.select("script") else { return nil }
+        for el in scripts.array() {
+            let candidate = JwScriptSource(el.data())
+            guard let table = candidate.matches(reCourseTable).first else { continue }
+            guard let semester = parseIsoDate(table.group(1)),
+                  let data = ("[" + table.group(2) + "]").data(using: .utf8),
+                  let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]], !rows.isEmpty else { continue }
+            var periods: [(Int, Int)] = []
+            var valid = true
+            for row in rows {
+                guard row.count == 2, let start = jw1064Integer(row[0]), let end = jw1064Integer(row[1]),
+                      start < end, hhmm(start) != nil, hhmm(end) != nil else { valid = false; break }
+                periods.append((start, end))
+            }
+            if valid {
+                return ScriptSource(semester: semester, periods: periods, script: candidate)
+            }
+        }
+        return nil
+    }
+
     // MARK: - JwParser
 
     func generateCourseList() throws -> [JwCourse] {
         var out: [JwCourse] = []
-        let src = source
-
-        // 协议族验证
-        guard let table = Self.firstMatch(Self.reCourseTable, src) else { return out }
-        guard let semester = Self.parseIsoDate(table.group(1) ?? "") else { return out }
-        let matrix = table.group(2) ?? ""
-        guard let data = ("[" + matrix + "]").data(using: .utf8),
-              let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]], !rows.isEmpty else { return out }
-        var periods: [(Int, Int)?] = []
-        for row in rows {
-            guard row.count == 2, let start = jw1064Integer(row[0]), let end = jw1064Integer(row[1]),
-                  start < end, Self.hhmm(start) != nil, Self.hhmm(end) != nil else { return out }
-            periods.append((start, end))
-        }
-
-        // 含 CourseTable 调用的 script 块 (通知页路径)
-        let tableValue = table.group(0) ?? ""
-        let script = Self.allMatches(Self.reScript, src)
-            .map { (src as NSString).substring(with: $0.range(at: 1)) }
-            .first { $0.contains(tableValue) }
-        guard let script = script else { return out }
-
-        // 逐 newActivity 段: 段 = 本起点到下一起点 (末段到 script 结尾)
+        guard let declared = Self.declaredSource(source) else { return out }
+        let semester = declared.semester
+        let periods = declared.periods
+        let script = declared.script
+        let starts = script.matches(pattern: #"\bnewActivity\s*\("#)
         let details = ecuplDetails(source)
-        let scriptNs = script as NSString
-        let starts = Self.allMatches(Self.reActivityStart, script).map { $0.range.location }
-        for (i, start) in starts.enumerated() {
-            let end = i + 1 < starts.count ? starts[i + 1] : scriptNs.length
-            let segment = scriptNs.substring(with: NSRange(location: start, length: end - start))
-            // Kotlin `activity.find(segment)` + `m.range.first != 0 continue`:
-            // 八参调用必须是段首 (五参 legacy 标记不产课)
-            guard let m = Self.firstMatch(Self.reNewActivity8, segment), m.range.location == 0 else { continue }
-            guard let date = Self.parseIsoDate(m.group(4) ?? "") else { continue }
-            guard let bitmap = Int64(m.group(5) ?? "") else { continue }
+        let reAssignPrefix = try! NSRegularExpression(
+            pattern: "^\(JwScriptConstants.JS_IDENTIFIER_PATH)\\s*=\\s*(?:\(JwScriptConstants.JS_IDENTIFIER_PATH)\\s*\\.\\s*)?$"
+        )
+        let reVarDecl = try! NSRegularExpression(
+            pattern: "(?:var|let|const)\\s+(\(JwScriptConstants.JS_IDENTIFIER))\\s*;"
+        )
+        let nsScriptText = script.text as NSString
+
+        for (i, match) in starts.enumerated() {
+            let start = match.range.location
+            let end = i + 1 < starts.count ? starts[i + 1].range.location : nsScriptText.length
+            let openIdx = match.range.location + match.range.length - 1
+            guard let (args, closing) = script.arguments(open: openIdx), args.count == 8 else { continue }
+            guard let teacherValue = script.string(args[1]),
+                  let nameValue = script.string(args[3]),
+                  let roomValue = script.string(args[5]),
+                  let dateValue = script.string(args[6]) else { continue }
+            let bound = script.assignments.last(where: { assignment in
+                guard assignment.start < start else { return false }
+                let slice = script.substring(from: assignment.start, to: start)
+                let r = NSRange(slice.startIndex..., in: slice)
+                return reAssignPrefix.firstMatch(in: slice, range: r) != nil
+            })?.target ?? script.matches(reVarDecl).last(where: { $0.range.location < start })?.group(1)
+            guard let bound = bound else { continue }
+            let escapedBound = NSRegularExpression.escapedPattern(for: bound)
+            let slotPattern = "\\baddActivityByTime\\s*\\(\\s*\(escapedBound)\\s*,\\s*([0-9])\\s*,\\s*([0-9]+)\\s*,\\s*([0-9]+)\\s*\\)\\s*;?"
+            guard let date = Self.parseIsoDate(dateValue) else { continue }
+            guard let bitmap = Int64(args[7]) else { continue }
             let days = Self.epochDay(date) - Self.epochDay(semester)
             let offset = Int(floor(Double(days) / 7))
             var weeks: [Int] = []
             for bit in 0..<64 where (bitmap & (Int64(1) << bit)) != 0 { weeks.append(bit + offset) }
             if weeks.isEmpty || weeks.contains(where: { !(1...64).contains($0) }) { continue }
-            let rawName = (m.group(2) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawName = nameValue.trimmingCharacters(in: .whitespacesAndNewlines)
             let code = rawName.range(of: "(", options: .backwards).map { String(rawName[$0.upperBound...]).replacingOccurrences(of: #"\)$"#, with: "", options: .regularExpression) } ?? ""
             let detail = details[code]
             let stripped = rawName.hasSuffix(")") && code.range(of: #"^[A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.-]*$"#, options: .regularExpression) != nil
                 ? String(rawName[..<(rawName.range(of: "(", options: .backwards)!.lowerBound)]).trimmingCharacters(in: .whitespacesAndNewlines) : rawName
             let name = detail?.name ?? stripped
-            let rawTeacher = (m.group(1) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawTeacher = teacherValue.trimmingCharacters(in: .whitespacesAndNewlines)
             let teacher: String
             if let detail, !detail.teacher.isEmpty, rawTeacher != detail.teacher {
                 teacher = rawTeacher.isEmpty ? detail.teacher : "\(rawTeacher) (\(detail.teacher))"
             } else { teacher = rawTeacher }
             let locationNote = detail?.note.contains("地点") == true ? detail?.note : nil
-            let room = (m.group(3) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) + (locationNote.map { " (\($0))" } ?? "")
+            let room = roomValue.trimmingCharacters(in: .whitespacesAndNewlines) + (locationNote.map { " (\($0))" } ?? "")
             if name.isEmpty { continue }
 
-            // 段内 newActivity 匹配结束之后的 addActivityByTime 调用串
-            let afterMatch = (segment as NSString).substring(from: m.range.upperBound)
-            for slot in Self.allMatches(Self.reSlot, afterMatch) {
-                let slotNs = afterMatch as NSString
-                let day = Int(slotNs.substring(with: slot.range(at: 1))) ?? 0
-                guard let startMinute = Int(slotNs.substring(with: slot.range(at: 2))),
-                      let endMinute = Int(slotNs.substring(with: slot.range(at: 3))) else { continue }
-                // Kotlin indexOfFirst(...)+1: 未命中时 -1+1=0 → startNode<=0 跳过
-                let startNode = (periods.firstIndex { $0?.0 == startMinute }.map { $0 + 1 }) ?? 0
-                let endNode = (periods.firstIndex { $0?.1 == endMinute }.map { $0 + 1 }) ?? 0
+            for slot in script.matches(pattern: slotPattern) where slot.range.location > closing && slot.range.location < end {
+                let day = Int(slot.group(1)) ?? 0
+                guard let startMinute = Int(slot.group(2)),
+                      let endMinute = Int(slot.group(3)) else { continue }
+                let startNode = (periods.firstIndex { $0.0 == startMinute }.map { $0 + 1 }) ?? 0
+                let endNode = (periods.firstIndex { $0.1 == endMinute }.map { $0 + 1 }) ?? 0
                 if !(1...7).contains(day) || startNode <= 0 || endNode < startNode { continue }
                 for range in Self.compactWeeks(weeks) {
                     out.append(JwCourse(
@@ -146,17 +173,11 @@ final class JwEcuplScriptParser: JwParser, JwParserConfidenceReporting {
     }
 
     static func sourcePeriods(_ source: String) -> [(Int, String, String)] {
-        guard let table = firstMatch(reCourseTable, source), parseIsoDate(table.group(1) ?? "") != nil,
-              let data = ("[" + (table.group(2) ?? "") + "]").data(using: .utf8),
-              let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]], !rows.isEmpty,
-              allMatches(reScript, source).contains(where: { (source as NSString).substring(with: $0.range(at: 1)).contains(table.group(0) ?? "") }) else { return [] }
-        var periods: [(Int, String, String)] = []
-        for (index, row) in rows.enumerated() {
-            guard row.count == 2, let start = jw1064Integer(row[0]), let end = jw1064Integer(row[1]), start < end,
-                  let from = hhmm(start), let to = hhmm(end) else { return [] }
-            periods.append((index + 1, from, to))
+        guard let declared = declaredSource(source) else { return [] }
+        return declared.periods.enumerated().compactMap { index, pair in
+            guard let from = hhmm(pair.0), let to = hhmm(pair.1) else { return nil }
+            return (index + 1, from, to)
         }
-        return periods
     }
 
     // MARK: - 测试辅助 (← internal fun parseWeekBitmap)

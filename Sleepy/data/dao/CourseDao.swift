@@ -174,7 +174,7 @@ struct CourseDao {
     private static let selectColumns = """
         id, groupId, tableId, courseName, teacher, room, note, day, startNode, step, \
         startWeek, endWeek, type, color, colorMode, isIrregularNode, isIrregularTime, \
-        ownTime, startTime, endTime, alias, credit, level, fixedDate
+        ownTime, startTime, endTime, alias, credit, level, fixedDate, selectedWeeks
         """
 
     private static func mapRow(_ s: LiteStatement) -> CourseEntity {
@@ -202,7 +202,8 @@ struct CourseDao {
             credit: s.colDouble(21),
             level: s.colInt(22),
             id: s.colInt64(0),
-            fixedDate: s.colOptString(23)
+            fixedDate: s.colOptString(23),
+            selectedWeeks: s.colString(24)
         )
     }
 
@@ -273,8 +274,8 @@ struct CourseDao {
             INSERT OR REPLACE INTO courses (
                 id, groupId, tableId, courseName, teacher, room, note, day, startNode, step,
                 startWeek, endWeek, type, color, colorMode, isIrregularNode, isIrregularTime,
-                ownTime, startTime, endTime, alias, credit, level, fixedDate
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ownTime, startTime, endTime, alias, credit, level, fixedDate, selectedWeeks
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             arguments: [
                 c.id == 0 ? .null : .int64(c.id),
@@ -300,7 +301,8 @@ struct CourseDao {
                 .text(c.alias),
                 .double(c.credit),
                 .int(c.level),
-                c.fixedDate.map(LiteBindValue.text) ?? .null
+                c.fixedDate.map(LiteBindValue.text) ?? .null,
+                .text(c.selectedWeeks)
             ]
         )
         return c.id == 0 ? conn.lastInsertRowId : c.id

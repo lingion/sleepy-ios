@@ -286,6 +286,9 @@ final class AppDatabase {
         m.registerMigration("v18.addLocalJwSchoolAuthorization") { db in
             try db.execute(sql: "ALTER TABLE time_tables ADD COLUMN jwSchoolSourceVerified INTEGER NOT NULL DEFAULT 0")
         }
+        m.registerMigration("v19.addSelectedWeeks") { db in
+            try db.execute(sql: "ALTER TABLE courses ADD COLUMN selectedWeeks TEXT NOT NULL DEFAULT ''")
+        }
         return m
     }
 }
