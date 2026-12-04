@@ -376,13 +376,31 @@ extension WakeUpCompat {
         }
         func emit(_ name: String, _ teacher: String, _ room: String, _ day: Int, _ nodeText: String, _ weekText: String, _ credit: Float = 0) -> [JwCourse] {
             guard !Jw64.trim(name).isEmpty, (1...7).contains(day), let node = nodes(nodeText) else { return [] }
+            let rawTokens = weekText.components(separatedBy: CharacterSet(charactersIn: ",，;；"))
+                .map { $0.replacingOccurrences(of: #"\s+"#, with: "", options: .regularExpression) }
+            let weekPattern = #"([0-9]+)(?:[-~至]([0-9]+))?周?(?:[\(（]([单双])[）\)]|([单双])周?)?"#
+            // Kingosoft 教学安排常把单双周尾标写在逗号列表末尾 (如 "3-4,8-11,13-18双周"),
+            // 当整串仅末尾有一个单/双标记时将其传播到全部段, 并过滤无匹配周次的空段。
+            let trailingParity: String
+            if weekText.filter({ $0 == "单" || $0 == "双" }).count == 1,
+               let last = rawTokens.last,
+               let m = Jw64.full(weekPattern, last) {
+                trailingParity = m[3].isEmpty ? m[4] : m[3]
+            } else {
+                trailingParity = ""
+            }
             var weeks: [(Int, Int, Int)] = [], expanded: [Int] = []
-            for raw in weekText.components(separatedBy: CharacterSet(charactersIn: ",，;；")) {
-                let token = raw.replacingOccurrences(of: #"\s+"#, with: "", options: .regularExpression)
-                guard let m = Jw64.full(#"([0-9]+)(?:[-~至]([0-9]+))?周?(?:[\(（]([单双])[）\)]|([单双])周?)?"#, token),
-                      let first = Int(m[1]), let last = Int(m[2].isEmpty ? m[1] : m[2]), (1...366).contains(first), (first...366).contains(last) else { return [] }
-                let parity = (m[3].isEmpty ? m[4] : m[3]) == "单" ? 1 : (m[3].isEmpty ? m[4] : m[3]) == "双" ? 2 : 0
-                weeks.append((first, last, parity)); expanded += (first...last).filter { parity == 0 || $0 % 2 == parity % 2 }
+            for token in rawTokens {
+                guard let m = Jw64.full(weekPattern, token),
+                      let first = Int(m[1]), let last = Int(m[2].isEmpty ? m[1] : m[2]),
+                      (1...366).contains(first), (first...366).contains(last) else { return [] }
+                let rawParity = m[3].isEmpty ? m[4] : m[3]
+                let parityStr = rawParity.isEmpty ? trailingParity : rawParity
+                let parity = parityStr == "单" ? 1 : parityStr == "双" ? 2 : 0
+                let matched = (first...last).filter { parity == 0 || $0 % 2 == parity % 2 }
+                guard !matched.isEmpty else { continue }
+                weeks.append((first, last, parity))
+                expanded += matched
             }
             if Set(expanded).count != expanded.count {
                 weeks = JwUcasParser.splitWeekRuns(expanded).map { ($0.startWeek, $0.endWeek, $0.type) }
@@ -470,14 +488,47 @@ extension WakeUpCompat {
         }
         if !secondary.isEmpty { return secondary }; errors.append("chain2 thead: no valid course row")
         var last: [JwCourse] = []
+        let kbDivEntryRegex = try? NSRegularExpression(pattern: #"(.+?)[(（](\d[^()（）]*)[)）](?!\s*[(（]\d)"#)
+        func addKbDivEntry(_ name: String, _ detail: String, _ day: Int, _ section: Int) {
+            let fields = nativeSplit(detail, #"\s+"#).filter { !$0.isEmpty }
+            guard !name.isEmpty, let weeks = fields.first else { return }
+            last += emit(name, "", fields.count > 1 ? fields.last ?? "" : "", day, String(section), weeks)
+        }
+        func collectWholeText(_ node: Node) -> String {
+            if let tn = node as? TextNode { return tn.getWholeText() }
+            return node.getChildNodes().map(collectWholeText).joined()
+        }
         for table in Jw64.select(doc, "#kbDiv") {
             guard let body = Jw64.select(table, "tbody").last else { continue }
-            for (r, row) in Jw64.select(body, "tr").enumerated() {
+            let dataRows = Jw64.select(body, "tr").filter { row in
+                Jw64.select(row, "th").isEmpty && !Jw64.text(row).contains("星期一")
+            }
+            for (r, row) in dataRows.enumerated() {
                 for (day, cell) in Jw64.select(row, "td").suffix(7).enumerated() {
-                    let text = Jw64.text(cell); guard let opening = text.range(of: "(", options: .backwards) else { continue }
-                    let name = Jw64.trim(String(text[..<opening.lowerBound])), detail = beforeNative(String(text[opening.upperBound...]), ")"), fields = nativeSplit(detail, #"\s+"#).filter { !$0.isEmpty }
-                    guard !name.isEmpty, let weeks = fields.first else { continue }
-                    last += emit(name, "", fields.count > 1 ? fields.last ?? "" : "", day + 1, String(r + 1), weeks)
+                    let copy = (cell.copy() as? Element) ?? cell
+                    for br in Jw64.select(copy, "br, hr") { try? br.replaceWith(TextNode("\n", "")) }
+                    for block in Jw64.select(copy, "div, p, li") { try? block.appendChild(TextNode("\n", "")) }
+                    let lines = collectWholeText(copy)
+                        .components(separatedBy: .newlines)
+                        .map { Jw64.trim($0) }
+                        .filter { !$0.isEmpty }
+                    for line in lines {
+                        let nsRange = NSRange(line.startIndex..., in: line)
+                        let matches = kbDivEntryRegex?.matches(in: line, range: nsRange) ?? []
+                        if !matches.isEmpty {
+                            for m in matches {
+                                if let r1 = Range(m.range(at: 1), in: line),
+                                   let r2 = Range(m.range(at: 2), in: line) {
+                                    addKbDivEntry(Jw64.trim(String(line[r1])), Jw64.trim(String(line[r2])), day + 1, r + 1)
+                                }
+                            }
+                        } else {
+                            guard let opening = line.range(of: "(", options: String.CompareOptions.backwards) else { continue }
+                            let name = Jw64.trim(String(line[..<opening.lowerBound]))
+                            let detail = beforeNative(String(line[opening.upperBound...]), ")")
+                            addKbDivEntry(name, detail, day + 1, r + 1)
+                        }
+                    }
                 }
             }
         }

@@ -24,6 +24,13 @@ import Foundation
 final class JwEcuplParser: JwParser, JwParserConfidenceReporting {
 
     let source: String
+    private lazy var script = JwScriptSource(source)
+    private lazy var annualMarshalArguments: [Int]? = script.marshalArguments()
+    private lazy var hasAnnualData: Bool = {
+        !script.matches(pattern: #"new\s+TaskActivity\s*\("#).isEmpty && annualMarshalArguments != nil
+    }()
+
+    func hasAnnualScheduleData() -> Bool { hasAnnualData }
 
     init(_ source: String) {
         self.source = source
@@ -52,13 +59,16 @@ final class JwEcuplParser: JwParser, JwParserConfidenceReporting {
     // MARK: - JwParser
 
     func generateCourseList() throws -> [JwCourse] {
-        guard source.contains("new TaskActivity("), source.contains("table0.marshalTable"), matches(Self.reListTable) else {
+        guard hasAnnualData, matches(Self.reListTable) else {
             return try JwEcuplScriptParser(source).generateCourseList()
         }
-        guard let marshal = jw1064Matches(#"table0\.marshalTable\s*\(\s*(\d+)\s*,\s*\d+\s*,\s*(\d+)\s*\)"#, source).first,
-              let origin = jw1064Integer(marshal[1]), (2...54).contains(origin),
-              let count = jw1064Integer(marshal[2]), (1...64).contains(count),
-              let yearText = jw1064Matches(#"new CourseTable\(\s*(\d{4})\s*,\s*\d+\s*\)"#, source).first?[1], let year = Int(yearText) else { return [] }
+        guard let marshal = annualMarshalArguments,
+              (2...54).contains(marshal[0]),
+              (1...64).contains(marshal[2]),
+              let yearText = script.matches(pattern: #"new\s+CourseTable\s*\(\s*([0-9]{4})\s*,\s*[0-9]+\s*\)"#).first?.group(1),
+              let year = Int(yearText) else { return [] }
+        let origin = marshal[0]
+        let count = marshal[2]
         let december31 = JwEcuplScriptParser.epochDay((year, 12, 31))
         let yearOffset = ((december31 + 3) % 7 + 7) % 7 + 1 == 6 ? 55 : 54
         let courses = try JwClassicEamsParser(source, transformWeekBitmap: { bitmap in
@@ -80,8 +90,8 @@ final class JwEcuplParser: JwParser, JwParserConfidenceReporting {
     // MARK: - JwParserConfidenceReporting
 
     var confidenceValue: Int {
-        if matches(Self.reListTable), source.contains("table0.marshalTable"), source.contains("new TaskActivity("),
-           !jw1064Matches(#"new CourseTable\(\s*\d{4}\s*,\s*\d+\s*\)"#, source).isEmpty { return 100 }
+        if matches(Self.reListTable), hasAnnualData,
+           !script.matches(pattern: #"new\s+CourseTable\s*\(\s*[0-9]{4}\s*,\s*[0-9]+\s*\)"#).isEmpty { return 100 }
         var hits = 0
         if matches(JwEcuplParser.reListTable) { hits += 3 }
         if matches(JwEcuplParser.reCourseName) { hits += 2 }
@@ -98,7 +108,7 @@ final class JwEcuplParser: JwParser, JwParserConfidenceReporting {
 
     var matchedFeatureList: [String] {
         var out: [String] = []
-        if source.contains("table0.marshalTable") && source.contains("new TaskActivity(") { out.append("ecupl:annual-week-origin") }
+        if hasAnnualData { out.append("ecupl:annual-week-origin") }
         if matches(JwEcuplParser.reListTable) { out.append("ecupl:r1-listTable") }
         if matches(JwEcuplParser.reCourseName) { out.append("ecupl:r3-courseName") }
         if matches(JwEcuplParser.reTeacher) { out.append("ecupl:r4-teacher") }

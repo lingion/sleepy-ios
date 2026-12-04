@@ -1,4 +1,15 @@
 // JwImportDiagnosticsFlow.swift — ← ui/screen/imports/JwImportActivity.kt v1.0.60
+
+/// 成功捕获瞬间保留的诊断快照，离开 WebView 后仍可导出排错包。
+struct JwDiagnosticSnapshot {
+    let result: FrameCaptureResult
+    var domInventoryJson: String? = nil
+    var cookiesFull: String? = nil
+    var storageJson: String? = nil
+    var linksJson: String? = nil
+    var resourceReplayJson: String? = nil
+    var networkLiveJson: String? = nil
+}
 //                                    exportDiagnosticDump 管线 (行 235-376) 纯逻辑拆出
 //
 // 排查全量包导出管线编排器。原版本 把这段 inline 在 Activity 的 Compose

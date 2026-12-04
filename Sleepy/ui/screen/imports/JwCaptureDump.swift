@@ -180,11 +180,11 @@ enum JwCaptureDump {
                       content: JwDiagnosticSession.shared.exportConsole(),
                       description: "WebView console 输出")
         try writeText(archive: archive, manifest: &manifest, name: "cookies-full.txt",
-                      content: cookiesFull ?? "(no cookies captured)",
-                      description: "Cookie 全量值(1B 不脱敏, 排查登录态)")
+                      content: redactCookies(cookiesFull ?? "(no cookies captured)"),
+                      description: "Cookie 名称清单(值已脱敏, 排查登录态)")
         try writeText(archive: archive, manifest: &manifest, name: "5-storage/storage.json",
-                      content: storageJson ?? "{\"sessionStorage\":{},\"localStorage\":{}}",
-                      description: "Web Storage 全量键值(sessionStorage + localStorage)")
+                      content: redactJsonSecrets(storageJson ?? "{\"sessionStorage\":{},\"localStorage\":{}}"),
+                      description: "Web Storage 键值(凭据值已脱敏)")
         try writeText(archive: archive, manifest: &manifest, name: "2-inline/links.json",
                       content: linksJson ?? "{\"links\":[],\"selects\":[]}",
                       description: "页面链接全集 + select 下拉枚举(学期码)")
@@ -362,8 +362,17 @@ enum JwCaptureDump {
         let replay = (root["replay"] as? [Any]) ?? []
         let weeks = (root["weeks"] as? [Any]) ?? []
 
-        // 4-net-live/manifest.json — 对齐 原版本 rows.toString() 紧凑格式。
-        let rowsJson = compactJSONString(rows) ?? "[]"
+        // 4-net-live/manifest.json — 对齐 原版本 rows.toString() 紧凑格式，并在导出边界脱敏凭据。
+        let rawRowsJson = compactJSONString(rows) ?? "[]"
+        let redactedRowsJson = redactJsonSecrets(rawRowsJson)
+        let redactedRows: [Any]
+        if let data = redactedRowsJson.data(using: .utf8),
+           let arr = try? JSONSerialization.jsonObject(with: data) as? [Any] {
+            redactedRows = arr
+        } else {
+            redactedRows = []
+        }
+        let rowsJson = compactJSONString(redactedRows) ?? "[]"
         try writeText(archive: archive, manifest: &manifest, name: "4-net-live/manifest.json",
                       content: rowsJson,
                       description: "页面运行时真实 fetch/XHR 请求与响应")
@@ -618,8 +627,8 @@ enum JwCaptureDump {
         dom-inventory.txt  DOM 可点元素清单(失败时反循救命)
         netlog.txt   全程网络请求 + 请求头/响应头/重定向标记
         console.txt  WebView console 输出
-        cookies-full.txt  Cookie 全量值(1B 不脱敏,排查登录态)
-        5-storage/  Web Storage(sessionStorage + localStorage)全键值
+        cookies-full.txt  Cookie 名称清单(值已脱敏,排查登录态)
+        5-storage/  Web Storage(sessionStorage + localStorage)键值(凭据值已脱敏)
         2-inline/links.json  页面链接全集 + select 下拉枚举(学期码)
         env/device.txt  iOS SDK/包名/WebView 实现版本
         4-net-replay/  同源资源真实响应 + 失败原因
@@ -631,10 +640,99 @@ enum JwCaptureDump {
         \(manifest.map { "\($0.0)  |  \($0.1)" }.joined(separator: "\n"))
 
         == 自查提示 ==
-        接口响应/页面可能含你的姓名/学号;提交前搜索改成 XXX 即可,不影响适配。
+        接口响应/页面可能含你的姓名/学号;提交前搜索并按需改成 XXX,不影响适配。凭据值已由应用自动脱敏。
         """
         let path = "INDEX.txt"
         try addDataEntry(archive: archive, path: path, data: Data(sb.utf8))
+    }
+
+    // MARK: - 导出边界隐私脱敏
+
+    private static let redactedValue = "<redacted>"
+    private static let redactedKeys: Set<String> = [
+        "authorization", "cookie", "setcookie", "token", "ytoken", "jwt",
+        "sid", "session", "sessionid", "jessionid", "password", "passwd",
+        "secret", "ticket", "csrf", "xsrf", "credential", "apikey",
+        "accesskey", "refreshkey", "viewstate", "eventvalidation"
+    ]
+
+    private static func normalizeRedactionKey(_ key: String?) -> String {
+        guard let key = key?.lowercased() else { return "" }
+        return key.replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
+    }
+
+    static func redactCookies(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed == "(no cookies captured)" { return raw }
+        return raw.split(separator: ";").compactMap { part -> String? in
+            let name = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                .first.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+            return name.isEmpty ? nil : "\(name)=<redacted>"
+        }.joined(separator: "; ")
+    }
+
+    static func redactJsonSecrets(_ json: String) -> String {
+        let trimmed = json.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return json }
+        guard let data = trimmed.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
+            return redactEmbeddedText(json)
+        }
+        let redacted = redactJsonValue(key: nil, value: obj)
+        guard JSONSerialization.isValidJSONObject(redacted),
+              let outData = try? JSONSerialization.data(withJSONObject: redacted, options: []),
+              let outStr = String(data: outData, encoding: .utf8) else {
+            return redactEmbeddedText(json)
+        }
+        return outStr
+    }
+
+    private static func redactJsonValue(key: String?, value: Any) -> Any {
+        let normalized = normalizeRedactionKey(key)
+        if redactedKeys.contains(normalized) { return redactedValue }
+        if normalized == "url" || normalized == "finalurl" {
+            return redactUrl((value as? String) ?? String(describing: value))
+        }
+        if normalized == "requestbody" || normalized == "responsebody" {
+            return redactEmbeddedText((value as? String) ?? String(describing: value))
+        }
+        if let dict = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (k, v) in dict {
+                out[k] = redactJsonValue(key: k, value: v)
+            }
+            return out
+        }
+        if let arr = value as? [Any] {
+            return arr.map { redactJsonValue(key: nil, value: $0) }
+        }
+        return value
+    }
+
+    private static func redactEmbeddedText(_ value: String) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("{") || trimmed.hasPrefix("[") {
+            return redactJsonSecrets(value)
+        }
+        if !trimmed.contains("=") { return value }
+        return value.split(separator: "&", omittingEmptySubsequences: false).map { pairSub -> String in
+            let pair = String(pairSub)
+            let eqIdx = pair.firstIndex(of: "=")
+            let key = eqIdx.map { String(pair[..<$0]).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+            if redactedKeys.contains(normalizeRedactionKey(key)) {
+                return "\(key)=<redacted>"
+            }
+            return pair
+        }.joined(separator: "&")
+    }
+
+    private static func redactUrl(_ url: String) -> String {
+        if url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return url }
+        return url.replacingOccurrences(
+            of: #"(?i)([?&](?:token|ticket|sid|session|authorization|password|secret|code)=)[^&#]*"#,
+            with: "$1<redacted>",
+            options: .regularExpression
+        )
     }
 
     private static func writeText(

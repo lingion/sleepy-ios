@@ -155,12 +155,10 @@ final class JwKingoHTMLRegressionTests: XCTestCase {
         <td class='td'><div>大学英语<br>孙老师<br>2-8 双[1-2]<br>教1-102</div></td></tr></table>
         """
         XCTAssertEqual(JwParserRegistry.selectBest(source).0, try JwKingoParser(source).generateCourseList())
-        // v1.0.64 preserves repeated source blocks after normalizing overlapping week tokens.
+        // #508 尾标单双周传播: "5,7,9,13-16,1-18 单" 统一传播单周 → 1-17 单, 且保留重复 source blocks。
         XCTAssertEqual(try JwKingoParser(source).generateCourseList(), [
-            JwCourse(name: "数据结构", room: "教2-301", teacher: "钱老师", day: 1, startNode: 5, endNode: 6, startWeek: 1, endWeek: 13, type: 1),
-            JwCourse(name: "数据结构", room: "教2-301", teacher: "钱老师", day: 1, startNode: 5, endNode: 6, startWeek: 14, endWeek: 17),
-            JwCourse(name: "数据结构", room: "教2-301", teacher: "钱老师", day: 1, startNode: 5, endNode: 6, startWeek: 1, endWeek: 13, type: 1),
-            JwCourse(name: "数据结构", room: "教2-301", teacher: "钱老师", day: 1, startNode: 5, endNode: 6, startWeek: 14, endWeek: 17),
+            JwCourse(name: "数据结构", room: "教2-301", teacher: "钱老师", day: 1, startNode: 5, endNode: 6, startWeek: 1, endWeek: 17, type: 1),
+            JwCourse(name: "数据结构", room: "教2-301", teacher: "钱老师", day: 1, startNode: 5, endNode: 6, startWeek: 1, endWeek: 17, type: 1),
             JwCourse(name: "大学英语", room: "教1-102", teacher: "孙老师", day: 2, startNode: 1, endNode: 2, startWeek: 2, endWeek: 8, type: 2)
         ])
     }
@@ -170,5 +168,75 @@ final class JwKingoHTMLRegressionTests: XCTestCase {
             let message = (error as? JwParseError)?.message ?? ""
             for chain in ["chain1", "chain2", "chain3"] { XCTAssertTrue(message.contains(chain), message) }
         }
+    }
+
+    func testFiveWeekdayKbDivRetainsCellsInsteadOfRequiringWeekend() throws {
+        let html = """
+        <table id="kbDiv"><tbody><tr>
+        <td></td><td>高等数学(1-8 A101)</td><td></td><td></td><td></td>
+        </tr></tbody></table>
+        """
+        XCTAssertEqual(
+            try JwKingoParser(html).generateCourseList(),
+            [JwCourse(name: "高等数学", room: "A101", teacher: "", day: 2, startNode: 1, endNode: 1, startWeek: 1, endWeek: 8)]
+        )
+    }
+
+    func testKbDivSeparatesFinalTimingParenthesesFromParenthesesInCourseName() throws {
+        let html = """
+        <table id="kbDiv"><tbody><tr>
+        <td>高等数学(下)(1-8 A101)</td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr></tbody></table>
+        """
+        XCTAssertEqual(
+            try JwKingoParser(html).generateCourseList(),
+            [JwCourse(name: "高等数学(下)", room: "A101", teacher: "", day: 1, startNode: 1, endNode: 1, startWeek: 1, endWeek: 8)]
+        )
+    }
+
+    func testKbDivPreservesCourseNameWithNumericSuffixParentheses() throws {
+        let html = """
+        <table id="kbDiv"><tbody><tr>
+        <td>大学英语(2)(1-16周 A101)</td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr></tbody></table>
+        """
+        XCTAssertEqual(
+            try JwKingoParser(html).generateCourseList(),
+            [JwCourse(name: "大学英语(2)", room: "A101", teacher: "", day: 1, startNode: 1, endNode: 1, startWeek: 1, endWeek: 16)]
+        )
+    }
+
+    func testKbDivSplitsMultipleCoursesInOneCellAndPropagatesTrailingParity() throws {
+        let html = """
+        <table id="kbDiv"><tbody>
+        <tr><td>时段</td><td>节次</td><td>星期一</td><td>星期二</td><td>星期三</td><td>星期四</td><td>星期五</td><td>星期六</td><td>星期日</td></tr>
+        <tr><td>上午</td><td>1(08:00-08:50)</td><td></td><td></td><td></td><td>电力电子技术(6-17双周 3213电力电子技术实验室)</td><td></td><td></td><td></td></tr>
+        <tr><td>2(09:00-09:50)</td><td></td><td></td><td></td><td>电力电子技术(6-17双周 3213电力电子技术实验室)</td><td></td><td></td><td></td></tr>
+        <tr><td>3(10:10-11:00)</td>
+            <td>电力电子技术(3-4,8-11,13-18双周 3213电力电子技术实验室)<br>电力电子技术(3-4,8-11,13-18单周 3213电力电子技术实验室)</td>
+            <td>单片机原理及应用(1-2,4-18 S104软件实验室05)</td>
+            <td></td>
+            <td>电力电子技术(3-4,8-11,13-18双周 3213电力电子技术实验室) 电力电子技术(3-4,8-11,13-18单周 3213电力电子技术实验室) 电力电子技术(6-7 3213电力电子技术实验室)</td>
+            <td>电力电子技术(3-4,8-11,13-18单周 3213电力电子技术实验室) 电力电子技术(6-8,11-16双周 3213电力电子技术实验室) 电力电子技术(7 3213电力电子技术实验室)</td>
+            <td></td><td></td></tr>
+        </tbody></table>
+        """
+        let courses = try JwKingoParser(html).generateCourseList()
+        let mon3 = courses.filter { $0.day == 1 && $0.startNode == 3 }
+        XCTAssertEqual(mon3.count, 6)
+        XCTAssertEqual(Set(mon3.map(\.type)), [1, 2])
+        XCTAssertEqual(Set(mon3.map(\.name)), ["电力电子技术"])
+        XCTAssertEqual(Set(mon3.map(\.room)), ["3213电力电子技术实验室"])
+        XCTAssertEqual(mon3.filter { $0.type == 2 }.map { "\($0.startWeek)-\($0.endWeek)" }, ["3-4", "8-11", "13-18"])
+        XCTAssertEqual(mon3.filter { $0.type == 1 }.map { "\($0.startWeek)-\($0.endWeek)" }, ["3-4", "8-11", "13-18"])
+
+        let thu1 = courses.filter { $0.day == 4 && $0.startNode == 1 }
+        XCTAssertEqual(thu1, [JwCourse(name: "电力电子技术", room: "3213电力电子技术实验室", teacher: "", day: 4, startNode: 1, endNode: 1, startWeek: 6, endWeek: 17, type: 2)])
+
+        let thu3 = courses.filter { $0.day == 4 && $0.startNode == 3 }
+        XCTAssertEqual(thu3.count, 7)
+
+        let fri3 = courses.filter { $0.day == 5 && $0.startNode == 3 }
+        XCTAssertEqual(fri3.count, 6)
     }
 }
