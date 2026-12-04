@@ -35,6 +35,13 @@ struct GeneralSettingsScreen: View {
     @State private var gridSubInfo: String = AppPrefs.shared.getGridSubInfo()
     @State private var showDate: Bool = AppPrefs.shared.isShowDate()
     @State private var nearestBusyDay = AppPrefs.shared.isNearestBusyDay()
+    @State private var nearestBusyDayTrigger = AppPrefs.shared.getNearestBusyDayTrigger()
+    @State private var nearestBusyDaySchedule = AppPrefs.shared.isNearestBusyDaySchedule()
+    @State private var nearestBusyDayToday = AppPrefs.shared.isNearestBusyDayToday()
+    @State private var nearestBusyDayWidgetToday = AppPrefs.shared.isNearestBusyDayWidgetToday()
+    @State private var nearestBusyDayWidgetTwoDay = AppPrefs.shared.isNearestBusyDayWidgetTwoDay()
+    @State private var nearestBusyDayWidgetWeekGrid = AppPrefs.shared.isNearestBusyDayWidgetWeekGrid()
+    @State private var nearestBusyDayWidgetWeekList = AppPrefs.shared.isNearestBusyDayWidgetWeekList()
     @State private var showViewSwitcher: Bool = AppPrefs.shared.isShowViewSwitcher()
     /// 启动默认视图 — ← AppPrefs.getStartView 原版本 (默认 "full")。仅通用设置里设置,
     /// 手动切换课表顶部视图不写入(原版本 注释硬规则, iOS 一致遵循)。
@@ -387,7 +394,57 @@ struct GeneralSettingsScreen: View {
             ScheduleDisplayGroup {
                 SettingToggleRow(label: L10n.format("settings_nearest_busy_day"),
                                  subtitle: L10n.format("settings_nearest_busy_day_sub"), checked: nearestBusyDay) {
-                    nearestBusyDay = $0; prefs.setNearestBusyDay($0); refreshWidgets()
+                    nearestBusyDay = $0; prefs.setNearestBusyDay($0)
+                    viewModel?.recalculateWeekDisplay(); refreshWidgets()
+                }
+                if nearestBusyDay {
+                    Divider().opacity(0.4)
+                    SettingsFlatCard(
+                        title: L10n.format("settings_nearest_busy_day_trigger"),
+                        subtitle: L10n.format("settings_nearest_busy_day_trigger_sub"),
+                        options: [
+                            L10n.format("settings_nearest_busy_day_trigger_after_classes"),
+                            L10n.format("settings_nearest_busy_day_trigger_empty_day")
+                        ],
+                        selectedIndex: Binding(
+                            get: { nearestBusyDayTrigger == .emptyDay ? 1 : 0 },
+                            set: { idx in
+                                let trigger: NearestBusyDayTrigger = idx == 1 ? .emptyDay : .afterClasses
+                                guard trigger != nearestBusyDayTrigger else { return }
+                                nearestBusyDayTrigger = trigger
+                                prefs.setNearestBusyDayTrigger(trigger)
+                                viewModel?.recalculateWeekDisplay(); refreshWidgets()
+                            }
+                        ),
+                        onSelect: { _ in })
+                    Divider().opacity(0.4)
+                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_schedule"),
+                                     checked: nearestBusyDaySchedule) {
+                        nearestBusyDaySchedule = $0; prefs.setNearestBusyDaySchedule($0)
+                        viewModel?.recalculateWeekDisplay()
+                    }
+                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_today"),
+                                     checked: nearestBusyDayToday) {
+                        nearestBusyDayToday = $0; prefs.setNearestBusyDayToday($0)
+                        viewModel?.recalculateWeekDisplay()
+                    }
+                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_today"),
+                                     checked: nearestBusyDayWidgetToday) {
+                        nearestBusyDayWidgetToday = $0; prefs.setNearestBusyDayWidgetToday($0); refreshWidgets()
+                    }
+                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_twoday"),
+                                     checked: nearestBusyDayWidgetTwoDay) {
+                        nearestBusyDayWidgetTwoDay = $0; prefs.setNearestBusyDayWidgetTwoDay($0); refreshWidgets()
+                    }
+                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_weekgrid"),
+                                     subtitle: L10n.format("settings_nearest_busy_day_scope_widget_weekgrid_sub"),
+                                     checked: nearestBusyDayWidgetWeekGrid) {
+                        nearestBusyDayWidgetWeekGrid = $0; prefs.setNearestBusyDayWidgetWeekGrid($0); refreshWidgets()
+                    }
+                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_weeklist"),
+                                     checked: nearestBusyDayWidgetWeekList) {
+                        nearestBusyDayWidgetWeekList = $0; prefs.setNearestBusyDayWidgetWeekList($0); refreshWidgets()
+                    }
                 }
             }
         }

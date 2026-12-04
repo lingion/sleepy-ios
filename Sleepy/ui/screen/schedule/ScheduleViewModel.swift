@@ -13,6 +13,7 @@ struct ScheduleState {
     var currentWeek: Int = 1
     var selectedWeek: Int = 1
     var weekDisplayContext: WeekDisplayContext? = nil
+    var todayDisplayContext: WeekDisplayContext? = nil
     /// true = 用户手动选周；false = 跟随自动展示周。
     var weekSelectionManual: Bool = false
     /// false=首次加载(本周), true=用户/系统已选定周 — 课程变更时 selectedWeek 不再被重置
@@ -312,6 +313,7 @@ final class ScheduleViewModel: ObservableObject {
             let civil = CourseReminderCalendar(timeZone: .current).civilDay(containing: now) ?? now
             let table = rawTable.map { $0.hydratedWith(periodTable, forDateKey: HolidayTransferOps.dayKey(civil)) }
             let transfers = AppPrefs.shared.getHolidayTransfers(tableId)
+            let trigger = AppPrefs.shared.getNearestBusyDayTrigger()
             let displayContext = table.map {
                 // v1.0.62 B5b: resolver 传入调休映射 ← 原版本 WeekDisplayResolver.resolve(transfers=...)
                 // (放假日跳最近有课日 / 补班日计入扫描终点; AppPrefs 直读 = 原版本 同源新读)
@@ -321,8 +323,21 @@ final class ScheduleViewModel: ObservableObject {
                     now: now,
                     courses: courses,
                     timeJson: $0.timeJson,
-                    enabled: AppPrefs.shared.isNearestBusyDay(),
-                    transfers: transfers
+                    enabled: AppPrefs.shared.isNearestBusyDayEnabledForSchedule(),
+                    transfers: transfers,
+                    trigger: trigger
+                )
+            }
+            let todayDisplayContext = table.map {
+                WeekDisplayResolver.resolve(
+                    startDate: $0.startDate,
+                    maxWeek: $0.maxWeek,
+                    now: now,
+                    courses: courses,
+                    timeJson: $0.timeJson,
+                    enabled: AppPrefs.shared.isNearestBusyDayEnabledForToday(),
+                    transfers: transfers,
+                    trigger: trigger
                 )
             }
             let week = displayContext?.actualWeek ?? 1
@@ -336,6 +351,7 @@ final class ScheduleViewModel: ObservableObject {
             next.currentWeek = week
             next.selectedWeek = self.weekForNextTick(week: week, targetWeek: displayContext?.targetWeek)
             next.weekDisplayContext = displayContext
+            next.todayDisplayContext = todayDisplayContext
             next.initialWeekSettled = true
             next.nodesPerDay = table?.nodesPerDay ?? 12
             next.effectivePeriodTable = periodTable
@@ -687,19 +703,32 @@ final class ScheduleViewModel: ObservableObject {
         guard let table = state.effectiveTable(on: civil) else { return }
         // v1.0.62 B5b: 传入调休映射 ← 原版本 recalculateWeekDisplay(transfers=AppPrefs 直读)
         let transfers = AppPrefs.shared.getHolidayTransfers(table.id)
+        let trigger = AppPrefs.shared.getNearestBusyDayTrigger()
         let context = WeekDisplayResolver.resolve(
             startDate: table.startDate,
             maxWeek: table.maxWeek,
             now: now,
             courses: state.courses,
             timeJson: table.timeJson,
-            enabled: AppPrefs.shared.isNearestBusyDay(),
-            transfers: transfers
+            enabled: AppPrefs.shared.isNearestBusyDayEnabledForSchedule(),
+            transfers: transfers,
+            trigger: trigger
+        )
+        let todayContext = WeekDisplayResolver.resolve(
+            startDate: table.startDate,
+            maxWeek: table.maxWeek,
+            now: now,
+            courses: state.courses,
+            timeJson: table.timeJson,
+            enabled: AppPrefs.shared.isNearestBusyDayEnabledForToday(),
+            transfers: transfers,
+            trigger: trigger
         )
         let selected = state.weekSelectionManual ? state.selectedWeek : context.targetWeek
         var next = state
         next.currentWeek = context.actualWeek
         next.weekDisplayContext = context
+        next.todayDisplayContext = todayContext
         next.transfers = transfers
         next.selectedWeek = selected
         next.selectedWeek = min(max(next.selectedWeek, 1), max(next.displayMaxWeek, 1))

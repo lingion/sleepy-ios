@@ -44,19 +44,28 @@ struct TodayScreen: View {
     @State private var selectedCourse: CourseEntity? = nil
     @State private var selectedCourseDate: Date? = nil
     @State private var contentWidth: CGFloat = 360
+    @State private var showTodayOverride: Bool = false
     @ScaledMetric(relativeTo: .body) private var todayTextSize: CGFloat = 16
 
     var body: some View {
         let state = viewModel.state
         let today = AppClock.now
         let civil = CourseReminderCalendar(timeZone: .current).civilDay(containing: today) ?? today
-        let dateContext = TodayDisplayContext(state: state, today: today, civilDate: civil)
-        let effectiveTimeJson = state.effectiveRenderTimeJson(on: civil)
+        let nearestTarget: Date? = {
+            guard let ctx = state.todayDisplayContext,
+                  ctx.status == .nearestBusyDay,
+                  DateUtils.isoCalendar.isDate(ctx.today, inSameDayAs: civil) else { return nil }
+            return ctx.targetDate
+        }()
+        let showingNearestBusyDay = nearestTarget != nil && !showTodayOverride
+        let displayDate = showingNearestBusyDay ? (nearestTarget ?? civil) : civil
+        let dateContext = TodayDisplayContext(state: state, today: displayDate, civilDate: displayDate)
+        let effectiveTimeJson = state.effectiveRenderTimeJson(on: displayDate)
         // ★ 学期外感知: BEFORE_START/AFTER_END 时今日课不按周过滤展示
         let semesterStatus = dateContext.semesterStatus
         let todayCourses: [CourseEntity] = {
             let list = state.currentTable.map { table in
-                HolidayTransferOps.coursesForDate(civil, startDate: table.startDate, maxWeek: table.maxWeek,
+                HolidayTransferOps.coursesForDate(displayDate, startDate: table.startDate, maxWeek: table.maxWeek,
                     courses: state.courses, transfers: state.transfers)
             } ?? []
             // 用户报障 2026-09-10: ownTime 课渲染前按真实时间归一化节点(与网格同一
@@ -76,8 +85,15 @@ struct TodayScreen: View {
 
         ScrollView {
             VStack(spacing: compact ? 12 : 16) {
-                TodayHeader(date: dateContext.date, week: dateContext.actualWeek, count: todayCourses.count,
-                            semesterStatus: semesterStatus)
+                TodayHeader(
+                    date: dateContext.date,
+                    week: dateContext.actualWeek,
+                    count: todayCourses.count,
+                    semesterStatus: semesterStatus,
+                    isNearestBusyDay: showingNearestBusyDay,
+                    canJumpToNearestBusyDay: nearestTarget != nil && showTodayOverride,
+                    onBackToToday: { showTodayOverride = true },
+                    onShowNearestBusyDay: { showTodayOverride = false })
 
                 if state.hasPeriodConflict {
                     PeriodConflictBanner(message: L10n.format("period_conflict_detected_banner", state.periodValidation.errorMessage))
@@ -86,7 +102,7 @@ struct TodayScreen: View {
                 if todayCourses.isEmpty {
                     EmptyToday(semesterStatus: semesterStatus)
                 } else {
-                    SectionHead(title: L10n.format("widget_today_label"),
+                    SectionHead(title: L10n.format(showingNearestBusyDay ? "schedule_nearest_busy_day" : "widget_today_label"),
                                 action: L10n.format("n_periods", todayCourses.count))
                     // v7.10.10 冲突分栏: 单栏整宽; 多栏并排+栏间浅细竖线(与周视图同款)
                     ForEach(laneRows, id: \.courses.first!.id) { row in
@@ -96,7 +112,7 @@ struct TodayScreen: View {
                                                 groupRows: groupRowsById[course.groupId] ?? [course],
                                                 availableWidth: contentWidth,
                                                 textSize: todayTextSize) {
-                                    selectedCourseDate = civil
+                                    selectedCourseDate = displayDate
                                     selectedCourse = course
                                 }
                             }
@@ -105,7 +121,7 @@ struct TodayScreen: View {
                                          groupRowsById: groupRowsById,
                                          availableWidth: contentWidth,
                                          textSize: todayTextSize) { c in
-                                selectedCourseDate = civil
+                                selectedCourseDate = displayDate
                                 selectedCourse = c
                             }
                         }
@@ -257,13 +273,47 @@ private struct TodayHeader: View {
     let week: Int
     let count: Int
     var semesterStatus: DateUtils.SemesterStatus = .inRange
+    var isNearestBusyDay: Bool = false
+    var canJumpToNearestBusyDay: Bool = false
+    var onBackToToday: () -> Void = {}
+    var onShowNearestBusyDay: () -> Void = {}
 
     var body: some View {
         let comps = DateUtils.isoCalendar.dateComponents([.month, .day, .weekday], from: date)
         VStack(alignment: .leading, spacing: 0) {
-            Text(L10n.format("today_today"))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(colors.onSurfaceVariant)
+            HStack(spacing: 8) {
+                Text(isNearestBusyDay
+                     ? L10n.format("today_nearest_busy_day_banner", comps.month ?? 1, comps.day ?? 1)
+                     : L10n.format("today_today"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(isNearestBusyDay ? colors.primary : colors.onSurfaceVariant)
+                Spacer()
+                if isNearestBusyDay {
+                    Button(action: onBackToToday) {
+                        Text(L10n.t("today_back_to_today"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(colors.onSecondaryContainer)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(colors.secondaryContainer)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(SleepyButtonStyle())
+                    .accessibilityIdentifier("today_back_to_today_button")
+                } else if canJumpToNearestBusyDay {
+                    Button(action: onShowNearestBusyDay) {
+                        Text(L10n.t("schedule_nearest_busy_day"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(colors.onPrimaryContainer)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(colors.primaryContainer)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(SleepyButtonStyle())
+                    .accessibilityIdentifier("today_jump_nearest_busy_day_button")
+                }
+            }
             Spacer().frame(height: 6)
             HStack(alignment: .bottom, spacing: 8) {
                 Text(L10n.format("date_long_format", comps.month ?? 1, comps.day ?? 1))

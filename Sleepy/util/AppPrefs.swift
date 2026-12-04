@@ -112,7 +112,16 @@ final class AppPrefs {
     static let KEY_WATCH_ACK_SENT_AT = "watch_ack_sent_at" // Int64 epoch ms default 0 — 手表回执「已同步」时刻 (Coordinator 落, capture 读回镜像下发)
     static let KEY_SHOW_VIEW_SWITCHER = "show_view_switcher"     // bool default true — 首页周/网格视图切换栏显隐(GeneralSettingsScreen.LabPrefs 正式归属地)
     // ★ widget v1.0.60 对齐键 (← AppPrefs.kt)
-    static let KEY_NEAREST_BUSY_DAY = "nearest_busy_day" // bool default false — 今天没课时自动显示最近一个有课的日子
+    static let KEY_NEAREST_BUSY_DAY = "nearest_busy_day" // bool default false — 今天没课时自动显示最近一个有课的日子（总开关）
+    static let KEY_NEAREST_BUSY_DAY_TRIGGER = "nearest_busy_day_trigger" // "after_classes" | "empty_day"
+    static let NEAREST_BUSY_DAY_TRIGGER_AFTER_CLASSES = "after_classes"
+    static let NEAREST_BUSY_DAY_TRIGGER_EMPTY_DAY = "empty_day"
+    static let KEY_NEAREST_BUSY_DAY_SCHEDULE = "nearest_busy_day_schedule" // bool default true
+    static let KEY_NEAREST_BUSY_DAY_TODAY = "nearest_busy_day_today" // bool default true
+    static let KEY_NEAREST_BUSY_DAY_WIDGET_TODAY = "nearest_busy_day_widget_today" // bool default true
+    static let KEY_NEAREST_BUSY_DAY_WIDGET_TWODAY = "nearest_busy_day_widget_twoday" // bool default true
+    static let KEY_NEAREST_BUSY_DAY_WIDGET_WEEKGRID = "nearest_busy_day_widget_weekgrid" // bool default true
+    static let KEY_NEAREST_BUSY_DAY_WIDGET_WEEKLIST = "nearest_busy_day_widget_weeklist" // bool default true
     static let KEY_WATCH_TIME_STRIP_TOMORROW = "watch_time_strip_tomorrow" // bool default false — 仅 Watch 课程时间带的次日预览
     static let KEY_COMPACT_WINDOW_TODAY_FIRST = "compact_window_today_first" // bool default true — 最小档三天窗口锚点(2026-09-15 用户令)
     static let KEY_WIDGET_SCROLL_ENABLED = "widget_scroll_enabled" // bool default false — 强制滚动(实验), 默认 FIXED 固定窗口
@@ -453,6 +462,9 @@ final class AppPrefs {
         KEY_PERIOD_HEADER_LAYOUT, KEY_PERIOD_HEADER_STYLE, KEY_PERIOD_HEADER_HANGING,
         KEY_PERIOD_HEADER_SHOW_X, KEY_PERIOD_HEADER_HIDE_TIME, KEY_PERIOD_HEADER_TIME_ALIGNMENT,
         KEY_GRID_SHOW_SEPARATORS, KEY_GRID_LONG_BREAK_SPACING, KEY_NEAREST_BUSY_DAY,
+        KEY_NEAREST_BUSY_DAY_TRIGGER, KEY_NEAREST_BUSY_DAY_SCHEDULE, KEY_NEAREST_BUSY_DAY_TODAY,
+        KEY_NEAREST_BUSY_DAY_WIDGET_TODAY, KEY_NEAREST_BUSY_DAY_WIDGET_TWODAY,
+        KEY_NEAREST_BUSY_DAY_WIDGET_WEEKGRID, KEY_NEAREST_BUSY_DAY_WIDGET_WEEKLIST,
         KEY_COMPACT_WINDOW_TODAY_FIRST, KEY_WIDGET_SCROLL_ENABLED,
         KEY_HOLIDAY_GREY_HOLIDAY, KEY_HOLIDAY_GREY_WEEKEND, KEY_HOLIDAY_STYLE,
         KEY_HOLIDAY_IGNORE_WORKDAY, KEY_HOLIDAY_OVERRIDES,
@@ -936,6 +948,62 @@ final class AppPrefs {
         setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY)
         WidgetCenter.shared.reloadAllTimelines()
     }
+
+    private func boolDefaultTrue(_ key: String) -> Bool {
+        sp().object(forKey: key) == nil ? true : sp().bool(forKey: key)
+    }
+
+    func getNearestBusyDayTrigger() -> NearestBusyDayTrigger {
+        let raw = sp().string(forKey: Self.KEY_NEAREST_BUSY_DAY_TRIGGER)
+        return raw == Self.NEAREST_BUSY_DAY_TRIGGER_EMPTY_DAY ? .emptyDay : .afterClasses
+    }
+
+    func setNearestBusyDayTrigger(_ trigger: NearestBusyDayTrigger) {
+        let raw = trigger == .emptyDay ? Self.NEAREST_BUSY_DAY_TRIGGER_EMPTY_DAY : Self.NEAREST_BUSY_DAY_TRIGGER_AFTER_CLASSES
+        setPreference(raw, forKey: Self.KEY_NEAREST_BUSY_DAY_TRIGGER)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func isNearestBusyDaySchedule() -> Bool { boolDefaultTrue(Self.KEY_NEAREST_BUSY_DAY_SCHEDULE) }
+    func setNearestBusyDaySchedule(_ v: Bool) {
+        setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY_SCHEDULE)
+    }
+
+    func isNearestBusyDayToday() -> Bool { boolDefaultTrue(Self.KEY_NEAREST_BUSY_DAY_TODAY) }
+    func setNearestBusyDayToday(_ v: Bool) {
+        setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY_TODAY)
+    }
+
+    func isNearestBusyDayWidgetToday() -> Bool { boolDefaultTrue(Self.KEY_NEAREST_BUSY_DAY_WIDGET_TODAY) }
+    func setNearestBusyDayWidgetToday(_ v: Bool) {
+        setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY_WIDGET_TODAY)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func isNearestBusyDayWidgetTwoDay() -> Bool { boolDefaultTrue(Self.KEY_NEAREST_BUSY_DAY_WIDGET_TWODAY) }
+    func setNearestBusyDayWidgetTwoDay(_ v: Bool) {
+        setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY_WIDGET_TWODAY)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func isNearestBusyDayWidgetWeekGrid() -> Bool { boolDefaultTrue(Self.KEY_NEAREST_BUSY_DAY_WIDGET_WEEKGRID) }
+    func setNearestBusyDayWidgetWeekGrid(_ v: Bool) {
+        setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY_WIDGET_WEEKGRID)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func isNearestBusyDayWidgetWeekList() -> Bool { boolDefaultTrue(Self.KEY_NEAREST_BUSY_DAY_WIDGET_WEEKLIST) }
+    func setNearestBusyDayWidgetWeekList(_ v: Bool) {
+        setPreference(v, forKey: Self.KEY_NEAREST_BUSY_DAY_WIDGET_WEEKLIST)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func isNearestBusyDayEnabledForSchedule() -> Bool { isNearestBusyDay() && isNearestBusyDaySchedule() }
+    func isNearestBusyDayEnabledForToday() -> Bool { isNearestBusyDay() && isNearestBusyDayToday() }
+    func isNearestBusyDayEnabledForWidgetToday() -> Bool { isNearestBusyDay() && isNearestBusyDayWidgetToday() }
+    func isNearestBusyDayEnabledForWidgetTwoDay() -> Bool { isNearestBusyDay() && isNearestBusyDayWidgetTwoDay() }
+    func isNearestBusyDayEnabledForWidgetWeekGrid() -> Bool { isNearestBusyDay() && isNearestBusyDayWidgetWeekGrid() }
+    func isNearestBusyDayEnabledForWidgetWeekList() -> Bool { isNearestBusyDay() && isNearestBusyDayWidgetWeekList() }
 
     /// 仅 Watch 课程时间带: 今日结束后预览下一个自然日, 默认关闭。
     /// 与最近有课日及明日提醒独立; 手机设置页负责请求 Watch 同步。
