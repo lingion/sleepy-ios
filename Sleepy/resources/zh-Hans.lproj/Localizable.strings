@@ -485,6 +485,7 @@
 "license_foundational_section" = "跨校普适项目";
 "license_perschool_section" = "按学校致谢";
 "change_group_color" = "改组色";
+"reset_group_color" = "恢复默认";
 "color_auto" = "自动";
 "edge_insert_end_label" = "结束时间";
 "edge_insert_ok" = "添加";

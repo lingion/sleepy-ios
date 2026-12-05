@@ -490,6 +490,7 @@
 "widget_manage_entry" = "Administrar widgets del escritorio";
 "widget_manage_title" = "Administrar widgets del escritorio";
 "change_group_color" = "Cambiar color del grupo";
+"reset_group_color" = "Restablecer";
 "color_auto" = "Automático";
 "edge_insert_end_label" = "Hora de fin";
 "edge_insert_ok" = "Añadir";
