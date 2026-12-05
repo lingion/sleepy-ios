@@ -1864,44 +1864,44 @@ struct LessonRow: View {
         }
         .multilineTextAlignment(.leading)
 
-        Button {
+        // Avoid Button + simultaneousGesture(LongPressGesture) inside ScrollView/UIPageViewController:
+        // that combination races with horizontal week paging and vertical scrolling (especially in
+        // two-column mode where cards span the viewport), misfiring course detail sheets on swipe lift.
+        // Plain onTapGesture + onLongPressGesture(maximumDistance: 8) yields cleanly to scroll/page pans.
+        Group {
+            if showsSideLabel {
+                HStack(alignment: .top, spacing: 8 * scale) {
+                    timeText
+                    details
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4 * scale) {
+                    timeText
+                    details
+                }
+            }
+        }
+        .padding(9 * scale)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 44, alignment: .leading)
+        .background(effectiveBg)
+        .cornerRadius(12 * scale * cornerRatio)
+        .contentShape(RoundedRectangle(cornerRadius: 12 * scale * cornerRatio))
+        .onTapGesture {
             if holdRecognized {
                 holdRecognized = false
                 return
             }
             onClick()
-        } label: {
-            Group {
-                if showsSideLabel {
-                    HStack(alignment: .top, spacing: 8 * scale) {
-                        timeText
-                        details
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 4 * scale) {
-                        timeText
-                        details
-                    }
-                }
-            }
-            .padding(9 * scale)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(minHeight: 44, alignment: .leading)
-            .background(effectiveBg)
-            .cornerRadius(12 * scale * cornerRatio)
         }
-        .buttonStyle(SleepyButtonStyle())
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.5, maximumDistance: 10)
-                .onChanged { pressing in
-                    if pressing { holdRecognized = false }
-                }
-                .onEnded { finished in
-                    guard finished, let onLongClick else { return }
-                    holdRecognized = true
-                    onLongClick()
-                }
-        )
+        .onLongPressGesture(minimumDuration: 0.5, maximumDistance: 8, perform: {
+            guard let onLongClick else { return }
+            holdRecognized = true
+            onLongClick()
+        }, onPressingChanged: { pressing in
+            if pressing { holdRecognized = false }
+        })
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(name))
         .accessibilityValue(Text(meta.isEmpty ? scheduleLabel : "\(scheduleLabel), \(meta)"))
         .accessibilityAction { onClick() }

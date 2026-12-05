@@ -129,6 +129,8 @@ struct AddCourseScreen: View {
     @State private var showGroupColorPicker = false
     // 组色源色值: 同组 colorMode=GROUP 中 id 最小行的 color — UI 显示 + 改组色弹层初值
     @State private var groupSourceColorHex = ""
+    // 本次编辑是否显式改动过组色: nil = 未动; "" = 显式恢复默认(自动); "#FF..." = 新自定义色
+    @State private var draftGroupColorHex: String? = nil
     // 改组色两段式: 调色盘选中 → 暂存 → 确认对话框(spec §6.3)→ 落库
     @State private var pendingGroupColorHex: String? = nil
     @State private var showConflictConfirm = false
@@ -227,7 +229,8 @@ struct AddCourseScreen: View {
             Button(L10n.format("cancel"), role: .cancel) { pendingGroupColorHex = nil }
         } message: {
             if let hex = pendingGroupColorHex {
-                Text(hex + "\n" + L10n.format("group_color_confirm_msg"))
+                let label = CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
+                Text(label + "\n" + L10n.format("group_color_confirm_msg"))
             } else {
                 Text(L10n.format("group_color_confirm_msg"))
             }
@@ -525,7 +528,8 @@ struct AddCourseScreen: View {
                 // 只放整组组色编辑; 各时段卡保留自己的颜色行(见 ColorSection)
                 if !meetingBlocks.isEmpty {
                     GroupColorSection(groupSourceColorHex: groupSourceColorHex,
-                                      onChangeGroupColor: { showGroupColorPicker = true })
+                                      onChangeGroupColor: { showGroupColorPicker = true },
+                                      onResetGroupColor: { pendingGroupColorHex = "" })
                 }
                 // issue#22: teacher/room/note/color 已下沉到每个 MeetingBlockDraft(同名多地点独立编辑)
             }
@@ -714,6 +718,7 @@ struct AddCourseScreen: View {
         guard let hex = pendingGroupColorHex else { return }
         pendingGroupColorHex = nil
         groupSourceColorHex = hex
+        draftGroupColorHex = hex
     }
 
     /// 「在同名课程基础上修改」: 本页填过的时段、组色草稿、暂存的槽位一起带过去, 页面就地转成那门课的编辑页。
@@ -881,7 +886,7 @@ struct AddCourseScreen: View {
                 for i in fixedDrafts.indices { fixedDrafts[i].groupId = gid }
             }
             // 新建模式: 把改组色草稿写进跟随组色的草稿行 (编辑模式由 repository 事务统一写同组 GROUP 行)。
-            let colorDraft = groupSourceColorHex.isEmpty ? nil : groupSourceColorHex
+            let colorDraft = draftGroupColorHex ?? (groupSourceColorHex.isEmpty ? nil : groupSourceColorHex)
             if effectiveEditingCourse == nil {
                 fixedDrafts = Self.applyGroupColorDraft(fixedDrafts, groupColorHex: colorDraft)
             }
@@ -891,8 +896,9 @@ struct AddCourseScreen: View {
                 originalTimeJson: hydratedTimeJson, updatedTimeJson: timeJson) : nil
             // The repository reads the group, applies its row diff, writes staged slots
             // and the staged group color in one transaction and one undo action.
+            // draftGroupColorHex == "" explicitly resets all GROUP rows back to automatic color.
             try context.save(drafts: fixedDrafts, timeChange: timeChange, repository: repo,
-                             pendingGroupColorHex: groupSourceColorHex.isEmpty ? nil : groupSourceColorHex)
+                             pendingGroupColorHex: draftGroupColorHex)
         } catch {
             // 落库失败留在表单，不触发 onSaved 伪装成保存成功。
             validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("table_reminder_save_failed"))]
@@ -1845,20 +1851,34 @@ private struct GroupColorSection: View {
     @Environment(\.sleepyUIStyle) private var style
     let groupSourceColorHex: String
     let onChangeGroupColor: () -> Void
+    let onResetGroupColor: () -> Void
 
     var body: some View {
+        let hasCustom = CourseColorUtil.hasCustomColorHex(groupSourceColorHex)
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.format("course_group_color"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(colors.onSurfaceVariant)
             HStack(spacing: 8) {
                 GroupColorSwatch(hex: groupSourceColorHex)
-                Text(CourseColorUtil.hasCustomColorHex(groupSourceColorHex)
+                Text(hasCustom
                      ? groupSourceColorHex
                      : L10n.format("color_group_auto"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
+                if hasCustom {
+                    Button(action: onResetGroupColor) {
+                        Text(L10n.format("reset_group_color"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(colors.onSurfaceVariant)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .padding(.horizontal, style == .liquidGlass ? 0 : 12)
+                            .padding(.vertical, style == .liquidGlass ? 0 : 8)
+                    }
+                    .modifier(ResetGroupColorButtonChrome(style: style, borderColor: colors.outlineVariant))
+                }
                 if style == .liquidGlass {
                     Button(action: onChangeGroupColor) {
                         Text(L10n.format("change_group_color"))
@@ -1883,6 +1903,20 @@ private struct GroupColorSection: View {
                     .buttonStyle(SleepyButtonStyle())
                 }
             }
+        }
+    }
+}
+
+private struct ResetGroupColorButtonChrome: ViewModifier {
+    let style: SleepyUIStyle
+    let borderColor: Color
+    func body(content: Content) -> some View {
+        if style == .liquidGlass {
+            content.sleepyPlatformButtonStyle(prominent: false, cornerRadius: SleepyShapes.medium)
+        } else {
+            content
+                .overlay(RoundedRectangle(cornerRadius: SleepyShapes.medium).stroke(borderColor, lineWidth: 1))
+                .buttonStyle(SleepyButtonStyle())
         }
     }
 }

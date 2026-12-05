@@ -66,8 +66,12 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 
         func attachFallbackPan(to controller: UIPageViewController, scrollView: UIScrollView) {
             pagerScrollView = scrollView
+            scrollView.delaysContentTouches = true
+            scrollView.canCancelContentTouches = true
             let pan = PagerFallbackPanGestureRecognizer(target: self, action: #selector(handleFallbackPan(_:)))
-            pan.cancelsTouchesInView = false
+            // Once gestureRecognizerShouldBegin confirms a horizontal page swipe,
+            // cancel descendant touches so LessonRow taps/long-presses do not misfire on lift.
+            pan.cancelsTouchesInView = true
             pan.delaysTouchesBegan = false
             pan.delaysTouchesEnded = false
             pan.delegate = self
@@ -370,6 +374,10 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 || otherGestureRecognizer is UIPinchGestureRecognizer {
                 return false
             }
+            if otherGestureRecognizer is UITapGestureRecognizer
+                || otherGestureRecognizer is UILongPressGestureRecognizer {
+                return false
+            }
             if let otherPan = otherGestureRecognizer as? UIPanGestureRecognizer, otherPan.view is UIScrollView {
                 return false
             }
@@ -498,8 +506,12 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 
             private static func disableScrollViewInsetAdjustment(in root: UIView) {
                 for child in root.subviews {
-                    if let scroll = child as? UIScrollView, scroll.contentInsetAdjustmentBehavior != .never {
-                        scroll.contentInsetAdjustmentBehavior = .never
+                    if let scroll = child as? UIScrollView {
+                        if scroll.contentInsetAdjustmentBehavior != .never {
+                            scroll.contentInsetAdjustmentBehavior = .never
+                        }
+                        if !scroll.delaysContentTouches { scroll.delaysContentTouches = true }
+                        if !scroll.canCancelContentTouches { scroll.canCancelContentTouches = true }
                     }
                     disableScrollViewInsetAdjustment(in: child)
                 }

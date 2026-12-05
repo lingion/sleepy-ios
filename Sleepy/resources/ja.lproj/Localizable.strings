@@ -490,6 +490,7 @@
 "widget_manage_entry" = "ホームウィジェットを管理";
 "widget_manage_title" = "ホームウィジェットを管理";
 "change_group_color" = "グループ色を変更";
+"reset_group_color" = "デフォルトに戻す";
 "color_auto" = "自動";
 "edge_insert_end_label" = "終了時刻";
 "edge_insert_ok" = "追加";

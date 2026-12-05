@@ -490,6 +490,7 @@
 "widget_manage_entry" = "Manage Widgets";
 "widget_manage_title" = "Manage Widgets";
 "change_group_color" = "Change group color";
+"reset_group_color" = "Reset to auto";
 "color_auto" = "Auto";
 "edge_insert_end_label" = "End time";
 "edge_insert_ok" = "Add";

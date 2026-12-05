@@ -490,6 +490,7 @@
 "widget_manage_entry" = "管理桌面小工具";
 "widget_manage_title" = "管理桌面小工具";
 "change_group_color" = "改組色";
+"reset_group_color" = "恢復預設";
 "color_auto" = "自動";
 "edge_insert_end_label" = "結束時間";
 "edge_insert_ok" = "添加";
