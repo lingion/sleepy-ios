@@ -92,7 +92,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM=D9UP75W466 \
-            CODE_SIGN_IDENTITY= \
+            CODE_SIGN_IDENTITY='Apple Development' \
             PROVISIONING_PROFILE_SPECIFIER= \
             SWIFT_OPTIMIZATION_LEVEL=-Osize \
             GCC_OPTIMIZATION_LEVEL=z \
@@ -138,14 +138,44 @@ jobs:
             2>&1 | tee build/export.log
           ls -l build/export/export
           test -f build/export/export/Sleepy.ipa
-      - name: Verify embedded provisioning profile
+      - name: Verify App Group signing for app and widget
         shell: bash
         run: |
           set -euo pipefail
           rm -rf build/export/check && mkdir -p build/export/check
           unzip -q build/export/export/Sleepy.ipa -d build/export/check
-          ls -l build/export/check/Payload/Sleepy.app/embedded.mobileprovision
-          codesign -dv --verbose=2 build/export/check/Payload/Sleepy.app 2>&1 || true
+          app_bundle="build/export/check/Payload/Sleepy.app"
+          widget_bundle="$app_bundle/PlugIns/SleepyWidget.appex"
+          expected_group="group.com.lingion.sleepy"
+          codesign -dv --verbose=2 "$app_bundle" 2>&1 || true
+          for entry in "app:$app_bundle" "widget:$widget_bundle"; do
+            label="${entry%%:*}"
+            bundle="${entry#*:}"
+            test -d "$bundle"
+            codesign --verify --strict --verbose=2 "$bundle"
+            codesign -d --entitlements :- "$bundle" 2>/dev/null > "$RUNNER_TEMP/${label}-entitlements.plist"
+            security cms -D -i "$bundle/embedded.mobileprovision" > "$RUNNER_TEMP/${label}-profile.plist"
+            python3 - "$RUNNER_TEMP/${label}-entitlements.plist" "$RUNNER_TEMP/${label}-profile.plist" "$expected_group" "$label" <<'PY'
+          import plistlib
+          import sys
+
+          entitlement_path, profile_path, expected_group, label = sys.argv[1:]
+
+          def groups(document, is_profile):
+              entitlements = document.get("Entitlements", {}) if is_profile else document
+              value = entitlements.get("com.apple.security.application-groups", [])
+              return value if isinstance(value, list) else [value]
+
+          for path, is_profile in ((entitlement_path, False), (profile_path, True)):
+              with open(path, "rb") as stream:
+                  document = plistlib.load(stream)
+              if expected_group not in groups(document, is_profile):
+                  kind = "provisioning profile" if is_profile else "signed entitlements"
+                  raise SystemExit(f"{label}: {kind} does not authorize {expected_group}")
+
+          print(f"{label}: signed entitlements and provisioning profile authorize {expected_group}")
+          PY
+          done
       - name: Upload to TestFlight
         shell: bash
         env:
