@@ -105,6 +105,7 @@ struct TimeSlotEditor: View {
     var selectedPeriodTableId: Int64? = nil
     var onSelectPeriodTable: (Int64?) -> Void = { _ in }
     var excludePeriodTableId: Int64? = nil
+    var nestedInFixedScroll = false
 
     @State private var mode: TimeSlotEditorMode = .manual
 
@@ -142,6 +143,7 @@ struct TimeSlotEditor: View {
                 PeriodTableBindTab(
                     options: periodTableOptions.filter { $0.id != excludePeriodTableId },
                     selectedId: selectedPeriodTableId,
+                    nestedInFixedScroll: nestedInFixedScroll,
                     onSelect: onSelectPeriodTable)
             }
         }
@@ -202,25 +204,34 @@ private struct PeriodTableBindTab: View {
     @Environment(\.localWakeUpColors) private var colors
     let options: [PeriodTableOption]
     let selectedId: Int64?
+    var nestedInFixedScroll = false
     let onSelect: (Int64?) -> Void
 
     var body: some View {
-        // ← 原版本 Column .heightIn(max = 240.dp) + verticalScroll + spacedBy(6.dp)
-        ScrollView {
-            VStack(spacing: 6) {
-                // 未绑定 = 不绑, 用解析出的/本表内置节次
-                BindChoiceRow(title: L10n.format("period_table_unbound"),
-                              selected: selectedId == nil,
-                              onClick: { onSelect(nil) })
-                ForEach(options, id: \.id) { opt in
-                    BindChoiceRow(title: opt.name,
-                                  subtitle: L10n.format("period_table_nodes_count", opt.nodesPerDay),
-                                  selected: selectedId == opt.id,
-                                  onClick: { onSelect(opt.id) })
-                }
+        if nestedInFixedScroll {
+            rowsList
+        } else {
+            // ← 原版本 Column .heightIn(max = 240.dp) + verticalScroll + spacedBy(6.dp)
+            ScrollView {
+                rowsList
+            }
+            .frame(maxHeight: 240)
+        }
+    }
+
+    private var rowsList: some View {
+        LazyVStack(spacing: 6) {
+            // 未绑定 = 不绑, 用解析出的/本表内置节次
+            BindChoiceRow(title: L10n.format("period_table_unbound"),
+                          selected: selectedId == nil,
+                          onClick: { onSelect(nil) })
+            ForEach(options, id: \.id) { opt in
+                BindChoiceRow(title: opt.name,
+                              subtitle: L10n.format("period_table_nodes_count", opt.nodesPerDay),
+                              selected: selectedId == opt.id,
+                              onClick: { onSelect(opt.id) })
             }
         }
-        .frame(maxHeight: 240)
     }
 }
 
@@ -258,6 +269,7 @@ private struct BindChoiceRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(selected ? colors.primaryContainer : colors.surface)
             .cornerRadius(SleepyShapes.medium)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SleepyButtonStyle())
     }
@@ -268,6 +280,7 @@ private struct ManualTimeSlotEditor: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var regularMinimumWidth: CGFloat = 240
     // Read the live rows when a sheet callback fires, not a captured array snapshot.
     @Binding var rows: [TimeTableUtils.TimeSlotRow]
     let onRowsChange: ([TimeTableUtils.TimeSlotRow]) -> Void
@@ -282,6 +295,7 @@ private struct ManualTimeSlotEditor: View {
     @State private var dragOffset: CGFloat = 0
     @State private var invalidTarget = false
     @State private var rowHeights: [Int: CGFloat] = [:]
+    @State private var rowContainerWidth: CGFloat = 0
     @State private var showInvalidDrop = false
 
     var body: some View {
@@ -340,12 +354,14 @@ private struct ManualTimeSlotEditor: View {
             }
 
             // Rows
-            VStack(spacing: 10) {
+            let isCompactRow = rowContainerWidth > 0 && rowContainerWidth < regularMinimumWidth
+            LazyVStack(spacing: 10) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     let dragging = draggingNode == row.node
                     let target = targetIndex == index && !dragging
                     TimeSlotRowItem(
                         row: row,
+                        compact: isCompactRow,
                         canDelete: rows.count > 1,
                         isDragging: dragging,
                         isDropTarget: target,
@@ -363,10 +379,14 @@ private struct ManualTimeSlotEditor: View {
                             guard rows.indices.contains(index) else { return }
                             onRowsChange(TimeTableUtils.removeAndRenumber(rows, node: rows[index].node))
                         })
-                        .background(GeometryReader { geometry in
-                            Color.clear.preference(key: TimeSlotRowHeightKey.self,
-                                                   value: [row.node: geometry.size.height])
-                        })
+                        .background {
+                            if reorderEnabled {
+                                GeometryReader { geometry in
+                                    Color.clear.preference(key: TimeSlotRowHeightKey.self,
+                                                           value: [row.node: geometry.size.height])
+                                }
+                            }
+                        }
                         .offset(y: dragging ? dragOffset : 0)
                         .zIndex(dragging ? 1 : 0)
                         // Keep time-field/delete Button taps ahead of row reordering.
@@ -384,6 +404,11 @@ private struct ManualTimeSlotEditor: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainerLow)
             .cornerRadius(SleepyShapes.large)
+            .background(GeometryReader { geometry in
+                Color.clear
+                    .onAppear { updateRowContainerWidth(geometry.size.width - 20) }
+                    .onChange(of: geometry.size.width) { updateRowContainerWidth($0 - 20) }
+            })
             // 只增删行触发空间变化；时间编辑不重建行身份或驱动整行位移。
             .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial, value: rows.count)
         }
@@ -472,6 +497,12 @@ private struct ManualTimeSlotEditor: View {
         dragOffset = 0
         invalidTarget = false
     }
+
+    private func updateRowContainerWidth(_ width: CGFloat) {
+        let clamped = max(0, width)
+        guard clamped.isFinite, abs(clamped - rowContainerWidth) > 0.5 else { return }
+        rowContainerWidth = clamped
+    }
 }
 
 private struct TimeSlotRowHeightKey: PreferenceKey {
@@ -481,19 +512,13 @@ private struct TimeSlotRowHeightKey: PreferenceKey {
     }
 }
 
-private struct TimeSlotRowWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 // ← TimeSlotRowItem
 private struct TimeSlotRowItem: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var regularMinimumWidth: CGFloat = 240
-    @State private var availableWidth: CGFloat = 0
     let row: TimeTableUtils.TimeSlotRow
+    let compact: Bool
     let canDelete: Bool
     var isDragging = false
     var isDropTarget = false
@@ -510,7 +535,7 @@ private struct TimeSlotRowItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            fields(compact: availableWidth > 0 && availableWidth < regularMinimumWidth)
+            fields(compact: compact)
             .background(
             RoundedRectangle(cornerRadius: SleepyShapes.medium)
                 .fill(dropInvalid ? colors.errorContainer : conflict != nil ? colors.errorContainer.opacity(0.4)
@@ -536,10 +561,6 @@ private struct TimeSlotRowItem: View {
                     .accessibilityIdentifier("slot_error_\(row.node)")
             }
         }
-        .background(GeometryReader { geometry in
-            Color.clear.preference(key: TimeSlotRowWidthKey.self, value: geometry.size.width)
-        })
-        .onPreferenceChange(TimeSlotRowWidthKey.self) { availableWidth = $0 }
         .overlay(alignment: .top) {
             if isDropTarget {
                 Rectangle().fill(colors.primary).frame(height: 2)
@@ -551,7 +572,8 @@ private struct TimeSlotRowItem: View {
     }
 
     private func fields(compact: Bool) -> some View {
-        HStack(spacing: compact ? 4 : 8) {
+        SleepyNativeGlassGroup(spacing: compact ? 4 : 8) {
+            HStack(spacing: compact ? 4 : 8) {
             Text(compact ? "\(row.node)" : L10n.format("course_node_format", "\(row.node)"))
                 .font(compact ? SleepyTypography.labelSmall : SleepyTypography.bodyMedium)
                 .foregroundColor(colors.onSurface)
@@ -580,6 +602,7 @@ private struct TimeSlotRowItem: View {
                 .accessibilityIdentifier("slot_row_delete_\(row.node)")
                 .accessibilityLabel(L10n.format("delete_period"))
             } else { Spacer().frame(width: 48) }
+            }
         }
         .padding(.horizontal, compact ? 4 : 10)
         .padding(.vertical, 8)

@@ -43,16 +43,16 @@ struct CenteredPickerDialog<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .background(GeometryReader { proxy in
                             Color.clear
-                                .onAppear { titleHeight = proxy.size.height }
-                                .onChange(of: proxy.size.height) { titleHeight = $0 }
+                                .onAppear { updateMeasured(&titleHeight, to: proxy.size.height) }
+                                .onChange(of: proxy.size.height) { updateMeasured(&titleHeight, to: $0) }
                         })
                     ScrollView {
                         content().frame(maxWidth: .infinity)
                             .fixedSize(horizontal: false, vertical: true)
                             .background(GeometryReader { proxy in
                                 Color.clear
-                                    .onAppear { measuredHeight = proxy.size.height }
-                                    .onChange(of: proxy.size.height) { measuredHeight = $0 }
+                                    .onAppear { updateMeasured(&measuredHeight, to: proxy.size.height) }
+                                    .onChange(of: proxy.size.height) { updateMeasured(&measuredHeight, to: $0) }
                             })
                     }
                     .scrollDismissesKeyboardImmediatelyCompat()
@@ -61,8 +61,8 @@ struct CenteredPickerDialog<Content: View>: View {
                         footer.fixedSize(horizontal: false, vertical: true)
                             .background(GeometryReader { proxy in
                                 Color.clear
-                                    .onAppear { footerHeight = proxy.size.height }
-                                    .onChange(of: proxy.size.height) { footerHeight = $0 }
+                                    .onAppear { updateMeasured(&footerHeight, to: proxy.size.height) }
+                                    .onChange(of: proxy.size.height) { updateMeasured(&footerHeight, to: $0) }
                             })
                     }
                 }
@@ -79,6 +79,11 @@ struct CenteredPickerDialog<Content: View>: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .ignoresSafeArea(.container)
+    }
+
+    private func updateMeasured(_ target: inout CGFloat, to newValue: CGFloat) {
+        guard newValue.isFinite, newValue >= 0, abs(newValue - target) > 0.5 else { return }
+        target = newValue
     }
 }
 
@@ -156,6 +161,7 @@ private final class DialogPresenterController: UIViewController {
     }
     func reconcile() {
         guard !tornDown, !scheduled, !transitioning else { return }
+        guard wanted || host != nil else { return }
         scheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

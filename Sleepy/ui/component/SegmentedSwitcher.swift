@@ -108,14 +108,30 @@ private struct NativeSegmentedSwitcher<T: Hashable>: UIViewRepresentable {
                 control.setTitle(pair.1, forSegmentAt: index)
             }
         }
-        control.segmentTitles = options.map { $0.1 }
-        control.selectedSegmentIndex = options.firstIndex(where: { $0.0 == selected }) ?? UISegmentedControl.noSegment
-        control.isEnabled = isEnabled
-        control.semanticContentAttribute = direction == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
-        control.selectedSegmentTintColor = UIColor(colors.secondaryContainer)
-        control.setTitleTextAttributes([.foregroundColor: UIColor(colors.onSecondaryContainer)], for: .selected)
-        control.setTitleTextAttributes([.foregroundColor: UIColor(colors.onSurfaceVariant)], for: .normal)
-        control.accessibilityLabel = accessibilityTitle.isEmpty ? nil : accessibilityTitle
+        let titles = options.map { $0.1 }
+        if control.segmentTitles != titles {
+            control.segmentTitles = titles
+        }
+        let targetIndex = options.firstIndex(where: { $0.0 == selected }) ?? UISegmentedControl.noSegment
+        if control.selectedSegmentIndex != targetIndex {
+            control.selectedSegmentIndex = targetIndex
+        }
+        if control.isEnabled != isEnabled {
+            control.isEnabled = isEnabled
+        }
+        let targetDirection: UISemanticContentAttribute = direction == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
+        if control.semanticContentAttribute != targetDirection {
+            control.semanticContentAttribute = targetDirection
+        }
+        control.applyThemeIfNeeded(
+            selectedTint: colors.secondaryContainer,
+            selectedText: colors.onSecondaryContainer,
+            normalText: colors.onSurfaceVariant
+        )
+        let targetLabel = accessibilityTitle.isEmpty ? nil : accessibilityTitle
+        if control.accessibilityLabel != targetLabel {
+            control.accessibilityLabel = targetLabel
+        }
         control.refreshSegmentIdentifiers()
     }
 
@@ -144,6 +160,33 @@ private struct NativeSegmentedSwitcher<T: Hashable>: UIViewRepresentable {
 private final class NativeThemedSegmentedControl: UISegmentedControl {
     var segmentTitles: [String] = []
     private var segments: [NativeSegmentAccessibilityElement] = []
+    private var appliedSelectedTint: Color?
+    private var appliedSelectedText: Color?
+    private var appliedNormalText: Color?
+    private struct AccessibilitySignature: Equatable {
+        let titles: [String]
+        let selectedIndex: Int
+        let isEnabled: Bool
+        let width: CGFloat
+        let height: CGFloat
+        let rtl: Bool
+    }
+    private var lastAccessibilitySignature: AccessibilitySignature?
+
+    func applyThemeIfNeeded(selectedTint: Color, selectedText: Color, normalText: Color) {
+        if appliedSelectedTint != selectedTint {
+            appliedSelectedTint = selectedTint
+            selectedSegmentTintColor = UIColor(selectedTint)
+        }
+        if appliedSelectedText != selectedText {
+            appliedSelectedText = selectedText
+            setTitleTextAttributes([.foregroundColor: UIColor(selectedText)], for: .selected)
+        }
+        if appliedNormalText != normalText {
+            appliedNormalText = normalText
+            setTitleTextAttributes([.foregroundColor: UIColor(normalText)], for: .normal)
+        }
+    }
 
     override var intrinsicContentSize: CGSize {
         // iOS 15's representable sizing has no proposal callback. Preserve the
@@ -166,12 +209,22 @@ private final class NativeThemedSegmentedControl: UISegmentedControl {
     }
 
     func refreshSegmentIdentifiers() {
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let signature = AccessibilitySignature(
+            titles: segmentTitles,
+            selectedIndex: selectedSegmentIndex,
+            isEnabled: isEnabled,
+            width: (bounds.width * 2).rounded() / 2,
+            height: (bounds.height * 2).rounded() / 2,
+            rtl: rtl
+        )
+        guard signature != lastAccessibilitySignature else { return }
+        lastAccessibilitySignature = signature
         isAccessibilityElement = false
         if segments.count != segmentTitles.count {
             segments = segmentTitles.indices.map { NativeSegmentAccessibilityElement(control: self, index: $0) }
         }
         let width = bounds.width / CGFloat(max(numberOfSegments, 1))
-        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         for (index, segment) in segments.enumerated() {
             segment.accessibilityLabel = segmentTitles[index]
             segment.accessibilityIdentifier = "seg_\(segmentTitles[index])"

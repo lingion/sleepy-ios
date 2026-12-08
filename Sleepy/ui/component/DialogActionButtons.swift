@@ -64,7 +64,8 @@ struct DialogActionButtons: View {
 
         Group {
             if horizontal {
-                HStack(spacing: gap) {
+                SleepyNativeGlassGroup(spacing: gap) {
+                    HStack(spacing: gap) {
                     if let dismissText = dismissText {
                         blockButton(text: dismissText, onClick: onDismiss,
                                     container: colors.secondaryContainer,
@@ -86,10 +87,12 @@ struct DialogActionButtons: View {
                                 enabled: confirmEnabled,
                                 width: remainingWidth * confirmWeight,
                                 identifier: confirmIdentifier)
+                    }
                 }
             } else {
                 // 竖排降级: 全宽按钮上下堆叠, 文字必然完整。顺序 = 取消 → 第三 → 确认(动作在末位)。
-                VStack(spacing: gap) {
+                SleepyNativeGlassGroup(spacing: gap) {
+                    VStack(spacing: gap) {
                     if let dismissText = dismissText {
                         blockButton(text: dismissText, onClick: onDismiss,
                                     container: colors.secondaryContainer,
@@ -111,6 +114,7 @@ struct DialogActionButtons: View {
                                 enabled: confirmEnabled,
                                 width: nil,
                                 identifier: confirmIdentifier)
+                    }
                 }
             }
         }

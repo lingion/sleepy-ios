@@ -185,6 +185,7 @@ struct ImportSheet: View {
     @State private var selectedPreview: ImportPreview? = nil
     @State private var preparationId = UUID()
     @SleepyNavigationState private var manualEditor: ManualEditorSession? = nil
+    @State private var cachedPeriodTables: [PeriodTableEntity] = []
 
     private var canImport: Bool {
         !isLoading && (targetTableId == nil || viewModel.state.tables.contains { $0.id == targetTableId })
@@ -456,7 +457,7 @@ struct ImportSheet: View {
                     parsed: pt,
                     suggestUniqueName: { Self.suggestPurePeriodName(for: pt, state: state, viewModel: viewModel) },
                     courseTableNames: state.tables.map { $0.name },
-                    periodTableNames: viewModel.loadAllPeriodTables().map { $0.name },
+                    periodTableNames: cachedPeriodTables.map { $0.name },
                     isApplying: isLoading,
                     onDismiss: {
                         guard !isLoading, previewSession.preview?.id == box.preview.id else { return }
@@ -543,6 +544,7 @@ struct ImportSheet: View {
                 // ← 原版本: preview 保持非 nil, pendingMode 同步置位;
                 //   确认框作为第二个 Dialog 叠在预览之上(见预览 sheet 内的 overlay)。
                 previewSession.confirmedPreview = currentPreview
+                refreshPeriodTablesCache()
                 previewSession.pendingMode = mode
             }
             }
@@ -785,13 +787,13 @@ struct ImportSheet: View {
                 else { previewSession.pendingMode = nil }
             },
             // v1.0.56 T6: 第三 Tab「作息表」
-            periodTableOptions: viewModel.loadAllPeriodTables().map {
+            periodTableOptions: cachedPeriodTables.map {
                 PeriodTableOption(id: $0.id, name: $0.name, nodesPerDay: $0.nodesPerDay)
             },
             selectedPeriodTableId: previewSession.confirmedBindPeriodTableId,
             onSelectPeriodTable: { previewSession.confirmedBindPeriodTableId = $0 },
             periodTableTimeJsonById: Dictionary(
-                uniqueKeysWithValues: viewModel.loadAllPeriodTables().map { ($0.id, $0.timeJson) }),
+                uniqueKeysWithValues: cachedPeriodTables.map { ($0.id, $0.timeJson) }),
             onConfirm: {
                 guard let mode = previewSession.pendingMode, let currentPreview = previewSession.confirmedPreview,
                       currentPreview.id == previewSession.preview?.id else { return }
@@ -859,6 +861,7 @@ struct ImportSheet: View {
 
     private func acceptPreview(_ preview: ImportPreview?) {
         guard let preview else { return }
+        refreshPeriodTablesCache()
         do {
             if let targetTableId {
                 _ = try AddCoursesImport.target(repository: ScheduleRepository(AppDatabase.getShared()), tableId: targetTableId)
@@ -875,6 +878,7 @@ struct ImportSheet: View {
 
     private func configureNewTableConfirmation(_ preview: ImportPreview) {
         guard previewSession.preview?.id == preview.id else { return }
+        refreshPeriodTablesCache()
         previewSession.confirmedPreview = preview
         previewSession.pendingMode = .importAsNew
         previewSession.confirmedStartDate = preview.parseResult.startDate.isEmpty ? Self.todayISO() : preview.parseResult.startDate
@@ -888,6 +892,10 @@ struct ImportSheet: View {
             try? ImportDraftRepository(AppDatabase.getShared()).delete(draftId)
         }
         onImported()
+    }
+
+    private func refreshPeriodTablesCache() {
+        cachedPeriodTables = viewModel.loadAllPeriodTables()
     }
 
     private func applyCourseImport(_ displayed: ImportPreview, decision: CourseImportDecision) {
@@ -1273,9 +1281,13 @@ struct ImportPreviewDialog: View {
 
     var body: some View {
         ZStack {
-            CenteredPickerDialog(title: L10n.format("import_preview_title"), titleIdentifier: "import_preview_title", maxContentHeight: 440,
-                                 onDismiss: { if !isApplying { onDismiss() } },
-                                 footer: AnyView(previewActions.disabled(isApplying))) {
+            if showConfirm {
+                confirmContent()
+                    .accessibilityIdentifier("import_confirm_overlay")
+            } else {
+                CenteredPickerDialog(title: L10n.format("import_preview_title"), titleIdentifier: "import_preview_title", maxContentHeight: 440,
+                                     onDismiss: { if !isApplying { onDismiss() } },
+                                     footer: AnyView(previewActions.disabled(isApplying))) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(preview.targetTableId == 0
                          ? L10n.format("import_new_table_hint")
@@ -1380,18 +1392,14 @@ struct ImportPreviewDialog: View {
                         }
                     }
                 }
-            }
-            .accessibilityHidden(showConfirm)
-            .allowsHitTesting(!showConfirm)
-            if showConfirm {
-                confirmContent()
-                    .accessibilityIdentifier("import_confirm_overlay")
+                }
             }
         }
     }
 
     private var previewActions: some View {
-        VStack(spacing: 12) {
+        SleepyNativeGlassGroup(spacing: 8) {
+            VStack(spacing: 12) {
             if courseDecision {
                 Toggle(isOn: $decision.backupOriginal) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -1467,6 +1475,7 @@ struct ImportPreviewDialog: View {
             .accessibilityIdentifier("import_mode_overwrite")
         }
                 cancelButton
+            }
             }
         }
         .foregroundColor(colors.onSurface)
@@ -1673,7 +1682,8 @@ private struct ImportConfirmDialog: View {
                        // v1.0.56 T6: 第三 Tab「作息表」
                        periodTableOptions: periodTableOptions,
                        selectedPeriodTableId: selectedPeriodTableId,
-                       onSelectPeriodTable: onSelectPeriodTable)
+                       onSelectPeriodTable: onSelectPeriodTable,
+                       nestedInFixedScroll: true)
                     }
                     .frame(height: 320)
                     .accessibilityIdentifier("import_confirm_periods_scroll")

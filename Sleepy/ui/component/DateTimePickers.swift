@@ -159,24 +159,25 @@ struct DatePickerField: View {
     }
 
     // 原版本: Instant.atZone(ZoneId.of("Asia/Shanghai")) — iOS 用同目标时区格式化
-    private var shanghaiTZ: TimeZone { TimeZone(identifier: "Asia/Shanghai") ?? .current }
-
-    private func formatISO(_ date: Date) -> String {
+    private static let shanghaiTZ: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+    private static let isoFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         f.timeZone = shanghaiTZ
         // ← 原版本 DateTimeFormatter.ISO_LOCAL_DATE 恒公历拉丁数字; 不设 POSIX 时
         //   泰区等系统 locale 会把 yyyy 输出佛历纪年(2569)/非拉丁数字 → 存储值漂移
         f.locale = Locale(identifier: "en_US_POSIX")
-        return f.string(from: date)
+        return f
+    }()
+
+    private var shanghaiTZ: TimeZone { Self.shanghaiTZ }
+
+    private func formatISO(_ date: Date) -> String {
+        Self.isoFormatter.string(from: date)
     }
 
     private func parseISO(_ s: String) -> Date? {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.timeZone = shanghaiTZ
-        f.locale = Locale(identifier: "en_US_POSIX")
-        return f.date(from: s)
+        Self.isoFormatter.date(from: s)
     }
 }
 
@@ -198,11 +199,12 @@ struct TimePickerField: View {
     @State private var selection: TimePickerSession?
 
     var body: some View {
+        let parsedDate = style == .liquidGlass ? TimePickerSession.parseTime(value) : nil
         Group {
-            if style == .liquidGlass && TimePickerSession(value: value).isValid {
+            if style == .liquidGlass, let parsedDate {
                 VStack(alignment: .leading, spacing: 2) {
                     DatePicker(label, selection: Binding(
-                        get: { TimePickerSession(value: value).time },
+                        get: { parsedDate },
                         set: { date in
                             let components = Calendar.current.dateComponents([.hour, .minute], from: date)
                             onValueChange(String(format: "%02d:%02d", components.hour ?? 0, components.minute ?? 0))
@@ -282,17 +284,26 @@ private struct TimePickerSession: Identifiable {
     let id = UUID()
     let time: Date
     let isValid: Bool
+    private static let referenceDay: Date = {
+        Calendar.current.date(from: DateComponents(year: 2024, month: 1, day: 1)) ?? Date(timeIntervalSinceReferenceDate: 0)
+    }()
+
+    static func parseTime(_ value: String) -> Date? {
+        let parts = value.split(separator: ":")
+        guard parts.count == 2,
+              let hour = Int(parts[0]), (0...23).contains(hour),
+              let minute = Int(parts[1]), (0...59).contains(minute) else { return nil }
+        return referenceDay.addingTimeInterval(TimeInterval(hour * 3600 + minute * 60))
+    }
 
     init(value: String) {
-        let parts = value.split(separator: ":")
-        let hour = parts.count == 2 ? Int(parts[0]) : nil
-        let minute = parts.count == 2 ? Int(parts[1]) : nil
-        let valid = hour.map { (0...23).contains($0) } == true
-            && minute.map { (0...59).contains($0) } == true
-        isValid = valid
-        time = Calendar.current.date(bySettingHour: valid ? hour! : 8,
-                                     minute: valid ? minute! : 0, second: 0,
-                                     of: Date()) ?? Date()
+        if let parsed = Self.parseTime(value) {
+            isValid = true
+            time = parsed
+        } else {
+            isValid = false
+            time = Self.referenceDay.addingTimeInterval(8 * 3600)
+        }
     }
 }
 

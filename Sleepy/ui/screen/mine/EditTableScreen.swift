@@ -249,7 +249,8 @@ struct EditTableScreen: View {
                                     PeriodTableOption(id: $0.id, name: $0.name, nodesPerDay: $0.nodesPerDay)
                                 },
                                 selectedPeriodTableId: pendingBind,
-                                onSelectPeriodTable: { pendingBind = $0 })
+                                onSelectPeriodTable: { pendingBind = $0 },
+                                nestedInFixedScroll: true)
                                 .padding(.leading, 16)
                                 .padding(.trailing, 16)
                                 .padding(.bottom, 16)

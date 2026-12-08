@@ -1311,29 +1311,32 @@ struct JwImportFlow: View {
                                    // (名随课表名, 默认选中), 其余=全部既有作息表
                                    periodTableOptions: periodTableOptions(),
                                    selectedPeriodTableId: configBindPeriodTableId,
-                                   onSelectPeriodTable: { configBindPeriodTableId = $0 })
+                                   onSelectPeriodTable: { configBindPeriodTableId = $0 },
+                                   nestedInFixedScroll: true)
                 }
 
-                HStack {
-                    Button(L10n.format(configurationReturnsToPreview ? "back" : "cancel")) {
-                        handleBackFromConfiguration()
+                SleepyNativeGlassGroup(spacing: 8) {
+                    HStack {
+                        Button(L10n.format(configurationReturnsToPreview ? "back" : "cancel")) {
+                            handleBackFromConfiguration()
+                        }
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(colors.primary)
+                        .frame(height: style == .liquidGlass ? nil : 40)
+                        .sleepyPlatformButtonStyle(cornerRadius: 20)
+                        .frame(minHeight: style == .liquidGlass ? 44 : nil)
+                        .disabled(isApplying)
+                        Spacer()
+                        Button(L10n.format("jw_config_confirm")) {
+                            confirmAndImport()
+                        }
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(colors.primary)
+                        .frame(height: style == .liquidGlass ? nil : 40)
+                        .sleepyPlatformButtonStyle(cornerRadius: 20)
+                        .frame(minHeight: style == .liquidGlass ? 44 : nil)
+                        .disabled(isApplying)
                     }
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.primary)
-                    .frame(height: style == .liquidGlass ? nil : 40)
-                    .sleepyPlatformButtonStyle(cornerRadius: 20)
-                    .frame(minHeight: style == .liquidGlass ? 44 : nil)
-                    .disabled(isApplying)
-                    Spacer()
-                    Button(L10n.format("jw_config_confirm")) {
-                        confirmAndImport()
-                    }
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.primary)
-                    .frame(height: style == .liquidGlass ? nil : 40)
-                    .sleepyPlatformButtonStyle(cornerRadius: 20)
-                    .frame(minHeight: style == .liquidGlass ? 44 : nil)
-                    .disabled(isApplying)
                 }
                 .buttonStyle(SleepyButtonStyle())
             }
@@ -1890,7 +1893,8 @@ struct JwImportPreviewDialog: View {
                 }
                 .frame(maxHeight: 320)
                 // ← confirmButton Column(spacedBy 8), 全部 enabled = !isApplying
-                VStack(spacing: 8) {
+                SleepyNativeGlassGroup(spacing: 8) {
+                    VStack(spacing: 8) {
                     if !targetIsCurrent {
                         // 没有任何课表时只允许「作为新课表导入」
                         JwApplyButton(title: L10n.format("import_as_new"), danger: false,
@@ -1924,6 +1928,7 @@ struct JwImportPreviewDialog: View {
                     .sleepyPlatformButtonStyle(cornerRadius: 20)
                     .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
                     .disabled(isApplying)
+                    }
                 }
             }
             .padding(24)
