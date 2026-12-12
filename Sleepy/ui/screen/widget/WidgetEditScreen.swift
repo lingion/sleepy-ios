@@ -305,9 +305,9 @@ struct WidgetEditAppearanceSection: View {
                 .cornerRadius(16)
             }
             .onAppear {
-                if opacityBaseline == nil {
-                    opacityBaseline = WidgetAppearanceStore.read(scope.kind).opacity
-                }
+                // ← remember(widgetId) 随 composable 销毁重采: push/pop 不销毁
+                // section 时退出重进也要重采, 每次 onAppear 无条件覆盖。
+                opacityBaseline = WidgetAppearanceStore.read(scope.kind).opacity
             }
             .task(id: previewReloadKey) { await loadPreview() }
             .sheet(isPresented: $showColorPicker) {
@@ -607,36 +607,46 @@ enum WidgetAppearancePreview {
                            themeMode: data.themeMode)
     }
 
-    /// ← loadTwoDay: 任一列有课 → 真实数据; 否则回退最近两个有课日;
-    /// 全无课 → 示例课 + 空列 (保留双列)。
+    /// ← .let { nearest -> if (nearest.size >= 2) nearest.take(2)
+    ///    else listOf(target, target.plusDays(1)) }: 纯逻辑, 供 XCTest 锁死。
+    static func twoDayFallbackDates(target: Date, nearest: [Date]) -> [Date] {
+        if nearest.count >= 2 { return Array(nearest.prefix(2)) }
+        let next = Calendar.current.date(byAdding: .day, value: 1, to: target) ?? target
+        return [target, next]
+    }
+
+    /// ← loadTwoDay: 任一列有课 → 真实数据; 自动跳转态回退最近有课日
+    /// (不足两个有课日 → [target, target+1]); 全无课 → 示例课 + 空列 (保留双列)。
     static func loadTwoDay(kind: String) async -> TwoDayData {
         let today = Calendar.current.startOfDay(for: Date())
         let data = await TwoDayWidgetDataLoader.loadData(kind: kind)
         if data.days.contains(where: { !$0.courses.isEmpty }) { return data }
-        if let source = await WidgetWeekDataLoader.resolve(kind, now: Date()) {
-            let nearest = WeekDisplayResolver.findNearestBusyDays(
-                startDate: source.table.startDate,
-                actualWeek: source.display.actualWeek,
-                maxWeek: source.table.maxWeek,
-                today: source.display.today,
-                courses: source.courses,
-                count: 2,
-                transfers: source.transfers,
-                civilDates: true
-            ).map { source.localDate(onCivilDay: $0) }
-            if nearest.count >= 2 {
-                let days = nearest.prefix(2).map { date in
+        if let source = await WidgetWeekDataLoader.resolve(kind, now: Date()),
+           source.display.status == .nearestBusyDay {
+            let target = source.display.targetDate
+            let days = twoDayFallbackDates(
+                target: target,
+                nearest: WeekDisplayResolver.findNearestBusyDays(
+                    startDate: source.table.startDate,
+                    actualWeek: source.display.actualWeek,
+                    maxWeek: source.table.maxWeek,
+                    today: source.display.today,
+                    courses: source.courses,
+                    count: 2,
+                    transfers: source.transfers,
+                    civilDates: true
+                ).map { source.localDate(onCivilDay: $0) })
+            // ← if (source.coursesOn(target).isNotEmpty()): target 无课不硬回退。
+            if !source.coursesOnDisplayDate(target).isEmpty {
+                var next = data
+                next.days = days.map { date in
                     DayData(date: date, dayOfWeek: DateUtils.todayDayOfWeek(today: date),
                             courses: source.coursesOnDisplayDate(date),
                             timeJson: source.table(onDisplayDate: date).timeJson)
                 }
-                if days.contains(where: { !$0.courses.isEmpty }) {
-                    var next = data
-                    next.days = Array(days)
-                    next.hasTable = true
-                    next.semesterStatus = .inRange
-                    return next
-                }
+                next.hasTable = true
+                next.semesterStatus = .inRange
+                return next
             }
         }
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
