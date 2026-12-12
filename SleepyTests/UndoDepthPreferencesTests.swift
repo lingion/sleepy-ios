@@ -58,4 +58,42 @@ final class UndoDepthPreferencesTests: XCTestCase {
         if let value = UndoDepthInput.value("12") { prefs.setUndoDepth(value) }
         XCTAssertEqual(prefs.getUndoDepth(), 12)
     }
+
+    /// 防线锁: filterDigits 是撤销深度 UITextField 重同步的过滤真源(等值草稿
+    /// 修复引入)。锁三条不变量: 标量级 ASCII 0-9 过滤(Unicode Nd/No、keycap、
+    /// 组合簇、全角一律剔除)、过滤后 prefix(6)、输出恒过 accepts。任一破坏
+    /// (改回 isNumber/decimalDigits、Character 级过滤、截断前置)即红。
+    func testFilterDigitsKeepsAsciiScalarsOnlyAndTruncatesAfterFiltering() {
+        for (raw, expected) in [
+            ("12abc", "12"),                  // CI 事故原型: 等值草稿追加字母
+            ("12-abc", "12"),
+            ("121.5", "1215"),
+            ("1.5", "15"),
+            ("-abc", ""),
+            ("1000000", "100000"),            // 7 位截 6, 截断作用于过滤后
+            ("12345678", "123456"),
+            ("1a2b3c4d5e6f7", "123456"),      // 过滤与截断顺序: 先滤后截
+            ("", ""),
+            ("000005", "000005"),
+            ("1️⃣", "1"),                     // keycap: 标量级只留 ASCII '1'
+            ("12️⃣", "12"),
+            ("1\u{0301}2", "12"),             // 组合字素簇: 组合符剔除
+            ("５", ""),                        // 全角数字(U+FF15)红侧
+            ("٥", ""),                         // 阿拉伯-印度数字 Nd 红侧
+        ] {
+            let filtered = UndoDepthInput.filterDigits(raw)
+            XCTAssertEqual(filtered, expected, "filterDigits(\(raw.debugDescription))")
+            XCTAssertTrue(UndoDepthInput.accepts(filtered),
+                          "过滤输出必须恒过 accepts: \(filtered.debugDescription)")
+            XCTAssertEqual(filtered.count <= 6, true)
+            XCTAssertTrue(filtered.utf8.allSatisfy { (48...57).contains($0) })
+        }
+        // accepts/value 判据一致性: 合法过滤输出中, value 非 nil 当且仅当正整数。
+        for text in ["", "0", "00", "000005", "12", "100000", "999999"] {
+            let filtered = UndoDepthInput.filterDigits(text)
+            XCTAssertEqual(UndoDepthInput.value(filtered),
+                           UndoDepthInput.accepts(filtered) ? Int(filtered).flatMap { $0 > 0 ? $0 : nil } : nil,
+                           "value 与 accepts 判据分叉: \(text.debugDescription)")
+        }
+    }
 }
