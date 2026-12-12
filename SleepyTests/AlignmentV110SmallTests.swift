@@ -61,15 +61,30 @@ final class AlignmentV110SmallTests: XCTestCase {
 
     // ==== #523 关于页去版本标题 ====
 
+    /// 去掉 // 行注释与 /* */ 块注释后的代码文本 — 裸键名锚点防注释满足(deferred minor 收口)。
+    /// AboutScreen 头部注释本身就含 about_version_detail 字样, 只做 contains 会被注释骗过。
+    private func codeOnly(_ source: String) -> String {
+        var text = source.replacingOccurrences(
+            of: "/\\*[\\s\\S]*?\\*/", with: "", options: .regularExpression)
+        text = text.components(separatedBy: "\n").map { line -> String in
+            if let r = line.range(of: "//") { return String(line[..<r.lowerBound]) }
+            return line
+        }.joined(separator: "\n")
+        return text
+    }
+
     func testAboutScreenNoLongerRendersVersionHeading() throws {
-        let source = try sourceText("Sleepy/ui/screen/mine/AboutScreen.swift")
+        let source = codeOnly(try sourceText("Sleepy/ui/screen/mine/AboutScreen.swift"))
         XCTAssertFalse(source.contains("L10n.format(\"about_version\")"),
                        "关于页不得再渲染「版本信息/Version」标题 (AboutUnlockTest 新增断言)")
-        XCTAssertTrue(source.contains("about_version_detail"),
-                      "版本卡必须保留 about_version_detail 文本")
-        // 顺序锚点 (WidgetMiscOrganizationContractTest 变更): detail 在版本卡内、反馈卡之前
-        let detail = (source as NSString).range(of: "about_version_detail")
-        let feedback = (source as NSString).range(of: "about_feedback\"")
+        // 真实引用形态: 键名必须落在 L10n.format 调用实参位, 只留在注释里即红
+        let detailCall = "L10n.format(\"about_version_detail\""
+        XCTAssertTrue(source.contains(detailCall),
+                      "版本卡必须以 L10n.format(\"about_version_detail\") 调用渲染文本(注释不算)")
+        // 顺序锚点 (WidgetMiscOrganizationContractTest 变更): detail 在版本卡内、反馈卡之前。
+        // 锚点同样锁调用形态 — 注释里的同名字符串不再能顶替真实调用参与排序。
+        let detail = (source as NSString).range(of: detailCall)
+        let feedback = (source as NSString).range(of: "L10n.format(\"about_feedback\")")
         XCTAssertNotEqual(detail.location, NSNotFound)
         XCTAssertNotEqual(feedback.location, NSNotFound)
         XCTAssertLessThan(detail.location, feedback.location, "版本卡在反馈卡之前")
