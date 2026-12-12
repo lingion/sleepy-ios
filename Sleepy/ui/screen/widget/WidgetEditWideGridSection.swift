@@ -76,7 +76,10 @@ struct WidgetEditWideGridSection: View {
     var body: some View {
         if Self.appliesTo(kind: scope.kind) {
             VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
-                Text(L10n.format("widget_wide_grid_layout")).font(.system(size: 14, weight: .semibold))
+                // ← v1.1.0 WidgetEditWideGridSection.kt titleRes = widget_wide_grid_preview
+                //   ("Widget preview"/组件预览): 分区标题对齐安卓; 下方 Picker 是 iOS
+                //   liquidGlass 侧布局选择器专属语义, 保留 widget_wide_grid_layout。
+                Text(L10n.format("widget_wide_grid_preview")).font(.system(size: 14, weight: .semibold))
                     .accessibilityIdentifier("widget_edit_wide_heading")
                 VStack(alignment: .leading, spacing: 12) {
                     if let message = statusMessage {

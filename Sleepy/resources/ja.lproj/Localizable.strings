@@ -1081,6 +1081,7 @@
 "widget_wide_grid_horizontal" = "横向きの3日間・日ごとに移動";
 "widget_wide_grid_layout" = "4×2 グリッドの配置";
 "widget_wide_grid_left" = "曜日ラベルを左側に表示";
+"widget_wide_grid_preview" = "ウィジェットのプレビュー";
 "widget_wide_grid_preview_error" = "プレビューを読み込めませんでした。戻ってもう一度お試しください。";
 "widget_wide_grid_right" = "曜日ラベルを右側に表示";
 "widget_wide_grid_unavailable" = "このウィジェットは削除されたか利用できません";

@@ -459,9 +459,34 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
         try verify.close()
     }
 
+    /// 从 start 起取第一个花括号配平的块体(不含首尾花括号)。格式无关的函数体提取。
+    private func braceBalancedBody(_ text: String, from start: String.Index) -> String? {
+        guard let open = text.range(of: "{", range: start..<text.endIndex) else { return nil }
+        var depth = 1
+        var cursor = open.upperBound
+        while depth > 0, cursor < text.endIndex {
+            let ch = text[cursor]
+            if ch == "{" { depth += 1 } else if ch == "}" { depth -= 1 }
+            cursor = text.index(after: cursor)
+        }
+        guard depth == 0 else { return nil }
+        return String(text[open.upperBound..<text.index(before: cursor)])
+    }
+
     func testProductionOpenFailureBranchIsFatalErrorNotSilentEmptyDatabase() throws {
-        // 结构锁 (不强求测试进程真触发 fatalError): 生产入口 convenience init()
-        // 的 catch 分支必须是 fatalError 保原库, 禁止回退内存库/临时库顶替。
+        // A2 结构锁 (deferred minor 收口, 语义 token 版):
+        // 行为级覆盖已由 testMigrationFailureThrowsAndOriginalDataIsPreserved 承担
+        // (throws 入口真触发迁移失败 + 原行保留)。生产 convenience init() 把打开路径
+        // 硬编码为 AppGroupResolver.sharedDirectory(), 无可注入失败点; 加注入点需要改
+        // 生产(本任务禁), 故本测试保持结构锁, 但锚定从「字符串区间截段」放宽为语义 token:
+        //   1) convenience init 声明容忍空白/换行差异(正则 \s*), 函数体用花括号配平提取,
+        //      不再依赖「下一个 convenience init(persistentURL」的文本距离;
+        //   2) catch 块体单独配平提取, fatalError 调用与「保原库」语义注释(保留/原数据库/
+        //      不删除/不替换 任一)必须落在同一 catch 块内 — 邻近性由块边界保证;
+        //   3) throws 语义注释锁放宽为「迁移失败」+「向上抛」两个语义 token 同现。
+        // 脆断边界(记录在案): 仍依赖 catch 块内的中文注释措辞与 fatalError 字面调用;
+        // 若生产改写注释措辞或改用 preconditionFailure 等等价崩溃 API, 本测试会红,
+        // 届时应同步更新 token 而不是删测试。真正的行为防线在上面的 throws 测试。
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../Sleepy/data/AppDatabase.swift")
@@ -469,20 +494,32 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
         guard let source = try? String(contentsOf: url, encoding: .utf8) else {
             throw XCTSkip("源文件不在盘(真机宿主?) — 结构锁需在模拟器/主机构建运行")
         }
-        let ns = source as NSString
-        let initRange = ns.range(of: "convenience init() {")
-        XCTAssertNotEqual(initRange.location, NSNotFound, "生产入口 convenience init() 必须存在")
-        let nextInit = ns.range(of: "convenience init(persistentURL",
-                                options: [], range: NSRange(location: initRange.location,
-                                                            length: ns.length - initRange.location))
-        let bodyEnd = nextInit.location == NSNotFound ? ns.length : nextInit.location
-        let body = ns.substring(with: NSRange(location: initRange.location, length: bodyEnd - initRange.location))
-        XCTAssertTrue(body.contains("catch"), "打开失败必须有显式 catch 分支")
-        XCTAssertTrue(body.contains("fatalError("), "catch 分支必须 fatalError 保原库, 禁止静默空库顶替")
-        XCTAssertFalse(body.contains("DatabaseQueue()"), "catch 分支禁止退到内存库")
-        XCTAssertFalse(body.contains("temporaryDirectory"), "catch 分支禁止临时库顶替")
-        // throws 入口注释契约: 迁移失败向上抛, 调用方不得吞掉
-        XCTAssertTrue(source.contains("迁移失败向上抛"), "throws 语义注释锁")
+        // 主 App 分支是文件内第一个 convenience init()(GRDB 版); 第二个是
+        // WIDGET_EXT/WATCH_APP 的 LiteSQLite 变体, 不在本锁范围。
+        // 已知边界(终审裁定 deferred): 「取首个」依赖生产文件内两个 init 的声明
+        // 顺序约定, 若未来在 GRDB 版之前插入新的 convenience init(), 本锁会锚错
+        // 对象; 届时应把定位锚升级为语义特征而非顺序位置。
+        guard let initDecl = source.range(of: #"convenience\s+init\s*\(\s*\)"#,
+                                          options: .regularExpression) else {
+            return XCTFail("生产入口 convenience init() 必须存在")
+        }
+        guard let body = braceBalancedBody(source, from: initDecl.upperBound) else {
+            return XCTFail("convenience init() 函数体花括号不配平")
+        }
+        guard let catchRange = body.range(of: #"\bcatch\b"#, options: .regularExpression),
+              let catchBody = braceBalancedBody(body, from: catchRange.upperBound) else {
+            return XCTFail("打开失败必须有显式 catch 分支且块体配平")
+        }
+        XCTAssertTrue(catchBody.range(of: #"fatalError\s*\("#, options: .regularExpression) != nil,
+                      "catch 分支必须 fatalError 保原库, 禁止静默空库顶替")
+        let preserveTokens = ["保留", "原数据库", "不删除", "不替换"]
+        XCTAssertTrue(preserveTokens.contains { catchBody.contains($0) },
+                      "catch 块内必须有保原库语义注释(保留/原数据库/不删除/不替换)")
+        XCTAssertFalse(catchBody.contains("DatabaseQueue()"), "catch 分支禁止退到内存库")
+        XCTAssertFalse(catchBody.contains("temporaryDirectory"), "catch 分支禁止临时库顶替")
+        // throws 入口语义注释锁: 迁移失败向上抛, 调用方不得吞掉(token 同现, 不锁整句格式)
+        XCTAssertTrue(source.contains("迁移失败") && source.contains("向上抛"),
+                      "throws 语义注释锁: 迁移失败必须向上抛")
     }
 
     // MARK: - A3: 二次打开幂等
@@ -531,5 +568,89 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
             XCTAssertEqual(applied, Self.expectedIdentifiers)
         }
         try app.dbQueue.close()
+    }
+
+    // MARK: - A5: 种子 DDL 副本对账 (deferred minor 收口)
+
+    /// PRAGMA table_info 列形快照: 列名 → (类型, notnull, 默认值, 主键位)。
+    private func columnShape(_ db: Database, table: String) throws -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for row in try Row.fetchAll(db, sql: "PRAGMA table_info(\(table))") {
+            let name: String = row["name"]
+            let type: String = row["type"]
+            let notnull: Int = row["notnull"]
+            let pk: Int = row["pk"]
+            let dflt: String = (row["dflt_value"] as String?) ?? "NULL"
+            out[name] = [type.uppercased(), String(notnull), dflt, String(pk)]
+        }
+        return out
+    }
+
+    private func assertColumnShapesEqual(_ seed: [String: [String]], _ prod: [String: [String]],
+                                         _ label: String) {
+        XCTAssertEqual(Set(seed.keys), Set(prod.keys),
+                       "\(label) 列集合漂移: 种子副本与生产真实建表不一致")
+        for column in seed.keys.sorted() {
+            XCTAssertEqual(seed[column], prod[column],
+                           "\(label).\(column) 列形(类型/notnull/默认值/主键)漂移")
+        }
+    }
+
+    /// 种子 DDL 与生产 v19 终态对账: A4 只夹逼 grdb_migrations 标识集合, 手工 DDL
+    /// 副本(seedV19Database / makeV1ShapeDatabaseWithRows 的 partial migrator)与
+    /// 生产 AppDatabase.migrator 之间没有单一真源引用, 列漂移此前无告警。
+    /// 本测试跑真实 migrator 建全新库, PRAGMA table_info 逐列对账:
+    ///   a) v19 终态种子 vs 全新库终态 — 六张业务表逐列(名/类型/notnull/默认值/主键);
+    ///   b) v1 形态种子 vs 全新库终态里 v1 已有列的列形 — 两张基础表逐列;
+    ///      v1 列集合必须是终态列集合的子集且同列同形(GRDB 无枚举已注册迁移的
+    ///      API, 无法只跑到 v1; v4..v19 只加列不改旧列, 旧列不变由 A1a 锁住)。
+    /// 任一侧漂移(改列名/类型/默认值/加删列)即红。
+    func testSeedDDLColumnShapesMatchProductionMigrator() throws {
+        // a) v19 终态对账
+        let seedURL = dbURL("seed-v19-shape.db")
+        try seedV19Database(at: seedURL)
+        let seedQueue = try DatabaseQueue(path: seedURL.path)
+        let seedShapes = try seedQueue.read { db in
+            try Self.allTables.reduce(into: [String: [String: [String]]]()) {
+                $0[$1] = try columnShape(db, table: $1)
+            }
+        }
+        try seedQueue.close()
+        let fresh = try AppDatabase(persistentURL: dbURL("prod-v19-shape.db"))
+        let prodShapes = try fresh.dbQueue.read { db in
+            try Self.allTables.reduce(into: [String: [String: [String]]]()) {
+                $0[$1] = try columnShape(db, table: $1)
+            }
+        }
+        try fresh.dbQueue.close()
+        for table in Self.allTables {
+            assertColumnShapesEqual(seedShapes[table] ?? [:], prodShapes[table] ?? [:], "v19.\(table)")
+        }
+
+        // b) v1 形态对账: GRDB 不暴露枚举已注册迁移体的 API, 无法只跑生产 v1 两条;
+        //    以「全新库终态里 v1 已有列的列形」为生产真源(v4..v19 只加列不改 v1
+        //    旧列, A1a 已锁旧列零变化), v1 副本列集合必须是终态列集合的子集且列形一致。
+        let v1SeedURL = dbURL("seed-v1-shape.db")
+        try makeV1ShapeDatabaseWithRows(at: v1SeedURL)
+        let v1SeedQueue = try DatabaseQueue(path: v1SeedURL.path)
+        let v1SeedShapes = try v1SeedQueue.read { db -> [String: [String: [String]]] in
+            var out: [String: [String: [String]]] = [:]
+            for table in ["time_tables", "courses"] {
+                out[table] = try columnShape(db, table: table)
+            }
+            return out
+        }
+        try v1SeedQueue.close()
+        for table in ["time_tables", "courses"] {
+            let seed = v1SeedShapes[table] ?? [:]
+            let prod = prodShapes[table] ?? [:]
+            XCTAssertFalse(seed.isEmpty, "v1.\(table) 种子列形为空")
+            XCTAssertTrue(Set(seed.keys).isSubset(of: Set(prod.keys)),
+                          "v1.\(table) 副本出现生产终态没有的列")
+            for column in seed.keys.sorted() {
+                XCTAssertEqual(seed[column], prod[column],
+                               "v1.\(table).\(column) 列形与生产 v1 旧列漂移(v4..v19 不改旧列)")
+            }
+        }
     }
 }

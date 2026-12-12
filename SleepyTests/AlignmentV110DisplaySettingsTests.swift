@@ -31,33 +31,86 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         return text
     }
 
+    /// 去掉 // 行注释与 /* */ 块注释后的代码文本(deferred minor 收口)。
+    /// 折叠态断言原先扫含注释全文: 表达式被注释掉后注释里的同字符串仍能喂饱
+    /// contains 断言, 「无论生产怎么写都过」。剥注释后只剩真实代码可满足。
+    /// 已知边界(终审裁定 deferred): 逐行 // 剥离不识别字符串字面量, 若被扫源码
+    /// 的字符串里含 //(如 URL), 该行字符串后半会被误截。当前锚点行均无此形态,
+    /// 现实风险低, 故不做词法级剥离; 新增锚点若落在含 // 的字符串行需先核对该盲区。
+    private func codeOnly(_ source: String) -> String {
+        var text = source.replacingOccurrences(
+            of: "/\\*[\\s\\S]*?\\*/", with: "", options: .regularExpression)
+        text = text.components(separatedBy: "\n").map { line -> String in
+            if let r = line.range(of: "//") { return String(line[..<r.lowerBound]) }
+            return line
+        }.joined(separator: "\n")
+        return text
+    }
+
     // MARK: - 折叠态: 默认全收起 + 独立键空间
 
     func testFoldStateStoreDefaultCollapsedAndIndependentKey() throws {
-        let text = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        let text = codeOnly(try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift"))
         // 独立键, 不与其他页 settings_expanded_sections 混用
         XCTAssertTrue(text.contains("static let KEY = \"settings_display_expanded_sections\""))
         XCTAssertFalse(text.contains("\"settings_expanded_sections\""),
                        "显示页折叠键混入了其他页键空间")
-        // load 缺省 = 空集(全收起), 无默认展开注入
+        // load 缺省 = 空集(全收起), 无默认展开注入 — 只认代码里的真实表达式, 注释不算
         XCTAssertTrue(text.contains("Set(AppPrefs.shared.sharedBackedStore.stringArray(forKey: KEY) ?? [])"))
         // 守卫式断言(修恒真断言): insert 全文件只允许一处, 且该处必须落在
         // toggleSection 函数体内(用户点按通路)。任何默认展开注入(@State 初值/
-        // onAppear 预展开)都会使计数 > 1 或位置越界 → 红。
+        // onAppear 预展开)都会使计数 > 1 或位置越界 → 红。剥注释后注释掉的旧
+        // insert 也不再虚增计数。
         XCTAssertEqual(text.components(separatedBy: "expandedSections.insert(").count - 1, 1,
                        "expandedSections.insert 应只出现一次(默认展开注入即红)")
-        if let toggle = text.range(of: "private func toggleSection"),
-           let insert = text.range(of: "expandedSections.insert(") {
-            XCTAssertTrue(insert.lowerBound > toggle.lowerBound &&
-                          text.distance(from: toggle.lowerBound, to: insert.lowerBound) < 300,
-                          "唯一 insert 必须位于 toggleSection 函数体内")
-        } else {
-            XCTFail("toggleSection 或 insert 通路缺失")
+        guard let toggleStart = text.range(of: "private func toggleSection") else {
+            return XCTFail("toggleSection 通路缺失")
         }
+        // 用花括号配平取函数体全文, 不再用 300 字符窗 — 窗口是格式脆断源(注释/
+        // 换行微调即误红), 函数体边界才是「insert 在点按通路内」的语义本体。
+        guard let bodyStart = text.range(of: "{", range: toggleStart.upperBound..<text.endIndex) else {
+            return XCTFail("toggleSection 声明后找不到函数体左花括号 — 生产源码形态异常(声明被截断或函数体缺失)")
+        }
+        var depth = 1
+        var cursor = bodyStart.upperBound
+        while depth > 0, cursor < text.endIndex {
+            let ch = text[cursor]
+            if ch == "{" { depth += 1 } else if ch == "}" { depth -= 1 }
+            cursor = text.index(after: cursor)
+        }
+        XCTAssertEqual(depth, 0, "toggleSection 函数体花括号不配平")
+        let toggleBody = text[bodyStart.upperBound..<text.index(before: cursor)]
+        XCTAssertTrue(toggleBody.contains("expandedSections.insert("),
+                      "唯一 insert 必须位于 toggleSection 函数体内")
         XCTAssertTrue(text.contains("@State private var expandedSections: Set<String> = DisplayExpandedSectionsStore.load()"),
                       "折叠态初值必须来自 load()(默认空集)")
         // 变更即落库(rememberSaveable 等价)
         XCTAssertTrue(text.contains(".onChange(of: expandedSections) { DisplayExpandedSectionsStore.save($0) }"))
+    }
+
+    /// 折叠键存储行为级对账(deferred minor 收口): 真跑 DisplayExpandedSectionsStore,
+    /// 默认空集(全收起)、save→load 往返、独立键空间 — 源码锚点之外的第二道真产物防线。
+    /// 生产逻辑变异(默认展开注入/键混用/往返破坏)时本测试直接红。
+    func testFoldStateStoreBehaviorDefaultCollapsedRoundTripAndKeyIsolation() throws {
+        let store = AppPrefs.shared.sharedBackedStore
+        let key = DisplayExpandedSectionsStore.KEY
+        XCTAssertEqual(key, "settings_display_expanded_sections", "折叠键必须独立于其他页键空间")
+        let previous = store.stringArray(forKey: key)
+        let previousOther = store.array(forKey: "settings_expanded_sections")
+        defer {
+            if let previous { store.set(previous, forKey: key) } else { store.removeObject(forKey: key) }
+            if let previousOther { store.set(previousOther, forKey: "settings_expanded_sections") }
+            else { store.removeObject(forKey: "settings_expanded_sections") }
+        }
+        store.removeObject(forKey: key)
+        XCTAssertTrue(DisplayExpandedSectionsStore.load().isEmpty, "无存储值时默认全收起")
+        store.set(["week"], forKey: "settings_expanded_sections")
+        XCTAssertTrue(DisplayExpandedSectionsStore.load().isEmpty, "其他页键空间的值不得渗入显示页")
+        DisplayExpandedSectionsStore.save(["grid", "holiday"])
+        XCTAssertEqual(DisplayExpandedSectionsStore.load(), ["grid", "holiday"], "save→load 必须往返保真")
+        XCTAssertEqual(store.stringArray(forKey: key), ["grid", "holiday"], "save 必须落在独立键上")
+        DisplayExpandedSectionsStore.save([])
+        XCTAssertTrue(DisplayExpandedSectionsStore.load().isEmpty, "清空后回到全收起")
     }
 
     // MARK: - 页面结构: 共同节 + 视图节五项顺序金标

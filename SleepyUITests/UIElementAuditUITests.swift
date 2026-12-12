@@ -707,7 +707,9 @@ final class UIElementAuditUITests: XCTestCase {
         let pinch = app.staticTexts["Pinch to resize rows"].firstMatch
         revealAuditControl(pinch)
         captureScreenshot("A9_schedule-settings-grid-advanced")
-        let conflict = app.staticTexts["Stacked offset"].firstMatch
+        // "Stacked offset" 是冲突样式分段控件的选项按钮(SegmentedSwitcher),
+        // 暴露为 accessibilityIdentifier seg_Stacked offset 的按钮, 不是 staticText。
+        let conflict = app.descendants(matching: .any)["seg_Stacked offset"].firstMatch
         expandCard("card_Conflicting course style", sentinel: conflict)
         revealAuditControl(conflict)
         captureScreenshot("A9_schedule-settings-conflicts")

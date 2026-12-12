@@ -1082,6 +1082,7 @@
 "widget_wide_grid_horizontal" = "横向三天，逐日推进";
 "widget_wide_grid_layout" = "4×2 网格布局";
 "widget_wide_grid_left" = "星期标签放左侧";
+"widget_wide_grid_preview" = "组件预览";
 "widget_wide_grid_preview_error" = "预览加载失败，请返回后重试";
 "widget_wide_grid_right" = "星期标签放右侧";
 "widget_wide_grid_unavailable" = "此小组件已删除或不可用";

@@ -103,6 +103,18 @@ final class WidgetContainerReadFailureTests: XCTestCase {
         XCTAssertEqual(WidgetEmptyState.titleKey(for: wideData), WidgetEmptyState.containerUnavailableKey)
 
         // Wide 非法 kind 分支同样走生产判定 (load 的 guard 回退)。
+        // 边界记录(deferred minor 收口, 生产不可达): guard 回退构造的
+        // WeekData(days:[], hasTable:false, containerUnavailable:...) 只带读取失败
+        // 标志, 不带 dataForSource 正常路径从 AppPrefs 填的 isDark/themeKey/
+        // themeMode/showDate 显示字段(WidgetDataLoaders.swift 182-186 对照
+        // 201-208) — 语义上比其他装载器的失败回退轻微失真。不可达论证:
+        // 生产全部四个调用点(WeekGridWideWidgetView.swift 23/39/45/94)都传
+        // mode.widgetKind, mode 为 WeekGridWideMode 枚举(固定 .vertical/.horizontal
+        // 注入, 同文件 110-111/123-124/392-393/404-405), widgetKind 与
+        // init?(kind:)(WeekGridWideCore.swift 11-14)按同一 allCases 表往返,
+        // 枚举产物必然解析成功 — 非法 kind 只能由测试直接构造字符串进入。
+        // 故本断言只锁 containerUnavailable 判定链, 不锁失真的显示字段;
+        // 若未来出现字符串直传的合法调用点, 应升级为缺陷报告而非在此放宽。
         let wideBadKind = await WeekGridWideDataLoader.load(kind: "NoSuchKind", now: today, repository: emptyRepo,
                                                             groupResolved: false, isWidgetProcess: true)
         XCTAssertTrue(wideBadKind.containerUnavailable)
