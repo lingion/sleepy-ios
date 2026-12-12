@@ -443,8 +443,15 @@ private struct UndoDepthTextField: UIViewRepresentable {
         if field.text != text { field.text = text }
         if field.accessibilityValue != text { field.accessibilityValue = text }
         field.accessibilityLabel = L10n.format("settings_undo_depth_label")
-        // 外部收焦点(模式切换): resign 触发 didEndEditing 统一提交路径。
-        if !focused, field.isFirstResponder { field.resignFirstResponder() }
+        // 外部收焦点(模式切换): resign 挪出视图更新事务 —— 同步 resign 会把
+        // didEndEditing → @State 写入拉进更新期("Modifying state during view
+        // update" 未定义行为), 且切 Off/Unlimited 的拆除路径会用旧草稿覆盖
+        // onSelect 刚写的 0/-1。async 后与旧实现 DispatchQueue.main.async 同拍。
+        if !focused, field.isFirstResponder {
+            DispatchQueue.main.async {
+                if field.isFirstResponder { field.resignFirstResponder() }
+            }
+        }
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
@@ -479,8 +486,11 @@ private struct UndoDepthTextField: UIViewRepresentable {
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
+            // 焦点位即时同步(纯布尔, 不触发提交); commit 恢复 main.async 派发,
+            // 保持 didEndEditing 单一提交路径, 不在 resign 调用栈内写 @State。
+            let parent = self.parent
             parent.onFocusChange(false)
-            parent.onCommit()
+            DispatchQueue.main.async { parent.onCommit() }
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
