@@ -199,8 +199,12 @@ final class NavigationTransitionCanvasUITests: XCTestCase {
             XCTAssertTrue(schedule.waitForExistence(timeout: 10))
             XCTAssertTrue(alias.exists)
             XCTAssertTrue(wide.exists)
+            // v1.1.0 #533 预览置顶不变量(安卓 WidgetEditScreen.kt buildList):
+            // 宽网格族 WideGrid(含预览)永远排最前, 之后 Appearance/Schedule/Alias。
+            // 旧断言 schedule<alias<wide 是重组前的顺序, CI 实测 wide=142(置顶)
+            // alias=848(页底) 与之相反 → 按安卓契约锁 wide<schedule<alias。
+            XCTAssertLessThan(wide.frame.minY, schedule.frame.minY)
             XCTAssertLessThan(schedule.frame.minY, alias.frame.minY)
-            XCTAssertLessThan(alias.frame.minY, wide.frame.minY)
             XCTAssertTrue(app.staticTexts["wide-preview-caption-\(mode.lowercased())"].firstMatch
                 .waitForExistence(timeout: 10))
             XCTAssertFalse(app.buttons["wide-shape-picker"].exists)
