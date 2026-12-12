@@ -449,9 +449,17 @@ private struct UndoDepthSettingsRow: View {
                     TextField("", text: Binding(
                         get: { input },
                         set: { text in
-                            guard UndoDepthInput.accepts(text) else { return }
-                            input = text
-                            inputInvalid = UndoDepthInput.value(text) == nil
+                            // ← v1.1.0 onValueChange digits-only 语义: 剔除非 ASCII
+                            //   数字并截断 6 位。禁止 guard-return 整体拒收 —— SwiftUI
+                            //   TextField 状态未变时不会把旧值写回 UITextField,
+                            //   typeText 追加的字母会滞留在框内(实测 "12"+"abc"→"12abc")。
+                            //   按 ASCII 0-9 过滤(同 accepts 判据), 不用 isNumber/
+                            //   decimalDigits(含 Unicode Nd/No, 会破坏 Int 解析)。
+                            //   无条件回写(即使等值): 写入才触发 representable 更新
+                            //   把过滤值刷回 UITextField; 条件跳过会复现滞留。
+                            let digits = String(text.filter { ("0"..."9").contains($0) }.prefix(6))
+                            input = digits
+                            inputInvalid = UndoDepthInput.value(digits) == nil
                         }
                     ))
                     .keyboardType(.numberPad)
