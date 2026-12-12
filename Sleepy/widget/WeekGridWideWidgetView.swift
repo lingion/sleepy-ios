@@ -214,7 +214,9 @@ struct WeekGridWideWidgetEntryView: View {
                     ZStack(alignment: .topLeading) {
                         labels(geometry, scheme: scheme, size: proxy.size)
                         if AppPrefs.shared.isGridShowSeparators() {
-                            separators(geometry).stroke(scheme.surfaceVariant, lineWidth: 0.5)
+                            // ← WeekGridWideRenderer.kt:181: scheme.surfaceVariant 主题原值,
+                            // 不吃外观自定义底色的派生/alpha。
+                            separators(geometry).stroke(baseScheme.surfaceVariant, lineWidth: 0.5)
                         }
                         ForEach(geometry.cards) { card in
                             WideCourseCard(card: card, allCourses: entry.data.days.flatMap(\.courses),

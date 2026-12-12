@@ -171,8 +171,16 @@ enum WidgetAppearanceStore {
     }
 
     /// ← read(context, id): opacity 读时 clamp; 底色读时 normalize (非法 → nil)。
+    /// 无记录返回默认值 — 编辑页展示用; 渲染端装配一律走 readOptional。
     static func read(_ kind: String) -> WidgetAppearance {
-        guard let record = loadAll().kinds[kind] else { return WidgetAppearance() }
+        readOptional(kind) ?? WidgetAppearance()
+    }
+
+    /// ← data.appearance 可空语义 (安卓未配置 = null): 无存储记录返回 nil,
+    /// 渲染端保持升级前原路径 (WeekGrid 容器底 = surfaceContainer 而非 surface)。
+    /// 存量用户零回归锚: 只有真实写过记录的 kind 才消费外观。
+    static func readOptional(_ kind: String) -> WidgetAppearance? {
+        guard let record = loadAll().kinds[kind] else { return nil }
         return WidgetAppearance(
             opacity: min(max(record.opacity, 0), 100),
             courseColorMarker: record.courseColorMarker,

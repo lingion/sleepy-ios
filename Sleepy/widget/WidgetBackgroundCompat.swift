@@ -33,8 +33,11 @@ extension EnvironmentValues {
 }
 
 /// 渲染端外观读取单一入口: 预览注入优先, 否则按 kind 读共享容器存储。
+/// ★ readOptional 而非 read: 无存储记录 = nil (安卓 data.appearance 可空语义),
+/// 渲染端保持升级前原路径 — 恒返回默认值会让存量用户 WeekGrid 底色从
+/// surfaceContainer 变 surface、玻璃档失去白 20% 底 (升级事故线)。
 func resolvedWidgetAppearance(kind: String, override: WidgetAppearance?) -> WidgetAppearance? {
-    override ?? (WidgetAppearanceScope.appliesTo(kind: kind) ? WidgetAppearanceStore.read(kind) : nil)
+    override ?? (WidgetAppearanceScope.appliesTo(kind: kind) ? WidgetAppearanceStore.readOptional(kind) : nil)
 }
 
 /// ← minimal 态文字阴影 (安卓 setShadowLayer(1.25dp, 0, 1dp, 0x80000000)):
