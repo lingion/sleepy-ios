@@ -39,6 +39,7 @@ enum SleepyUITestSeeder {
         d.removeObject(forKey: AppPrefs.KEY_UNDO_DEPTH)
         UndoManager.shared.applyMaxDepth(AppPrefs.DEFAULT_UNDO_DEPTH)
         d.removeObject(forKey: "settings_expanded_sections") // 折叠卡展开集(GeneralSettings 持久化)
+        d.removeObject(forKey: "settings_display_expanded_sections") // 课表显示页折叠卡展开集(v1.1.0 独立键, 同样防用例间渗漏)
         // 竖排标点替换开关(方案B): testGeneralToggles 真实点按 → 持久化; UI 测试
         // terminate 不清容器, 残留经 Xcode14 串行的共享 app 容器渗入 SleepyTests
         // (WidgetLogicTests.testTokenizePunctPlanA / VersionAndUpdateTests 断言出厂

@@ -241,6 +241,16 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
                       "Holiday SegmentedSwitcher 垂直 12 内距缺失")
     }
 
+    // MARK: - UI 测试隔离: 折叠键复位(新旧两键都清)
+
+    func testSeederResetsBothFoldKeys() throws {
+        let seeder = try source("Sleepy/util/SleepyUITestSeeder.swift")
+        XCTAssertTrue(seeder.contains("d.removeObject(forKey: \"settings_expanded_sections\")"),
+                      "旧折叠键复位丢失")
+        XCTAssertTrue(seeder.contains("d.removeObject(forKey: \"settings_display_expanded_sections\")"),
+                      "新折叠键未复位(用例间折叠态渗漏)")
+    }
+
     func testSectionTitleHorizontalInset() throws {
         let text = try source("Sleepy/ui/component/SettingsCards.swift")
         // #524 SettingsSection 标题 16pt 水平内距
