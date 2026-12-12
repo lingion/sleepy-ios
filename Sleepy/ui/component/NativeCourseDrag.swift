@@ -290,6 +290,8 @@ struct NativeCourseDropTarget: UIViewRepresentable {
     let drag: CourseDragContext
     let week: Int
     let maxWeek: Int
+    /// ← menuStackedEdge(#533): 本周可见列升序,末列长按菜单改竖排。
+    var sortedDays: [Int] = Array(1...7)
     let table: TimeTableEntity?
     let allCourses: [CourseEntity]
     let transfers: [HolidayTransferEntry]
@@ -308,6 +310,7 @@ struct NativeCourseDropTarget: UIViewRepresentable {
         view.drag = drag
         view.week = week
         view.maxWeek = maxWeek
+        view.sortedDays = sortedDays
         view.table = table
         view.allCourses = allCourses
         view.transfers = transfers
@@ -416,6 +419,12 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     }
     var week = 1
     var maxWeek = 20
+    var sortedDays: [Int] = Array(1...7) {
+        didSet {
+            guard oldValue != sortedDays, preview != nil else { return }
+            positionActions()
+        }
+    }
     var table: TimeTableEntity?
     var allCourses: [CourseEntity] = []
     var transfers: [HolidayTransferEntry] = []
@@ -455,6 +464,8 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     private var latestPoint: CGPoint?
     private var preview: CourseFloatingPreviewView?
     private var actions: UIStackView?
+    /// 浮起时刻按课程所在列定格(← retainedLifted?.day == sortedDays.lastOrNull),拖动跨列不改布局。
+    private var menuStacked = false
     private var movementAnchor: (point: CGPoint, frame: CGRect, snapOffsetY: CGFloat)?
     private var resizeOrigin: (range: QuickAddRange, edge: CGFloat)?
     private var currentRange: QuickAddRange?
@@ -522,7 +533,16 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     fileprivate func shouldInterceptOutsideTap(at windowPoint: CGPoint) -> Bool {
         guard let window, activeToken != nil, drag?.awaitingConfirmation != true else { return false }
         let inPreview = preview.map { $0.point(inside: $0.convert(windowPoint, from: window), with: nil) } ?? false
-        return !inPreview && actions?.frame.contains(windowPoint) != true
+        // ← popupBoundsList(#533): 按槽命中;竖排两枚胶囊之间的空档不属于菜单。
+        return !inPreview && !CourseFloatMenuPolicy.hitsMenu(at: windowPoint, rects: menuHitRects)
+    }
+
+    private var menuHitRects: [CGRect] {
+        guard let actions, !actions.isHidden else { return [] }
+        if actions.axis == .vertical {
+            return actions.arrangedSubviews.filter { $0 is UIButton && !$0.isHidden }.map { $0.frame }
+        }
+        return [actions.frame]
     }
 
     fileprivate func handleOutsideTap() {
@@ -623,6 +643,7 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
                 y: grid.frame.minY + first.top, width: grid.columnWidth, height: last.bottom - first.top)
         }
         sourceFrame = liftedFrame
+        menuStacked = CourseFloatMenuPolicy.isEdgeColumn(day: card.course.day, sortedDays: sortedDays)
         latestPoint = point
         movementAnchor = (point, liftedFrame, point.y - liftedFrame.minY)
         currentRange = QuickAddRange(day: card.course.day, startNode: card.course.startNode,
@@ -702,18 +723,21 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func makeFloatingActions(in window: UIWindow) {
+        // ← FloatActionPopup(#529+#533): 横排整条一枚胶囊;末列改竖排双胶囊,
+        // 「调整本次」挂卡顶、「删除本次」挂卡底,各自独立胶囊居中、独立命中矩形。
         let bar = UIStackView()
-        bar.axis = .horizontal
         bar.spacing = 0
-        bar.distribution = .fillEqually
-        bar.backgroundColor = surfaceColor
-        bar.layer.cornerRadius = 10
-        bar.layer.borderWidth = 1
-        bar.layer.borderColor = outlineColor.cgColor
-        bar.layer.shadowColor = UIColor.black.cgColor
-        bar.layer.shadowOpacity = 0.15
-        bar.layer.shadowRadius = 4
-        bar.layer.shadowOffset = CGSize(width: 0, height: 2)
+        bar.distribution = menuStacked ? .fill : .fillEqually
+        bar.axis = menuStacked ? .vertical : .horizontal
+        if menuStacked {
+            // 竖排: 各胶囊保持固有宽度水平居中;中间透明撑杆吸收空档,
+            // 后续布局 pass 重排时两枚按钮不被拉伸变形。
+            bar.alignment = .center
+            bar.backgroundColor = .clear
+        } else {
+            applyCapsuleChrome(to: bar)
+        }
+        var buttons: [UIButton] = []
         for (editing, key) in [(true, "occurrence_adjust"), (false, "occurrence_delete")] {
             let button = UIButton(type: .system)
             var configuration = UIButton.Configuration.plain()
@@ -732,12 +756,29 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
                 self.finishDrag(commit: false)
                 self.onOccurrenceAction(source, editing)
             }, for: .touchUpInside)
-            bar.addArrangedSubview(button)
+            if menuStacked { applyCapsuleChrome(to: button) }
+            if menuStacked {
+                buttons.append(button)
+            } else {
+                bar.addArrangedSubview(button)
+            }
+        }
+        if menuStacked, buttons.count == 2 {
+            let spacer = UIView()
+            spacer.backgroundColor = .clear
+            spacer.isUserInteractionEnabled = false
+            spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
+            spacer.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+            bar.addArrangedSubview(buttons[0])
+            bar.addArrangedSubview(spacer)
+            bar.addArrangedSubview(buttons[1])
         }
         window.addSubview(bar)
         actions = bar
         bar.isHidden = false
         positionActions()
+        // ← GlassCourseActionMenuTest(#529): 淡入图层按整条菜单实际总宽测量,
+        // 半透明帧不裁两侧按钮;整层同 alpha/transform,不做逐按钮遮罩。
         bar.alpha = 0
         bar.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0.15 : 0.3,
@@ -746,6 +787,17 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
                 bar.alpha = 1
                 bar.transform = .identity
             })
+    }
+
+    private func applyCapsuleChrome(to view: UIView) {
+        view.backgroundColor = surfaceColor
+        view.layer.cornerRadius = 10
+        view.layer.borderWidth = 1
+        view.layer.borderColor = outlineColor.cgColor
+        view.layer.shadowColor = UIColor.black.cgColor
+        view.layer.shadowOpacity = 0.15
+        view.layer.shadowRadius = 4
+        view.layer.shadowOffset = CGSize(width: 0, height: 2)
     }
 
     private func updateFloatingColors() {
@@ -760,8 +812,23 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
 
     private func positionActions() {
         guard let window, let preview, let actions else { return }
+        if menuStacked {
+            // ← FloatDragGeometry stackedPopup(#533): 骨架高=卡高+上下各一段留白(36pt),
+            // 两枚胶囊贴上下两端、水平居中于卡片;按各自实际宽测量,不做整条 180pt 下限。
+            let buttons = actions.arrangedSubviews.filter { $0 is UIButton }
+            guard buttons.count == 2 else { return }
+            let sizes = buttons.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) }
+            let layout = CourseFloatMenuPolicy.stackedLayout(card: preview.frame,
+                editSize: sizes[0], deleteSize: sizes[1], offset: 36)
+            buttons[0].frame = layout.edit
+            buttons[1].frame = layout.delete
+            actions.frame = layout.edit.union(layout.delete)
+            return
+        }
+        // ← #529: 展开前按整条菜单实际总宽测量,居中锚定并钳到屏幕内,不裁切两侧按钮。
         let width = min(max(actions.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width, 180), window.bounds.width - 32)
-        actions.frame = CGRect(x: min(max(preview.frame.midX - width / 2, 16), window.bounds.width - width - 16),
+        actions.frame = CGRect(x: CourseFloatMenuPolicy.clampedMinX(centerX: preview.frame.midX, width: width,
+                                                                   windowWidth: window.bounds.width),
             y: max(window.safeAreaInsets.top, preview.frame.minY - 38), width: width, height: 34)
     }
 
@@ -1036,6 +1103,7 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
         movementAnchor = nil
         currentRange = nil
         sourceFrame = nil
+        menuStacked = false
         previewTargetFrame = nil
         if drag?.sessionToken === token { drag?.end() }
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.15,

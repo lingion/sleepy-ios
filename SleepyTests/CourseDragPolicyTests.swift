@@ -35,6 +35,62 @@ final class CourseDragPolicyTests: XCTestCase {
         XCTAssertEqual(context.source?.cardCenterX, 94)
     }
 
+    /// ← FloatMenuEdgeColumnTest(#533): 末列判据只看课程所在列=本周可见列最右一列;
+    /// 隐藏周末/自定义可见列时末列随可见集合走,不是固定 day==7。
+    func testMenuEdgeColumnFollowsTheLastVisibleDay() {
+        XCTAssertTrue(CourseFloatMenuPolicy.isEdgeColumn(day: 7, sortedDays: [1, 2, 3, 4, 5, 6, 7]))
+        XCTAssertFalse(CourseFloatMenuPolicy.isEdgeColumn(day: 3, sortedDays: [1, 2, 3, 4, 5, 6, 7]))
+        XCTAssertTrue(CourseFloatMenuPolicy.isEdgeColumn(day: 5, sortedDays: [1, 2, 3, 4, 5]))
+        XCTAssertFalse(CourseFloatMenuPolicy.isEdgeColumn(day: 7, sortedDays: [1, 2, 3, 4, 5]))
+        XCTAssertFalse(CourseFloatMenuPolicy.isEdgeColumn(day: 1, sortedDays: []))
+    }
+
+    /// ← #529: 菜单条按实际总宽测量后钳到屏幕内;宽菜单两侧留白优先于越界。
+    func testMenuRowClampsToScreenWithoutClippingButtons() {
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 200, width: 180, windowWidth: 400), 110)
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 390, width: 180, windowWidth: 400), 204)
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 10, width: 180, windowWidth: 400), 16)
+        // 菜单宽过屏幕(极端字号): 左留白优先,宽度钳制由调用方完成。
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 200, width: 420, windowWidth: 400), 16)
+    }
+
+    /// ← FloatMenuEdgeColumnTest(#533): 末列竖排=编辑卡顶居中、删除卡底居中,
+    /// 各自独立胶囊;两枚都不随卡宽裁切。
+    func testStackedMenuCentersCapsulesAboveAndBelowTheCard() {
+        let card = CGRect(x: 300, y: 200, width: 52, height: 104)
+        let layout = CourseFloatMenuPolicy.stackedLayout(card: card,
+            editSize: CGSize(width: 92, height: 34), deleteSize: CGSize(width: 92, height: 34), offset: 36)
+        XCTAssertEqual(layout.edit.midX, card.midX, accuracy: 0.5)
+        XCTAssertEqual(layout.delete.midX, card.midX, accuracy: 0.5)
+        XCTAssertEqual(layout.edit.maxY, card.minY - 36, accuracy: 0.5)
+        XCTAssertEqual(layout.delete.minY, card.maxY + 36, accuracy: 0.5)
+        XCTAssertLessThan(layout.edit.maxY, layout.delete.minY)
+        XCTAssertEqual(layout.hitRects.count, 2)
+    }
+
+    /// ← popupBoundsList(#533): 空白点击按槽命中;竖排两枚胶囊之间的空档不属于菜单。
+    func testMenuHitTestingUsesPerCapsuleSlotsNotTheUnion() {
+        let card = CGRect(x: 300, y: 200, width: 52, height: 104)
+        let layout = CourseFloatMenuPolicy.stackedLayout(card: card,
+            editSize: CGSize(width: 92, height: 34), deleteSize: CGSize(width: 92, height: 34), offset: 36)
+        XCTAssertTrue(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: layout.edit.midX, y: layout.edit.midY),
+                                                     rects: layout.hitRects))
+        XCTAssertTrue(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: layout.delete.midX, y: layout.delete.midY),
+                                                     rects: layout.hitRects))
+        XCTAssertFalse(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: card.midX, y: card.minY - 10),
+                                                      rects: layout.hitRects), "两枚胶囊之间的空档必须放行空白点击")
+        XCTAssertFalse(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: 0, y: 0), rects: []))
+    }
+
+    /// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽与边缘落卡待审批期间
+    /// (isHolding,等价 dragging||chipPending)选中周滞后不得收层。
+    func testFloatDismissesOnlyOnManualWeekChangeWhileNotHolding() {
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: 2, selectedWeek: 3, isHolding: false))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: 2, selectedWeek: 2, isHolding: false))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: 2, selectedWeek: 3, isHolding: true))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: nil, selectedWeek: 3, isHolding: false))
+    }
+
     @MainActor
     func testStationaryLongHoldReleaseIsConsumedAndNextTapRemainsEligible() {
         let context = CourseDragContext()

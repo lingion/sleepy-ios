@@ -159,6 +159,50 @@ enum CourseFloatResizePolicy {
     }
 }
 
+/// ← FloatActionPopup/FloatMenuEdgeColumnTest(#529+#533): 长按菜单按实际总宽测量;
+/// 课程在本周最右可见列时改「调整本次」卡顶居中、「删除本次」卡底居中的竖排双胶囊,
+/// 其余列保持完整横向一排。判据只看课程所在列,不随浮起后的拖动位置扩展边界。
+enum CourseFloatMenuPolicy {
+    static func isEdgeColumn(day: Int, sortedDays: [Int]) -> Bool {
+        !sortedDays.isEmpty && day == sortedDays.last
+    }
+
+    /// 菜单条在窗口的水平位置: 以卡中心锚定, 两侧各留 margin, 永不伸出屏幕。
+    static func clampedMinX(centerX: CGFloat, width: CGFloat, windowWidth: CGFloat, margin: CGFloat = 16) -> CGFloat {
+        let limit = max(margin, windowWidth - width - margin)
+        return min(max(centerX - width / 2, margin), limit)
+    }
+
+    struct StackedLayout: Equatable {
+        let edit: CGRect
+        let delete: CGRect
+        var hitRects: [CGRect] { [edit, delete] }
+    }
+
+    /// 竖排布局: 两枚胶囊水平居中于卡片, 编辑贴卡顶上方 offset、删除贴卡底下方 offset。
+    static func stackedLayout(card: CGRect, editSize: CGSize, deleteSize: CGSize, offset: CGFloat) -> StackedLayout {
+        StackedLayout(
+            edit: CGRect(x: card.midX - editSize.width / 2, y: card.minY - offset - editSize.height,
+                         width: editSize.width, height: editSize.height),
+            delete: CGRect(x: card.midX - deleteSize.width / 2, y: card.maxY + offset,
+                           width: deleteSize.width, height: deleteSize.height))
+    }
+
+    /// 空白点击判定按槽命中(← popupBoundsList): 竖排两枚胶囊之间的空档不属于菜单。
+    static func hitsMenu(at point: CGPoint, rects: [CGRect]) -> Bool {
+        rects.contains { $0.contains(point) }
+    }
+}
+
+/// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡; 拖拽中(含边缘落卡待审批)永不收。
+/// isHolding 覆盖拖拽与审批等待——等价安卓 chipPending「边缘落卡已属目标周, 选中周滞后时不清」。
+enum CourseFloatWeekPolicy {
+    static func shouldDismiss(sourceWeek: Int?, selectedWeek: Int, isHolding: Bool) -> Bool {
+        guard !isHolding, let sourceWeek else { return false }
+        return sourceWeek != selectedWeek
+    }
+}
+
 struct CourseDropGrid: Equatable {
     struct Row: Equatable {
         let node: Int

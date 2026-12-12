@@ -1763,6 +1763,18 @@ private struct DetailDayCardWidthKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
+/// ← ScheduleWeekPager.kt weekPageAnimation(#530): 程序化翻周 tween 300ms。
+/// 拖课边缘翻页(EdgePeek FLOAT_PAGE_EASING)用同款 cubic(0.1,0.1,0,1);箭头翻周走平台默认缓动。
+/// 契约测试锁时长;曲线差异属平台自选,见 task-4 报告裁定。
+enum WeekPageMotion {
+    static let duration: TimeInterval = 0.3
+
+    static var animation: Animation {
+        UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.15)
+            : .timingCurve(0.1, 0.1, 0, 1, duration: duration)
+    }
+}
+
 enum WeekAgendaLayout {
     static let dividerWidth: CGFloat = 0.5
 

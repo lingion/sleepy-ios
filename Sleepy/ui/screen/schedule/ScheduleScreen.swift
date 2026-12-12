@@ -10,12 +10,7 @@ enum ViewMode: Hashable {
     case cards  // ← ViewMode.Cards (网格)
 }
 
-private enum WeekPageMotion {
-    static var animation: Animation {
-        UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.15)
-            : .timingCurve(0.1, 0.1, 0, 1, duration: 0.3)
-    }
-}
+// WeekPageMotion(300ms 翻周时长契约)移居 CourseTableView.swift,供动画与契约测试共用。
 
 /// Keep the selected occurrence and its display context together across layout changes.
 struct ScheduleCourseDetailRequest: Identifiable {
@@ -585,7 +580,11 @@ private struct WeekPager: View {
                 viewModel.cancelPendingCourseMove()
             }
             .onChange(of: viewModel.state.selectedWeek) { week in
-                if !drag.isHolding, let source = drag.source, source.displayWeek != week { drag.end() }
+                // ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽/边缘落卡待审批(isHolding)不收。
+                if CourseFloatWeekPolicy.shouldDismiss(sourceWeek: drag.source?.displayWeek,
+                                                       selectedWeek: week, isHolding: drag.isHolding) {
+                    drag.end()
+                }
             }
             .onChange(of: viewMode) { _ in drag.end(); viewModel.cancelPendingCourseMove() }
             .onChange(of: dragEnabled) { if !$0 { drag.end(); quickAdd.dismiss(); viewModel.cancelPendingCourseMove() } }
@@ -853,6 +852,7 @@ private struct WeekPager: View {
         return pages
         .modifier(CourseDragBackdrop(drag: drag))
         .background(NativeCourseDropTarget(drag: drag, week: state.selectedWeek, maxWeek: pagerMaxWeek,
+            sortedDays: visibleDays.sorted(),
             table: state.effectiveCurrentTable, allCourses: state.courses, transfers: state.transfers,
             enabled: dragEnabled && viewMode == .cards && !dragError && quickAdd.selection == nil
                 && viewModel.pendingCourseMove == nil,

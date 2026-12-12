@@ -73,6 +73,66 @@ final class NativeWeekPagerTests: XCTestCase {
         }
     }
 
+    /// ← ScheduleWeekSelectionEffect(#530): 箭头翻周动画时长契约 = tween 300ms。
+    func testArrowWeekChangeAnimatesForThreeHundredMilliseconds() {
+        XCTAssertEqual(WeekPageMotion.duration, 0.3, accuracy: 0.0001)
+        if !UIAccessibility.isReduceMotionEnabled {
+            XCTAssertEqual(WeekPageMotion.animation,
+                           .timingCurve(0.1, 0.1, 0, 1, duration: 0.3))
+        }
+    }
+
+    /// ← overscrollEffect = null(#530): 翻周容器无边界拉伸回弹。
+    func testQueueScrollViewDisablesEdgeBounce() async {
+        let harness = Harness()
+        defer { harness.close() }
+        harness.update(1)
+        await flushMainQueue()
+        let queueScroll = try? XCTUnwrap(harness.controller.view.subviews.compactMap { $0 as? UIScrollView }.first)
+        guard let scroll = queueScroll else { return XCTFail("queue scroll view missing") }
+        XCTAssertFalse(scroll.bounces)
+        XCTAssertFalse(scroll.alwaysBounceHorizontal)
+        XCTAssertFalse(scroll.alwaysBounceVertical)
+    }
+
+    /// ← crossingHalfwayDuringSwipeOnlyCommitsTheRestingWeek(#530): 手势跨过中缝不发布,
+    /// 动画收尾才发布最终静止周;中途改选周则旧手势结果作废。
+    func testInteractiveSwipePublishesOnlyTheSettledWeek() async throws {
+        let harness = Harness()
+        defer { harness.close() }
+        harness.update(2)
+        await flushMainQueue()
+        let controller = harness.controller
+        let current = try XCTUnwrap(controller.viewControllers?.first)
+        let next = try XCTUnwrap(controller.dataSource?.pageViewController(controller, viewControllerAfter: current))
+        controller.delegate?.pageViewController?(controller, willTransitionTo: [next])
+        XCTAssertTrue(harness.selections.isEmpty, "翻页动画进行中不得发布选中周")
+        // 手势未完成(回弹):不发布。
+        controller.delegate?.pageViewController?(controller, didFinishAnimating: true,
+                                                 previousViewControllers: [current], transitionCompleted: false)
+        await flushMainQueue()
+        XCTAssertTrue(harness.selections.isEmpty)
+
+        let settledCurrent = try XCTUnwrap(controller.viewControllers?.first)
+        let settledNext = try XCTUnwrap(controller.dataSource?.pageViewController(controller, viewControllerAfter: settledCurrent))
+        controller.delegate?.pageViewController?(controller, willTransitionTo: [settledNext])
+        controller.delegate?.pageViewController?(controller, didFinishAnimating: true,
+                                                 previousViewControllers: [settledCurrent], transitionCompleted: true)
+        await flushMainQueue()
+        XCTAssertEqual(harness.selections.last, 3)
+
+        // 动画期间用户改选周(revision 变化):旧手势的收尾不得回写选中周。
+        let before = harness.selections.count
+        let midCurrent = try XCTUnwrap(controller.viewControllers?.first)
+        let midNext = try XCTUnwrap(controller.dataSource?.pageViewController(controller, viewControllerAfter: midCurrent))
+        controller.delegate?.pageViewController?(controller, willTransitionTo: [midNext])
+        harness.update(1)
+        controller.delegate?.pageViewController?(controller, didFinishAnimating: true,
+                                                 previousViewControllers: [midCurrent], transitionCompleted: true)
+        await flushMainQueue()
+        XCTAssertEqual(harness.selections.count, before, "手势结果被更新的选周请求取代后不得发布")
+    }
+
     private func flushMainQueue() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             DispatchQueue.main.async { continuation.resume() }
