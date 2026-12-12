@@ -496,6 +496,9 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
         }
         // 主 App 分支是文件内第一个 convenience init()(GRDB 版); 第二个是
         // WIDGET_EXT/WATCH_APP 的 LiteSQLite 变体, 不在本锁范围。
+        // 已知边界(终审裁定 deferred): 「取首个」依赖生产文件内两个 init 的声明
+        // 顺序约定, 若未来在 GRDB 版之前插入新的 convenience init(), 本锁会锚错
+        // 对象; 届时应把定位锚升级为语义特征而非顺序位置。
         guard let initDecl = source.range(of: #"convenience\s+init\s*\(\s*\)"#,
                                           options: .regularExpression) else {
             return XCTFail("生产入口 convenience init() 必须存在")
@@ -598,7 +601,9 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
     /// 生产 AppDatabase.migrator 之间没有单一真源引用, 列漂移此前无告警。
     /// 本测试跑真实 migrator 建全新库, PRAGMA table_info 逐列对账:
     ///   a) v19 终态种子 vs 全新库终态 — 六张业务表逐列(名/类型/notnull/默认值/主键);
-    ///   b) v1 形态种子 vs 生产 migrator 只跑 v1 两条后的形态 — 两张基础表逐列。
+    ///   b) v1 形态种子 vs 全新库终态里 v1 已有列的列形 — 两张基础表逐列;
+    ///      v1 列集合必须是终态列集合的子集且同列同形(GRDB 无枚举已注册迁移的
+    ///      API, 无法只跑到 v1; v4..v19 只加列不改旧列, 旧列不变由 A1a 锁住)。
     /// 任一侧漂移(改列名/类型/默认值/加删列)即红。
     func testSeedDDLColumnShapesMatchProductionMigrator() throws {
         // a) v19 终态对账

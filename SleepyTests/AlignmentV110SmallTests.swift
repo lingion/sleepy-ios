@@ -63,6 +63,9 @@ final class AlignmentV110SmallTests: XCTestCase {
 
     /// 去掉 // 行注释与 /* */ 块注释后的代码文本 — 裸键名锚点防注释满足(deferred minor 收口)。
     /// AboutScreen 头部注释本身就含 about_version_detail 字样, 只做 contains 会被注释骗过。
+    /// 已知边界(终审裁定 deferred): 逐行 // 剥离不识别字符串字面量, 若被扫源码
+    /// 的字符串里含 //(如 URL), 该行字符串后半会被误截。当前锚点行均无此形态,
+    /// 现实风险低, 故不做词法级剥离; 新增锚点若落在含 // 的字符串行需先核对该盲区。
     private func codeOnly(_ source: String) -> String {
         var text = source.replacingOccurrences(
             of: "/\\*[\\s\\S]*?\\*/", with: "", options: .regularExpression)

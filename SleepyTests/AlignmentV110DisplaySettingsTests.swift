@@ -34,6 +34,9 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
     /// 去掉 // 行注释与 /* */ 块注释后的代码文本(deferred minor 收口)。
     /// 折叠态断言原先扫含注释全文: 表达式被注释掉后注释里的同字符串仍能喂饱
     /// contains 断言, 「无论生产怎么写都过」。剥注释后只剩真实代码可满足。
+    /// 已知边界(终审裁定 deferred): 逐行 // 剥离不识别字符串字面量, 若被扫源码
+    /// 的字符串里含 //(如 URL), 该行字符串后半会被误截。当前锚点行均无此形态,
+    /// 现实风险低, 故不做词法级剥离; 新增锚点若落在含 // 的字符串行需先核对该盲区。
     private func codeOnly(_ source: String) -> String {
         var text = source.replacingOccurrences(
             of: "/\\*[\\s\\S]*?\\*/", with: "", options: .regularExpression)
@@ -65,7 +68,9 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         }
         // 用花括号配平取函数体全文, 不再用 300 字符窗 — 窗口是格式脆断源(注释/
         // 换行微调即误红), 函数体边界才是「insert 在点按通路内」的语义本体。
-        let bodyStart = text.range(of: "{", range: toggleStart.upperBound..<text.endIndex)!
+        guard let bodyStart = text.range(of: "{", range: toggleStart.upperBound..<text.endIndex) else {
+            return XCTFail("toggleSection 声明后找不到函数体左花括号 — 生产源码形态异常(声明被截断或函数体缺失)")
+        }
         var depth = 1
         var cursor = bodyStart.upperBound
         while depth > 0, cursor < text.endIndex {
