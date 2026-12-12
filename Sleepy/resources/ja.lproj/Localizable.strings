@@ -962,6 +962,11 @@
 "settings_state_on" = "オン";
 "settings_state_off" = "オフ";
 "settings_update_available_short" = "更新あり";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "ビュー別設定";
+"settings_display_shared_footer" = "一部の基本表示設定はホーム画面ウィジェットにも反映されます。";
+"accordion_expanded" = "展開済み";
+"accordion_collapsed" = "折りたたみ済み";
 "period_table_delete_failed" = "削除できませんでした。データは変更されていません。更新して再試行してください。";
 "wakeup_share_import_title" = "WakeUP 共有コードをインポート";
 "wakeup_share_import_hint" = "WakeUP 共有コードまたは共有メッセージを貼り付けて、オンラインで時間割を取得しプレビューします。";

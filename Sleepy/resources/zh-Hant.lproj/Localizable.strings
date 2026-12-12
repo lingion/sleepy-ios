@@ -962,6 +962,11 @@
 "settings_state_on" = "已開啟";
 "settings_state_off" = "已關閉";
 "settings_update_available_short" = "有新版本";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "檢視專屬設定";
+"settings_display_shared_footer" = "部分基礎顯示選項會同步套用到桌面小工具。";
+"accordion_expanded" = "已展開";
+"accordion_collapsed" = "已收起";
 "period_table_delete_failed" = "刪除未完成，資料未變更，請重新整理後再試。";
 "wakeup_share_import_title" = "匯入 WakeUP 分享代碼";
 "wakeup_share_import_hint" = "貼上 WakeUP 分享代碼或完整分享文字，連線取得課表後預覽。";

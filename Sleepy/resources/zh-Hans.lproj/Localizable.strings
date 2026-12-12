@@ -963,6 +963,11 @@
 "settings_state_on" = "已开启";
 "settings_state_off" = "已关闭";
 "settings_update_available_short" = "有新版本";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "视图专属设置";
+"settings_display_shared_footer" = "部分基础显示选项会同步应用到桌面小组件。";
+"accordion_expanded" = "已展开";
+"accordion_collapsed" = "已收起";
 "period_table_delete_failed" = "删除未完成，数据未改动，请刷新后重试。";
 "wakeup_share_import_title" = "导入 WakeUP 分享口令";
 "wakeup_share_import_hint" = "粘贴 WakeUP 分享口令或完整分享文案，联网获取课表后预览。";

@@ -962,6 +962,11 @@
 "settings_state_on" = "On";
 "settings_state_off" = "Off";
 "settings_update_available_short" = "Update";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "View settings";
+"settings_display_shared_footer" = "Some basic display options also apply to Home Screen widgets.";
+"accordion_expanded" = "Expanded";
+"accordion_collapsed" = "Collapsed";
 "period_table_delete_failed" = "Deletion did not complete. Data is unchanged. Refresh and try again.";
 "wakeup_share_import_title" = "Import WakeUP Share Code";
 "wakeup_share_import_hint" = "Paste a WakeUP share code or the full share message to retrieve and preview the timetable online.";

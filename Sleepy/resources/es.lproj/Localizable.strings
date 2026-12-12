@@ -962,6 +962,11 @@
 "settings_state_on" = "Activado";
 "settings_state_off" = "Desactivado";
 "settings_update_available_short" = "Actualización";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "Ajustes por vista";
+"settings_display_shared_footer" = "Algunas opciones básicas de visualización también se aplican a los widgets.";
+"accordion_expanded" = "Expandido";
+"accordion_collapsed" = "Contraído";
 "period_table_delete_failed" = "No se completó la eliminación. Los datos no cambiaron. Actualiza e inténtalo de nuevo.";
 "wakeup_share_import_title" = "Importar código de WakeUP";
 "wakeup_share_import_hint" = "Pega un código de WakeUP o el mensaje completo para obtener y previsualizar el horario en línea.";

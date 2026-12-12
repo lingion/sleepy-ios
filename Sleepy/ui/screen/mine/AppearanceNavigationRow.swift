@@ -14,25 +14,34 @@ import SwiftUI
 
 struct AppearanceNavigationRow: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let title: String
     let onClick: () -> Void
 
     var body: some View {
-        Button(action: onClick) {
-            HStack(spacing: SettingsLayout.controlGap) {
-                Text(title)
-                    .font(.system(size: 16))    // ← 原 bodyLarge 16sp
-                    .foregroundColor(colors.onSurface)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                AndroidMaterialIcon(name: .chevronRight, size: 24)
-                    .foregroundColor(colors.onSurfaceVariant)
+        // ← v1.1.0 glasmio 分支: SettingsGroupedList + SettingsListRow(showTopSeparator=false);
+        //   classic 保持既有 M3 ListItem 形态(16sp/chevron 24/padding 16/medium 圆角)。
+        if uiStyle == .liquidGlass {
+            SettingsGroupedList {
+                SettingsListRow(title: title, showTopSeparator: false, onClick: onClick)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
+        } else {
+            Button(action: onClick) {
+                HStack(spacing: SettingsLayout.controlGap) {
+                    Text(title)
+                        .font(.system(size: 16))    // ← 原 bodyLarge 16sp
+                        .foregroundColor(colors.onSurface)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    AndroidMaterialIcon(name: .chevronRight, size: 24)
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
+            }
+            .buttonStyle(SleepyButtonStyle())
+            .frame(maxWidth: .infinity)
+            .background(colors.surfaceContainer)
+            .cornerRadius(SleepyShapes.medium)
         }
-        .buttonStyle(SleepyButtonStyle())
-        .frame(maxWidth: .infinity)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.medium)
     }
 }

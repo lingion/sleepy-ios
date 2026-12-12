@@ -1,15 +1,17 @@
-// ScheduleDisplayScreen.swift — ← ui/screen/mine/ScheduleDisplayScreen.kt
-// 课表显示设置页 — 网格/周缩放 + 圆角比例 + 冲突样式三档 + 参数滑杆。
-// Dedicated display page with shared sections for grid, week and conflict settings.
+// ScheduleDisplayScreen.swift — ← ui/screen/mine/ScheduleDisplayScreen.kt (v1.1.0 #519)
+// 课表显示设置页 — 共同设置节(公共页脚)+ 视图专属设置节(四张默认收起折叠卡夹节次表头导航行)。
+// 单滚动容器保各滑杆进页基线存活; 29 项控件只改组织不改读写语义。
 
 import SwiftUI
 import Combine
+import WidgetKit
 
 /// Shared display controls retain the original preference actions.
 struct ScheduleDisplayContent: View {
     enum Section { case all, grid, week, conflict }
     var section: Section = .all
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     @State private var gridScale: Double = AppPrefs.shared.getGridScale()
     @State private var weekScale: Double = AppPrefs.shared.getWeekScale()
     @State private var cornerRatio: Double = AppPrefs.shared.getGridCornerRatio()
@@ -25,31 +27,50 @@ struct ScheduleDisplayContent: View {
     @State private var baselineConflictRailInset: Double? = nil
     @State private var baselineConflictFoldSize: Double? = nil
 
+    // ← continuousGlassInput = liquidGlassControlsEnabled(): 玻璃模式拖动中保留连续回显,
+    //   中途量化会取消输入 epoch; 松手才量化落库。classic 拖动中即量化(与安卓一致)。
+    private var continuousGlassInput: Bool { uiStyle == .liquidGlass }
+
     var body: some View {
+        // ← v1.1.0 ALL/生产顺序: gridScale → weekScale → cornerRatio → conflict
         VStack(spacing: 8) {
             if section == .all || section == .grid {
             DisplaySlider(
                 label: L10n.t("settings_pill_scale"), value: $gridScale,
                 valueText: "\(Int(gridScale * 100))%", range: 0.7...1.3,
-                onValueChange: { gridScale = Double(Int($0 * 20)) / 20 },
-                onFinished: { AppPrefs.shared.setGridScale(gridScale) },
+                epsilon: 0.025,
+                onValueChange: { gridScale = continuousGlassInput ? $0 : Double(Int($0 * 20)) / 20 },
+                onFinished: {
+                    if continuousGlassInput { gridScale = Double(Int(gridScale * 20)) / 20 }
+                    AppPrefs.shared.setGridScale(gridScale)
+                },
                 baseline: baselineGridScale
-            )
-            DisplaySlider(
-                label: L10n.t("settings_pill_corner"), value: $cornerRatio,
-                valueText: "\(Int(cornerRatio * 100))%", range: 0...2,
-                onValueChange: { cornerRatio = Double(Int($0 * 20)) / 20 },
-                onFinished: { AppPrefs.shared.setGridCornerRatio(cornerRatio) },
-                baseline: baselineCornerRatio
             )
             }
             if section == .all || section == .week {
             DisplaySlider(
                 label: L10n.t("settings_pill_week_scale"), value: $weekScale,
                 valueText: "\(Int(weekScale * 100))%", range: 0.7...1.3,
-                onValueChange: { weekScale = Double(Int($0 * 20)) / 20 },
-                onFinished: { AppPrefs.shared.setWeekScale(weekScale) },
+                epsilon: 0.025,
+                onValueChange: { weekScale = continuousGlassInput ? $0 : Double(Int($0 * 20)) / 20 },
+                onFinished: {
+                    if continuousGlassInput { weekScale = Double(Int(weekScale * 20)) / 20 }
+                    AppPrefs.shared.setWeekScale(weekScale)
+                },
                 baseline: baselineWeekScale
+            )
+            }
+            if section == .all || section == .grid {
+            DisplaySlider(
+                label: L10n.t("settings_pill_corner"), value: $cornerRatio,
+                valueText: "\(Int(cornerRatio * 100))%", range: 0...2,
+                epsilon: 0.025,
+                onValueChange: { cornerRatio = continuousGlassInput ? $0 : Double(Int($0 * 20)) / 20 },
+                onFinished: {
+                    if continuousGlassInput { cornerRatio = Double(Int(cornerRatio * 20)) / 20 }
+                    AppPrefs.shared.setGridCornerRatio(cornerRatio)
+                },
+                baseline: baselineCornerRatio
             )
             }
             if section == .all || section == .conflict {
@@ -98,8 +119,12 @@ struct ScheduleDisplayContent: View {
                 label: L10n.t("settings_conflict_stack_inset"), value: $conflictStackInset,
                 valueText: "\(Int(conflictStackInset))dp",
                 range: AppPrefs.CONFLICT_TOP_INSET_RANGE.lowerBound...AppPrefs.CONFLICT_TOP_INSET_RANGE.upperBound,
-                onValueChange: { conflictStackInset = $0.rounded() },
-                onFinished: { AppPrefs.shared.setConflictStackInset(conflictStackInset) },
+                epsilon: 0.5,
+                onValueChange: { conflictStackInset = continuousGlassInput ? $0 : $0.rounded() },
+                onFinished: {
+                    if continuousGlassInput { conflictStackInset = conflictStackInset.rounded() }
+                    AppPrefs.shared.setConflictStackInset(conflictStackInset)
+                },
                 baseline: baselineConflictStackInset
             )
         case "rail":
@@ -107,8 +132,12 @@ struct ScheduleDisplayContent: View {
                 label: L10n.t("settings_conflict_rail_inset"), value: $conflictRailInset,
                 valueText: "\(Int(conflictRailInset))dp",
                 range: AppPrefs.CONFLICT_TOP_INSET_RANGE.lowerBound...AppPrefs.CONFLICT_TOP_INSET_RANGE.upperBound,
-                onValueChange: { conflictRailInset = $0.rounded() },
-                onFinished: { AppPrefs.shared.setConflictRailInset(conflictRailInset) },
+                epsilon: 0.5,
+                onValueChange: { conflictRailInset = continuousGlassInput ? $0 : $0.rounded() },
+                onFinished: {
+                    if continuousGlassInput { conflictRailInset = conflictRailInset.rounded() }
+                    AppPrefs.shared.setConflictRailInset(conflictRailInset)
+                },
                 baseline: baselineConflictRailInset
             )
         case "fold":
@@ -116,8 +145,12 @@ struct ScheduleDisplayContent: View {
                 label: L10n.t("settings_conflict_fold_size"), value: $conflictFoldSize,
                 valueText: "\(Int(conflictFoldSize))dp",
                 range: AppPrefs.CONFLICT_FOLD_SIZE_RANGE.lowerBound...AppPrefs.CONFLICT_FOLD_SIZE_RANGE.upperBound,
-                onValueChange: { conflictFoldSize = $0.rounded() },
-                onFinished: { AppPrefs.shared.setConflictFoldSize(conflictFoldSize) },
+                epsilon: 0.5,
+                onValueChange: { conflictFoldSize = continuousGlassInput ? $0 : $0.rounded() },
+                onFinished: {
+                    if continuousGlassInput { conflictFoldSize = conflictFoldSize.rounded() }
+                    AppPrefs.shared.setConflictFoldSize(conflictFoldSize)
+                },
                 baseline: baselineConflictFoldSize
             )
         default:
@@ -136,7 +169,13 @@ struct ScheduleDisplayContent: View {
     }
 }
 
+// ← v1.1.0 课表显示页本体: 共同设置节(CommonDisplaySettings+公共页脚) +
+//   视图专属设置节(周/网格折叠卡 → 节次表头导航行 → 冲突/节假日折叠卡, 顺序固定)。
+//   四折叠卡默认全收起(rememberSaveable false 等价); 折叠态入独立键
+//   settings_display_expanded_sections, 不污染其他页的 settings_expanded_sections。
 struct ScheduleDisplayScreen: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.localNavExtraBottomPadding) private var navExtra
     let onBack: () -> Void
     var viewModel: ScheduleViewModel? = nil
     init(onDismiss: @escaping () -> Void, viewModel: ScheduleViewModel? = nil) {
@@ -145,8 +184,449 @@ struct ScheduleDisplayScreen: View {
     init(onBack: @escaping () -> Void, viewModel: ScheduleViewModel? = nil) {
         self.onBack = onBack; self.viewModel = viewModel
     }
+
+    @State private var expandedSections: Set<String> = DisplayExpandedSectionsStore.load()
+    @SleepyNavigationState private var showPeriodHeaders = false
+
+    private func toggleSection(_ key: String) {
+        if expandedSections.contains(key) { expandedSections.remove(key) }
+        else { expandedSections.insert(key) }
+    }
+
     var body: some View {
-        GeneralSettingsScreen(onDismiss: onBack, viewModel: viewModel, section: .display)
+        VStack(spacing: 0) {
+            SettingsTopBar(title: L10n.format("mine_schedule_settings"), onBack: onBack)
+            // 单滚动容器: 折叠/滚动不销毁滑杆进页基线(基线在 ScheduleDisplayContent @State)
+            ScrollView {
+                VStack(spacing: SettingsLayout.cardGap) {
+                    SettingsSection(title: L10n.format("settings_appearance_common"), first: true) {
+                        CommonDisplaySettings(viewModel: viewModel,
+                                              expandedSections: $expandedSections,
+                                              onToggleSection: toggleSection)
+                        SettingsFooter(L10n.format("settings_display_shared_footer"))
+                    }
+                    SettingsSection(title: L10n.format("settings_display_views_section")) {
+                        VStack(spacing: SettingsLayout.cardGap) {
+                            SettingsCard(title: L10n.format("settings_start_view_full"),
+                                         expanded: expandedSections.contains("week"),
+                                         onToggle: { toggleSection("week") }) {
+                                WeekDisplaySettings()
+                            }
+                            SettingsCard(title: L10n.format("settings_start_view_cards"),
+                                         expanded: expandedSections.contains("grid"),
+                                         onToggle: { toggleSection("grid") }) {
+                                GridDisplaySettings()
+                            }
+                            AppearanceNavigationRow(title: L10n.format("appearance_period_header"),
+                                                    onClick: { showPeriodHeaders = true })
+                                .accessibilityIdentifier("settings_period_header")
+                            SettingsCard(title: L10n.format("settings_conflict_style"),
+                                         expanded: expandedSections.contains("conflict"),
+                                         onToggle: { toggleSection("conflict") }) {
+                                DisplaySettingsGroup(richContent: true) {
+                                    ScheduleDisplayContent(section: .conflict)
+                                }
+                            }
+                            SettingsCard(title: L10n.format("settings_appearance_holidays"),
+                                         expanded: expandedSections.contains("holiday"),
+                                         onToggle: { toggleSection("holiday") }) {
+                                HolidayDisplaySettings()
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, SettingsLayout.pageInset)
+                .padding(.top, SettingsLayout.pageInset)
+                .padding(.bottom, 24 + navExtra)
+            }
+        }
+        .background(colors.background)
+        .navigationBarHidden(true)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("schedule_display_settings")
+        .onChange(of: expandedSections) { DisplayExpandedSectionsStore.save($0) }
+        .sleepyNavigationPage(isPresented: $showPeriodHeaders, changes: _showPeriodHeaders.changes, canvas: {
+            colors.background.ignoresSafeArea()
+        }) {
+            PeriodHeaderSettingsScreen(onBack: { showPeriodHeaders = false })
+        }
+    }
+}
+
+// ← CommonDisplaySettings(ScheduleDisplayGroups.kt L73-245): 共同设置内容体,
+//   自带全部偏好状态(与安卓 remember 逐一对应); 读写仍走 AppPrefs 既有键。
+//   viewModel 为 iOS 侧等价接线: 最近有课日开关/触发/范围变更后重算周视图
+//   (安卓在 VM 层收集 prefs 流重算, iOS 显式调用, 行为不变)。
+struct CommonDisplaySettings: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
+    var viewModel: ScheduleViewModel? = nil
+    @Binding var expandedSections: Set<String>
+    let onToggleSection: (String) -> Void
+
+    // 显式 init: 私有存储属性会把合成 memberwise init 降为 private, 显式保 internal。
+    init(viewModel: ScheduleViewModel? = nil,
+         expandedSections: Binding<Set<String>>,
+         onToggleSection: @escaping (String) -> Void) {
+        self.viewModel = viewModel
+        self._expandedSections = expandedSections
+        self.onToggleSection = onToggleSection
+    }
+
+    @State private var startView: String = AppPrefs.shared.getStartView()
+    @State private var showViewSwitcher: Bool = AppPrefs.shared.isShowViewSwitcher()
+    @State private var visibleDays: Set<Int> = AppPrefs.shared.getVisibleDays()
+    @State private var showDate: Bool = AppPrefs.shared.isShowDate()
+    @State private var displayMode: String = AppPrefs.shared.getDisplayMode()
+    @State private var nearestBusyDay = AppPrefs.shared.isNearestBusyDay()
+    @State private var nearestTrigger = AppPrefs.shared.getNearestBusyDayTrigger()
+    @State private var nearestSchedule = AppPrefs.shared.isNearestBusyDaySchedule()
+    @State private var nearestToday = AppPrefs.shared.isNearestBusyDayToday()
+    @State private var nearestWidgetToday = AppPrefs.shared.isNearestBusyDayWidgetToday()
+    @State private var nearestWidgetTwoDay = AppPrefs.shared.isNearestBusyDayWidgetTwoDay()
+    @State private var nearestWidgetWeekGrid = AppPrefs.shared.isNearestBusyDayWidgetWeekGrid()
+    @State private var nearestWidgetWeekList = AppPrefs.shared.isNearestBusyDayWidgetWeekList()
+    private let prefs = AppPrefs.shared
+
+    private func refreshWidgets() { WidgetCenter.shared.reloadAllTimelines() }
+
+    var body: some View {
+        VStack(spacing: SettingsLayout.cardGap) {
+            startViewCard
+            DisplaySettingsGroup(richContent: true) {
+                SettingToggleRow(label: L10n.format("settings_show_view_switcher"),
+                                 checked: showViewSwitcher, showTopSeparator: false) {
+                    showViewSwitcher = $0; prefs.setShowViewSwitcher($0)
+                }
+            }
+            visibleDaysCard
+            DisplaySettingsGroup(richContent: true) {
+                SettingToggleRow(label: L10n.format("settings_appearance_header_date"),
+                                 subtitle: L10n.format("settings_appearance_header_date_sub"),
+                                 checked: showDate, showTopSeparator: false) {
+                    showDate = $0; prefs.setShowDate($0); refreshWidgets()
+                }
+            }
+            displayModeCard
+            nearestBusyDayGroup
+        }
+    }
+
+    private var startViewCard: some View {
+        SettingsFlatCard(title: L10n.format("settings_appearance_default_view"),
+                         subtitle: L10n.format("settings_appearance_default_view_sub"),
+                         options: [
+                             L10n.format("settings_start_view_full"),
+                             L10n.format("settings_start_view_cards"),
+                             L10n.format("tab_today")
+                         ],
+                         selectedIndex: Binding(get: {
+                             switch startView {
+                             case "full": return 0
+                             case "today": return 2
+                             default: return 1
+                             }
+                         }, set: {
+                             switch $0 {
+                             case 0: startView = "full"
+                             case 2: startView = "today"
+                             default: startView = "cards"
+                             }
+                             prefs.setStartView(startView)
+                         }))
+    }
+
+    // ← 显示星期折叠卡: 玻璃态说明走 SettingsFooter, classic 走 bodySmall;
+    //   七天 = SettingToggleRow(showTopSeparator = day > 1), 至少留 1 天守卫不变。
+    private var visibleDaysCard: some View {
+        SettingsCard(title: L10n.format("settings_visible_days"),
+                     expanded: expandedSections.contains("visibleDays"),
+                     onToggle: { onToggleSection("visibleDays") }) {
+            VStack(alignment: .leading, spacing: 0) {
+                if uiStyle == .liquidGlass {
+                    SettingsFooter(L10n.format("settings_visible_days_sub"))
+                } else {
+                    Text(L10n.format("settings_visible_days_sub"))
+                        .font(.system(size: 12))
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+                ForEach(1...7, id: \.self) { day in
+                    SettingToggleRow(label: DateUtils.localizedDay(day),
+                                     checked: visibleDays.contains(day),
+                                     showTopSeparator: day > 1) { selected in
+                        let next = selected ? visibleDays.union([day]) : visibleDays.subtracting([day])
+                        guard !next.isEmpty else { return }
+                        visibleDays = next
+                        prefs.setVisibleDays(next)
+                        refreshWidgets()
+                    }
+                }
+            }
+        }
+    }
+
+    // 课程时间显示: 节次 / 时间 — ← SettingsFlatCard(标题行右侧 tab)
+    private var displayModeCard: some View {
+        SettingsFlatCard(
+            title: L10n.format("settings_display_mode"),
+            subtitle: L10n.format("settings_appearance_time_scope"),
+            options: [
+                L10n.format("settings_display_node"),
+                L10n.format("settings_display_time")
+            ],
+            selectedIndex: Binding(
+                get: { displayMode == "time" ? 1 : 0 },
+                set: { idx in
+                    let v = idx == 1 ? "time" : "node"
+                    guard v != displayMode else { return }
+                    displayMode = v
+                    prefs.setDisplayMode(v)
+                    refreshWidgets()
+                }
+            ),
+            onSelect: { _ in }
+        )
+    }
+
+    // ← 最近有课日: 主开关 + 展开区(触发二档分段夹两条 0.5 分隔线 + 六范围开关)。
+    //   v1.1.0 触发器不再是嵌套 SettingsFlatCard, 而是 Text+SegmentedSwitcher+说明行。
+    private var nearestBusyDayGroup: some View {
+        DisplaySettingsGroup(richContent: true) {
+            SettingToggleRow(label: L10n.format("settings_nearest_busy_day"),
+                             subtitle: L10n.format("settings_nearest_busy_day_sub"),
+                             checked: nearestBusyDay, showTopSeparator: false) {
+                nearestBusyDay = $0; prefs.setNearestBusyDay($0)
+                viewModel?.recalculateWeekDisplay(); refreshWidgets()
+            }
+            if nearestBusyDay {
+                Rectangle()
+                    .fill(colors.outlineVariant.opacity(0.5))
+                    .frame(height: 1)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.format("settings_nearest_busy_day_trigger"))
+                        .font(SettingsLayout.itemStyle)
+                        .foregroundColor(colors.onSurface)
+                    SegmentedSwitcher(
+                        options: [(NearestBusyDayTrigger.afterClasses, L10n.format("settings_nearest_busy_day_trigger_after_classes")),
+                                  (NearestBusyDayTrigger.emptyDay, L10n.format("settings_nearest_busy_day_trigger_empty_day"))],
+                        selected: nearestTrigger == .emptyDay ? .emptyDay : .afterClasses,
+                        onSelect: { next in
+                            guard next != nearestTrigger else { return }
+                            nearestTrigger = next
+                            prefs.setNearestBusyDayTrigger(next)
+                            viewModel?.recalculateWeekDisplay(); refreshWidgets()
+                        })
+                    Text(L10n.format("settings_nearest_busy_day_trigger_sub"))
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+                Rectangle()
+                    .fill(colors.outlineVariant.opacity(0.5))
+                    .frame(height: 1)
+                SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_schedule"),
+                                 checked: nearestSchedule, showTopSeparator: false) {
+                    nearestSchedule = $0; prefs.setNearestBusyDaySchedule($0)
+                    viewModel?.recalculateWeekDisplay()
+                }
+                SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_today"),
+                                 checked: nearestToday) {
+                    nearestToday = $0; prefs.setNearestBusyDayToday($0)
+                    viewModel?.recalculateWeekDisplay()
+                }
+                SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_today"),
+                                 checked: nearestWidgetToday) {
+                    nearestWidgetToday = $0; prefs.setNearestBusyDayWidgetToday($0); refreshWidgets()
+                }
+                SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_twoday"),
+                                 checked: nearestWidgetTwoDay) {
+                    nearestWidgetTwoDay = $0; prefs.setNearestBusyDayWidgetTwoDay($0); refreshWidgets()
+                }
+                SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_weekgrid"),
+                                 subtitle: L10n.format("settings_nearest_busy_day_scope_widget_weekgrid_sub"),
+                                 checked: nearestWidgetWeekGrid) {
+                    nearestWidgetWeekGrid = $0; prefs.setNearestBusyDayWidgetWeekGrid($0); refreshWidgets()
+                }
+                SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_weeklist"),
+                                 checked: nearestWidgetWeekList) {
+                    nearestWidgetWeekList = $0; prefs.setNearestBusyDayWidgetWeekList($0); refreshWidgets()
+                }
+            }
+        }
+    }
+}
+
+// ← WeekDisplaySettings(ScheduleDisplayGroups.kt L248-287): 周视图内容体,
+//   自带 DisplaySettingsGroup(richContent=true) 卡面; 顺序 = 周缩放滑杆 →
+//   双列开关 → (条件)双列模式两单选 → 隐藏空日 → 别名。
+struct WeekDisplaySettings: View {
+    @State private var twoColumn: Bool = AppPrefs.shared.isWeekTwoColumn()
+    @State private var twoColumnMode: String = AppPrefs.shared.getWeekTwoColumnMode()
+    @State private var hideEmpty: Bool = AppPrefs.shared.isWeekHideEmptyDays()
+    @State private var useAlias: Bool = AppPrefs.shared.isWeekUseAlias()
+    private let prefs = AppPrefs.shared
+
+    var body: some View {
+        DisplaySettingsGroup(richContent: true) {
+            ScheduleDisplayContent(section: .week)
+            SettingToggleRow(label: L10n.format("settings_week_two_column"),
+                             checked: twoColumn, showTopSeparator: false) {
+                twoColumn = $0; prefs.setWeekTwoColumn($0)
+            }
+            if twoColumn {
+                DisplayModeOption(label: L10n.format("settings_week_two_column_days"),
+                                  subtitle: "", selected: twoColumnMode == "days",
+                                  showTopSeparator: false) {
+                    twoColumnMode = "days"; prefs.setWeekTwoColumnMode("days")
+                }
+                DisplayModeOption(label: L10n.format("settings_week_two_column_balance"),
+                                  subtitle: "", selected: twoColumnMode == "balance") {
+                    twoColumnMode = "balance"; prefs.setWeekTwoColumnMode("balance")
+                }
+            }
+            SettingToggleRow(label: L10n.format("settings_week_hide_empty"), checked: hideEmpty) {
+                hideEmpty = $0; prefs.setWeekHideEmptyDays($0)
+            }
+            SettingToggleRow(label: L10n.format("settings_week_alias"), checked: useAlias) {
+                useAlias = $0; prefs.setWeekUseAlias($0)
+            }
+        }
+    }
+}
+
+// ← GridDisplaySettings(ScheduleDisplayGroups.kt L290-372): 网格内容体, 顺序 =
+//   网格缩放/圆角滑杆 → 副信息标签+三档分段 → 别名 → 高级实验标题 → 实验开关组。
+struct GridDisplaySettings: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
+    @State private var subInfo: String = AppPrefs.shared.getGridSubInfo()
+    @State private var useAlias: Bool = AppPrefs.shared.isGridUseAlias()
+    private let prefs = AppPrefs.shared
+
+    private func refreshWidgets() { WidgetCenter.shared.reloadAllTimelines() }
+
+    var body: some View {
+        DisplaySettingsGroup(richContent: true) {
+            ScheduleDisplayContent(section: .grid)
+            Text(L10n.format("settings_grid_sub_info"))
+                .font(SettingsLayout.itemStyle)
+                .foregroundColor(colors.onSurface)
+                .padding(.vertical, 12)
+            SegmentedSwitcher(
+                options: [("room", L10n.format("settings_grid_sub_room")),
+                          ("teacher", L10n.format("settings_grid_sub_teacher")),
+                          ("none", L10n.format("settings_grid_sub_none"))],
+                selected: subInfo,
+                onSelect: { v in
+                    guard v != subInfo else { return }
+                    subInfo = v
+                    prefs.setGridSubInfo(v)
+                    refreshWidgets()
+                },
+                containerColor: colors.surfaceContainerHighest,
+                accessibilityTitle: L10n.format("settings_grid_sub_info"))
+            SettingToggleRow(label: L10n.format("settings_grid_alias"),
+                             checked: useAlias, showTopSeparator: false) {
+                useAlias = $0; prefs.setGridUseAlias($0)
+            }
+            if uiStyle == .liquidGlass {
+                SettingsFooter(L10n.format("settings_appearance_advanced_experimental"))
+            } else {
+                Rectangle()
+                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
+                    .frame(height: 1)
+                Text(L10n.format("settings_appearance_advanced_experimental"))
+                    .font(SettingsLayout.headingStyle)
+                    .foregroundColor(colors.onSurface)
+            }
+            GridLabSettings(refreshWidgets: refreshWidgets)
+        }
+    }
+}
+
+// ← GridDisplaySettings 高级实验组(原 GeneralSettingsScreen.LabSection 迁入,
+//   控件与读写逐项不变; vertPunct 死状态未随迁 — 安卓 GridDisplaySettings 无此控件,
+//   iOS 原实现也只读不显, 偏好键本身保留在 AppPrefs 不动)。
+struct GridLabSettings: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let refreshWidgets: () -> Void
+
+    @State private var gridAdaptiveHeight: Bool = AppPrefs.shared.isGridAdaptiveHeight()
+    @State private var gridPinchZoom: Bool = AppPrefs.shared.isGridPinchZoom()
+    @State private var autoHideEmptyEvening: Bool = AppPrefs.shared.isGridAutoHideEmptyEvening()
+    @State private var eveningStart: String = AppPrefs.shared.getGridEveningStart()
+    @State private var gridShowSeparators: Bool = AppPrefs.shared.isGridShowSeparators()
+    @State private var gridLongBreakSpacing: Bool = AppPrefs.shared.isGridLongBreakSpacing()
+
+    private let prefs = AppPrefs.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+            SettingToggleRow(label: L10n.format("settings_grid_adaptive_height"),
+                             subtitle: L10n.format("settings_grid_adaptive_height_sub"),
+                             checked: gridAdaptiveHeight) {
+                gridAdaptiveHeight = $0
+                prefs.setGridAdaptiveHeight($0)
+            }
+            SettingToggleRow(label: L10n.format("settings_grid_pinch_zoom"),
+                             subtitle: L10n.format("settings_grid_pinch_zoom_sub"),
+                             checked: gridPinchZoom) {
+                gridPinchZoom = $0
+                prefs.setGridPinchZoom($0)
+            }
+            SettingToggleRow(label: L10n.format("settings_grid_auto_hide_evening"),
+                             subtitle: L10n.format("settings_grid_auto_hide_evening_sub"),
+                             checked: autoHideEmptyEvening) {
+                autoHideEmptyEvening = $0
+                prefs.setGridAutoHideEmptyEvening($0)
+            }
+            if autoHideEmptyEvening {
+                HStack(spacing: 12) {
+                    Text(L10n.format("settings_grid_evening_start"))
+                        .font(SettingsLayout.itemStyle)
+                        .foregroundColor(colors.onSurface)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    TimePickerField(
+                        value: eveningStart,
+                        onValueChange: {
+                            eveningStart = $0
+                            prefs.setGridEveningStart($0)
+                        },
+                        label: ""
+                    )
+                    .frame(width: 150)
+                }
+                .padding(.vertical, 8)
+            }
+            SettingToggleRow(label: L10n.format("settings_grid_show_separators"),
+                             subtitle: L10n.format("settings_appearance_separator_scope"),
+                             checked: gridShowSeparators) {
+                gridShowSeparators = $0
+                prefs.setGridShowSeparators($0)
+                refreshWidgets()
+            }
+            SettingToggleRow(label: L10n.format("settings_grid_long_break_spacing"),
+                             subtitle: L10n.format("settings_appearance_break_scope"),
+                             checked: gridLongBreakSpacing) {
+                gridLongBreakSpacing = $0
+                prefs.setGridLongBreakSpacing($0)
+                refreshWidgets()
+            }
+        }
+    }
+}
+
+// ← rememberSaveable(weekExpanded/gridExpanded/conflictExpanded/holidayExpanded 默认 false)
+//   的 iOS 等价: 沿用 SettingsExpandedSectionsStore 先例(变更即落 sleepy_prefs, 跨启动保真),
+//   键空间独立(本页四折叠卡专用), 默认空集 = 全收起。
+enum DisplayExpandedSectionsStore {
+    static let KEY = "settings_display_expanded_sections"
+
+    static func load() -> Set<String> {
+        Set(AppPrefs.shared.sharedBackedStore.stringArray(forKey: KEY) ?? [])
+    }
+
+    static func save(_ sections: Set<String>) {
+        AppPrefs.shared.sharedBackedStore.set(sections.sorted(), forKey: KEY)
     }
 }
 
@@ -182,23 +662,35 @@ struct ScheduleSettingsPreview: View {
 }
 
 private struct DisplaySlider: View {
+    @Environment(\.localWakeUpColors) private var colors
     let label: String
     @Binding var value: Double  // 直接绑定父 view 的 @State;回写量化值,滑块与标签同步
     let valueText: String
     let range: ClosedRange<Double>
+    // ← v1.1.0 epsilon 显式传 baselineTolerance: 百分比杆 0.025、dp 杆 0.5,
+    //   不再用组件默认的 range 跨度×0.025(dp 杆跨度 16/20 时默认容差过窄)。
+    var epsilon: Double = 0.025
     let onValueChange: (Double) -> Void
     let onFinished: () -> Void
     /// 进页初值；nil 时不显示幽灵标记。
     var baseline: Double? = nil
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text("\(label)  \(valueText)")
-                .font(SleepyTypography.bodyMedium)    // ← 原 bodyMedium
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: SettingsLayout.descriptionGap) {
+            // ← v1.1.0 DisplaySlider 标签行: label 左(weight 1f) + valueText 右, 两元素同 itemStyle
+            HStack {
+                Text(label)
+                    .font(SettingsLayout.itemStyle)
+                    .foregroundColor(colors.onSurface)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(valueText)
+                    .font(SettingsLayout.itemStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
             NativeBaselineSlider(value: value, range: range, baseline: baseline,
                                  label: label, valueText: valueText,
-                                 onValueChange: onValueChange, onFinished: onFinished)
+                                 onValueChange: onValueChange, onFinished: onFinished,
+                                 baselineTolerance: epsilon)
                 .frame(height: 44)
         }
     }
