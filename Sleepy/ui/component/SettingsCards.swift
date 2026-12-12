@@ -506,6 +506,10 @@ struct SettingToggleRow: View {
     let checked: Bool
     /// ← v1.1.0 showTopSeparator 默认 true; 分隔线只在 grouped-list 玻璃变体绘制。
     var showTopSeparator: Bool = true
+    /// ← glasmio SettingsPreferenceEntry onClick = onCheckedChange(!checked) + Role.Switch:
+    ///   玻璃整行可点; 安卓 classic Row 无整行点击(仅 Switch)。visibleDays 传 true
+    ///   恢复旧 VisibleDayRow 两态整行通路(2026-10 XCUITest 修复, 行为零回归)。
+    var classicRowTap: Bool = false
     let onCheckedChange: (Bool) -> Void
 
     var body: some View {
@@ -541,6 +545,15 @@ struct SettingToggleRow: View {
             .padding(.horizontal, rowInset)
             .padding(.vertical, 8)
             .frame(minHeight: SettingsLayout.minRowHeight)
+            // ← 整行热区: 玻璃 = SettingsPreferenceEntry onClick 语义; classic 仅
+            //   classicRowTap 调用方(visibleDays)保留旧整行通路。不做 a11y 合并
+            //   (合并吞 switch 命中, 2026-10 全量 run 实证), 内层 Toggle 仍是
+            //   无障碍 switch 节点, 行手势只补坐标点击通路。
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard uiStyle == .liquidGlass || classicRowTap else { return }
+                onCheckedChange(!checked)
+            }
         }
     }
 }

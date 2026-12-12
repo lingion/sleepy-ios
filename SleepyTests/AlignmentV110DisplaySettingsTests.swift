@@ -202,6 +202,31 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: 20, verticalInset: 16"))
     }
 
+    // MARK: - 整行点击契约(glasmio SettingsPreferenceEntry onClick + visibleDays 旧通路)
+
+    func testToggleRowWholeRowTapContract() throws {
+        let cards = try source("Sleepy/ui/component/SettingsCards.swift")
+        // 玻璃整行点击 = onCheckedChange(!checked)(安卓 onClickRole = Role.Switch);
+        // classic 默认只有 Switch 可点(安卓 classic Row 无整行 onClick)。
+        XCTAssertTrue(cards.contains("var classicRowTap: Bool = false"),
+                      "classicRowTap 契约参数缺失")
+        XCTAssertTrue(cards.contains(".contentShape(Rectangle())\n            .onTapGesture {\n                guard uiStyle == .liquidGlass || classicRowTap else { return }\n                onCheckedChange(!checked)\n            }"),
+                      "SettingToggleRow 整行点击通路缺失或语义漂移")
+        // visibleDays 行恢复旧 VisibleDayRow 两态整行通路(2026-10 XCUITest 修复不丢)
+        let display = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        XCTAssertTrue(display.contains("classicRowTap: true"),
+                      "visibleDays 行未接 classicRowTap(旧整行通路回归)")
+        // 不做 a11y 合并(合并吞 switch 命中): SettingToggleRow 内不得出现 children: .combine
+        if let rowStart = cards.range(of: "struct SettingToggleRow: View"),
+           let rowEnd = cards.range(of: "// InfoCard", range: rowStart.upperBound..<cards.endIndex) {
+            let rowBody = cards[rowStart.lowerBound..<rowEnd.lowerBound]
+            XCTAssertFalse(rowBody.contains("children: .combine"),
+                           "SettingToggleRow 引入 a11y 合并会吞 switch 命中(2026-10 实证)")
+        } else {
+            XCTFail("SettingToggleRow 结构缺失")
+        }
+    }
+
     func testSectionTitleHorizontalInset() throws {
         let text = try source("Sleepy/ui/component/SettingsCards.swift")
         // #524 SettingsSection 标题 16pt 水平内距

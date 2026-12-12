@@ -351,9 +351,12 @@ struct CommonDisplaySettings: View {
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 ForEach(1...7, id: \.self) { day in
+                    // classicRowTap: 旧 VisibleDayRow 两态整行点击通路恢复
+                    // (2026-10 XCUITest「点可见日行」修复不随迁移丢失)。
                     SettingToggleRow(label: DateUtils.localizedDay(day),
                                      checked: visibleDays.contains(day),
-                                     showTopSeparator: day > 1) { selected in
+                                     showTopSeparator: day > 1,
+                                     classicRowTap: true) { selected in
                         let next = selected ? visibleDays.union([day]) : visibleDays.subtracting([day])
                         guard !next.isEmpty else { return }
                         visibleDays = next
