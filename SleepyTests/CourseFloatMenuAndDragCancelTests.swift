@@ -111,6 +111,9 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
 
     // MARK: - 末列竖排(#533)
 
+    /// button.frame 是 bar 局部坐标(bar 为 window 直接子视图且自身有偏移),
+    /// card.frame 是 window 坐标;跨坐标系断言一律先 convert 到 window,
+    /// 否则「居中」恒差一个 bar 原点(CI 第三跑 actual≈按钮宽/2 即此)。
     func testLastColumnStacksEditAboveCardAndDeleteBelowCardBothCentered() throws {
         lift(day: 7)
         let bar = try XCTUnwrap(actionBar())
@@ -118,12 +121,14 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         let card = try XCTUnwrap(floatingCard())
         let edit = try XCTUnwrap(button("course_float_edit"))
         let delete = try XCTUnwrap(button("course_float_delete"))
-        XCTAssertEqual(edit.frame.midX, card.frame.midX, accuracy: 1, "「调整本次」必须水平居中于卡片")
-        XCTAssertEqual(delete.frame.midX, card.frame.midX, accuracy: 1, "「删除本次」必须水平居中于卡片")
-        XCTAssertLessThanOrEqual(edit.frame.maxY, card.frame.minY + 1, "「调整本次」必须在卡片上方")
-        XCTAssertGreaterThanOrEqual(delete.frame.minY, card.frame.maxY - 1, "「删除本次」必须在卡片下方")
-        XCTAssertLessThanOrEqual(edit.frame.maxX, window.bounds.width, "按钮不得伸出屏幕右缘")
-        XCTAssertLessThanOrEqual(delete.frame.maxX, window.bounds.width, "按钮不得伸出屏幕右缘")
+        let editWin = edit.convert(edit.bounds, to: window)
+        let deleteWin = delete.convert(delete.bounds, to: window)
+        XCTAssertEqual(editWin.midX, card.frame.midX, accuracy: 1, "「调整本次」必须水平居中于卡片")
+        XCTAssertEqual(deleteWin.midX, card.frame.midX, accuracy: 1, "「删除本次」必须水平居中于卡片")
+        XCTAssertLessThanOrEqual(editWin.maxY, card.frame.minY + 1, "「调整本次」必须在卡片上方")
+        XCTAssertGreaterThanOrEqual(deleteWin.minY, card.frame.maxY - 1, "「删除本次」必须在卡片下方")
+        XCTAssertLessThanOrEqual(editWin.maxX, window.bounds.width, "按钮不得伸出屏幕右缘")
+        XCTAssertLessThanOrEqual(deleteWin.maxX, window.bounds.width, "按钮不得伸出屏幕右缘")
         XCTAssertNotEqual(edit.backgroundColor, .clear, "竖排每枚胶囊自带底色描边")
     }
 
