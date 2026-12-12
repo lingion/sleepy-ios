@@ -153,6 +153,7 @@ struct SchoolSelectScreen: View {
     /// ← searchFocusRequester.requestFocus() + keyboard?.show(): 「自定义教务链接」入口
     /// 点击聚焦搜索框, iOS 上设置 focus 即自动弹键盘
     @FocusState private var searchFocused: Bool
+    @State private var topScrolled = false
 
     /// ← resumeLocationAfterSettings: 仅当「设置」按钮打开过系统设置, 返回时才续定位
     ///   (存于跨 stage 仓, WebView 往返不清)
@@ -250,7 +251,7 @@ struct SchoolSelectScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("select_school"), leadingStyle: .close, onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("select_school"), leadingStyle: .close, scrolled: topScrolled, onBack: onDismiss)
 
             // 搜索框 ← query 存于 SchoolSelectStateStore(rememberSaveable 语义),
             // 跨 WebView 往返不丢; focusRequester 等价 = @FocusState
@@ -376,6 +377,8 @@ struct SchoolSelectScreen: View {
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 4)
+                            // ← SleepySubpageScaffold 滚动联动: 复用既有 schoolList 命名坐标系
+                            .background(SettingsTopBarScrollProbe(scrolled: $topScrolled, space: "schoolList"))
                         }
                         .scrollDismissesKeyboardImmediatelyCompat()
                         .coordinateSpace(name: "schoolList")

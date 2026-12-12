@@ -22,10 +22,11 @@ struct PeriodHeaderSettingsScreen: View {
     @State private var timeAlignment: String = AppPrefs.shared.getPeriodHeaderTimeAlignment()
     // 同一页面身份内仅捕获一次，切换布局/重复 onAppear 都保留进页基线。
     @State private var baselineHanging: Float? = nil
+    @State private var topScrolled = false
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.t("appearance_period_header"), onBack: onBack)
+            SettingsTopBar(title: L10n.t("appearance_period_header"), scrolled: topScrolled, onBack: onBack)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -101,7 +102,9 @@ struct PeriodHeaderSettingsScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .navigationBarHidden(true)

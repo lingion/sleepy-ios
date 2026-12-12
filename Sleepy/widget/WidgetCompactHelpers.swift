@@ -94,7 +94,11 @@ enum WidgetCompactHelpers {
             semesterStatus: data.semesterStatus,
             isToday: DateUtils.isoCalendar.isDate(targetDate, inSameDayAs: today),
             isGrey: targetDay?.isGrey ?? false,
-            weekDisplayStatus: data.weekDisplayStatus
+            weekDisplayStatus: data.weekDisplayStatus,
+            // 空态语义标志必须随转换保真 (升级安全回归 C 线复审): SMALL 档经此
+            // 函数复用今日脸, 丢标志 = 容器读不到/画廊占位又误报「无课表」。
+            isPlaceholder: data.isPlaceholder,
+            containerUnavailable: data.containerUnavailable
         )
     }
 }

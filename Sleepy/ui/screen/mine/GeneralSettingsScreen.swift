@@ -1,58 +1,32 @@
-// General settings, schedule display and backup share their existing preference and migration actions.
+// General settings and backup share their existing preference and migration actions.
+// ← v1.1.0 #519: 显示设置内容体已迁至 ScheduleDisplayScreen(CommonDisplaySettings/
+//   WeekDisplaySettings/GridDisplaySettings), 本页只余 通用(.general) 与 备份(.backup)。
 import SwiftUI
 import WidgetKit
 import UniformTypeIdentifiers
 
 @MainActor
 struct GeneralSettingsScreen: View {
-    enum Section { case general, display, backup }
+    enum Section { case general, backup }
     @Environment(\.localWakeUpColors) private var colors
     let onDismiss: () -> Void
 
-    /// issue#44 调休映射接线 ← 原版本 SleepyNavHost.kt:299-303(`tableId = currentTableId,
-    /// viewModel = mainVm`): 节假日子页需要「当前选中课表 id」与「映射变更后的课表页刷新回调」。
-    /// 选中表 id 在 iOS 侧唯一真源 = ScheduleViewModel.state.selectedTableId(AppPrefs 不持久化),
-    /// 故本屏须能读到 VM。可选(nil = 调用方尚未接线 → tableId 退化为 nil、refreshTransfer 不触发,
-    /// 与本页现状行为一致且不崩);集成者需在 SleepyApp.swift `.general` overlay case 传入
-    /// `viewModel: scheduleViewModel`(scheduleViewModel 已在 PresentOverlay 内, 见 SleepyApp.swift:545)。
-    /// { viewModel?.refreshTransfer() } 的 Void? 闭包在 () -> Void 槽位写法同 JwWebViewLoginScreen:191 先例。
+    /// viewModel 形参保留(调用方 SleepyApp/MineScreen 仍传 scheduleViewModel, 签名不破);
+    /// 原 issue#44 节假日二级页接线已随显示设置迁出 — 节假日页现由 Mine「节假日」行直达,
+    /// 其 tableId/refreshTransfer 接线在 MineScreen。
     var viewModel: ScheduleViewModel? = nil
     var section: Section = .general
-    @SleepyNavigationState private var showPeriodHeaders = false
 
     private var pageTitle: String {
         switch section {
         case .general: return L10n.format("mine_general")
-        case .display: return L10n.format("mine_schedule_settings")
         case .backup: return L10n.format("settings_backup")
         }
     }
 
-    private let prefs = AppPrefs.shared
-
-    @State private var expandedSections: Set<String> = SettingsExpandedSectionsStore.load()
-    @State private var displayMode: String = AppPrefs.shared.getDisplayMode()
-    @State private var gridSubInfo: String = AppPrefs.shared.getGridSubInfo()
-    @State private var showDate: Bool = AppPrefs.shared.isShowDate()
-    @State private var nearestBusyDay = AppPrefs.shared.isNearestBusyDay()
-    @State private var nearestBusyDayTrigger = AppPrefs.shared.getNearestBusyDayTrigger()
-    @State private var nearestBusyDaySchedule = AppPrefs.shared.isNearestBusyDaySchedule()
-    @State private var nearestBusyDayToday = AppPrefs.shared.isNearestBusyDayToday()
-    @State private var nearestBusyDayWidgetToday = AppPrefs.shared.isNearestBusyDayWidgetToday()
-    @State private var nearestBusyDayWidgetTwoDay = AppPrefs.shared.isNearestBusyDayWidgetTwoDay()
-    @State private var nearestBusyDayWidgetWeekGrid = AppPrefs.shared.isNearestBusyDayWidgetWeekGrid()
-    @State private var nearestBusyDayWidgetWeekList = AppPrefs.shared.isNearestBusyDayWidgetWeekList()
-    @State private var showViewSwitcher: Bool = AppPrefs.shared.isShowViewSwitcher()
-    /// 启动默认视图 — ← AppPrefs.getStartView 原版本 (默认 "full")。仅通用设置里设置,
-    /// 手动切换课表顶部视图不写入(原版本 注释硬规则, iOS 一致遵循)。
-    @State private var startView: String = AppPrefs.shared.getStartView()
-    @State private var visibleDays: Set<Int> = AppPrefs.shared.getVisibleDays()
-    // ★ issue#8 主页显示 pill 组(GeneralSettingsScreen)
-    @State private var weekUseAlias: Bool = AppPrefs.shared.isWeekUseAlias()
-    @State private var gridUseAlias: Bool = AppPrefs.shared.isGridUseAlias()
-    @State private var weekTwoColumn: Bool = AppPrefs.shared.isWeekTwoColumn()
-    @State private var weekTwoColumnMode: String = AppPrefs.shared.getWeekTwoColumnMode()
-    @State private var weekHideEmptyDays: Bool = AppPrefs.shared.isWeekHideEmptyDays()
+    // ← v1.1.0 #519: 显示设置内容体整体迁出至 ScheduleDisplayScreen
+    //   (CommonDisplaySettings/WeekDisplaySettings/GridDisplaySettings),
+    //   偏好读写与刷新回调随迁, 本页只余通用与备份两节。
     // ★ v1.0.61 数据迁移组(GeneralSettingsScreen.kt 分组⑥)
     @State private var migrationBusy = false
     @State private var webDAVBusy = false
@@ -62,18 +36,7 @@ struct GeneralSettingsScreen: View {
     @State private var showImportPicker = false
     @State private var exportURL: URL? = nil
     @State private var migrationToast: String? = nil
-    @SleepyNavigationState private var holidaySettingsItem: HolidaySettingsItem? = nil
-    private struct HolidaySettingsItem: Identifiable { let id = UUID() }
-
-    private func toggleSection(_ key: String) {
-        if expandedSections.contains(key) { expandedSections.remove(key) }
-        else { expandedSections.insert(key) }
-    }
-
-    // ★ 显示项变更后立即刷小组件
-    private func refreshWidgets() {
-        WidgetCenter.shared.reloadAllTimelines()
-    }
+    @State private var topScrolled = false
 
     // ── 数据迁移(runMigrationImport / onMigrationExportClick / launchers) ──
 
@@ -183,7 +146,7 @@ struct GeneralSettingsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: pageTitle, onBack: onDismiss)
+            SettingsTopBar(title: pageTitle, scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: SettingsLayout.cardGap) {
                     if section == .general {
@@ -201,8 +164,6 @@ struct GeneralSettingsScreen: View {
                                 .background(colors.surfaceContainer)
                                 .cornerRadius(SleepyShapes.large)
                         }
-                    } else if section == .display {
-                        displaySettings
                     } else {
                         MigrationSection(busy: migrationBusy || webDAVBusy,
                                          onExport: onMigrationExportClick,
@@ -216,13 +177,11 @@ struct GeneralSettingsScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
-        // ← 原版本 rememberSaveable(expandedSections): AppRoot 状态恢复时折叠
-        //   展开集保真。iOS 等价 = 变更即落 sleepy_prefs, 页面重建(load())回填。
-        //   单一收口挂在父级 State 上。
-        .onChange(of: expandedSections) { SettingsExpandedSectionsStore.save($0) }
         .navigationBarHidden(true)
         // ← 原版本 Toast(迁移结果) → 底部胶囊浮层(仓库同款, 1.8s 自动消失)
         .overlay(alignment: .bottom) {
@@ -297,329 +256,9 @@ struct GeneralSettingsScreen: View {
                               allowsMultipleSelection: false,
                               onCompletion: onImportFileResult)
         }
-        .sleepyNavigationPage(isPresented: $showPeriodHeaders, changes: _showPeriodHeaders.changes, canvas: {
-            colors.background.ignoresSafeArea()
-        }) {
-            PeriodHeaderSettingsScreen(onBack: { showPeriodHeaders = false })
-        }
-        .sleepyNavigationPage(item: $holidaySettingsItem, changes: _holidaySettingsItem.changes, canvas: {
-            colors.background.ignoresSafeArea()
-        }) { _ in
-            HolidaySettingsScreen(
-                onDismiss: { holidaySettingsItem = nil },
-                tableId: viewModel?.state.selectedTableId,
-                refreshTransfer: { viewModel?.refreshTransfer() })
-        }
-    }
-
-    private var displaySettings: some View {
-        VStack(spacing: SettingsLayout.cardGap) {
-            SettingsSection(title: L10n.format("settings_appearance_common"), first: true) {
-                VStack(spacing: SettingsLayout.cardGap) {
-                    startViewCard
-                    commonDisplayToggles
-                }
-            }
-            SettingsSection(title: L10n.format("settings_start_view_full")) {
-                pillCard
-            }
-            SettingsSection(title: L10n.format("settings_start_view_cards")) {
-                ScheduleDisplayGroup {
-                    ScheduleDisplayContent(section: .grid)
-                    gridSubInfoCard
-                    gridAliasCard
-                    Divider()
-                    Text(L10n.format("settings_appearance_advanced_experimental"))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(colors.onSurface)
-                    LabSection(refreshWidgets: refreshWidgets)
-                }
-            }
-            AppearanceNavigationRow(title: L10n.format("appearance_period_header"),
-                                    onClick: { showPeriodHeaders = true })
-                .accessibilityIdentifier("settings_period_header")
-            SettingsSection(title: L10n.format("settings_conflict_style")) {
-                ScheduleDisplayGroup {
-                    ScheduleDisplayContent(section: .conflict)
-                }
-            }
-            SettingsSection(title: L10n.format("settings_appearance_holidays")) {
-                HolidayDisplaySettings()
-                holidayEntryCard
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("schedule_display_settings")
-    }
-
-    private var startViewCard: some View {
-        SettingsFlatCard(title: L10n.format("settings_appearance_default_view"),
-                         subtitle: L10n.format("settings_appearance_default_view_sub"),
-                         options: [
-                             L10n.format("settings_start_view_full"),
-                             L10n.format("settings_start_view_cards"),
-                             L10n.format("tab_today")
-                         ],
-                         selectedIndex: Binding(get: {
-                             switch startView {
-                             case "full": return 0
-                             case "today": return 2
-                             default: return 1
-                             }
-                         }, set: {
-                             switch $0 {
-                             case 0: startView = "full"
-                             case 2: startView = "today"
-                             default: startView = "cards"
-                             }
-                             prefs.setStartView(startView)
-                         }))
-    }
-
-    private var commonDisplayToggles: some View {
-        VStack(spacing: SettingsLayout.cardGap) {
-            ScheduleDisplayGroup {
-                SettingToggleRow(label: L10n.format("settings_show_view_switcher"), checked: showViewSwitcher) {
-                    showViewSwitcher = $0; prefs.setShowViewSwitcher($0)
-                }
-            }
-            visibleDaysCard
-            ScheduleDisplayGroup {
-                SettingToggleRow(label: L10n.format("settings_appearance_header_date"),
-                                 subtitle: L10n.format("settings_appearance_header_date_sub"), checked: showDate) {
-                    showDate = $0; prefs.setShowDate($0); refreshWidgets()
-                }
-            }
-            displayModeCard
-            ScheduleDisplayGroup {
-                SettingToggleRow(label: L10n.format("settings_nearest_busy_day"),
-                                 subtitle: L10n.format("settings_nearest_busy_day_sub"), checked: nearestBusyDay) {
-                    nearestBusyDay = $0; prefs.setNearestBusyDay($0)
-                    viewModel?.recalculateWeekDisplay(); refreshWidgets()
-                }
-                if nearestBusyDay {
-                    Divider().opacity(0.4)
-                    SettingsFlatCard(
-                        title: L10n.format("settings_nearest_busy_day_trigger"),
-                        subtitle: L10n.format("settings_nearest_busy_day_trigger_sub"),
-                        options: [
-                            L10n.format("settings_nearest_busy_day_trigger_after_classes"),
-                            L10n.format("settings_nearest_busy_day_trigger_empty_day")
-                        ],
-                        selectedIndex: Binding(
-                            get: { nearestBusyDayTrigger == .emptyDay ? 1 : 0 },
-                            set: { idx in
-                                let trigger: NearestBusyDayTrigger = idx == 1 ? .emptyDay : .afterClasses
-                                guard trigger != nearestBusyDayTrigger else { return }
-                                nearestBusyDayTrigger = trigger
-                                prefs.setNearestBusyDayTrigger(trigger)
-                                viewModel?.recalculateWeekDisplay(); refreshWidgets()
-                            }
-                        ),
-                        onSelect: { _ in })
-                    Divider().opacity(0.4)
-                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_schedule"),
-                                     checked: nearestBusyDaySchedule) {
-                        nearestBusyDaySchedule = $0; prefs.setNearestBusyDaySchedule($0)
-                        viewModel?.recalculateWeekDisplay()
-                    }
-                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_today"),
-                                     checked: nearestBusyDayToday) {
-                        nearestBusyDayToday = $0; prefs.setNearestBusyDayToday($0)
-                        viewModel?.recalculateWeekDisplay()
-                    }
-                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_today"),
-                                     checked: nearestBusyDayWidgetToday) {
-                        nearestBusyDayWidgetToday = $0; prefs.setNearestBusyDayWidgetToday($0); refreshWidgets()
-                    }
-                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_twoday"),
-                                     checked: nearestBusyDayWidgetTwoDay) {
-                        nearestBusyDayWidgetTwoDay = $0; prefs.setNearestBusyDayWidgetTwoDay($0); refreshWidgets()
-                    }
-                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_weekgrid"),
-                                     subtitle: L10n.format("settings_nearest_busy_day_scope_widget_weekgrid_sub"),
-                                     checked: nearestBusyDayWidgetWeekGrid) {
-                        nearestBusyDayWidgetWeekGrid = $0; prefs.setNearestBusyDayWidgetWeekGrid($0); refreshWidgets()
-                    }
-                    SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_widget_weeklist"),
-                                     checked: nearestBusyDayWidgetWeekList) {
-                        nearestBusyDayWidgetWeekList = $0; prefs.setNearestBusyDayWidgetWeekList($0); refreshWidgets()
-                    }
-                }
-            }
-        }
-    }
-
-    private var gridAliasCard: some View {
-        SettingToggleRow(label: L10n.format("settings_grid_alias"), checked: gridUseAlias) {
-            gridUseAlias = $0; prefs.setGridUseAlias($0)
-        }
-    }
-
-    // 课程时间显示: 节次 / 时间 — ← 原版本 SettingsFlatCard(标题行右侧 tab)
-    private var displayModeCard: some View {
-        SettingsFlatCard(
-            title: L10n.format("settings_display_mode"),
-            subtitle: L10n.format("settings_appearance_time_scope"),
-            options: [
-                L10n.format("settings_display_node"),
-                L10n.format("settings_display_time")
-            ],
-            selectedIndex: Binding(
-                get: { displayMode == "time" ? 1 : 0 },
-                set: { idx in
-                    let v = idx == 1 ? "time" : "node"
-                    guard v != displayMode else { return }
-                    displayMode = v
-                    prefs.setDisplayMode(v)
-                    refreshWidgets()
-                }
-            ),
-            onSelect: { _ in }
-        )
-    }
-
-    // Grid display group embeds its subtitle selector without another card.
-    private var gridSubInfoCard: some View {
-        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-            Text(L10n.format("settings_grid_sub_info"))
-                .font(SettingsLayout.itemStyle)
-                .foregroundColor(colors.onSurface)
-            SegmentedSwitcher(
-                options: [("room", L10n.format("settings_grid_sub_room")),
-                          ("teacher", L10n.format("settings_grid_sub_teacher")),
-                          ("none", L10n.format("settings_grid_sub_none"))],
-                selected: gridSubInfo,
-                onSelect: { v in
-                    guard v != gridSubInfo else { return }
-                    gridSubInfo = v
-                    prefs.setGridSubInfo(v)
-                    refreshWidgets()
-                },
-                containerColor: colors.surfaceContainerHighest,
-                accessibilityTitle: L10n.format("settings_grid_sub_info"))
-        }
-    }
-
-    // 显示星期: 周一~周日多选(至少留 1 天)
-    private var visibleDaysCard: some View {
-        SettingsCard(title: L10n.format("settings_visible_days"),
-                     expanded: expandedSections.contains("visibleDays"),
-                     onToggle: { toggleSection("visibleDays") }) {
-            Text(L10n.format("settings_visible_days_sub"))
-                .font(.system(size: 12))
-                .foregroundColor(colors.onSurfaceVariant)
-                .padding(.bottom, 8)
-            ForEach(1...7, id: \.self) { day in
-                VisibleDayRow(day: day, visibleDays: visibleDays, onChange: { n in
-                    visibleDays = n
-                    prefs.setVisibleDays(n)
-                    refreshWidgets()
-                })
-                if day != 7 { SubDivider() }
-            }
-        }
-    }
-
-    // Week scale and content settings share one noncollapsible surface.
-    private var pillCard: some View {
-        ScheduleDisplayGroup {
-            ScheduleDisplayContent(section: .week)
-            SettingToggleRow(label: L10n.format("settings_week_two_column"), checked: weekTwoColumn) {
-                weekTwoColumn = $0
-                prefs.setWeekTwoColumn($0)
-            }
-            if weekTwoColumn {
-                DisplayModeOption(label: L10n.format("settings_week_two_column_days"),
-                                  subtitle: "", selected: weekTwoColumnMode == "days") {
-                    weekTwoColumnMode = "days"
-                    prefs.setWeekTwoColumnMode("days")
-                }
-                DisplayModeOption(label: L10n.format("settings_week_two_column_balance"),
-                                  subtitle: "", selected: weekTwoColumnMode == "balance") {
-                    weekTwoColumnMode = "balance"
-                    prefs.setWeekTwoColumnMode("balance")
-                }
-            }
-            SettingToggleRow(label: L10n.format("settings_week_hide_empty"), checked: weekHideEmptyDays) {
-                weekHideEmptyDays = $0
-                prefs.setWeekHideEmptyDays($0)
-            }
-            SettingToggleRow(label: L10n.format("settings_week_alias"), checked: weekUseAlias) {
-                weekUseAlias = $0
-                prefs.setWeekUseAlias($0)
-            }
-        }
-    }
-
-    // ← 节假日课程灰显: 点击进入二级页 — ← 原版本 GeneralSettingsScreen.kt: titleSmall 单行, 无副标题
-    private var holidayEntryCard: some View {
-        Button { holidaySettingsItem = HolidaySettingsItem() } label: {
-            HStack {
-                Text(L10n.format("settings_holiday_title_rules"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 20))
-                    .foregroundColor(colors.onSurfaceVariant)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainer)
-            .cornerRadius(SleepyShapes.large)
-        }
-        .buttonStyle(SleepyButtonStyle())
-        .accessibilityIdentifier("settings_holiday_entry")
     }
 }
 
-// 单行星期开关(整行可点 + 独立 Switch 双通路, ← 原版本 Row.noRippleClickable + Switch;
-// 抽行: 类型推断上限)
-private struct VisibleDayRow: View {
-    @Environment(\.localWakeUpColors) private var colors
-    let day: Int
-    let visibleDays: Set<Int>
-    let onChange: (Set<Int>) -> Void
-
-    private func toggled(_ on: Bool) -> Set<Int> {
-        on ? visibleDays.union([day]) : visibleDays.subtracting([day])
-    }
-
-    private func commit(_ on: Bool) {
-        let n = toggled(on)
-        // ← 原版本 n.isNotEmpty() 守卫: 至少留 1 天
-        guard !n.isEmpty else { return }
-        onChange(n)
-    }
-
-    var body: some View {
-        let checked = visibleDays.contains(day)
-        HStack {
-            Text(DateUtils.localizedDay(day))
-                .font(.system(size: 16))
-                .foregroundColor(colors.onSurface)
-            Spacer()
-            Toggle("", isOn: Binding(
-                get: { checked },
-                set: { commit($0) }
-            ))
-            .toggleStyle(SleepyToggleStyle())
-            .tint(colors.primary)
-            .labelsHidden()
-        }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 4)
-        // ← 原版本 整行 noRippleClickable 通路(文本区点击 = 切换)
-        .contentShape(Rectangle())
-        .onTapGesture { commit(!checked) }
-        // 不做 .accessibilityElement(children: .combine): 合并后整行变合成 button 叶,
-        // 吞掉 switch 可命中性(XCUITest taps[Mon] 落合成体, switch 永不触发 —
-        // 2026-10 全量 run「点可见日行应翻转状态」失败根因)。
-        // 不合并 = 文本+switch 皆可达, 与 原版本 整行可点语义等价。
-    }
-}
 
 // ← 分组② 小组件 — v1.0.62 B4 整块移出至 WidgetSettingsScreen(独立页, 「我的」页进入;
 //   原版本 GeneralSettingsScreen.kt −78 同口径: widget 块自通用页移出)。
@@ -694,92 +333,6 @@ private struct LanguageSection: View {
 
 }
 
-// Display groups share Android's surface treatment without another card header.
-private struct ScheduleDisplayGroup<Content: View>: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-            content()
-        }
-        .padding(SettingsLayout.cardInset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.large)
-    }
-}
-
-// Advanced grid preferences remain inside the grid display group.
-private struct LabSection: View {
-    @Environment(\.localWakeUpColors) private var colors
-    let refreshWidgets: () -> Void
-
-    @State private var gridAdaptiveHeight: Bool = AppPrefs.shared.isGridAdaptiveHeight()
-    @State private var gridPinchZoom: Bool = AppPrefs.shared.isGridPinchZoom()
-    @State private var autoHideEmptyEvening: Bool = AppPrefs.shared.isGridAutoHideEmptyEvening()
-    @State private var eveningStart: String = AppPrefs.shared.getGridEveningStart()
-    @State private var vertPunct: Bool = AppPrefs.shared.isVertPunctReplace()
-    @State private var gridShowSeparators: Bool = AppPrefs.shared.isGridShowSeparators()
-    @State private var gridLongBreakSpacing: Bool = AppPrefs.shared.isGridLongBreakSpacing()
-
-    private let prefs = AppPrefs.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-            SettingToggleRow(label: L10n.format("settings_grid_adaptive_height"),
-                             subtitle: L10n.format("settings_grid_adaptive_height_sub"),
-                             checked: gridAdaptiveHeight) {
-                gridAdaptiveHeight = $0
-                prefs.setGridAdaptiveHeight($0)
-            }
-            SettingToggleRow(label: L10n.format("settings_grid_pinch_zoom"),
-                             subtitle: L10n.format("settings_grid_pinch_zoom_sub"),
-                             checked: gridPinchZoom) {
-                gridPinchZoom = $0
-                prefs.setGridPinchZoom($0)
-            }
-            SettingToggleRow(label: L10n.format("settings_grid_auto_hide_evening"),
-                             subtitle: L10n.format("settings_grid_auto_hide_evening_sub"),
-                             checked: autoHideEmptyEvening) {
-                autoHideEmptyEvening = $0
-                prefs.setGridAutoHideEmptyEvening($0)
-            }
-            if autoHideEmptyEvening {
-                HStack(spacing: 12) {
-                    Text(L10n.format("settings_grid_evening_start"))
-                        .font(SettingsLayout.itemStyle)
-                        .foregroundColor(colors.onSurface)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    TimePickerField(
-                        value: eveningStart,
-                        onValueChange: {
-                            eveningStart = $0
-                            prefs.setGridEveningStart($0)
-                        },
-                        label: ""
-                    )
-                    .frame(width: 150)
-                }
-            }
-            SettingToggleRow(label: L10n.format("settings_grid_show_separators"),
-                             subtitle: L10n.format("settings_appearance_separator_scope"),
-                             checked: gridShowSeparators) {
-                gridShowSeparators = $0
-                prefs.setGridShowSeparators($0)
-                refreshWidgets()
-            }
-            SettingToggleRow(label: L10n.format("settings_grid_long_break_spacing"),
-                             subtitle: L10n.format("settings_appearance_break_scope"),
-                             checked: gridLongBreakSpacing) {
-                gridLongBreakSpacing = $0
-                prefs.setGridLongBreakSpacing($0)
-                refreshWidgets()
-            }
-        }
-    }
-}
-
 /// The UI exposes Android's three modes while retaining the legacy integer key:
 /// 0 = Off, any negative = Unlimited, positive = Limited.
 enum UndoDepthMode: Hashable {
@@ -831,11 +384,6 @@ private struct UndoDepthSettingsRow: View {
         _input = State(initialValue: String(positive))
     }
 
-    // Temporary fallbacks remain local until the shared strings gain these keys.
-    private func localized(_ key: String, defaultValue: String) -> String {
-        NSLocalizedString(key, bundle: LocaleHelper.currentBundle(), value: defaultValue, comment: "")
-    }
-
     private func apply(_ depth: Int) {
         if depth > 0 { committedDepth = depth }
         AppPrefs.shared.setUndoDepth(depth)
@@ -857,22 +405,22 @@ private struct UndoDepthSettingsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                Text(localized("settings_undo_depth", defaultValue: "Undo history depth"))
+                Text(L10n.format("settings_undo_depth"))
                     .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
-                Text(localized("settings_undo_experiment", defaultValue: "Experimental. History is stored in memory and clears when the app process ends."))
+                Text(L10n.format("settings_undo_experiment"))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(localized("settings_undo_mode", defaultValue: "History limit"))
+            Text(L10n.format("settings_undo_mode"))
                 .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
             SegmentedSwitcher(
                 options: [
-                    (UndoDepthMode.off, localized("settings_undo_off", defaultValue: "Off")),
-                    (.limited, localized("settings_undo_limited", defaultValue: "Limited")),
-                    (.unlimited, localized("settings_undo_unlimited", defaultValue: "Unlimited"))
+                    (UndoDepthMode.off, L10n.format("settings_undo_off")),
+                    (.limited, L10n.format("settings_undo_limited")),
+                    (.unlimited, L10n.format("settings_undo_unlimited"))
                 ],
                 selected: mode,
                 onSelect: { selected in
@@ -890,12 +438,12 @@ private struct UndoDepthSettingsRow: View {
                     apply(depth)
                 },
                 containerColor: colors.surfaceContainerHighest,
-                accessibilityTitle: localized("settings_undo_mode", defaultValue: "History limit")
+                accessibilityTitle: L10n.format("settings_undo_mode")
             )
 
             if mode == .limited {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                    Text(localized("settings_undo_depth_label", defaultValue: "Undo history depth input"))
+                    Text(L10n.format("settings_undo_depth_label"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(inputInvalid ? colors.error : colors.onSurfaceVariant)
                     TextField("", text: Binding(
@@ -923,7 +471,7 @@ private struct UndoDepthSettingsRow: View {
                     .toolbar {
                         ToolbarItemGroup(placement: .keyboard) {
                             Spacer()
-                            Button(localized("done", defaultValue: "Done")) {
+                            Button(L10n.format("done")) {
                                 undoFieldFocused = false
                                 commitOrRestoreDraft()
                             }
@@ -934,7 +482,7 @@ private struct UndoDepthSettingsRow: View {
                         if mode == .limited { commitOrRestoreDraft() }
                     }
                     .multilineTextAlignment(.trailing)
-                    .accessibilityLabel(localized("settings_undo_depth_label", defaultValue: "Undo history depth input"))
+                    .accessibilityLabel(L10n.format("settings_undo_depth_label"))
                     .accessibilityIdentifier("general_undo_depth_field")
                     .padding(12)
                     .frame(maxWidth: .infinity)
@@ -948,7 +496,7 @@ private struct UndoDepthSettingsRow: View {
                                 .accessibilityIdentifier("general_undo_depth_invalid")
                         }
                     }
-                    Text(localized("settings_undo_count_hint", defaultValue: "Enter a positive number of steps."))
+                    Text(L10n.format("settings_undo_count_hint"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(inputInvalid ? colors.error : colors.onSurfaceVariant)
                         .fixedSize(horizontal: false, vertical: true)
@@ -960,78 +508,81 @@ private struct UndoDepthSettingsRow: View {
     }
 }
 
-// ← 分组⑥ 数据迁移 (.sleepybackup 全量迁移): 导出行 / 导入行
-//   busy 时两行内容半透明(alpha 0.5), 重复点击由回调自身的 busy 守卫挡掉(同 原版本)。
+// ← v1.1.0 BackupScreen.kt: 备份两行(settings_backup_create/settings_backup_restore,
+//   副题沿用 settings_migration_export_sub/import_sub)。页题由 SettingsTopBar(settings_backup)
+//   承担, 原 settings_migration 节标题撤销; 说明行 descriptionStyle 置顶。
+//   busy 时两行内容半透明(alpha 0.5), 重复点击由回调自身的 busy 守卫挡掉(行为不变)。
 private struct MigrationSection: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let busy: Bool
     let onExport: () -> Void
     let onImport: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: L10n.format("settings_migration"))
-            // ← 原版本 labelSmall(11sp) + bottom padding 8
+        VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
             Text(L10n.format("settings_migration_sub"))
-                .font(.system(size: 11))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
-                .padding(.bottom, 8)
-            VStack(spacing: 0) {
-                Button(action: onExport) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.format("settings_migration_export"))
-                                .font(.system(size: 16, weight: .semibold)) // ← titleMedium(16) SemiBold
-                                .foregroundColor(colors.onSurface)
-                            Text(L10n.format("settings_migration_export_sub"))
-                                .font(.system(size: 12)) // ← bodySmall 12sp
-                                .foregroundColor(colors.onSurfaceVariant)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        AndroidMaterialIcon(name: .chevronRight, size: 20) // ← 全 app chevron 惯例 20pt(本页节假日/管理入口同值)
-                            .foregroundColor(colors.onSurfaceVariant)
-                    }
-                    .padding(16)
-                    // ← 原版本 Row.modifier .alpha(if (migrationBusy) 0.5f else 1f) 挂在**每行**
-                    //   的 modifier 链上(812), 不在外层 Column(807 只有 clip+background)——
-                    //   因此 busy 时卡底色与行分隔线保持全不透明, 只有行内容半透明。
-                    //   早先实现把 opacity 加在整卡上, 会让底色/分隔线一起变灰 = 视觉漂移。
-                    .opacity(busy ? 0.5 : 1)
-                    .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if uiStyle == .liquidGlass {
+                // ← glasmio: SettingsGroupedList 两 SettingsListRow(首行无线),
+                //   enabled=!busy 语义以行内容 alpha+回调守卫等价
+                SettingsGroupedList {
+                    SettingsListRow(title: L10n.format("settings_backup_create"),
+                                    detail: L10n.format("settings_migration_export_sub"),
+                                    showTopSeparator: false, onClick: onExport)
+                        .opacity(busy ? 0.5 : 1)
+                        .accessibilityIdentifier("settings_migration_export_row")
+                    SettingsListRow(title: L10n.format("settings_backup_restore"),
+                                    detail: L10n.format("settings_migration_import_sub"),
+                                    onClick: onImport)
+                        .opacity(busy ? 0.5 : 1)
+                        .accessibilityIdentifier("settings_migration_import_row")
                 }
-                .buttonStyle(SleepyButtonStyle())
-                .accessibilityIdentifier("settings_migration_export_row")
-                SubDivider()
-                Button(action: onImport) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.format("settings_migration_import"))
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(colors.onSurface)
-                            Text(L10n.format("settings_migration_import_sub"))
-                                .font(.system(size: 12))
-                                .foregroundColor(colors.onSurfaceVariant)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        AndroidMaterialIcon(name: .chevronRight, size: 20) // ← 全 app chevron 惯例 20pt(本页节假日/管理入口同值)
-                            .foregroundColor(colors.onSurfaceVariant)
-                    }
-                    .padding(16)
-                    // ← 同上行: 原版本 840 也是每行 .alpha, 不加在卡容器上
-                    .opacity(busy ? 0.5 : 1)
-                    .contentShape(Rectangle())
+            } else {
+                VStack(spacing: 0) {
+                    backupRow(title: L10n.format("settings_backup_create"),
+                              subtitle: L10n.format("settings_migration_export_sub"),
+                              identifier: "settings_migration_export_row", action: onExport)
+                    SubDivider()
+                    backupRow(title: L10n.format("settings_backup_restore"),
+                              subtitle: L10n.format("settings_migration_import_sub"),
+                              identifier: "settings_migration_import_row", action: onImport)
                 }
-                .buttonStyle(SleepyButtonStyle())
-                .accessibilityIdentifier("settings_migration_import_row")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(colors.surfaceContainer)
+                .cornerRadius(SleepyShapes.large)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainer)
-            .cornerRadius(SleepyShapes.large)
-            // busy 时不挂 allowsHitTesting(false): 原版本 也没禁命中——
-            // 两行的点击回调各自早退(onMigrationExportClick 的 if (migrationBusy) return /
-            // 导入行 if (!migrationBusy) importLauncher.launch), iOS 同构由
-            // onMigrationExportClick 的 guard 与 MigrationSection.onImport 的 if 守卫承担。
+            // busy 时不禁命中: 安卓也没禁——两行点击回调各自早退
+            // (onMigrationExportClick 的 guard 与 onImport 的 if 守卫承担)。
         }
+    }
+
+    // ← classic 行: headingStyle 标题 + bodySmall 副题 + chevron 20, padding 16,
+    //   行内容 alpha(busy 0.5), 卡底色/分隔线保持全不透明(每行挂 opacity 不挂整卡)。
+    private func backupRow(title: String, subtitle: String,
+                           identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                    Text(title)
+                        .font(SettingsLayout.headingStyle)
+                        .foregroundColor(colors.onSurface)
+                    Text(subtitle)
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                AndroidMaterialIcon(name: .chevronRight, size: 20)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+            .padding(16)
+            .opacity(busy ? 0.5 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -1060,22 +611,6 @@ private struct ExportedBackupFile: FileDocument {
     }
 }
 
-// 折叠展开集跨页恢复(rememberSaveable + Saver<Set<String>, ArrayList<String>>):
-// AppRoot 状态恢复回到本页时, 折叠卡展开集按原样回来。iOS 等价 = 变更写 sleepy_prefs
-// 主文件(Set ↔ 排序 [String]), 页面重建 load() 回填 — 比 原版本 Bundle 更强(跨启动
-// 也保真), 行为方向一致。
-private enum SettingsExpandedSectionsStore {
-    static let KEY = "settings_expanded_sections"
-
-    static func load() -> Set<String> {
-        Set(AppPrefs.shared.sharedBackedStore.stringArray(forKey: KEY) ?? [])
-    }
-
-    static func save(_ sections: Set<String>) {
-        AppPrefs.shared.sharedBackedStore.set(sections.sorted(), forKey: KEY)
-    }
-}
-
 // (2026-10-21) 本页原 LabPrefs 临时层已删 —— 实验室开关的正式归属地是 AppPrefs.swift:
 //   isGridAdaptiveHeight / isGridPinchZoom / isGridAutoHideEmptyEvening / getGridEveningStart
 //   ("18:00") / isGridShowSeparators / isGridLongBreakSpacing (均 default false) 与
@@ -1096,11 +631,5 @@ private struct SubDivider: View {
     }
 }
 
-private struct MajorDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
-    }
-}
+// (#531 对齐清理: MajorDivider 全仓零引用死代码已删; vertPunct 死状态已随
+//  LabSection 迁移清除 — 开关正式归属 WidgetSettingsScreen, 偏好键保留。)

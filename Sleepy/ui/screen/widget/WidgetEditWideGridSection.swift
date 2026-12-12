@@ -32,8 +32,9 @@ enum WideGridPreviewStatus { case loading, ready, empty, noTable, unavailable, e
 
     func refresh() {
         loadTask?.cancel()
-        frame = nil
-        status = .loading
+        // ← #533 拖动契约: 已有旧帧时保留旧帧重取 (外观滑杆拖动触发的 refresh
+        // 不退化成加载态); 仅首次装载显示 loading。
+        if frame == nil { status = .loading }
         let requestedKind = kind
         guard let mode = WeekGridWideMode(kind: requestedKind) else { status = .unavailable; return }
         loadTask = Task {
@@ -157,6 +158,9 @@ struct WidgetEditWideGridSection: View {
                 data: data, settings: WeekGridWideSettings(mode: mode, labelSide: scope.wideGridSettings.labelSide)))
                 .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
                 .environment(\.sleepyWidgetGalleryDate, previews.now)
+                // ← #533: 预览消费当前外观 (拖动实时落库 → scope 即时重读);
+                // refresh() 保留旧帧, 拖动期间不退化加载态。
+                .environment(\.sleepyWidgetAppearanceOverride, scope.appearance)
                 .aspectRatio(329.0 / 158.0, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .allowsHitTesting(false)

@@ -16,7 +16,7 @@ final class WatchTimeStripSettingsUITests: XCTestCase {
                                "-SLEEPY_UI_TEST_SEED"]
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"].waitForExistence(timeout: 10))
     }
 
     override func tearDownWithError() throws {
@@ -82,7 +82,7 @@ final class WatchTimeStripSettingsUITests: XCTestCase {
             .allElementsBoundByIndex.last(where: { $0.isHittable }))
         back.tap()
         XCTAssertTrue(pollUntil { !self.tomorrowToggle.exists }, "The Widgets screen must actually close")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"].waitForExistence(timeout: 10))
     }
 
     @discardableResult

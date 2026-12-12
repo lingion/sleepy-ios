@@ -197,6 +197,8 @@
 "action_close" = "Close";
 "widget_create_schedule" = "Please create a schedule first";
 "widget_open_sleepy" = "Open Sleepy to add";
+"widget_placeholder_hint" = "Sample preview";
+"widget_container_unavailable" = "Can't read schedule data. Open Sleepy to sync";
 "more_sections" = "%1$d more...";
 "tomorrow" = "Tomorrow";
 "n_course_periods" = "%1$d course periods";
@@ -273,7 +275,6 @@
 "about_feedback_email_body" = "Please describe the issue or idea:\n\n— Environment —\n(optional)\n";
 "about_feedback_no_mail_app" = "No email app found. Please use GitHub Issue instead.";
 "about_title" = "About";
-"about_version" = "Version";
 "about_version_detail" = "Version %1$@ (Build %2$d)";
 "action_cancel" = "Cancel";
 "action_confirm" = "OK";
@@ -290,6 +291,8 @@
 "export_saved_to" = "Saved to Download/Sleepy/%1$@";
 "export_share_subtitle" = "Short text format, pasteable into any chat app";
 "export_share_title" = "Share as Text";
+"export_web_link_title" = "Share Web Preview Link";
+"export_web_link_subtitle" = "Create an encrypted link to preview this schedule in Sleepy Web";
 "export_start_date" = "Term starts %1$@";
 "export_title" = "Export Schedule";
 "export_xiaoai_title" = "XiaoAI Schedule";
@@ -715,7 +718,6 @@
 "jw_url_submit" = "Open URL";
 "long_duration" = "Long duration";
 "manage_view_all_tables" = "View all";
-"mine_period_tables" = "Bell schedule";
 "notif_tomorrow_text_no_course" = "No classes tomorrow. Take a break!";
 "notif_tomorrow_title" = "Tomorrow · Classes: %1$d";
 "notif_tomorrow_title_no_course" = "No classes tomorrow";
@@ -745,6 +747,7 @@
 "period_table_unbound" = "Not bound (use this table's periods)";
 "period_tables_tab" = "Bell schedule";
 "period_tables_title" = "Bell schedule";
+"period_table_edit_title" = "Edit bell schedule";
 "possible_schools" = "Possible schools";
 "reminder_before_class_preview_dynamic" = "Example: %@ — next class: %@ at %@ in %4$s%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "Example: No upcoming classes to remind you about.";
@@ -821,12 +824,9 @@
 "settings_grid_pinch_zoom_sub" = "Use a two-finger vertical pinch on the timetable to change row height; disabled when off";
 "settings_grid_show_separators" = "Show grid separators";
 "settings_grid_show_separators_sub" = "Show additional row and column separators in the timetable grid";
-"settings_migration" = "Data migration";
-"settings_migration_export" = "Export full migration backup";
 "settings_migration_export_fail" = "Export failed";
 "settings_migration_export_ok" = ".sleepybackup exported";
 "settings_migration_export_sub" = "Create a .sleepybackup file";
-"settings_migration_import" = "Import from backup";
 "settings_migration_import_dialog_text" = "Overwrite clears all local timetables and settings, then restores from the backup. Merge keeps local data and only appends backup content.";
 "settings_migration_import_dialog_title" = "Import migration backup";
 "settings_migration_import_done" = "Imported %lld timetables and %lld courses";
@@ -952,6 +952,22 @@
 "manage_no_table_hint" = "Use Add Timetable below to import or create one";
 "settings_undo_depth" = "Undo history depth";
 "settings_undo_depth_label" = "Undo history depth input";
+/* v1.1.0 #519 备份两行(settings_core.xml) */
+"settings_backup_create" = "Create complete backup";
+"settings_backup_restore" = "Restore from backup";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "Appearance & Display";
+"settings_group_schedule_reminders" = "Reminders & Schedule";
+"settings_group_general_data" = "General & Data";
+"settings_state_on" = "On";
+"settings_state_off" = "Off";
+"settings_update_available_short" = "Update";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "View settings";
+"settings_display_shared_footer" = "Some basic display options also apply to Home Screen widgets.";
+"accordion_expanded" = "Expanded";
+"accordion_collapsed" = "Collapsed";
 "period_table_delete_failed" = "Deletion did not complete. Data is unchanged. Refresh and try again.";
 "wakeup_share_import_title" = "Import WakeUP Share Code";
 "wakeup_share_import_hint" = "Paste a WakeUP share code or the full share message to retrieve and preview the timetable online.";
@@ -1103,9 +1119,6 @@
 "course_update_from_school" = "Update courses from academic system";
 "jw_sg_choose_adapter" = "Choose an import entry";
 
-"settings_schedule_management" = "Timetable management";
-"settings_application" = "App settings";
-"settings_data" = "Data";
 "settings_backup" = "Backup and restore";
 "settings_performance" = "Performance";
 "settings_editing" = "Editing";
@@ -1284,3 +1297,19 @@
 "settings_nearest_busy_day_scope_widget_weekgrid" = "Week grid widgets";
 "settings_nearest_busy_day_scope_widget_weekgrid_sub" = "Includes standard, small, and 4×2 horizontal/vertical grids";
 "settings_nearest_busy_day_scope_widget_weeklist" = "Week list & week view widgets";
+
+/* Widget appearance (v1.1.0 #510 + #533) */
+"widget_appearance_section_title" = "Widget appearance";
+"widget_background_opacity" = "Background opacity %1$d%%";
+"widget_background_color" = "Background color";
+"widget_background_color_default" = "Follow theme";
+"widget_background_color_custom" = "Custom background color";
+"widget_add_custom_color" = "Add custom color";
+"widget_remove_custom_color" = "Remove custom color";
+"widget_course_color_marker" = "Use small course color markers";
+"widget_show_remaining_course_capsule" = "Show remaining course capsule";
+"widget_reset_appearance" = "Reset appearance";
+"widget_preview_sample_math" = "Advanced Mathematics";
+"widget_preview_sample_english" = "College English";
+"widget_preview_sample_math_room" = "Main Building 201";
+"widget_preview_sample_english_room" = "Language Building 305";

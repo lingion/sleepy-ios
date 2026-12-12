@@ -178,6 +178,8 @@
 "export_json_subtitle" = "完整课表结构，可被 WakeUp 课表等同类 App 直接导入";
 "export_share_title" = "分享文本";
 "export_share_subtitle" = "短文本格式，可粘贴到任何聊天工具";
+"export_web_link_title" = "分享网页预览链接";
+"export_web_link_subtitle" = "生成加密链接，打开即在 Sleepy Web 预览课表";
 "export_xiaoai_title" = "小爱课程表";
 "export_xiaoai_subtitle" = "本地准备课表后交给小爱 App 预览并导入";
 "export_xiaoai_invalid" = "课表超出小爱支持范围或时间表无效，请检查周次、日期及节次设置";
@@ -239,6 +241,8 @@
 "action_close" = "关闭";
 "widget_create_schedule" = "请先创建课表";
 "widget_open_sleepy" = "打开 Sleepy 开始添加";
+"widget_placeholder_hint" = "示例预览";
+"widget_container_unavailable" = "暂时无法读取课表，请打开 Sleepy 同步";
 "more_sections" = "还有 %1$d 节…";
 "tomorrow" = "明天";
 "n_course_periods" = "%1$d 节课程";
@@ -302,7 +306,6 @@
 "notif_daily_text_no_course" = "好好休息，享受一天！";
 "notif_room_unknown" = "未知教室";
 "about_title" = "关于";
-"about_version" = "版本信息";
 "about_version_detail" = "版本 %1$@（构建 %2$d）";
 "about_author" = "作者";
 "about_author_name" = "Lingion";
@@ -716,7 +719,6 @@
 "jw_url_submit" = "访问网址";
 "long_duration" = "长课时";
 "manage_view_all_tables" = "查看全部";
-"mine_period_tables" = "作息表";
 "notif_tomorrow_text_no_course" = "明日无课,好好休息!";
 "notif_tomorrow_title" = "明天有 %1$d 次课";
 "notif_tomorrow_title_no_course" = "明天没有课";
@@ -746,6 +748,7 @@
 "period_table_unbound" = "未绑定（使用本表作息）";
 "period_tables_tab" = "作息表";
 "period_tables_title" = "作息表";
+"period_table_edit_title" = "编辑作息表";
 "possible_schools" = "可能的学校";
 "reminder_before_class_preview_dynamic" = "示例：%@，下节课是「%@」，于 %@ 在 %4$s 上课%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "示例：未来没有可提醒的课程。";
@@ -822,12 +825,9 @@
 "settings_grid_pinch_zoom_sub" = "在课表上用双指上下捏放改变行高；关闭后不可捏放";
 "settings_grid_show_separators" = "显示网格分隔线";
 "settings_grid_show_separators_sub" = "在课表网格中显示额外的行列分隔线";
-"settings_migration" = "数据迁移";
-"settings_migration_export" = "导出全量迁移配置";
 "settings_migration_export_fail" = "导出失败";
 "settings_migration_export_ok" = "已导出 .sleepybackup";
 "settings_migration_export_sub" = "生成 .sleepybackup 备份文件";
-"settings_migration_import" = "从备份导入";
 "settings_migration_import_dialog_text" = "覆盖导入会清空本机全部课表与设置后按备份还原；合并导入保留本机数据，仅追加备份中的内容。";
 "settings_migration_import_dialog_title" = "导入迁移备份";
 "settings_migration_import_done" = "导入完成：%lld 张课表、%lld 门课程";
@@ -953,6 +953,22 @@
 "manage_no_table_hint" = "点击下方“添加课表”导入或创建课表";
 "settings_undo_depth" = "撤回保留步数";
 "settings_undo_depth_label" = "撤回保留步数输入框";
+/* v1.1.0 #519 备份两行(settings_core.xml) */
+"settings_backup_create" = "创建完整备份";
+"settings_backup_restore" = "从备份恢复";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "外观与显示";
+"settings_group_schedule_reminders" = "提醒与日程";
+"settings_group_general_data" = "通用与数据";
+"settings_state_on" = "已开启";
+"settings_state_off" = "已关闭";
+"settings_update_available_short" = "有新版本";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "视图专属设置";
+"settings_display_shared_footer" = "部分基础显示选项会同步应用到桌面小组件。";
+"accordion_expanded" = "已展开";
+"accordion_collapsed" = "已收起";
 "period_table_delete_failed" = "删除未完成，数据未改动，请刷新后重试。";
 "wakeup_share_import_title" = "导入 WakeUP 分享口令";
 "wakeup_share_import_hint" = "粘贴 WakeUP 分享口令或完整分享文案，联网获取课表后预览。";
@@ -1104,9 +1120,6 @@
 "course_update_from_school" = "从教务系统更新课程";
 "jw_sg_choose_adapter" = "选择教务适配入口";
 
-"settings_schedule_management" = "课表管理";
-"settings_application" = "应用设置";
-"settings_data" = "数据";
 "settings_backup" = "备份与恢复";
 "settings_performance" = "性能";
 "settings_editing" = "编辑操作";
@@ -1285,3 +1298,19 @@
 "settings_nearest_busy_day_scope_widget_weekgrid" = "周网格小组件";
 "settings_nearest_busy_day_scope_widget_weekgrid_sub" = "包含标准、小号与 4×2 横/竖周网格";
 "settings_nearest_busy_day_scope_widget_weeklist" = "周列表与周视图小组件";
+
+/* Widget appearance (v1.1.0 #510 + #533) */
+"widget_appearance_section_title" = "小组件外观";
+"widget_background_opacity" = "背景不透明度 %1$d%%";
+"widget_background_color" = "背景底色";
+"widget_background_color_default" = "跟随默认主题";
+"widget_background_color_custom" = "自定义底色";
+"widget_add_custom_color" = "添加自定义底色";
+"widget_remove_custom_color" = "移除自定义底色";
+"widget_course_color_marker" = "使用课程小色标";
+"widget_show_remaining_course_capsule" = "显示剩余课程胶囊";
+"widget_reset_appearance" = "恢复默认外观";
+"widget_preview_sample_math" = "高等数学";
+"widget_preview_sample_english" = "大学英语";
+"widget_preview_sample_math_room" = "主楼 201";
+"widget_preview_sample_english_room" = "外语楼 305";

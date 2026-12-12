@@ -371,10 +371,11 @@ struct LicenseScreen: View {
     // ← mutableStateMapOf: 展开态按 id 记忆, 进入页面不重置
     @State private var expanded: [String: Bool] = [:]
     @State private var bodyExpanded = false
+    @State private var topScrolled = false
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("license_page_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("license_page_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 LazyVStack(spacing: 12) {
                     Group {
@@ -501,7 +502,9 @@ struct LicenseScreen: View {
 
                 }
                 .padding(16) // ← 原 LazyColumn contentPadding 16dp(末尾无额外 Spacer)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
     }

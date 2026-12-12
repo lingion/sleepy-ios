@@ -23,7 +23,7 @@ final class NewScreensWiringUITests: XCTestCase {
         }
 
         // 作息表入口行
-        let entry = app.descendants(matching: .any)["mine_period_tables"]
+        let entry = app.descendants(matching: .any)["mine_stat_period_tables"]
         XCTAssertTrue(entry.waitForExistence(timeout: 6), "我的页应有作息表入口行")
         entry.tap()
 

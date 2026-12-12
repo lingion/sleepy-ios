@@ -29,6 +29,16 @@ enum SleepyNativeExporter {
         return "【来自Sleepy】\n课程分享：\n\n<<<SLEEPY-BEGIN>>>\n\(body)\n<<<SLEEPY-END>>>"
     }
 
+    /// 原始 sleepy-v1 正文 (无 marker、无 chk、不携带私有来源元数据) — 供网页分享链接压缩加密使用
+    /// (← v1.1.0 exportRawBody: buildBody(..., importSourceJson:"", jwSchoolSourceJson:""))。
+    static func exportRawBody(tableName: String, startDate: String, maxWeek: Int,
+                              nodesPerDay: Int, timeJson: String, courses: [CourseEntity],
+                              periodTable: PeriodTableExport? = nil) -> String {
+        buildBody(tableName: tableName, startDate: startDate, maxWeek: maxWeek,
+                  nodesPerDay: nodesPerDay, timeJson: timeJson, courses: courses,
+                  periodTable: periodTable, importSourceJson: "", jwSchoolSourceJson: "")
+    }
+
     /// issue#40 §6: 新格式可选 periodTable 区块的数据载体(← Kotlin data class PeriodTableExport)。
     /// id = 导出时该课程表绑定的 period_tables.id(导入端恢复共享关系的键);
     /// id 空/未绑定 = 调用方传 nil, 不写 P 区块。

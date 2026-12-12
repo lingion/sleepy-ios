@@ -241,14 +241,14 @@ final class DeviceAdaptationUITests: XCTestCase {
         let mine = app.buttons["rail_mine"].firstMatch
         XCTAssertTrue(mine.exists && mine.isHittable)
         mine.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let reachedMine = app.descendants(matching: .any)["mine_all_tables"].firstMatch.waitForExistence(timeout: 10)
+        let reachedMine = app.descendants(matching: .any)["mine_stat_tables"].firstMatch.waitForExistence(timeout: 10)
         capture("landscape-after-rail-mine")
         captureRailHierarchy("landscape-after-rail-mine-hierarchy")
         XCTAssertTrue(reachedMine)
         XCUIDevice.shared.orientation = .portrait
         waitForOrientationReady()
         XCTAssertTrue(nativeTab("Me").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"].firstMatch.exists,
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"].firstMatch.exists,
                       "Rotation must preserve the selected tab")
         capture("rotated-portrait-mine")
     }

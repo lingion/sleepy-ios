@@ -27,7 +27,7 @@ struct WeekViewWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekViewWidgetEntry {
         WidgetArchiveLog.append(kind: "WeekViewWidgetRV", family: context.family.description, result: "success")
         // 占位脸不读 DB (异步装载不能同步等); 真实数据在 snapshot/timeline 到达。
-        return WeekViewWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false))
+        return WeekViewWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekViewWidgetEntry) -> Void) {
@@ -107,6 +107,7 @@ struct WeekViewWidgetEntryView: View {
     @Environment(\.sleepyWidgetGalleryDate) private var galleryDate
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
     let entry: WeekViewWidgetEntry
 
     var body: some View {
@@ -121,8 +122,10 @@ struct WeekViewWidgetEntryView: View {
     private func content(renderingMode: SleepyWidgetRenderingMode) -> some View {
         let data = entry.data
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: data.isDark, envScheme: widgetColorScheme)
+        // v1.1.0 #510: 逐 kind 外观 (背景不透明度 + 底色; 色标/胶囊开关不属本 kind)
         let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
                                     increasedContrast: widgetContrast == .increased)
+            .applyingAppearance(resolvedWidgetAppearance(kind: "WeekViewWidgetRV", override: appearanceOverride))
         let showSeparator = AppPrefs.shared.isWidgetSeparator()
         let referenceDate = galleryDate ?? Date()
         let todayDow = DateUtils.todayDayOfWeek(today: referenceDate)
@@ -158,7 +161,7 @@ struct WeekViewWidgetEntryView: View {
                 : nil
             Group {
                 if !data.hasTable || days.isEmpty {
-                    Text(L10n.format("widget_create_schedule"))
+                    Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                         .font(.system(size: 15))
                         .foregroundColor(s.onSurface)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

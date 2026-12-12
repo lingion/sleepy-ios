@@ -13,7 +13,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
                                "-ui_style", "classic"]
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 10))
     }
 
     override func tearDownWithError() throws {
@@ -162,7 +162,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
     }
 
     private func savedTableRows() -> [String: String] {
-        let tables = app.buttons["mine_all_tables"].firstMatch
+        let tables = app.buttons["mine_stat_tables"].firstMatch
         reveal(tables)
         tables.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table_select_'"))
@@ -178,7 +178,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         app.launchArguments.removeAll { $0 == "-SLEEPY_UI_TEST_SEED" || $0 == "-SLEEPY_UI_TEST_HOLIDAYS" }
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 10))
     }
 
     private func retainFailure(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -325,8 +325,9 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
 
         // Both years are cached by the existing holiday seed. Add through the
         // real empty next-year page; its new range defaults to January 1.
-        openScheduleSettings()
-        let holiday = app.buttons["settings_holiday_entry"].firstMatch
+        // v1.1.0: holiday rules entry moved to Mine group-2 row mine_holiday
+        // (schedule display page only keeps the Holiday display accordion).
+        let holiday = app.buttons["mine_holiday"].firstMatch
         reveal(holiday)
         holiday.tap()
         let nextYearButton = app.buttons["Next year"].firstMatch
@@ -372,8 +373,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         dateConfirm.tap()
         XCTAssertTrue(waitUntil { !dateConfirm.exists && mapping.label.contains("1/2") })
         capture("secondary-holiday-approval-fixture-mapping")
-        tapBack()
-        tapBack()
+        tapBack()   // Holiday rules page → Mine (v1.1.0: no schedule-display layer)
 
         app.switchToPillTab("schedule")
         let course = app.scheduleWeekPager.buttons["gridcell_1"].firstMatch
@@ -557,8 +557,8 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
     }
 
     func testHolidayMappingOtherDateAndRangeEditorCapture() {
-        openScheduleSettings()
-        let entry = app.buttons["settings_holiday_entry"].firstMatch
+        // v1.1.0: holiday rules entry = Mine group-2 row (was schedule-display holiday card).
+        let entry = app.buttons["mine_holiday"].firstMatch
         reveal(entry)
         entry.tap()
         XCTAssertTrue(app.buttons["holiday_group_dates"].waitForExistence(timeout: 8))
@@ -602,10 +602,8 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         capture("secondary-holiday-range-editor")
         tapForegroundCancel()
         XCTAssertTrue(waitUntil { !save.exists && range.isHittable })
-        tapBack()
-        XCTAssertTrue(app.descendants(matching: .any)["schedule_display_settings"].waitForExistence(timeout: 5))
-        tapBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        tapBack()   // Holiday rules page → Mine (v1.1.0 entry moved out of schedule display)
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
     }
 
     func testLanguageMenuAndVisibleWeekdaysCapture() {
@@ -639,7 +637,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         }
         XCTAssertTrue(waitUntil { !menu.exists && language.isHittable })
         tapBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
 
         openScheduleSettings()
         let days = app.descendants(matching: .any)["card_Visible Days"].firstMatch
@@ -658,7 +656,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         reveal(sunday)
         capture("secondary-visible-weekdays-lower")
         tapBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
     }
 
     func testReminderTimetableListCapture() {
@@ -679,7 +677,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         scope.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         tapBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
     }
 
     func testBackupExportCancelAndAboutLicenseCapture() {
@@ -739,7 +737,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         }, "Canceling backup import must return to the backup controls.\n\(app.debugDescription)")
         capture("secondary-backup-after-system-import-cancel")
         tapBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
 
         let about = app.buttons["mine_about"].firstMatch
         reveal(about)
@@ -757,7 +755,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         tapBack()
         XCTAssertTrue(license.waitForExistence(timeout: 5))
         tapBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
     }
 
     func testNewBellScheduleManualAndAutoEditorCancelCapture() {

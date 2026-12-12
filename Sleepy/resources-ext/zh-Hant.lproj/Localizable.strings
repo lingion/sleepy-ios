@@ -22,6 +22,8 @@
 "no_course" = "無課";
 "widget_create_schedule" = "請先建立課表";
 "widget_open_sleepy" = "開啟 Sleepy 開始新增";
+"widget_placeholder_hint" = "範例預覽";
+"widget_container_unavailable" = "暫時無法讀取課表，請開啟 Sleepy 同步";
 "more_sections" = "還有 %1$d 節…";
 "tomorrow" = "明天";
 "n_course_periods" = "%1$d 節課程";

@@ -135,7 +135,8 @@ struct WidgetCourseCard: View {
             isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
             persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
         // 文字色亮度自适应 (决策 D5-13) — 深色自定义课色上切白字, 浅色底仍 onSurface
-        let textColor = glass ? scheme.onSurface
+        // ← v1.1.0 drawCourse: 小色标/0% 透明 (minimal) 态文字统一 scheme.onSurface
+        let textColor = (glass || scheme.courseColorMarker || scheme.minimal) ? scheme.onSurface
             : CourseColorUtil.textColorOn(bg: bgColor, isDark: scheme.isDark,
                                           onSurface: scheme.onSurface)
         let timeStr = timeString
@@ -146,7 +147,7 @@ struct WidgetCourseCard: View {
         // ← WidgetBitmapRenderers.kt:153: 灰显行且「删除线」样式 → 课程名加删除线 (仅 dim 不删线是旧缺口)
         let strike = isGrey && AppPrefs.shared.getHolidayStyle() == "strikethrough"
 
-        VStack(alignment: .leading, spacing: 2) {
+        let textBlock = VStack(alignment: .leading, spacing: 2) {
             Text(displayName)
                 .strikethrough(strike)
                 .font(.system(size: fontSizeSp, weight: .bold))
@@ -156,10 +157,34 @@ struct WidgetCourseCard: View {
             }
         }
         .foregroundColor(textColor)
-        .padding(.horizontal, 3)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(bgColor)
-        .cornerRadius(8)
+        .widgetMinimalShadow(scheme.minimal)
+
+        if scheme.courseColorMarker {
+            // ← drawCourse courseColorMarker 分支 (v1.1.0 #510): 无卡底,
+            // 左侧 3dp 宽色标 (高 = min(行高×0.65, 20), 垂直居中, 圆角 1),
+            // 文字左内距 8dp (原 pad 3 → 8)。
+            GeometryReader { geo in
+                let markerH = min(geo.size.height * 0.65, 20)
+                HStack(alignment: .center, spacing: 0) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(bgColor)
+                        .frame(width: 3, height: markerH)
+                    textBlock
+                        .padding(.leading, 5) // 色标右缘 3 + 文字起点 8 = 间距 5
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else {
+            // ← courseFillAlpha (v1.1.0 #510): 背景半透时课程卡底同 alpha (不双层叠加),
+            // nil = 不透明原样 (默认外观零改动)。
+            let fill = scheme.courseFillAlpha.map { bgColor.opacity(Double($0) / 255) } ?? bgColor
+            textBlock
+                .padding(.horizontal, 3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .background(fill)
+                .cornerRadius(8)
+        }
     }
 
     // ★ displayMode (决策 D5-12, 对齐 CourseTableView.LessonRow):

@@ -23,9 +23,9 @@ final class MineSettingsUITests: XCTestCase {
         //   悬浮药丸导航栏自己就渲染一个 StaticText label "Me", 该元素在
         //   「课表」页同样存在 ⇒ setUp 从未真正断言「已进入我的页」。
         //   实证: 失败时无障碍层级显示 app 仍停在 Schedule 页。
-        //   改用「我的页独有」的入口 mine_all_tables 作锚点。
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"].waitForExistence(timeout: 8),
-                      "未进入「我的」页(mine_all_tables 未出现)")
+        //   改用「我的页独有」的入口 mine_stat_tables 作锚点。
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"].waitForExistence(timeout: 8),
+                      "未进入「我的」页(mine_stat_tables 未出现)")
     }
 
     override func tearDownWithError() throws {
@@ -143,7 +143,7 @@ final class MineSettingsUITests: XCTestCase {
         app.launchArguments += ["-ui_style", "liquid_glass"]
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        let entrance = app.buttons["mine_all_tables"].firstMatch
+        let entrance = app.buttons["mine_stat_tables"].firstMatch
         XCTAssertTrue(entrance.waitForExistence(timeout: 8))
         // Capture the settled page rather than the schedule-to-Mine crossfade.
         var stableSince = Date()
@@ -176,8 +176,9 @@ final class MineSettingsUITests: XCTestCase {
         app.launchArguments += ["-SLEEPY_UI_TEST_HOLIDAYS"]
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        openScheduleDisplay()
-        let entry = app.descendants(matching: .any)["settings_holiday_entry"].firstMatch
+        // v1.1.0 迁移: 节假日期/调休管理页入口 = Mine 组2 mine_holiday 行
+        // (课表显示页的 Holiday display 折叠卡只管置灰呈现, 不再是管理页入口)。
+        let entry = app.descendants(matching: .any)["mine_holiday"].firstMatch
         XCTAssertTrue(scrollUntil(entry, reservedBottomInset: 0))
         entry.tap()
         let dates = app.buttons["holiday_group_dates"].firstMatch
@@ -275,29 +276,30 @@ final class MineSettingsUITests: XCTestCase {
 
     // MARK: All Schedules — 切表 / 编辑入口 / 新建按钮
 
-    /// a.v.1.0.41 热区回归: 点行内"空白区"(右端 Spacer 区, 离图标/文字最远)也应触发。
-    /// 用户报障 = 点行色块不响应只有图标/文字才触发(SleepyButtonStyle 修复)。
-    /// 代表行 2 条: mine_all_tables(普通导航) + mine_period_tables(第二行, 验证同卡多行互不串扰)
+    /// a.v.1.0.41 热区回归: 点直达项内"空白区"(边侧留白, 离数值/文字最远)也应触发。
+    /// 用户报障 = 点色块不响应只有图标/文字才触发(SleepyButtonStyle 修复)。
+    /// v1.1.0 迁移: 入口改 StatsCard 三直达, 代表项 2 个:
+    /// mine_stat_tables(普通导航) + mine_stat_period_tables(第三项, 验证同卡多项互不串扰)
     func testAllTablesRowBlankAreaTriggersNav() {
-        let row = app.descendants(matching: .any)["mine_all_tables"]
+        let row = app.descendants(matching: .any)["mine_stat_tables"]
         XCTAssertTrue(row.waitForExistence(timeout: 3))
-        // dx=0.92 → 行右端 8% 处: 文字在左侧, 此处为纯空白色块区
+        // dx=0.92 → 直达项右端 8% 处: 数值/标签居中, 此处为纯空白色块区
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["All Schedules"].waitForExistence(timeout: 5),
-                      "点'所有课表'行右端空白区应跳转(SleepyButtonStyle 整行热区)")
+                      "点'所有课表'直达项右端空白区应跳转(SleepyButtonStyle 整行热区)")
     }
 
     func testPeriodTablesRowBlankAreaTriggersNav() {
-        let row = app.descendants(matching: .any)["mine_period_tables"]
+        let row = app.descendants(matching: .any)["mine_stat_period_tables"]
         XCTAssertTrue(row.waitForExistence(timeout: 3))
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["period_tables_back"].firstMatch.waitForExistence(timeout: 5),
-                      "点作息表行右端空白区应进入管理页")
+                      "点作息表直达项右端空白区应进入管理页")
         XCTAssertTrue(app.staticTexts["New bell schedule"].firstMatch.exists)
     }
 
     func testAllTablesSwitchAndEdit() {
-        app.descendants(matching: .any)["mine_all_tables"].tap()
+        app.descendants(matching: .any)["mine_stat_tables"].tap()
         XCTAssertTrue(app.staticTexts["All Schedules"].waitForExistence(timeout: 5))
         // 种子表"我的课表"为当前(checkmark)
         XCTAssertTrue(app.staticTexts["我的课表"].firstMatch.exists, "列表应有种子表")
@@ -310,7 +312,7 @@ final class MineSettingsUITests: XCTestCase {
     }
 
     func testAllTablesNewButtonOpensEditor() {
-        app.descendants(matching: .any)["mine_all_tables"].tap()
+        app.descendants(matching: .any)["mine_stat_tables"].tap()
         XCTAssertTrue(app.staticTexts["All Schedules"].waitForExistence(timeout: 5))
         app.staticTexts["New Schedule"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Edit Schedule"].waitForExistence(timeout: 5),
@@ -318,7 +320,7 @@ final class MineSettingsUITests: XCTestCase {
     }
 
     func testAllTablesHidesSchoolUpdateForOrdinaryTimetable() {
-        app.descendants(matching: .any)["mine_all_tables"].tap()
+        app.descendants(matching: .any)["mine_stat_tables"].tap()
         XCTAssertTrue(app.staticTexts["All Schedules"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format:
             "identifier BEGINSWITH %@", "table_update_from_school_")).firstMatch.exists)
@@ -329,7 +331,7 @@ final class MineSettingsUITests: XCTestCase {
         app.launchArguments.append("-SLEEPY_UI_TEST_VERIFIED_JW")
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        let all = app.descendants(matching: .any)["mine_all_tables"]
+        let all = app.descendants(matching: .any)["mine_stat_tables"]
         XCTAssertTrue(all.waitForExistence(timeout: 5))
         all.tap()
         let refresh = app.buttons.matching(NSPredicate(format:
@@ -344,7 +346,7 @@ final class MineSettingsUITests: XCTestCase {
     func testNativeAllTablesActionsKeepIndependentTargets() {
         relaunchWithNativeControls()
         retainScreenshot("native-mine-material-icons")
-        app.descendants(matching: .any)["mine_all_tables"].tap()
+        app.descendants(matching: .any)["mine_stat_tables"].tap()
         XCTAssertTrue(app.staticTexts["All Schedules"].waitForExistence(timeout: 5))
         let identity = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table_select_'" )).firstMatch
         let actions = ["table_duplicate_", "table_edit_"].map { prefix in
@@ -490,7 +492,7 @@ final class MineSettingsUITests: XCTestCase {
     func testGeneralCardsExpandCollapse() {
         openScheduleDisplay()
 
-        // Time Display 卡: 分段控件两选项(ScheduleFlowUITests 同款 seg_ 锚点)
+        // Time Display 卡: SettingsFlatCard 平卡常显, 分段控件两选项(seg_ 锚点)
         let periods = app.descendants(matching: .any)["seg_Periods"]
         XCTAssertTrue(scrollUntil(periods.firstMatch),
                       "Time Display 卡应有 periods 段选项")
@@ -500,10 +502,17 @@ final class MineSettingsUITests: XCTestCase {
         app.descendants(matching: .any)["seg_Times"].firstMatch.tap()
         periods.firstMatch.tap()
 
-        // Grid card sub-info 卡(同为平卡): Room / Teacher / None 三段
+        // v1.1.0: 网格副信息(Room/Teacher/None 三段)在默认收起的 Grid 折叠卡内
+        // (卡标题 = settings_start_view_cards "Grid" → card_Grid), 先点头部展开。
+        let gridCard = app.descendants(matching: .any)["card_Grid"].firstMatch
+        XCTAssertTrue(scrollUntil(gridCard), "Grid 折叠卡应可达")
         let room = app.descendants(matching: .any)["seg_Room"]
-        XCTAssertTrue(scrollUntil(room.firstMatch),
-                      "副信息卡应有 Room 段选项")
+        if !room.firstMatch.exists {
+            gridCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        }
+        XCTAssertTrue(room.firstMatch.waitForExistence(timeout: 4),
+                      "展开 Grid 卡后副信息应有 Room 段选项")
+        XCTAssertTrue(scrollUntil(room.firstMatch), "Room 段应能滚入视口")
         XCTAssertTrue(app.descendants(matching: .any)["seg_Teacher"].firstMatch.exists)
         XCTAssertTrue(app.descendants(matching: .any)["seg_None"].firstMatch.exists)
         // 三选项轮点
@@ -926,11 +935,11 @@ final class MineSettingsUITests: XCTestCase {
                       "切回 English 后应立即变回 General")
     }
 
-    // ★ 节假日入口(General 页 holiday 入口卡): 点击进二级页, 返回回 General
+    // ★ 节假日入口(v1.1.0 迁移: Mine 组2 mine_holiday 行, 原 General 页
+    //   settings_holiday_entry 入口卡已随四分组改组撤销): 点击进二级页, 返回回 Mine。
     func testHolidayEntryOpensHolidayScreen() {
-        openScheduleDisplay()
-        let entry = app.descendants(matching: .any)["settings_holiday_entry"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 5), "General 页应有节假日入口卡")
+        let entry = app.descendants(matching: .any)["mine_holiday"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Mine 组2 应有节假日入口行")
         XCTAssertTrue(scrollUntil(entry, reservedBottomInset: 0))
         entry.tap()
         // 二级页标题 "Holidays and make-up classes" (settings_holiday_title_rules)
@@ -938,35 +947,21 @@ final class MineSettingsUITests: XCTestCase {
             format: "identifier == 'settings_topbar_title' AND label == %@",
             "Holidays and make-up classes")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5), "点入口应打开节假日设置页")
-        // 返回(onBack = overlayScreen = null) → 回主界面, Mine tab 仍在。
-        // Holiday 经 .sheet 呈现(GeneralSettingsScreen.swift:521), 背景 General 页仍在
-        // 树上且自带同名 topbar_back → 全局 firstMatch 按树序命中被盖住的背景按钮。
-        //
-        // ★ 2026-11-06 两轮 CI 实证修正: 原坐标点击(基于标题 frame 反推返回键中心)
-        //   不可信 — run 42158125671 / 42206732078 落点 [0.06, 0.12] 后
-        //   Holiday sheet 实际未关闭, 旧断言只查 topbar_back 存在(开闭两态都成立)
-        //   是假绿; 93235ca 收紧为"标题消失"后立即暴露(run 42229725312):
-        //   点击后标题持续存在 5s。
-        //   改走 AX 元素命中: sheet 打开时背景 General 顶栏的 topbar_back 被遮挡
-        //   (isHittable=false), 可命中的那个就是最上层 Holiday sheet 的返回键;
-        //   树序上 sheet 元素在后, 取最后一个可命中项兜底。
+        // 返回(onDismiss = settingsSheet nil) → 回 Mine。
+        // Holiday 经 sleepyNavigationPage 呈现(MineScreen settingsSheet), 背景 Mine
+        // 整树 accessibilityHidden(covered) → 可命中的 topbar_back 只有最上层
+        // Holiday 页的返回键(沿用 2026-11-06 CI 实证的 AX 命中策略, 不用坐标反推)。
         let backs = app.buttons.matching(identifier: "topbar_back")
-        XCTAssertGreaterThan(backs.count, 0, "Holiday sheet 打开时应存在返回键")
+        XCTAssertGreaterThan(backs.count, 0, "Holiday 页打开时应存在返回键")
         let hittable = (0..<backs.count).map { backs.element(boundBy: $0) }.filter { $0.isHittable }
         (hittable.last ?? backs.element(boundBy: backs.count - 1)).tap()
-        // ★ 返回落点是 General overlay(SleepyNavigationUnderlay covered=true 时底层
-        //   Mine 整树 accessibilityHidden → mine_general 永不出现, 2026-11-06 CI 实证)。
-        //   锚点拆两条分别覆盖两种错(单靠一条都判不全):
-        //   1) topbar_back 仍在 — General 顶栏自带返回键(GeneralSettingsScreen:195,
-        //      SettingsTopBar 默认 leadingStyle = .back)。被弹回 Mine 时全屏无此按钮,
-        //      该条抓到"回错页"。
-        //   2) Holiday 标题消失 — 锁住"Holiday sheet 已关"。入口卡文案是
-        //      "Holiday course dimming"(settings_holiday_title), 与 sheet 标题
-        //      "Holidays & Make-up Days"(holiday_page_title)不同串, 标题不会因入口卡残留。
-        XCTAssertTrue(app.buttons["topbar_back"].firstMatch.waitForExistence(timeout: 5),
-                      "返回后应回到 General 页(顶栏返回键仍在)")
+        // 锚点拆两条分别覆盖两种错(单靠一条都判不全):
+        //   1) mine_stat_tables 回来 — 锁住"返回落点是 Mine"(回错页时不出现)。
+        //   2) Holiday 标题消失 — 锁住"Holiday 页已关"(旧断言只查 back 存在是假绿)。
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"].firstMatch.waitForExistence(timeout: 5),
+                      "返回后应回到 Mine 页(StatsCard 直达重现)")
         XCTAssertTrue(pollUntil(5) { !title.exists },
-                      "返回后 Holiday sheet 应已关闭(标题不再存在)")
+                      "返回后 Holiday 页应已关闭(标题不再存在)")
     }
 
     // MARK: Export — 3 格式行存在

@@ -31,7 +31,7 @@ struct WeekGridWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekGridWidgetEntry {
         WidgetArchiveLog.append(kind: "WeekGridWidgetV19", family: context.family.description, result: "success")
         // 占位脸不读 DB (异步装载不能同步等); 真实数据在 snapshot/timeline 到达。
-        return WeekGridWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false))
+        return WeekGridWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekGridWidgetEntry) -> Void) {
@@ -140,6 +140,7 @@ struct WeekGridWidgetEntryView: View {
     @Environment(\.widgetFamily) private var widgetFamily
     @Environment(\.sleepyWidgetGalleryFamily) private var galleryFamily
     @Environment(\.colorScheme) private var widgetColorScheme
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
 
     var body: some View {
         // iOS 26 「透明/着色」样式探测 (← WidgetBackgroundCompat): glass 态配色换白 alpha;
@@ -149,6 +150,13 @@ struct WeekGridWidgetEntryView: View {
                 if WeekGridWidgetLayout.usesTodayFace(family: galleryFamily ?? widgetFamily,
                                                        width: geometry.size.width) {
                     WeekGridMinimumTodayFace(entry: entry)
+                        // v1.1.0 #510: 最小档复用 Today 渲染器, 但外观键 = 本 kind
+                        // (← todayData.copy(appearance = data.appearance)), 注入避免读 Today 键。
+                        // ★ 恒非 nil (read 缺记录回默认): 注入 nil 会让 Today 脸回读
+                        // TodayWidgetRV 自己的键 = 跨 kind 泄漏; Today 脸默认外观
+                        // (100% 主题) 视觉零回归, 与网格容器底的 surfaceContainer 问题无关。
+                        .environment(\.sleepyWidgetAppearanceOverride,
+                                     appearanceOverride ?? WidgetAppearanceStore.read("WeekGridWidgetV19"))
                 } else {
                     gridBody(renderingMode: mode)
                 }
@@ -174,6 +182,11 @@ struct WeekGridDayHeader: View {
     let height: CGFloat
     let isToday: Bool
     let scheme: WidgetScheme
+    /// ← renderBitmap 日头: 文字走外观派生 scheme, 卡底走 bgSurface/bgToday
+    /// (无外观时 bgSurface = 主题 surface, bgToday = 主题 primaryContainer)。
+    /// nil = 旧调用口径, 卡底用 scheme 自身 (WidgetFaceGeometryTests 参照渲染)。
+    var surfaceFill: Color? = nil
+    var todayFill: Color? = nil
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -190,7 +203,8 @@ struct WeekGridDayHeader: View {
         }
         .frame(width: width, height: height)
         .background(RoundedRectangle(cornerRadius: 14)
-            .fill(isToday ? scheme.primaryContainer : scheme.surface))
+            .fill(isToday ? (todayFill ?? scheme.primaryContainer)
+                          : (surfaceFill ?? scheme.surface)))
     }
 }
 
@@ -214,12 +228,18 @@ private struct WeekGridBody: View {
     let renderingMode: SleepyWidgetRenderingMode
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
 
     var body: some View {
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: data.isDark,
                                             envScheme: widgetColorScheme)
-        let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
-                                    increasedContrast: widgetContrast == .increased)
+        let base = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
+                                       increasedContrast: widgetContrast == .increased)
+        // v1.1.0 #510 (← WeekGridWidgetProvider.renderBitmap appearanceScheme 段):
+        // bgSurface/bgContainer/fgPrimary/fgOnSurface/fgOnSurfaceVar 走外观派生;
+        // bgToday/gridLine/unifiedCourseBg 保持主题原值 → 拆两份 scheme。
+        let appearance = resolvedWidgetAppearance(kind: "WeekGridWidgetV19", override: appearanceOverride)
+        let s = base.applyingAppearance(appearance)
         let colorless = AppPrefs.shared.isWidgetColorless()
         let referenceDate = galleryDate ?? Date()
         // issue#22: 同名课程多地点 — 跨天汇总 course 全集, 传取色入口做 AUTO/CUSTOM 按行判
@@ -249,7 +269,7 @@ private struct WeekGridBody: View {
             if !data.hasTable || data.days.isEmpty || data.days.allSatisfy({ $0.courses.isEmpty }) {
                 GeometryReader { geometry in
                     let title = data.semesterStatus == .inRange
-                        ? L10n.format("widget_create_schedule")
+                        ? L10n.format(WidgetEmptyState.titleKey(for: data))
                         : L10n.format(data.semesterStatus == .beforeStart
                                       ? "semester_not_started" : "semester_ended")
                     let hint = L10n.format(data.semesterStatus == .inRange
@@ -282,12 +302,18 @@ private struct WeekGridBody: View {
                     //   header 盒被重新居中 → 列头恒右偏 ~6pt 与课程列错位
                     //   (用户 2026-10-28「网格视图纵向没对齐」)。
                     ZStack(alignment: .topLeading) {
+                        // ← renderBitmap bgSurface/bgToday (WeekGridWidgetProvider.kt:227/229):
+                        // 角落与日头卡底 — 有外观走外观 bg, 无外观 = 主题 surface /
+                        // primaryContainer 原值 (日头 today 高亮不吃自定义底色)。
+                        let bgSurface = appearance != nil ? s.bg : base.surface
+                        let bgToday = base.primaryContainer
+
                         // ── Header (Day labels) ──
                         ZStack(alignment: .topLeading) {
                             // time column 角落 (x=0 宽 timeW — 与 body 时间列同位)
                             ZStack {
                                 RoundedRectangle(cornerRadius: 14)
-                                    .fill(s.surface)
+                                    .fill(bgSurface)
                                 // ★ 学期前(课照常显示供预习): 角落画学期状态, 用户知道现在学期没开始
                                 if data.semesterStatus == .beforeStart {
                                     WidgetBaselineText(text: Text(L10n.format("semester_not_started"))
@@ -308,7 +334,8 @@ private struct WeekGridBody: View {
                                 }()
 
                                 WeekGridDayHeader(dayName: DateUtils.localizedDay(dow), subtitle: sub,
-                                                  width: dayW, height: headH, isToday: isToday, scheme: s)
+                                                  width: dayW, height: headH, isToday: isToday, scheme: s,
+                                                  surfaceFill: bgSurface, todayFill: bgToday)
                                     .offset(x: ctx.colX(idx))
                             }
                         }
@@ -321,7 +348,7 @@ private struct WeekGridBody: View {
                                 if let dayData = data.days.first(where: { $0.dayOfWeek == dow }),
                                    DateUtils.isDateToday(dayData.date, referenceDate) {
                                     Rectangle()
-                                        .fill(s.primaryContainer.opacity(40.0 / 255.0))
+                                        .fill(bgToday.opacity(40.0 / 255.0))
                                         .frame(width: dayW, height: ctx.bodyH)
                                         .offset(x: ctx.colX(idx))
                                 }
@@ -329,7 +356,9 @@ private struct WeekGridBody: View {
 
                             // 额外分隔线 (isGridShowSeparators, ← 原 showSeparators 段)
                             if showSeparators {
-                                WeekGridSeparators(ctx: ctx, color: s.surfaceVariant)
+                                // ← gridLine = scheme.surfaceVariant (Provider.kt:233):
+                                // 主题原值, 不吃外观自定义底色的派生/alpha。
+                                WeekGridSeparators(ctx: ctx, color: base.surfaceVariant)
                             }
 
                             // 时间列 (色带档仍画时间标签 — 日头保留 ← 原版本 分支顺序)
@@ -347,13 +376,15 @@ private struct WeekGridBody: View {
                             ForEach(Array(sortedDays.enumerated()), id: \.element) { idx, dow in
                                 if let dayData = data.days.first(where: { $0.dayOfWeek == dow }) {
                                     Group {
+                                        // ← drawCourse(isDark, unifiedCourseBg, ...): 课程卡取色
+                                        // 全用主题原值 (isDark/secondaryContainer 不随外观)。
                                         if ctx.colorBandMode {
                                             WeekGridColorBandColumn(dayData: dayData, ctx: ctx,
-                                                                    scheme: s, colorless: colorless,
+                                                                    scheme: base, colorless: colorless,
                                                                     allCourses: allCourses)
                                         } else {
                                             WeekGridDayColumn(dayData: dayData, ctx: ctx,
-                                                              scheme: s, colorless: colorless,
+                                                              scheme: base, colorless: colorless,
                                                               allCourses: allCourses, useAlias: useAlias)
                                         }
                                     }
@@ -377,7 +408,9 @@ private struct WeekGridBody: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sleepyWidgetBackground { s.surfaceContainer }  // bgContainer
+        // ← appearanceScheme?.bg ?: scheme.surfaceContainer: 外观配置存在时容器底
+        // 直接用外观 bg (已含 alpha/自定义色), 未配置保持主题 surfaceContainer。
+        .sleepyWidgetBackground { appearance != nil ? AnyView(s.bg) : AnyView(base.surfaceContainer) }
         .cornerRadius(18)
         .widgetURL(URL(string: "sleepy://open"))
     }

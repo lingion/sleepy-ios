@@ -11,7 +11,7 @@ final class SecondaryDialogParityUITests: XCTestCase {
         app.sleepyLaunch()
         XCTAssertTrue(app.buttons["week_label"].waitForExistence(timeout: 20))
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
     }
 
     override func tearDownWithError() throws {
@@ -44,7 +44,7 @@ final class SecondaryDialogParityUITests: XCTestCase {
     }
 
     private func openTables() {
-        app.buttons["mine_all_tables"].tap()
+        app.buttons["mine_stat_tables"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table_select_'"))
             .firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(tableRows.isEmpty)

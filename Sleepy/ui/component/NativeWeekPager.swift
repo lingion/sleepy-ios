@@ -14,9 +14,13 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    /// 测试注入点:生产恒为 PagingController;契约测试用追踪子类截获转场请求。
+    var makeController: () -> UIPageViewController = {
+        PagingController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+    }
+
     func makeUIViewController(context: Context) -> UIPageViewController {
-        let controller = PagingController(transitionStyle: .scroll,
-            navigationOrientation: .horizontal)
+        let controller = makeController()
         controller.view.backgroundColor = .clear
         controller.view.isOpaque = false
         controller.view.clipsToBounds = true
@@ -26,6 +30,11 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
         context.coordinator.controller = controller
         if let scrollView = controller.view.subviews.compactMap({ $0 as? UIScrollView }).first {
             context.coordinator.attachFallbackPan(to: controller, scrollView: scrollView)
+        } else {
+            // ← overscrollEffect = null(#530): 排队滚动视图可能晚于 make 创建,布局后补配置。
+            (controller as? PagingController)?.onLayoutQueueScroll = { [weak coordinator = context.coordinator] scroll in
+                coordinator?.configureQueueScroll(scroll)
+            }
         }
         context.coordinator.update(self, environment: context.environment)
         return controller
@@ -78,6 +87,14 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             pan.require(toFail: scrollView.panGestureRecognizer)
             controller.view.addGestureRecognizer(pan)
             fallbackPan = pan
+            configureQueueScroll(scrollView)
+        }
+
+        /// ← overscrollEffect = null(#530): 翻周容器无边界拉伸回弹;首末周之外不得露出橡皮筋空白。
+        func configureQueueScroll(_ scroll: UIScrollView) {
+            scroll.bounces = false
+            scroll.alwaysBounceHorizontal = false
+            scroll.alwaysBounceVertical = false
         }
 
         private struct EnvSignature: Equatable {
@@ -522,7 +539,11 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 
 /// Prevent UIPageViewController's internal _UIQueuingScrollView from adjusting
 /// top/bottom insets or drifting vertically when embedded inside NavigationController on iOS 15.
-private final class PagingController: UIPageViewController {
+/// 非 private:契约测试以追踪子类走 makeUIViewController 真实配置路径。
+class PagingController: UIPageViewController {
+    /// 排队滚动视图晚建时的补配置回调(边界回弹抑制,← overscrollEffect = null)。
+    var onLayoutQueueScroll: ((UIScrollView) -> Void)?
+
     override func viewDidLoad() {
         super.viewDidLoad()
         automaticallyAdjustsScrollViewInsets = false
@@ -537,6 +558,7 @@ private final class PagingController: UIPageViewController {
 
     private func configureQueueScrollView() {
         for case let scroll as UIScrollView in view.subviews {
+            onLayoutQueueScroll?(scroll)
             if scroll.contentInsetAdjustmentBehavior != .never {
                 scroll.contentInsetAdjustmentBehavior = .never
             }

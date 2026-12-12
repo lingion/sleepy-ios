@@ -17,6 +17,23 @@ enum WidgetLoader {
         ScheduleRepository(AppDatabase.getShared())
     }
 
+    /// 共享容器不可用判定 (升级安全回归 C 线): widget 进程解析不到 App Group
+    /// → 主 app 写在共享容器的库/绑定读不到, 空态必须区分「读不到」与「无课表」。
+    /// 主 app 进程回退沙箱 Documents 即真实存储, 恒 false。
+    /// groupResolved/isWidgetProcess 可注入 (默认 = 生产环境真实判定):
+    /// 测试注入解析失败形态走同一条生产判定路径, 而非手置输出标志。
+    static func containerUnavailable(groupResolved: Bool? = nil,
+                                     isWidgetProcess: Bool? = nil) -> Bool {
+        #if WIDGET_EXT
+        let process = isWidgetProcess ?? true
+        #else
+        let process = isWidgetProcess ?? false
+        #endif
+        let resolved = groupResolved ?? (AppGroupResolver.resolve() != nil)
+        return WidgetEmptyState.containerUnavailable(groupResolved: resolved,
+                                                     isWidgetProcess: process)
+    }
+
     // ← WidgetEditViewModel.reload / WidgetManagementViewModel.reload 的取表序列:
     //   先查 per-widget 绑定(表仍存在),否则 WidgetTableResolver.resolveCurrentTable。
     //   kind 传 nil = 走全局默认(无绑定语义)。
@@ -42,7 +59,9 @@ enum TodayWidgetLoader {
     static func loadData(kind: String, now today: Date = Date(),
                          overrideTableId: Int64? = nil,
                          navKey: String? = nil,
-                         repository: ScheduleRepository? = nil) async -> WidgetData {
+                         repository: ScheduleRepository? = nil,
+                         groupResolved: Bool? = nil,
+                         isWidgetProcess: Bool? = nil) async -> WidgetData {
         // now 只取一次贯穿全程 (原版本 注释: 两次 now() 跨午夜 = 单次渲染口径分裂)
         let prefs = AppPrefs.shared
         // ← 原版本 TodayWidget.kt:465: isSystemDark 取 widget 宿主 Context 的
@@ -55,9 +74,11 @@ enum TodayWidgetLoader {
         let manualNavigation = TodayDateNavStore.hasNavigation(effectiveNavKey)
         let target = TodayDateNavStore.target(effectiveNavKey, today)
         let autoNearestBusyDay = !manualNavigation
-        let fallback = WidgetData(date: target, courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON,
+        var fallback = WidgetData(date: target, courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON,
                                   hasTable: false, isDark: isDark, themeKey: themeKey, themeMode: themeMode,
                                   isToday: Calendar.current.isDate(target, inSameDayAs: today))
+        fallback.containerUnavailable = WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                          isWidgetProcess: isWidgetProcess)
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: today,
                                                               overrideTableId: overrideTableId) else {
             return fallback
@@ -110,7 +131,9 @@ enum WeekGridWidgetLoader {
     /// nearestBusyTargetDate; 无表/异常回退 hasTable=false 空数据。
     static func loadWeekData(kind: String? = nil, now: Date = Date(),
                              overrideTableId: Int64? = nil,
-                             repository: ScheduleRepository? = nil) async -> WeekData {
+                             repository: ScheduleRepository? = nil,
+                             groupResolved: Bool? = nil,
+                             isWidgetProcess: Bool? = nil) async -> WeekData {
         let prefs = AppPrefs.shared
         // ← 原版本 WeekGridWidgetProvider.kt:1016: 同上, system 主题须取宿主夜间标志。
         let isDark = prefs.isDarkMode(isSystemDark: currentSystemDark())
@@ -120,7 +143,9 @@ enum WeekGridWidgetLoader {
         let visibleDays = prefs.getVisibleDays()
         func empty() -> WeekData {
             WeekData(days: [], hasTable: false, isDark: isDark, themeKey: themeKey,
-                     themeMode: themeMode, showDate: showDate, visibleDays: visibleDays)
+                     themeMode: themeMode, showDate: showDate, visibleDays: visibleDays,
+                     containerUnavailable: WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                             isWidgetProcess: isWidgetProcess))
         }
         guard let source = await WidgetWeekDataLoader.resolve(kind ?? "", repository: repository, now: now,
                                                               overrideTableId: overrideTableId) else {
@@ -151,11 +176,18 @@ enum WeekGridWidgetLoader {
 /// Each independent 4×2 kind resolves its own binding before selecting its fixed date window.
 enum WeekGridWideDataLoader {
     static func load(kind: String, now: Date = Date(), overrideTableId: Int64? = nil,
-                     repository: ScheduleRepository? = nil) async -> WeekData {
-        guard let mode = WeekGridWideMode(kind: kind) else { return WeekData(days: [], hasTable: false) }
+                     repository: ScheduleRepository? = nil,
+                     groupResolved: Bool? = nil,
+                     isWidgetProcess: Bool? = nil) async -> WeekData {
+        guard let mode = WeekGridWideMode(kind: kind) else {
+            return WeekData(days: [], hasTable: false,
+                            containerUnavailable: WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                                    isWidgetProcess: isWidgetProcess))
+        }
         let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: now,
                                                           overrideTableId: overrideTableId)
-        return await dataForSource(source, mode: mode, now: now)
+        return await dataForSource(source, mode: mode, now: now,
+                                   groupResolved: groupResolved, isWidgetProcess: isWidgetProcess)
     }
 
     static func coursesForDate(_ source: WidgetWeekSource, date: Date) -> [CourseEntity] {
@@ -163,12 +195,17 @@ enum WeekGridWideDataLoader {
     }
 
     static func dataForSource(_ source: WidgetWeekSource?, mode: WeekGridWideMode,
-                              now: Date) async -> WeekData {
+                              now: Date,
+                              groupResolved: Bool? = nil,
+                              isWidgetProcess: Bool? = nil) async -> WeekData {
         let prefs = AppPrefs.shared
         var data = WeekData(days: [], hasTable: source != nil,
                             isDark: prefs.isDarkMode(isSystemDark: currentSystemDark()),
                             themeKey: prefs.getThemeKey(), themeMode: prefs.getThemeMode(),
-                            showDate: prefs.isShowDate())
+                            showDate: prefs.isShowDate(),
+                            containerUnavailable: source == nil
+                                && WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                       isWidgetProcess: isWidgetProcess))
         guard let source else { return data }
         for date in WeekGridWideWindowCore.visibleDates(today: now, mode: mode) {
             // Use each real date, including weekends crossing a week/semester boundary.

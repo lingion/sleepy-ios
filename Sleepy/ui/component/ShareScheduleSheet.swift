@@ -29,6 +29,20 @@ struct ShareScheduleSheet: View {
                     .padding(.vertical, 12)
 
                 VStack(spacing: 0) {
+                    // ← v1.1.0 #520: 网页预览分享链接在原生分享组首位; 与安卓 Sheet 一致不带 periodTable。
+                    ShareRow(icon: "link",
+                             title: L10n.format("export_web_link_title"),
+                             subtitle: L10n.format("export_web_link_subtitle")) {
+                        do {
+                            let link = try SleepyShareLinkCodec.encodeScheduleLink(
+                                tableName: table.name, startDate: table.startDate,
+                                maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
+                                timeJson: table.timeJson, courses: courses)
+                            shareSheet = SharePayload(text: link, subject: table.name, url: nil)
+                        } catch { showExportError = true }
+                    }
+                    .accessibilityIdentifier("share_format_web_link")
+                    ShareRowDivider()
                     // 原生分享按 Android 1.0.67 用可粘贴的带标记文本。
                     ShareRow(icon: "star",
                              title: L10n.format("export_native_title"),
@@ -148,6 +162,7 @@ private struct ShareRow: View {
                     case "square.and.arrow.up": AndroidSettingsIcon(name: .share, size: 24)
                     case "calendar": AndroidMaterialIcon(name: .calendarMonth, size: 24)
                     case "star": AndroidSettingsIcon(name: .star, size: 24)
+                    case "link": AndroidSettingsIcon(name: .link, size: 24)
                     default: Image(systemName: icon).font(.system(size: 24))
                     }
                 }   // ← M3 Icon 默认 24dp(原 ExportItem 未覆写 size),此前 20

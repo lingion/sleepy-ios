@@ -18,11 +18,12 @@ struct AllTablesScreen: View {
     @State private var updateTarget: JwImportDraftCodec.AuthorizedSchoolUpdate?
     @State private var updateActive = false
     @State private var periodTables: [PeriodTableEntity] = []
+    @State private var topScrolled = false
 
     var body: some View {
         let state = viewModel.state
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("all_tables"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("all_tables"), scrolled: topScrolled, onBack: onDismiss)
             if let duplicateError {
                 Text(duplicateError)
                     .font(.system(size: 12))
@@ -58,7 +59,9 @@ struct AllTablesScreen: View {
                         Spacer().frame(height: 16)
                     }
                     .padding(.horizontal, 16)
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .background(colors.background)
@@ -307,16 +310,25 @@ struct SettingsTopBar<Trailing: View>: View {
     let title: String
     var leadingStyle: LeadingStyle = .back
     var titleIdentifier: String = "settings_topbar_title"
+    var backIdentifier: String = "topbar_back"
+    // ← SleepySubpageScaffold pinnedScrollBehavior: 内容滚离顶部时容器色
+    //   background→surfaceContainer(M3 tonal elevation)。调用页把「是否在顶部」
+    //   接进来(默认 nil = 不联动, 既有调用点行为不变)。
+    var scrolled: Bool? = nil
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
     init(title: String,
          leadingStyle: LeadingStyle = .back,
          titleIdentifier: String = "settings_topbar_title",
+         backIdentifier: String = "topbar_back",
+         scrolled: Bool? = nil,
          onBack: @escaping () -> Void) where Trailing == EmptyView {
         self.title = title
         self.leadingStyle = leadingStyle
         self.titleIdentifier = titleIdentifier
+        self.backIdentifier = backIdentifier
+        self.scrolled = scrolled
         self.onBack = onBack
         self.trailing = { EmptyView() }
     }
@@ -324,58 +336,101 @@ struct SettingsTopBar<Trailing: View>: View {
     init(title: String,
          leadingStyle: LeadingStyle = .back,
          titleIdentifier: String = "settings_topbar_title",
+         backIdentifier: String = "topbar_back",
+         scrolled: Bool? = nil,
          onBack: @escaping () -> Void,
          @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title
         self.leadingStyle = leadingStyle
         self.titleIdentifier = titleIdentifier
+        self.backIdentifier = backIdentifier
+        self.scrolled = scrolled
         self.onBack = onBack
         self.trailing = trailing
     }
 
     var body: some View {
         // ← M3 TopAppBar: 容器高 64, 标题 titleLarge 22 Normal。
-        // 原生图标保持 intrinsic 尺寸; Classic 与 Android 共用48pt触控槽。
+        // 原生图标保持 intrinsic 尺寸; 返回键触控槽 48pt, 玻璃可视径 44pt
+        // (SleepySubpageScaffold 契约 44/48dp: classic GlassIconButton 48, glasmio 44)。
         HStack(spacing: 0) {
             Button(action: onBack) {
                 switch leadingStyle {
                 case .back:
                     AndroidSettingsIcon(name: .arrowBack, size: 24)
-                        .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
+                        .frame(width: uiStyle == .classic ? 48 : 44, height: uiStyle == .classic ? 48 : 44)
                         .foregroundColor(colors.onBackground)
                         .contentShape(Rectangle())
                 case .close:
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 22))
                         .symbolRenderingMode(.hierarchical)
-                        .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
+                        .frame(width: uiStyle == .classic ? 48 : 44, height: uiStyle == .classic ? 48 : 44)
                         .foregroundColor(colors.onSurfaceVariant)
                         .contentShape(Rectangle())
                 }
             }
             .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
             .frame(width: 48, height: 48)
-            .accessibilityIdentifier(leadingStyle == .close ? "topbar_close" : "topbar_back")
+            .accessibilityIdentifier(leadingStyle == .close ? "topbar_close" : backIdentifier)
             .accessibilityLabel(L10n.format(leadingStyle == .close ? "action_close" : "back"))
             .padding(.leading, 4)   // ← TopAppBarHorizontalPadding 4dp
             Text(title)
                 .accessibilityIdentifier(titleIdentifier)
                 .font(.system(size: 22))   // ← 原 TopAppBar titleLarge 22 Normal(去 Medium)
                 .foregroundColor(colors.onBackground)
+                .lineLimit(1)              // ← 标题 maxLines=1
+                .truncationMode(.tail)     // ← TextOverflow.Ellipsis
                 .padding(.leading, 4)   // ← 标题盒水平内边距 4dp
-            Spacer()
-            trailing()
+            Spacer(minLength: SettingsLayout.headerGap)
+            // ← actions Row spacedBy(xs=8dp); trailing 槽自带内容时按 8pt 间隔排
+            HStack(spacing: SettingsLayout.headerGap) {
+                trailing()
+            }
+            .padding(.trailing, 4)
         }
         .frame(height: 64)   // ← TopAppBarSmallTokens.ContainerHeight 64dp
         .background(
             Group {
                 if uiStyle == .liquidGlass {
                     Rectangle().fill(.ultraThinMaterial)
-                        .overlay(colors.background.opacity(0.65))
+                        .overlay((scrolled == true ? colors.surfaceContainer : colors.background).opacity(0.65))
                 } else {
-                    colors.background
+                    scrolled == true ? colors.surfaceContainer : colors.background
                 }
             }
         )
+        // ← pinnedScrollBehavior 滚动联动色变(M3 tonal elevation 等价)
+        .animation(.easeInOut(duration: 0.2), value: scrolled)
+    }
+}
+
+// ← SleepySubpageScaffold nestedScroll(scrollBehavior.nestedScrollConnection) 的 iOS 15 等价:
+//   探针作 background 挂在 ScrollView 内容根(最末 padding 之后), GeometryReader 读
+//   内容顶缘在 ScrollView 命名坐标系的 minY: 静止=0, 下滚为负 → scrolled=true。
+//   用法: 页 @State topScrolled=false; SettingsTopBar(scrolled: topScrolled);
+//   ScrollView{ 内容根.background(SettingsTopBarScrollProbe(scrolled: $topScrolled)) }
+//     .coordinateSpace(name: SettingsTopBarScrollProbe.space)。
+//   background 不参与布局, 零视觉影响; Bool 同值赋值不触发重渲染。
+private struct SettingsTopBarScrolledKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct SettingsTopBarScrollProbe: View {
+    static let space = "settings_topbar_scroll"
+    @Binding var scrolled: Bool
+    /// 已有命名坐标系的滚动容器(如 SchoolSelect "schoolList")直接复用, 不叠加第二个名字。
+    var space: String = SettingsTopBarScrollProbe.space
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear.preference(
+                key: SettingsTopBarScrolledKey.self,
+                // 0.5pt 容差防亚像素抖动(pinnedScrollBehavior heightOffset != 0 等价)
+                value: geometry.frame(in: .named(space)).minY < -0.5
+            )
+        }
+        .onPreferenceChange(SettingsTopBarScrolledKey.self) { scrolled = $0 }
     }
 }

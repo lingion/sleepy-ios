@@ -196,6 +196,8 @@
 "action_close" = "Cerrar";
 "widget_create_schedule" = "Por favor cree un horario primero";
 "widget_open_sleepy" = "Abre Sleepy para agregar";
+"widget_placeholder_hint" = "Vista previa de ejemplo";
+"widget_container_unavailable" = "No se pueden leer los datos. Abre Sleepy para sincronizar";
 "more_sections" = "%1$d más...";
 "tomorrow" = "Mañana";
 "n_course_periods" = "%1$d períodos de curso";
@@ -272,7 +274,6 @@
 "about_feedback_email_body" = "Por favor describe el problema o la idea:\n\n— Entorno —\n(opcional)\n";
 "about_feedback_no_mail_app" = "No se encontró ninguna app de correo. Usa un Issue de GitHub.";
 "about_title" = "Acerca de";
-"about_version" = "Versión";
 "about_version_detail" = "Versión %1$@ (Compilación %2$d)";
 "action_cancel" = "Cancelar";
 "action_confirm" = "Aceptar";
@@ -290,6 +291,8 @@
 "export_saved_to" = "Guardado en Download/Sleepy/%1$@";
 "export_share_subtitle" = "Formato de texto corto, pegable en cualquier app de chat";
 "export_share_title" = "Compartir como texto";
+"export_web_link_title" = "Compartir enlace web";
+"export_web_link_subtitle" = "Genera un enlace cifrado para ver el horario en Sleepy Web";
 "export_start_date" = "Inicio del semestre %1$@";
 "export_title" = "Exportar horario";
 "export_xiaoai_title" = "Horario XiaoAI";
@@ -715,7 +718,6 @@
 "jw_url_submit" = "Abrir URL";
 "long_duration" = "Duración larga";
 "manage_view_all_tables" = "Ver todos";
-"mine_period_tables" = "Horario de períodos";
 "notif_tomorrow_text_no_course" = "Mañana no hay clases. ¡Descansa!";
 "notif_tomorrow_title" = "Mañana · Clases: %1$d";
 "notif_tomorrow_title_no_course" = "Mañana no hay clases";
@@ -745,6 +747,7 @@
 "period_table_unbound" = "Sin vincular (usa los períodos de este horario)";
 "period_tables_tab" = "Horario de períodos";
 "period_tables_title" = "Horario de períodos";
+"period_table_edit_title" = "Editar horario de períodos";
 "possible_schools" = "Posibles centros";
 "reminder_before_class_preview_dynamic" = "Ejemplo: %@: próxima clase %@ a las %@ en %4$s%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "Ejemplo: No hay próximas clases que recordar.";
@@ -821,12 +824,9 @@
 "settings_grid_pinch_zoom_sub" = "Pellizco vertical con dos dedos en el horario para cambiar la altura de fila; desactivado si está apagado";
 "settings_grid_show_separators" = "Mostrar separadores de cuadrícula";
 "settings_grid_show_separators_sub" = "Mostrar separadores adicionales en la cuadrícula del horario";
-"settings_migration" = "Migración de datos";
-"settings_migration_export" = "Exportar copia de migración completa";
 "settings_migration_export_fail" = "Error al exportar";
 "settings_migration_export_ok" = ".sleepybackup exportado";
 "settings_migration_export_sub" = "Crear un archivo .sleepybackup";
-"settings_migration_import" = "Importar desde copia";
 "settings_migration_import_dialog_text" = "Sobrescribir borra todos los horarios y ajustes locales y restaura desde la copia. Fusionar conserva los datos locales y solo añade el contenido de la copia.";
 "settings_migration_import_dialog_title" = "Importar copia de migración";
 "settings_migration_import_done" = "Importados %lld horarios y %lld cursos";
@@ -952,6 +952,22 @@
 "manage_no_table_hint" = "Usa Añadir horario para importar o crear uno";
 "settings_undo_depth" = "Pasos del historial de deshacer";
 "settings_undo_depth_label" = "Número de pasos de deshacer";
+/* v1.1.0 #519 备份两行(settings_core.xml) */
+"settings_backup_create" = "Crear copia completa";
+"settings_backup_restore" = "Restaurar copia de seguridad";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "Apariencia y pantalla";
+"settings_group_schedule_reminders" = "Recordatorios y horario";
+"settings_group_general_data" = "General y datos";
+"settings_state_on" = "Activado";
+"settings_state_off" = "Desactivado";
+"settings_update_available_short" = "Actualización";
+/* v1.1.0 #519 显示设置视图节与折叠语义(settings_core.xml) */
+"settings_display_views_section" = "Ajustes por vista";
+"settings_display_shared_footer" = "Algunas opciones básicas de visualización también se aplican a los widgets.";
+"accordion_expanded" = "Expandido";
+"accordion_collapsed" = "Contraído";
 "period_table_delete_failed" = "No se completó la eliminación. Los datos no cambiaron. Actualiza e inténtalo de nuevo.";
 "wakeup_share_import_title" = "Importar código de WakeUP";
 "wakeup_share_import_hint" = "Pega un código de WakeUP o el mensaje completo para obtener y previsualizar el horario en línea.";
@@ -1103,9 +1119,6 @@
 "course_update_from_school" = "Actualizar cursos del sistema académico";
 "jw_sg_choose_adapter" = "Elegir entrada de importación";
 
-"settings_schedule_management" = "Gestión de horarios";
-"settings_application" = "Ajustes de la aplicación";
-"settings_data" = "Datos";
 "settings_backup" = "Copia de seguridad y restauración";
 "settings_performance" = "Rendimiento";
 "settings_editing" = "Edición";
@@ -1284,3 +1297,19 @@
 "settings_nearest_busy_day_scope_widget_weekgrid" = "Widgets de cuadrícula semanal";
 "settings_nearest_busy_day_scope_widget_weekgrid_sub" = "Incluye estándar, pequeño y cuadrículas 4×2 horizontal/vertical";
 "settings_nearest_busy_day_scope_widget_weeklist" = "Widgets de lista y vista semanal";
+
+/* Widget appearance (v1.1.0 #510 + #533) */
+"widget_appearance_section_title" = "Apariencia del widget";
+"widget_background_opacity" = "Opacidad del fondo %1$d%%";
+"widget_background_color" = "Color de fondo";
+"widget_background_color_default" = "Seguir tema predeterminado";
+"widget_background_color_custom" = "Color de fondo personalizado";
+"widget_add_custom_color" = "Añadir color personalizado";
+"widget_remove_custom_color" = "Quitar color personalizado";
+"widget_course_color_marker" = "Usar marcadores de color pequeños";
+"widget_show_remaining_course_capsule" = "Mostrar cápsula de cursos restantes";
+"widget_reset_appearance" = "Restablecer apariencia";
+"widget_preview_sample_math" = "Matemáticas avanzadas";
+"widget_preview_sample_english" = "Inglés universitario";
+"widget_preview_sample_math_room" = "Edificio principal 201";
+"widget_preview_sample_english_room" = "Edificio de idiomas 305";

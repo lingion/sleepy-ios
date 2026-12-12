@@ -616,6 +616,10 @@ struct AddCourseScreen: View {
         groupLoaded = false
         editorContext = nil
         groupSourceColorHex = ""
+        // ← kt L356 remember(editingCourse?.id): 组色草稿按课程键控 — 切课程时上一门课的
+        // 草稿/待确认色不得泄漏进这一门课的保存(同名课程模式 adopt 不走本函数, 残留即显式携带)。
+        draftGroupColorHex = nil
+        pendingGroupColorHex = nil
         validationIssues = []
         pendingEdgeInserts = []
         pendingEdgeEdits = []
@@ -885,11 +889,13 @@ struct AddCourseScreen: View {
                 let gid = UUID().uuidString
                 for i in fixedDrafts.indices { fixedDrafts[i].groupId = gid }
             }
-            // 新建模式: 把改组色草稿写进跟随组色的草稿行 (编辑模式由 repository 事务统一写同组 GROUP 行)。
-            let colorDraft = draftGroupColorHex ?? (groupSourceColorHex.isEmpty ? nil : groupSourceColorHex)
-            if effectiveEditingCourse == nil {
-                fixedDrafts = Self.applyGroupColorDraft(fixedDrafts, groupColorHex: colorDraft)
-            }
+            // 保存管线组色解算(安卓 #521 kt L526-541): 新建把草稿组色写进跟随行;
+            // 编辑先写草稿组色, 未改组色时再给「跟随组色却没有颜色值」的行(本次新增时段/旧遗留)
+            // 回填已落库组色 — 草稿显式改色或重置为 "" 时不回填, 否则重置会被旧色抵消。
+            fixedDrafts = Self.applyGroupColorPipeline(fixedDrafts,
+                                                       isEditing: effectiveEditingCourse != nil,
+                                                       draftGroupColorHex: draftGroupColorHex,
+                                                       savedGroupColorHex: groupSourceColorHex)
             let hasStagedSlots = !pendingEdgeInserts.isEmpty || !pendingEdgeEdits.isEmpty
             let timeChange = hasStagedSlots ? ScheduleRepository.CourseTimeChange(
                 expectedPeriodTableId: hydratedPeriodTableId,
@@ -1061,6 +1067,26 @@ struct AddCourseScreen: View {
             copy.color = hex
             return copy
         }
+    }
+
+    /// 保存管线组色解算 — ← kt v1.1.0 L526-541 (#521):
+    /// drafts = applySavedGroupColorToUncoloredRows(applyGroupColorDraft(rows, draftGroupColorHex), savedFollowColorHex)。
+    /// - 新建: savedGroupColorHex 传 ""(无组), 跟随行落草稿组色或组色源显示色;
+    /// - 编辑: 草稿组色(nil=未动)先写, savedFollowColorHex 仅在 isEditing 且 draftGroupColorHex == nil
+    ///   且已落库组色为自定义色时非 nil — 显式改色/重置为 "" 都跳过旧色回填。
+    ///   编辑分支的落库组色统一写由 repository 事务完成(pendingGroupColorHex), 此处只补草稿行颜色。
+    static func applyGroupColorPipeline(_ drafts: [CourseEntity], isEditing: Bool,
+                                        draftGroupColorHex: String?,
+                                        savedGroupColorHex: String) -> [CourseEntity] {
+        let colorDraft = isEditing
+            ? draftGroupColorHex
+            : draftGroupColorHex ?? (savedGroupColorHex.isEmpty ? nil : savedGroupColorHex)
+        let savedFollowColorHex: String? = (isEditing && draftGroupColorHex == nil
+                                            && CourseColorUtil.hasCustomColorHex(savedGroupColorHex))
+            ? savedGroupColorHex : nil
+        return applySavedGroupColorToUncoloredRows(
+            applyGroupColorDraft(drafts, groupColorHex: colorDraft),
+            groupColorHex: savedFollowColorHex)
     }
 
     /// 编辑已有课程时, 给「跟随组色却没有颜色值」的待保存行补上已落库的组色。

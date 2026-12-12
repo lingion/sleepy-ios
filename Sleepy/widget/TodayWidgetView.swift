@@ -30,9 +30,10 @@ struct TodayWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayWidgetEntry {
         WidgetArchiveLog.append(kind: "TodayWidgetRV", family: context.family.description, result: "success")
         // 占位脸不读 DB (async 装载不能同步等, 与 TwoDay/WeekList placeholder 同规)。
+        // isPlaceholder=true: 画廊/加载示例不得渲染成「无课表」空态 (升级安全回归 C 线)。
         return TodayWidgetEntry(date: Date(), data: WidgetData(date: Date(), courses: [],
                                                                timeJson: TimeTableUtils.DEFAULT_TIME_JSON,
-                                                               hasTable: false))
+                                                               hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
@@ -170,6 +171,7 @@ struct TodayWidgetEntryView: View {
     @Environment(\.sleepyWidgetGalleryFamily) private var galleryFamily
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
     let entry: TodayWidgetEntry
     var allowsNavigation: Bool = false
 
@@ -186,8 +188,13 @@ struct TodayWidgetEntryView: View {
     private func content(renderingMode: SleepyWidgetRenderingMode) -> some View {
         let data = entry.data
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: data.isDark, envScheme: widgetColorScheme)
+        // v1.1.0 #510: 逐 kind 外观 (预览注入优先); WeekGrid 最小档复用本视图时
+        // 由外层注入 WeekGridWidgetV19 的外观, 不重复读 Today 键。
+        let appearance = resolvedWidgetAppearance(kind: "TodayWidgetRV", override: appearanceOverride)
         let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
                                     increasedContrast: widgetContrast == .increased)
+            .applyingAppearance(appearance)
+        let showCapsule = appearance?.showRemainingCourseCapsule ?? true
         let prefs = AppPrefs.shared
         let colorless = prefs.isWidgetColorless()
         let displayMode = prefs.getDisplayMode()   // ★ 用户显示设置 (决策 D5-12)
@@ -199,7 +206,8 @@ struct TodayWidgetEntryView: View {
 
         return GeometryReader { proxy in
             let win = TodayWidgetEntryView.window(data: data, heightDp: proxy.size.height,
-                                                  tier: tier, nowMin: nowMin)
+                                                  tier: tier, nowMin: nowMin,
+                                                  bottomBarVisible: showCapsule || allowsNavigation)
             // 标题行 ← todayHeaderParts (WidgetBitmapRenderers.kt:271-278):
             // 跳转态「最近有课的一天 · 周X」 > isToday ?「今天 · 周X」:「M/D · 周X」;
             // 右侧日期仅「今日态 + showDate」画 (iOS 无导航 UI, 回今天 action 恒不画,
@@ -230,6 +238,7 @@ struct TodayWidgetEntryView: View {
                             .lineLimit(1)
                     }
                 }
+                .widgetMinimalShadow(s.minimal)
                 .frame(height: 20, alignment: .top) // 表头固定前进量 20dp ← 原 y+=20f
 
                 statusOrCourses(data: data, win: win, scheme: s, colorless: colorless,
@@ -238,15 +247,21 @@ struct TodayWidgetEntryView: View {
                 Spacer(minLength: 0)
 
                 // Bottom bar: +N capsule always left-aligned, optional trailing day nav buttons.
-                HStack(spacing: 4) {
-                    WidgetMoreCapsule(hidden: win?.hiddenAheadCourses ?? 0, scheme: s)
-                    Spacer(minLength: 0)
-                    if allowsNavigation {
-                        todayNavButtons(data: data, scheme: s, compact: tier == .small,
-                                        interactive: galleryFamily == nil, navKey: entry.navKey)
+                // ← v1.1.0 showRemainingCourseCapsule=false: 胶囊隐藏且高度回收
+                // (无导航按钮时整条不占位, 正文窗口拿回 navBarH)。
+                if showCapsule || allowsNavigation {
+                    HStack(spacing: 4) {
+                        if showCapsule {
+                            WidgetMoreCapsule(hidden: win?.hiddenAheadCourses ?? 0, scheme: s)
+                        }
+                        Spacer(minLength: 0)
+                        if allowsNavigation {
+                            todayNavButtons(data: data, scheme: s, compact: tier == .small,
+                                            interactive: galleryFamily == nil, navKey: entry.navKey)
+                        }
                     }
+                    .frame(height: WidgetRowGeometry.navBarH)
                 }
-                .frame(height: WidgetRowGeometry.navBarH)
             }
             .padding(.horizontal, 10)
             .padding(.top, 10)
@@ -315,11 +330,13 @@ struct TodayWidgetEntryView: View {
     }
 
     /// 固定窗口: 只有「有课表 + 学期内 + 有课」才有行轴,其余状态无窗口语义
+    /// bottomBarVisible=false (胶囊关闭且无导航按钮) → 底部条高度回收进正文预算。
     static func window(data: WidgetData, heightDp: CGFloat, tier: WidgetLayoutTier,
-                       nowMin: Int?) -> WidgetWindowCore.WindowResult? {
+                       nowMin: Int?, bottomBarVisible: Bool = true) -> WidgetWindowCore.WindowResult? {
         guard data.hasTable, data.semesterStatus == .inRange, !data.courses.isEmpty else { return nil }
+        let effectiveHeight = bottomBarVisible ? heightDp : heightDp + WidgetRowGeometry.navBarH
         return WidgetWindows.today(courses: data.courses, timeJson: data.timeJson,
-                                   heightDp: heightDp, tier: tier, nowMin: nowMin)
+                                   heightDp: effectiveHeight, tier: tier, nowMin: nowMin)
     }
 
     @ViewBuilder
@@ -327,7 +344,7 @@ struct TodayWidgetEntryView: View {
                                  scheme s: WidgetScheme, colorless: Bool,
                                  displayMode: String, useAlias: Bool) -> some View {
         if !data.hasTable {
-            Text(L10n.format("widget_create_schedule"))
+            Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                 .font(.system(size: 15))
                 .foregroundColor(s.onSurface)
         } else if data.semesterStatus != .inRange {

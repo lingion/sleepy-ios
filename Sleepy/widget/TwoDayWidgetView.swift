@@ -36,7 +36,9 @@ struct TwoDayWidgetEntry: TimelineEntry {
 enum TwoDayWidgetDataLoader {
 
     static func loadData(kind: String, now: Date = Date(), overrideTableId: Int64? = nil,
-                         repository: ScheduleRepository? = nil) async -> TwoDayData {
+                         repository: ScheduleRepository? = nil,
+                         groupResolved: Bool? = nil,
+                         isWidgetProcess: Bool? = nil) async -> TwoDayData {
         // 自然日零点锚 (LocalDate.now()); 明天 = +1 自然日, 不用 86400 秒
         // 算术 (DST/时区下不保日界)
         let cal = Calendar.current
@@ -48,7 +50,9 @@ enum TwoDayWidgetDataLoader {
         let themeKey = prefs.getThemeKey()
         let themeMode = prefs.getThemeMode()
         let fallback = TwoDayData(days: [], hasTable: false, isDark: isDark,
-                                  themeKey: themeKey, themeMode: themeMode)
+                                  themeKey: themeKey, themeMode: themeMode,
+                                  containerUnavailable: WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                                          isWidgetProcess: isWidgetProcess))
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: now,
                                                               overrideTableId: overrideTableId) else {
             return fallback
@@ -103,7 +107,7 @@ struct TwoDayWidgetProvider: TimelineProvider {
         //   —— 写死 today/+86400、星期走 DateUtils.todayDayOfWeek 无调休映射、isGrey 恒 false、
         //   无 weekDisplayStatus, gallery 里会露出与真实档不一致的脸。真实数据 snapshot/timeline 到达。
         return TwoDayWidgetEntry(date: Date(),
-                                 data: TwoDayData(days: [], hasTable: false),
+                                 data: TwoDayData(days: [], hasTable: false, isPlaceholder: true),
                                  nowMin: WidgetWindows.nowMinutes(Date()))
     }
 
@@ -248,6 +252,7 @@ struct TwoDayWidgetEntryView: View {
     @Environment(\.sleepyWidgetGalleryFamily) private var galleryFamily
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
     let entry: TwoDayWidgetEntry
 
     var body: some View {
@@ -262,8 +267,12 @@ struct TwoDayWidgetEntryView: View {
     private func content(renderingMode: SleepyWidgetRenderingMode) -> some View {
         let data = entry.data
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: data.isDark, envScheme: widgetColorScheme)
+        // v1.1.0 #510: 逐 kind 外观 (预览注入优先)
+        let appearance = resolvedWidgetAppearance(kind: "TwoDayWidgetRV", override: appearanceOverride)
         let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
                                     increasedContrast: widgetContrast == .increased)
+            .applyingAppearance(appearance)
+        let showCapsule = appearance?.showRemainingCourseCapsule ?? true
         let prefs = AppPrefs.shared
         let colorless = prefs.isWidgetColorless()
         let displayMode = prefs.getDisplayMode()
@@ -276,12 +285,12 @@ struct TwoDayWidgetEntryView: View {
 
         return GeometryReader { proxy in
             let wins = Self.twoDayWindows(data: data, heightDp: proxy.size.height, tier: tier,
-                                          nowMin: nowMin)
+                                          nowMin: nowMin, showCapsule: showCapsule)
             let columns = TwoDayWidgetColumnLayout(containerWidth: proxy.size.width,
                                                    columnCount: data.days.count)
             VStack(alignment: .leading, spacing: 0) {
                 if !data.hasTable || data.days.isEmpty {
-                    Text(L10n.format("widget_create_schedule"))
+                    Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                         .font(.system(size: 15))
                         .foregroundColor(s.onSurface)
                     Spacer(minLength: 0)
@@ -310,7 +319,7 @@ struct TwoDayWidgetEntryView: View {
                             TwoDayColumn(day: day, scheme: s, colorless: colorless,
                                          displayMode: displayMode, showDate: showDate,
                                          window: colIdx < (wins?.count ?? 0) ? wins?[colIdx] : nil,
-                                         useAlias: useAlias)
+                                         useAlias: useAlias, showCapsule: showCapsule)
                                 .frame(width: columns.columnWidth, alignment: .topLeading)
                                 .clipped()
                         }
@@ -325,12 +334,15 @@ struct TwoDayWidgetEntryView: View {
     }
 
     /// ← TwoDayWidget.computeTwoDayWindows: 每列独立窗口; 无课表/学期外/两天全空 → nil
+    /// showCapsule=false → footerH=0 (← computeTwoDayWindowInputs: 胶囊关闭时
+    /// 页脚不占正文预算, 窗口填满模式, 溢出仍计数但不画胶囊)。
     static func twoDayWindows(data: TwoDayData, heightDp: CGFloat, tier: WidgetLayoutTier,
-                              nowMin: Int?) -> [WidgetWindowCore.WindowResult]? {
+                              nowMin: Int?, showCapsule: Bool = true) -> [WidgetWindowCore.WindowResult]? {
         guard data.hasTable, !data.days.isEmpty,
               data.semesterStatus == .inRange,
               data.days.contains(where: { !$0.courses.isEmpty }) else { return nil }
-        return WidgetWindows.twoDay(days: data.days, heightDp: heightDp, tier: tier, nowMin: nowMin)
+        return WidgetWindows.twoDay(days: data.days, heightDp: heightDp, tier: tier, nowMin: nowMin,
+                                    footerH: showCapsule ? WidgetWindowCore.footerHDp : 0)
     }
 }
 
@@ -345,6 +357,8 @@ private struct TwoDayColumn: View {
     let window: WidgetWindowCore.WindowResult?
     /// issue#26: widget 场景别名 — 透传给课程胶囊
     let useAlias: Bool
+    /// ← v1.1.0 showRemainingCourseCapsule: false 时列底「+N」胶囊不画
+    var showCapsule: Bool = true
 
     var body: some View {
         let s = scheme
@@ -365,6 +379,7 @@ private struct TwoDayColumn: View {
                         .foregroundColor(s.onSurfaceVariant)
                 }
             }
+            .widgetMinimalShadow(s.minimal)
             .padding(.top, 0.5)  // 安卓标题基线 listTop+12 (字形顶≈+3.5)
             .padding(.bottom, 5) // 课程起点 listTop+20
 
@@ -396,8 +411,9 @@ private struct TwoDayColumn: View {
             Spacer(minLength: 0)
             // ← 8c0fcbea / ab27230c: 每列「+N」恒画 (含「+0」), 各列独立计数, 不可点
             // 原 pillW = min(textWidth+16, colW), 居中在各列真实宽度内。
+            // ← v1.1.0 showRemainingCourseCapsule=false: 胶囊隐藏 (高度随视图回收)。
             WidgetFooterCapsule(
-                text: window.map { WidgetWindowCore.capsuleText(hidden: $0.hiddenAheadCourses) },
+                text: showCapsule ? window.map { WidgetWindowCore.capsuleText(hidden: $0.hiddenAheadCourses) } : nil,
                 scheme: s)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

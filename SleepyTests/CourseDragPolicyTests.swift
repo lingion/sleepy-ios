@@ -35,6 +35,109 @@ final class CourseDragPolicyTests: XCTestCase {
         XCTAssertEqual(context.source?.cardCenterX, 94)
     }
 
+    /// ← FloatMenuEdgeColumnTest(#533): 末列判据只看课程所在列=本周可见列最右一列;
+    /// 隐藏周末/自定义可见列时末列随可见集合走,不是固定 day==7。
+    func testMenuEdgeColumnFollowsTheLastVisibleDay() {
+        XCTAssertTrue(CourseFloatMenuPolicy.isEdgeColumn(day: 7, sortedDays: [1, 2, 3, 4, 5, 6, 7]))
+        XCTAssertFalse(CourseFloatMenuPolicy.isEdgeColumn(day: 3, sortedDays: [1, 2, 3, 4, 5, 6, 7]))
+        XCTAssertTrue(CourseFloatMenuPolicy.isEdgeColumn(day: 5, sortedDays: [1, 2, 3, 4, 5]))
+        XCTAssertFalse(CourseFloatMenuPolicy.isEdgeColumn(day: 7, sortedDays: [1, 2, 3, 4, 5]))
+        XCTAssertFalse(CourseFloatMenuPolicy.isEdgeColumn(day: 1, sortedDays: []))
+    }
+
+    /// ← #529: 菜单条按实际总宽测量后钳到屏幕内;宽菜单两侧留白优先于越界。
+    func testMenuRowClampsToScreenWithoutClippingButtons() {
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 200, width: 180, windowWidth: 400), 110)
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 390, width: 180, windowWidth: 400), 204)
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 10, width: 180, windowWidth: 400), 16)
+        // 菜单宽过屏幕(极端字号): 左留白优先,宽度钳制由调用方完成。
+        XCTAssertEqual(CourseFloatMenuPolicy.clampedMinX(centerX: 200, width: 420, windowWidth: 400), 16)
+    }
+
+    /// ← FloatMenuEdgeColumnTest(#533): 末列竖排=编辑卡顶居中、删除卡底居中,
+    /// 各自独立胶囊;两枚都不随卡宽裁切。
+    func testStackedMenuCentersCapsulesAboveAndBelowTheCard() {
+        let card = CGRect(x: 300, y: 200, width: 52, height: 104)
+        let layout = CourseFloatMenuPolicy.stackedLayout(card: card,
+            editSize: CGSize(width: 92, height: 34), deleteSize: CGSize(width: 92, height: 34), offset: 36)
+        XCTAssertEqual(layout.edit.midX, card.midX, accuracy: 0.5)
+        XCTAssertEqual(layout.delete.midX, card.midX, accuracy: 0.5)
+        XCTAssertEqual(layout.edit.maxY, card.minY - 36, accuracy: 0.5)
+        XCTAssertEqual(layout.delete.minY, card.maxY + 36, accuracy: 0.5)
+        XCTAssertLessThan(layout.edit.maxY, layout.delete.minY)
+        XCTAssertEqual(layout.hitRects.count, 2)
+    }
+
+    /// ← popupBoundsList(#533): 空白点击按槽命中;竖排两枚胶囊之间的空档不属于菜单。
+    func testMenuHitTestingUsesPerCapsuleSlotsNotTheUnion() {
+        let card = CGRect(x: 300, y: 200, width: 52, height: 104)
+        let layout = CourseFloatMenuPolicy.stackedLayout(card: card,
+            editSize: CGSize(width: 92, height: 34), deleteSize: CGSize(width: 92, height: 34), offset: 36)
+        XCTAssertTrue(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: layout.edit.midX, y: layout.edit.midY),
+                                                     rects: layout.hitRects))
+        XCTAssertTrue(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: layout.delete.midX, y: layout.delete.midY),
+                                                     rects: layout.hitRects))
+        XCTAssertFalse(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: card.midX, y: card.minY - 10),
+                                                      rects: layout.hitRects), "两枚胶囊之间的空档必须放行空白点击")
+        XCTAssertFalse(CourseFloatMenuPolicy.hitsMenu(at: CGPoint(x: 0, y: 0), rects: []))
+    }
+
+    /// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽与边缘落卡待审批期间
+    /// (isHolding 入参=调用方合成 isHolding||awaitingConfirmation,等价 dragging||chipPending)
+    /// 选中周滞后不得收层。cardWeek=浮卡活周:边缘翻页后松手回原位,活周=2 而源周=1,
+    /// 手动翻回 1 必须收层。
+    func testFloatDismissesOnlyOnManualWeekChangeWhileNotHolding() {
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 3, isHolding: false))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 2, isHolding: false))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 3, isHolding: true))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: nil, selectedWeek: 3, isHolding: false))
+        // 侦察缺口第 5 条场景:活周 2、源周 1,用户手动翻回 1 → 收层(旧实现按源周判 1==1 残留)。
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 1, isHolding: false))
+    }
+
+    /// ← 复审补充: finishDrag(commit: true) 先 settleFloating(isHolding=false)再置
+    /// awaitingConfirmation=true,待审批窗口内 isHolding 单独为 false;调用方必须并上
+    /// awaitingConfirmation 合成持有态,否则手动翻周会把浮卡与 pending 确认一起收掉。
+    @MainActor
+    func testPendingConfirmationCountsAsHoldingForDismissGuard() {
+        let context = CourseDragContext()
+        // 待审批窗口的真实状态组合: settleFloating 已清 isHolding, awaitingConfirmation=true。
+        context.isHolding = false
+        context.awaitingConfirmation = true
+        context.week = 2
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: context.week, selectedWeek: 3,
+            isHolding: context.isHolding || context.awaitingConfirmation),
+            "待审批窗口内手动翻到别的周不得收层(否则 pending move 悬空)")
+        // 审批完成/取消后 awaitingConfirmation 落 false,守卫恢复按活周比较。
+        context.awaitingConfirmation = false
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: context.week, selectedWeek: 3,
+            isHolding: context.isHolding || context.awaitingConfirmation))
+    }
+
+    /// ← CourseFloatState.week(#530): begin 记源周,end 清空;活周字段独立于
+    /// source.displayWeek,边缘翻页推进不回写源身份。
+    @MainActor
+    func testFloatLiveWeekTracksBeginAndEndSeparatelyFromSourceWeek() throws {
+        let context = CourseDragContext()
+        let table = TimeTableEntity(name: "活周", startDate: "2026-09-07", maxWeek: 3, id: 1)
+        let course = CourseEntity(groupId: "live", tableId: 1, courseName: "课程", day: 3,
+            startNode: 1, step: 2, startWeek: 1, endWeek: 3, color: "#FF6750A4", id: 7)
+        XCTAssertNil(context.week)
+        _ = try XCTUnwrap(context.begin(course, week: 1, frame: CGRect(x: 100, y: 100, width: 40, height: 100),
+            touch: nil, table: table, allCourses: [course], transfers: []))
+        XCTAssertEqual(context.week, 1)
+        context.week = 2 // 边缘翻页推进活周
+        XCTAssertEqual(context.source?.displayWeek, 1, "源身份不随翻页改写")
+        XCTAssertEqual(context.week, 2)
+        // 松手回原位后 isDragging=false、isHolding 仍 true(浮着);此处锁非拖拽静止浮卡场景。
+        context.isDragging = false
+        context.isHolding = false
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: context.week, selectedWeek: 1,
+                                                          isHolding: context.isHolding))
+        context.end()
+        XCTAssertNil(context.week)
+    }
+
     @MainActor
     func testStationaryLongHoldReleaseIsConsumedAndNextTapRemainsEligible() {
         let context = CourseDragContext()

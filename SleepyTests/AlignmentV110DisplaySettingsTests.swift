@@ -1,0 +1,301 @@
+// AlignmentV110DisplaySettingsTests.swift — ← ScheduleDisplayScreen.kt / ScheduleDisplayGroups.kt
+// (v1.1.0 #519) 显示设置折叠分组契约: 四折叠卡默认收起 + 视图节五项顺序金标 +
+// 29 项控件清点(不丢一项) + 滑杆 epsilon/连续回显契约 + 四键五语文案。
+// 结构断言走源码扫描(沿用 SleepyShareLinkCodecTests 先例, iOS 无 Compose semantics 树)。
+//
+// 29 项口径(release notes): 非条件控件, 显示星期按 7 个独立开关计:
+//   Common 12 = startView + showViewSwitcher + 7×visibleDay + showDate + displayMode + nearestBusyDay 主开关
+//   Week 4    = weekScale + twoColumn + hideEmpty + alias
+//   Grid 9    = gridScale + cornerRatio + subInfo + alias + adaptiveHeight + pinchZoom + autoHideEvening + separators + longBreakSpacing
+//   Conflict 1 = conflictStyle 三档分段
+//   Holiday 3  = holiday + weekend + style 分段
+// 条件控件(trigger 分段+6 范围开关/twoColumnMode/eveningStart/conflict inset 滑杆/workday)
+// 另册保留, 不入 29 计数。
+
+import XCTest
+@testable import Sleepy
+
+final class AlignmentV110DisplaySettingsTests: XCTestCase {
+
+    private var repoRoot: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // SleepyTests/
+            .deletingLastPathComponent()   // 工程根
+    }
+
+    private func source(_ relativePath: String) throws -> String {
+        let url = repoRoot.appendingPathComponent(relativePath)
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            throw XCTSkip("源文件不在盘(真机宿主?) — 结构契约需在模拟器/主机构建运行: \(url.path)")
+        }
+        return text
+    }
+
+    // MARK: - 折叠态: 默认全收起 + 独立键空间
+
+    func testFoldStateStoreDefaultCollapsedAndIndependentKey() throws {
+        let text = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        // 独立键, 不与其他页 settings_expanded_sections 混用
+        XCTAssertTrue(text.contains("static let KEY = \"settings_display_expanded_sections\""))
+        XCTAssertFalse(text.contains("\"settings_expanded_sections\""),
+                       "显示页折叠键混入了其他页键空间")
+        // load 缺省 = 空集(全收起), 无默认展开注入
+        XCTAssertTrue(text.contains("Set(AppPrefs.shared.sharedBackedStore.stringArray(forKey: KEY) ?? [])"))
+        // 守卫式断言(修恒真断言): insert 全文件只允许一处, 且该处必须落在
+        // toggleSection 函数体内(用户点按通路)。任何默认展开注入(@State 初值/
+        // onAppear 预展开)都会使计数 > 1 或位置越界 → 红。
+        XCTAssertEqual(text.components(separatedBy: "expandedSections.insert(").count - 1, 1,
+                       "expandedSections.insert 应只出现一次(默认展开注入即红)")
+        if let toggle = text.range(of: "private func toggleSection"),
+           let insert = text.range(of: "expandedSections.insert(") {
+            XCTAssertTrue(insert.lowerBound > toggle.lowerBound &&
+                          text.distance(from: toggle.lowerBound, to: insert.lowerBound) < 300,
+                          "唯一 insert 必须位于 toggleSection 函数体内")
+        } else {
+            XCTFail("toggleSection 或 insert 通路缺失")
+        }
+        XCTAssertTrue(text.contains("@State private var expandedSections: Set<String> = DisplayExpandedSectionsStore.load()"),
+                      "折叠态初值必须来自 load()(默认空集)")
+        // 变更即落库(rememberSaveable 等价)
+        XCTAssertTrue(text.contains(".onChange(of: expandedSections) { DisplayExpandedSectionsStore.save($0) }"))
+    }
+
+    // MARK: - 页面结构: 共同节 + 视图节五项顺序金标
+
+    func testDisplayPageSectionOrderGolden() throws {
+        let text = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        let golden = ["settings_appearance_common",       // 共同设置节(first: true)
+                      "settings_display_shared_footer",   // 公共页脚
+                      "settings_display_views_section",   // 视图专属设置节
+                      "settings_start_view_full",         // 折叠卡① 周视图
+                      "settings_start_view_cards",        // 折叠卡② 网格
+                      "appearance_period_header",         // 导航行(不折叠)
+                      "settings_conflict_style",          // 折叠卡③ 冲突
+                      "settings_appearance_holidays"]     // 折叠卡④ 节假日
+        var cursor = text.startIndex
+        for key in golden {
+            // 页本体从 struct ScheduleDisplayScreen 起算, 排除内容体里的同名键
+            if key == "settings_appearance_common" {
+                guard let pageRange = text.range(of: "struct ScheduleDisplayScreen: View") else {
+                    return XCTFail("ScheduleDisplayScreen 本体缺失")
+                }
+                cursor = pageRange.upperBound
+            }
+            let needle = "L10n.format(\"\(key)\")"
+            guard let range = text.range(of: needle, range: cursor..<text.endIndex) else {
+                return XCTFail("视图节顺序金标破坏: \(key) 缺失或错位")
+            }
+            cursor = range.upperBound
+        }
+        // 页锚点保留(XCUITest 依赖)
+        XCTAssertTrue(text.contains("accessibilityIdentifier(\"schedule_display_settings\")"))
+        XCTAssertTrue(text.contains("accessibilityIdentifier(\"settings_period_header\")"))
+        // 四折叠卡 expanded 全部走 expandedSections.contains, 无硬编码 true
+        for section in ["week", "grid", "conflict", "holiday"] {
+            XCTAssertTrue(text.contains("expanded: expandedSections.contains(\"\(section)\")"),
+                          "折叠卡 \(section) 未接折叠态")
+        }
+    }
+
+    func testDisplayPageEscapedGeneralSettingsForwarding() throws {
+        let display = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        XCTAssertFalse(display.contains("GeneralSettingsScreen(onDismiss: onBack"),
+                       "显示页仍在转发 GeneralSettingsScreen(.display)")
+        let general = try source("Sleepy/ui/screen/mine/GeneralSettingsScreen.swift")
+        XCTAssertFalse(general.contains("case display"), "通用页仍残留 .display 分支")
+        XCTAssertFalse(general.contains("displaySettings"), "通用页仍残留 displaySettings 内容体")
+        // 双 init 签名保留(SleepyApp onBack / WidgetSettingsScreen onDismiss)
+        XCTAssertTrue(display.contains("init(onDismiss: @escaping () -> Void"))
+        XCTAssertTrue(display.contains("init(onBack: @escaping () -> Void"))
+    }
+
+    // MARK: - 29 项控件清点(一项不丢)
+
+    func testControlInventory29ItemsAllPresent() throws {
+        let display = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        let holiday = try source("Sleepy/ui/screen/mine/HolidayDisplaySettings.swift")
+
+        // Common 12(显示星期 7 开关 = ForEach 1...7 + SettingToggleRow)
+        let commonKeys = ["settings_appearance_default_view", "settings_show_view_switcher",
+                          "settings_appearance_header_date", "settings_display_mode",
+                          "settings_nearest_busy_day"]
+        for key in commonKeys {
+            XCTAssertTrue(display.contains("L10n.format(\"\(key)\")"), "Common 控件缺失: \(key)")
+        }
+        XCTAssertTrue(display.contains("ForEach(1...7, id: \\.self)"), "显示星期 7 开关缺失")
+        XCTAssertTrue(display.contains("SettingToggleRow(label: DateUtils.localizedDay(day)"),
+                      "显示星期行未用 SettingToggleRow")
+        XCTAssertTrue(display.contains("guard !next.isEmpty else { return }"), "至少留 1 天守卫丢失")
+
+        // Week 4
+        for key in ["settings_pill_week_scale", "settings_week_two_column",
+                    "settings_week_hide_empty", "settings_week_alias"] {
+            XCTAssertTrue(display.contains("L10n.format(\"\(key)\")") || display.contains("L10n.t(\"\(key)\")"),
+                          "Week 控件缺失: \(key)")
+        }
+        // Grid 9
+        for key in ["settings_pill_scale", "settings_pill_corner", "settings_grid_sub_info",
+                    "settings_grid_alias", "settings_grid_adaptive_height", "settings_grid_pinch_zoom",
+                    "settings_grid_auto_hide_evening", "settings_grid_show_separators",
+                    "settings_grid_long_break_spacing"] {
+            XCTAssertTrue(display.contains("L10n.format(\"\(key)\")") || display.contains("L10n.t(\"\(key)\")"),
+                          "Grid 控件缺失: \(key)")
+        }
+        // Conflict 1(三档分段)
+        for key in ["settings_conflict_stack", "settings_conflict_fold", "settings_conflict_rail"] {
+            XCTAssertTrue(display.contains("L10n.t(\"\(key)\")"), "冲突分段缺档: \(key)")
+        }
+        // Holiday 3
+        for key in ["settings_holiday_holiday", "settings_holiday_weekend", "settings_holiday_style"] {
+            XCTAssertTrue(holiday.contains("L10n.format(\"\(key)\")"), "Holiday 控件缺失: \(key)")
+        }
+
+        // 条件控件另册(不入 29 计数, 同样一项不丢)
+        for key in ["settings_nearest_busy_day_trigger", "settings_nearest_busy_day_scope_schedule",
+                    "settings_nearest_busy_day_scope_today", "settings_nearest_busy_day_scope_widget_today",
+                    "settings_nearest_busy_day_scope_widget_twoday", "settings_nearest_busy_day_scope_widget_weekgrid",
+                    "settings_nearest_busy_day_scope_widget_weeklist",
+                    "settings_week_two_column_days", "settings_week_two_column_balance",
+                    "settings_grid_evening_start",
+                    "settings_conflict_stack_inset", "settings_conflict_rail_inset", "settings_conflict_fold_size"] {
+            XCTAssertTrue(display.contains("L10n.format(\"\(key)\")") || display.contains("L10n.t(\"\(key)\")"),
+                          "条件控件缺失: \(key)")
+        }
+        XCTAssertTrue(holiday.contains("settings_appearance_workday_visible"), "条件控件缺失: workday")
+    }
+
+    // MARK: - 滑杆契约: epsilon 显式传递 + 玻璃连续回显 + 生产顺序
+
+    func testSliderEpsilonAndGlassEchoContract() throws {
+        let text = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        // 百分比杆 0.025 ×3, dp 杆 0.5 ×3
+        XCTAssertEqual(text.components(separatedBy: "epsilon: 0.025").count - 1, 3,
+                       "百分比滑杆 epsilon 0.025 应为 3 处")
+        XCTAssertEqual(text.components(separatedBy: "epsilon: 0.5").count - 1, 3,
+                       "dp 滑杆 epsilon 0.5 应为 3 处")
+        // DisplaySlider 显式把 epsilon 传给基线容差
+        XCTAssertTrue(text.contains("baselineTolerance: epsilon"))
+        // 玻璃拖动中连续回显, 松手量化; classic 拖动中即量化
+        XCTAssertTrue(text.contains("private var continuousGlassInput: Bool { uiStyle == .liquidGlass }"))
+        XCTAssertEqual(text.components(separatedBy: "continuousGlassInput ? $0 :").count - 1, 6,
+                       "六滑杆的连续回显分支缺失")
+        // 生产顺序: gridScale → weekScale → cornerRatio(安卓 ALL/GRID/WEEK 分支序)
+        let order = ["settings_pill_scale", "settings_pill_week_scale", "settings_pill_corner"]
+        var cursor = text.startIndex
+        for key in order {
+            guard let range = text.range(of: "L10n.t(\"\(key)\")", range: cursor..<text.endIndex) else {
+                return XCTFail("滑杆顺序破坏: \(key)")
+            }
+            cursor = range.upperBound
+        }
+        // 标签行两元素: label 左 + valueText 右
+        XCTAssertTrue(text.contains("Text(valueText)"))
+        XCTAssertFalse(text.contains("Text(\"\\(label)  \\(valueText)\")"), "旧拼接标签行仍在")
+    }
+
+    // MARK: - #524 行模型: header-only 折叠 + 行内距委托 + 分隔线语义
+
+    func testSettingsCardHeaderOnlyToggleContract() throws {
+        let text = try source("Sleepy/ui/component/SettingsCards.swift")
+        // header: padding h16 v8 + min 48 + chevron 24 + stateDescription
+        XCTAssertTrue(text.contains(".padding(.vertical, 8)"))
+        XCTAssertTrue(text.contains(".frame(minHeight: 48)"))
+        XCTAssertTrue(text.contains("AndroidSettingsIcon(name: .expandMore, size: 24)"))
+        XCTAssertTrue(text.contains("accessibilityValue(L10n.format(expanded ? \"accordion_expanded\" : \"accordion_collapsed\"))"))
+        // 内容 padding: h-cardInset top-headerGap bottom-cardInset
+        XCTAssertTrue(text.contains(".padding(.top, SettingsLayout.headerGap)"))
+        // 行内距委托: SettingsGroupedList 提供 cardInset, SettingsGroupedContent 归零
+        XCTAssertTrue(text.contains(".environment(\\.settingsOptionRowInset, SettingsLayout.cardInset)"))
+        XCTAssertTrue(text.contains(".environment(\\.settingsOptionRowInset, 0)"))
+        // 分隔线只在玻璃 grouped-list 绘制
+        XCTAssertTrue(text.contains("showTopSeparator && groupedSeparators && uiStyle == .liquidGlass"))
+        // 行分隔线水平内距 dividerInset
+        XCTAssertTrue(text.contains(".padding(.horizontal, SettingsLayout.dividerInset)"))
+        // richContent 20/16
+        XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: 20, verticalInset: 16"))
+    }
+
+    // MARK: - 整行点击契约(glasmio SettingsPreferenceEntry onClick + visibleDays 旧通路)
+
+    func testToggleRowWholeRowTapContract() throws {
+        let cards = try source("Sleepy/ui/component/SettingsCards.swift")
+        // 玻璃整行点击 = onCheckedChange(!checked)(安卓 onClickRole = Role.Switch);
+        // classic 默认只有 Switch 可点(安卓 classic Row 无整行 onClick)。
+        XCTAssertTrue(cards.contains("var classicRowTap: Bool = false"),
+                      "classicRowTap 契约参数缺失")
+        XCTAssertTrue(cards.contains(".contentShape(Rectangle())\n            .onTapGesture {\n                guard uiStyle == .liquidGlass || classicRowTap else { return }\n                onCheckedChange(!checked)\n            }"),
+                      "SettingToggleRow 整行点击通路缺失或语义漂移")
+        // visibleDays 行恢复旧 VisibleDayRow 两态整行通路(2026-10 XCUITest 修复不丢)
+        let display = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        XCTAssertTrue(display.contains("classicRowTap: true"),
+                      "visibleDays 行未接 classicRowTap(旧整行通路回归)")
+        // 不做 a11y 合并(合并吞 switch 命中): SettingToggleRow 内不得出现 children: .combine
+        if let rowStart = cards.range(of: "struct SettingToggleRow: View"),
+           let rowEnd = cards.range(of: "// InfoCard", range: rowStart.upperBound..<cards.endIndex) {
+            let rowBody = cards[rowStart.lowerBound..<rowEnd.lowerBound]
+            XCTAssertFalse(rowBody.contains("children: .combine"),
+                           "SettingToggleRow 引入 a11y 合并会吞 switch 命中(2026-10 实证)")
+        } else {
+            XCTFail("SettingToggleRow 结构缺失")
+        }
+    }
+
+    // MARK: - 折叠卡内容 grouped 环境(visibleDays 玻璃顶分隔线可达)
+
+    func testSettingsCardProvidesGroupedEnvironment() throws {
+        let cards = try source("Sleepy/ui/component/SettingsCards.swift")
+        // SettingsCard 内容区提供 grouped 分隔线语义(玻璃 true/classic false)+ 零行内距,
+        // 否则卡内 SettingToggleRow(showTopSeparator: day > 1) 的顶线永不绘制。
+        XCTAssertTrue(cards.contains(".environment(\\.settingsGroupedSeparators, uiStyle == .liquidGlass)"),
+                      "SettingsCard 内容未提供 groupedSeparators 环境(玻璃 visibleDays 顶线丢失)")
+        // Holiday 分段控件垂直 12 内距(安卓 Modifier.padding(vertical = 12.dp))
+        let holiday = try source("Sleepy/ui/screen/mine/HolidayDisplaySettings.swift")
+        XCTAssertTrue(holiday.contains(".padding(.vertical, 12)"),
+                      "Holiday SegmentedSwitcher 垂直 12 内距缺失")
+    }
+
+    // MARK: - UI 测试隔离: 折叠键复位(新旧两键都清)
+
+    func testSeederResetsBothFoldKeys() throws {
+        let seeder = try source("Sleepy/util/SleepyUITestSeeder.swift")
+        XCTAssertTrue(seeder.contains("d.removeObject(forKey: \"settings_expanded_sections\")"),
+                      "旧折叠键复位丢失")
+        XCTAssertTrue(seeder.contains("d.removeObject(forKey: \"settings_display_expanded_sections\")"),
+                      "新折叠键未复位(用例间折叠态渗漏)")
+    }
+
+    func testSectionTitleHorizontalInset() throws {
+        let text = try source("Sleepy/ui/component/SettingsCards.swift")
+        // #524 SettingsSection 标题 16pt 水平内距
+        XCTAssertTrue(text.contains("SectionHeader(title: title)\n                .padding(.horizontal, SettingsLayout.cardInset)"))
+    }
+
+    // MARK: - 四键五语文案(settings_core.xml 原值逐字)
+
+    func testDisplaySectionKeysInAllLocales() throws {
+        let expected: [String: [String: String]] = [
+            "en": ["settings_display_views_section": "View settings",
+                   "settings_display_shared_footer": "Some basic display options also apply to Home Screen widgets.",
+                   "accordion_expanded": "Expanded", "accordion_collapsed": "Collapsed"],
+            "zh-Hans": ["settings_display_views_section": "视图专属设置",
+                        "settings_display_shared_footer": "部分基础显示选项会同步应用到桌面小组件。",
+                        "accordion_expanded": "已展开", "accordion_collapsed": "已收起"],
+            "zh-Hant": ["settings_display_views_section": "檢視專屬設定",
+                        "settings_display_shared_footer": "部分基礎顯示選項會同步套用到桌面小工具。",
+                        "accordion_expanded": "已展開", "accordion_collapsed": "已收起"],
+            "ja": ["settings_display_views_section": "ビュー別設定",
+                   "settings_display_shared_footer": "一部の基本表示設定はホーム画面ウィジェットにも反映されます。",
+                   "accordion_expanded": "展開済み", "accordion_collapsed": "折りたたみ済み"],
+            "es": ["settings_display_views_section": "Ajustes por vista",
+                   "settings_display_shared_footer": "Algunas opciones básicas de visualización también se aplican a los widgets.",
+                   "accordion_expanded": "Expandido", "accordion_collapsed": "Contraído"],
+        ]
+        for (locale, keys) in expected {
+            let text = try source("Sleepy/resources/\(locale).lproj/Localizable.strings")
+            for (key, value) in keys {
+                XCTAssertTrue(text.contains("\"\(key)\" = \"\(value)\";"),
+                              "\(locale) 缺失或值不符: \(key) = \(value)")
+            }
+        }
+    }
+}

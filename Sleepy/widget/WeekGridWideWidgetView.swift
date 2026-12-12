@@ -13,7 +13,7 @@ struct WeekGridWideWidgetProvider: TimelineProvider {
 
     func placeholder(in context: Context) -> WeekGridWideWidgetEntry {
         WidgetArchiveLog.append(kind: mode.widgetKind, family: context.family.description, result: "success")
-        return WeekGridWideWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false),
+        return WeekGridWideWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true),
                                       settings: WeekGridWideSettings(mode: mode))
     }
 
@@ -195,29 +195,37 @@ struct WeekGridWideWidgetEntryView: View {
     let entry: WeekGridWideWidgetEntry
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
 
     var body: some View {
             WidgetGlassModeContent { mode in
                 let dark = effectiveWidgetIsDark(themeMode: entry.data.themeMode, snapshotIsDark: entry.data.isDark,
                                                  envScheme: colorScheme)
-                let scheme = resolveWidgetScheme(themeKey: entry.data.themeKey, isDark: dark,
+                // v1.1.0 #510 (← WeekGridWideRenderer appearanceScheme): 背景/标签/
+                // 空态文字走外观派生, 课程卡取色仍用主题原 scheme。
+                let baseScheme = resolveWidgetScheme(themeKey: entry.data.themeKey, isDark: dark,
                     renderingMode: mode, increasedContrast: contrast == .increased)
+                let appearance = resolvedWidgetAppearance(kind: entry.settings.mode.widgetKind,
+                                                          override: appearanceOverride)
+                let scheme = baseScheme.applyingAppearance(appearance)
                 GeometryReader { proxy in
                     let geometry = WeekGridWideGeometry.make(data: entry.data, settings: entry.settings,
                         now: entry.date, size: proxy.size, fontScale: fontScale)
                     ZStack(alignment: .topLeading) {
                         labels(geometry, scheme: scheme, size: proxy.size)
                         if AppPrefs.shared.isGridShowSeparators() {
-                            separators(geometry).stroke(scheme.surfaceVariant, lineWidth: 0.5)
+                            // ← WeekGridWideRenderer.kt:181: scheme.surfaceVariant 主题原值,
+                            // 不吃外观自定义底色的派生/alpha。
+                            separators(geometry).stroke(baseScheme.surfaceVariant, lineWidth: 0.5)
                         }
                         ForEach(geometry.cards) { card in
                             WideCourseCard(card: card, allCourses: entry.data.days.flatMap(\.courses),
-                                           scheme: scheme, fontScale: fontScale)
+                                           scheme: baseScheme, fontScale: fontScale)
                                 .frame(width: card.bounds.width, height: card.bounds.height)
                                 .offset(x: card.bounds.minX, y: card.bounds.minY)
                         }
                         if !entry.data.hasTable {
-                            Text(L10n.format("widget_create_schedule"))
+                            Text(L10n.format(WidgetEmptyState.titleKey(for: entry.data)))
                                 .font(.system(size: 12)).foregroundColor(scheme.onSurface)
                                 .frame(width: proxy.size.width, height: proxy.size.height)
                         }
@@ -225,7 +233,9 @@ struct WeekGridWideWidgetEntryView: View {
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                     .clipped()
                 }
-                .sleepyWidgetBackground { scheme.surface }
+                // ← WeekGridWideRenderer: paint.color = appearanceScheme.bg
+                // (外观未配置时 = 主题 surface, 行为不变)。
+                .sleepyWidgetBackground { scheme.bg }
                 .cornerRadius(18)
             }
             .widgetURL(URL(string: "sleepy://open"))

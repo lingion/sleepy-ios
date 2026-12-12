@@ -14,7 +14,8 @@ enum SettingsLayout {
     static let headerGap: CGFloat = 8
     static let descriptionGap: CGFloat = 4
     static let controlGap: CGFloat = 12
-    static let minRowHeight: CGFloat = 48
+    static let minRowHeight: CGFloat = 52   // ← v1.1.0 minRowHeight 52(原 48)
+    static let dividerInset: CGFloat = 16   // ← v1.1.0 分隔线水平内距 dividerInset=md
     static let headingStyle = Font.system(size: 14, weight: .semibold)
     static let itemStyle = Font.system(size: 14)
     static let descriptionStyle = Font.system(size: 12)
@@ -27,10 +28,163 @@ struct SettingsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
+            // ← #524 SettingsSectionTitle classic: 标题水平 cardInset 16 内距(底部间距由 headerGap 8 承担)
             SectionHeader(title: title)
+                .padding(.horizontal, SettingsLayout.cardInset)
             content()
         }
         .padding(.top, first ? 0 : SettingsLayout.sectionGap - SettingsLayout.cardGap)
+    }
+}
+
+// ← #524 LocalMaterialOptionRowInset: 裸分组行自带 16pt 水平内距, 已垫卡内行归零。
+//   iOS 等价 = Environment 传递; SettingsGroupedList 提供 cardInset, SettingsGroupedContent 重置 0。
+private struct SettingsOptionRowInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+// 分组行分隔线只在 grouped-list 玻璃变体绘制(安卓 classic DisplayModeOption/SettingToggleRow
+// 不画线, 分隔线属 glasmio grouped list; iOS 按既有玻璃策略以 uiStyle 分支适配)。
+private struct SettingsGroupedSeparatorsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var settingsOptionRowInset: CGFloat {
+        get { self[SettingsOptionRowInsetKey.self] }
+        set { self[SettingsOptionRowInsetKey.self] = newValue }
+    }
+    var settingsGroupedSeparators: Bool {
+        get { self[SettingsGroupedSeparatorsKey.self] }
+        set { self[SettingsGroupedSeparatorsKey.self] = newValue }
+    }
+}
+
+// ← SettingsGroupedList: 分组容器(surfaceContainer + large 圆角), 向子行委托 16pt 水平内距。
+struct SettingsGroupedList<Content: View>: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.surfaceContainer)
+        .cornerRadius(SleepyShapes.large)
+        .environment(\.settingsOptionRowInset, SettingsLayout.cardInset)
+        .environment(\.settingsGroupedSeparators, uiStyle == .liquidGlass)
+    }
+}
+
+// ← SettingsGroupedContent: 已垫内容容器(默认 16/16, richContent 调用方传 20/16),
+//   行内距归零(卡已垫, 行不重复)。
+struct SettingsGroupedContent<Content: View>: View {
+    var horizontalInset: CGFloat = SettingsLayout.cardInset
+    var verticalInset: CGFloat = SettingsLayout.cardInset
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
+            content()
+        }
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, verticalInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.settingsOptionRowInset, 0)
+    }
+}
+
+// ← DisplaySettingsGroup(ScheduleDisplayGroups.kt): 只提供既有卡面, 不加导航层。
+//   classic = surfaceContainer large 圆角 padding 16 间距 12;
+//   glasmio = SettingsGroupedList, richContent 时 SettingsGroupedContent(20/16)。
+struct DisplaySettingsGroup<Content: View>: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
+    var richContent: Bool = false
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if uiStyle == .liquidGlass {
+            SettingsGroupedList {
+                if richContent {
+                    SettingsGroupedContent(horizontalInset: 20, verticalInset: 16, content: content)
+                } else {
+                    content()
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+                content()
+            }
+            .padding(SettingsLayout.cardInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(colors.surfaceContainer)
+            .cornerRadius(SleepyShapes.large)
+        }
+    }
+}
+
+// ← SettingsFooter: 轻量页脚说明(classic 水平 16 垂直 8 内距, 12sp, onSurfaceVariant)。
+struct SettingsFooter: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(SettingsLayout.descriptionStyle)
+            .foregroundColor(colors.onSurfaceVariant)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, 8)
+    }
+}
+
+// ← SettingsListRow(classic 路径): 标题 14 + 可选 detail 12 + disclosure 20@inactive,
+//   行 padding 水平 16 垂直 12, min 52; 顶分隔线水平内距 dividerInset 16, 首行关闭。
+struct SettingsListRow: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let title: String
+    var detail: String? = nil
+    var showTopSeparator: Bool = true
+    var highlighted: Bool = false
+    let onClick: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if showTopSeparator {
+                Rectangle()
+                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
+                    .frame(height: 1)
+                    .padding(.horizontal, SettingsLayout.dividerInset)
+            }
+            Button(action: onClick) {
+                HStack(spacing: SettingsLayout.controlGap) {
+                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                        Text(title)
+                            .font(SettingsLayout.itemStyle)
+                            .foregroundColor(highlighted ? colors.primary : colors.onSurface)
+                        if let detail = detail, !detail.isEmpty {
+                            Text(detail)
+                                .font(SettingsLayout.descriptionStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
+                        }
+                    }
+                    Spacer()
+                    AndroidMaterialIcon(name: .chevronRight, size: 20)
+                        .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
+                        .accessibilityIdentifier("settings-disclosure")
+                }
+                .padding(.horizontal, SettingsLayout.cardInset)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: SettingsLayout.minRowHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SleepyButtonStyle())
+        }
     }
 }
 
@@ -71,6 +225,7 @@ let sleepySettingsExpand = Animation.spring(response: 0.31, dampingFraction: 1.0
 // animateFloatAsState)与内容 .transition 由同一 value 驱动 → 同拍。
 struct SettingsCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let title: String
     let expanded: Bool
     let onToggle: () -> Void
@@ -85,46 +240,53 @@ struct SettingsCard<Content: View>: View {
     }
 
     var body: some View {
+        // ← v1.1.0 AccordionHeader: 只有 header 可点切换, 内容不继承点击
+        //   (header padding 水平 16 垂直 8, min 48; chevron 24 随展开旋转)。
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: SettingsLayout.controlGap) {
+            HStack(spacing: SettingsLayout.headerGap) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 // 箭头随展开旋转, 与内容动画同拍
-                // ← 原版本 animateFloatAsState(if (expanded) 180f else 0f)
-                AndroidSettingsIcon(name: .expandMore, size: 20)
+                // ← AccordionChevron animateFloatAsState(if (expanded) 180f else 0f) 24dp
+                AndroidSettingsIcon(name: .expandMore, size: 24)
                     .foregroundColor(colors.onSurfaceVariant)
                     .rotationEffect(.degrees(expanded ? 180 : 0))
             }
-            .padding(.vertical, 12)
-            .frame(minHeight: SettingsLayout.minRowHeight)
-            // 展开动画: 高度+淡入同拍, 替代此前无事务包裹的瞬间弹出
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+            .onTapGesture { onToggle() }
+            .accessibilityIdentifier("card_\(title)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default) { onToggle() }
+            // ← accordionToggle semantics stateDescription(accordion_expanded/collapsed)
+            .accessibilityValue(L10n.format(expanded ? "accordion_expanded" : "accordion_collapsed"))
+            // 展开动画: 高度+淡入同拍 ← AccordionContent(expandVertically+fadeIn)
             if expanded {
-                // ← 原版本 AnimatedVisibility 内 Column{Spacer(4); content()}: 标题→内容总间距 8, 内容子项间距 0
+                // ← AccordionContent 内容 padding start/end=16 top=headerGap 8 bottom=16
                 VStack(alignment: .leading, spacing: 0) {
                     content()
                 }
+                .padding(.horizontal, SettingsLayout.cardInset)
                 .padding(.top, SettingsLayout.headerGap)
                 .padding(.bottom, SettingsLayout.cardInset)
+                // ← glasmio SettingsCard = SettingsGroupedList 包 AccordionContent:
+                //   卡内行同样拿到 grouped 分隔线语义(visibleDays day>1 顶线)与
+                //   零行内距(卡已垫 16, 行不重复)。classic 不画行线, 与安卓一致。
+                .environment(\.settingsOptionRowInset, 0)
+                .environment(\.settingsGroupedSeparators, uiStyle == .liquidGlass)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.horizontal, SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
         // 高度展开 + 箭头旋转 + 内容淡入统一由 expanded 变化驱动(= 原实现
-        // AnimatedVisibility/animateFloatAsState 的「谁切都动画」), 🚫依赖调用方包 withAnimation
+        // AnimatedVisibility/animateFloatAsState 的「谁切都动画」), 不依赖调用方包 withAnimation
         .animation(sleepySettingsExpand, value: expanded)
-        // ← 原版本 .noRippleClickable(onToggle) 加在 background 之后、padding 之前:
-        //   整卡(含 16pt 内边距与展开内容中非交互区域)都是切换命中区;
-        //   子级 Button/Toggle/Slider 优先消费各自点击, 不受父级 tap 影响。
-        .contentShape(Rectangle())
-        .onTapGesture { onToggle() }
-        .accessibilityIdentifier("card_\(title)")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default) { onToggle() }
     }
 }
 
@@ -141,6 +303,7 @@ struct SettingsFlatCard<Content: View>: View {
     /// ← 原 onSelect 默认 {}; nil = 只回写 selectedIndex。
     var onSelect: ((Int) -> Void)?
     let content: () -> Content
+    @Environment(\.sleepyUIStyle) private var uiStyle
     @State private var measuredWidth: CGFloat = 0
 
     init(title: String,
@@ -182,7 +345,9 @@ struct SettingsFlatCard<Content: View>: View {
                         } else {
                             VStack(spacing: 0) {
                                 ForEach(Array(options.enumerated()), id: \.offset) { index, label in
-                                    DisplayModeOption(label: label, subtitle: "", selected: selectedIndex == index) {
+                                    // ← v1.1.0 超宽降级单选行: showTopSeparator = index > 0
+                                    DisplayModeOption(label: label, subtitle: "", selected: selectedIndex == index,
+                                                      showTopSeparator: index > 0) {
                                         selectedIndex = index
                                         onSelect?(index)
                                     }
@@ -202,7 +367,7 @@ struct SettingsFlatCard<Content: View>: View {
             content()
         }
         .padding(.horizontal, SettingsLayout.cardInset)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)   // ← v1.1.0 卡 padding vertical=12(原 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
@@ -230,8 +395,20 @@ struct SettingsFlatCard<Content: View>: View {
                 onSelect?(idx)
             },
             containerColor: colors.surfaceContainerHighest,
-            height: 36,
+            height: Self.controlHeight(options: options, liquidGlass: uiStyle == .liquidGlass),
             accessibilityTitle: title)
+    }
+
+    /// ← v1.1.0 controlHeight = max(maxLabelHeight + 16, classic 44 / 玻璃 48)。
+    ///   labelLarge 14 SemiBold 与 tabWidth 同字体测量。
+    static func controlHeight(options: [String], liquidGlass: Bool) -> CGFloat {
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 14, weight: .semibold),
+        ]
+        let maxLabelHeight = options
+            .map { ceil(($0 as NSString).size(withAttributes: attrs).height) }
+            .max() ?? 0
+        return max(maxLabelHeight + 16, liquidGlass ? 48 : 44)
     }
 
     /// Material 标签尺寸决定单行卡片能否容纳选项；原生分段沿用这份可用宽度。
@@ -267,77 +444,123 @@ extension SettingsFlatCard where Content == EmptyView {
 // ← DisplayModeOption
 struct DisplayModeOption: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
+    @Environment(\.settingsOptionRowInset) private var rowInset
+    @Environment(\.settingsGroupedSeparators) private var groupedSeparators
     let label: String
     let subtitle: String
     let selected: Bool
+    /// ← v1.1.0 showTopSeparator 默认 true(长选项列表调用方传 index > 0);
+    ///   分隔线只在 grouped-list 玻璃变体绘制(classic 行不画线, 与安卓一致)。
+    var showTopSeparator: Bool = true
     let onClick: () -> Void
 
     /// G5 锚点(自动取 label)
     var aid: String { "opt_\(label)" }
 
     var body: some View {
-        Button(action: onClick) {
-            HStack(spacing: SettingsLayout.controlGap) {
-                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                    Text(label)
-                        .font(SettingsLayout.itemStyle)
-                        .foregroundColor(selected ? colors.primary : colors.onSurface)
-                    // ← 原 if (subtitle.isNotEmpty())
-                    if !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(subtitle)
-                            .font(.system(size: 12))
-                            .foregroundColor(colors.onSurfaceVariant)
+        VStack(spacing: 0) {
+            if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
+                Rectangle()
+                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
+                    .frame(height: 1)
+                    .padding(.horizontal, SettingsLayout.dividerInset)
+            }
+            Button(action: onClick) {
+                HStack(spacing: SettingsLayout.controlGap) {
+                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                        Text(label)
+                            .font(SettingsLayout.itemStyle)
+                            .foregroundColor(selected ? colors.primary : colors.onSurface)
+                        // ← 原 if (subtitle.isNotEmpty())
+                        if !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(subtitle)
+                                .font(SettingsLayout.descriptionStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
+                        }
+                    }
+                    Spacer()
+                    if selected {
+                        AndroidMaterialIcon(name: .check, size: 20)
+                            .foregroundColor(colors.primary)
+                            .accessibilityIdentifier("display-mode-check")
                     }
                 }
-                Spacer()
-                if selected {
-                    AndroidMaterialIcon(name: .check, size: 20)
-                        .foregroundColor(colors.primary)
-                }
+                // ← #524 padding(horizontal = LocalMaterialOptionRowInset, vertical = 8)
+                .padding(.horizontal, rowInset)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: SettingsLayout.minRowHeight, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: SettingsLayout.minRowHeight, alignment: .leading)
-            .contentShape(Rectangle())
+            .buttonStyle(SleepyButtonStyle())
+            .accessibilityIdentifier(aid)
+            .accessibilityAddTraits(selected ? [.isSelected] : [])
         }
-        .buttonStyle(SleepyButtonStyle())
-        .accessibilityIdentifier(aid)
     }
 }
 
 // ← SettingToggleRow
 struct SettingToggleRow: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
+    @Environment(\.settingsOptionRowInset) private var rowInset
+    @Environment(\.settingsGroupedSeparators) private var groupedSeparators
     let label: String
     /// ← 原 `subtitle: String? = null` — 可空契约, nil = 无副标题行。
     ///   既有调用方传 "" 哨兵仍编译(String→String? 自动提升), 且按无副标题处理。
     var subtitle: String? = nil
     let checked: Bool
+    /// ← v1.1.0 showTopSeparator 默认 true; 分隔线只在 grouped-list 玻璃变体绘制。
+    var showTopSeparator: Bool = true
+    /// ← glasmio SettingsPreferenceEntry onClick = onCheckedChange(!checked) + Role.Switch:
+    ///   玻璃整行可点; 安卓 classic Row 无整行点击(仅 Switch)。visibleDays 传 true
+    ///   恢复旧 VisibleDayRow 两态整行通路(2026-10 XCUITest 修复, 行为零回归)。
+    var classicRowTap: Bool = false
     let onCheckedChange: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: SettingsLayout.controlGap) {
-            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                Text(label)
-                    .font(SettingsLayout.itemStyle)
-                    .foregroundColor(colors.onSurface)
-                // ← 原 if (subtitle != null); "" 哨兵同样视为无
-                if let subtitle = subtitle, !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
+        VStack(spacing: 0) {
+            if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
+                Rectangle()
+                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
+                    .frame(height: 1)
+                    .padding(.horizontal, SettingsLayout.dividerInset)
             }
-            Spacer()
-            Toggle("", isOn: Binding(
-                get: { checked },
-                set: { onCheckedChange($0) }
-            ))
-            .toggleStyle(SleepyToggleStyle())
-            .tint(colors.primary)   // checkedTrackColor=primary
-            .labelsHidden()
+            HStack(spacing: SettingsLayout.controlGap) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                    Text(label)
+                        .font(SettingsLayout.itemStyle)
+                        .foregroundColor(colors.onSurface)
+                    // ← 原 if (subtitle != null); "" 哨兵同样视为无
+                    if let subtitle = subtitle, !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(subtitle)
+                            .font(SettingsLayout.descriptionStyle)
+                            .foregroundColor(colors.onSurfaceVariant)
+                    }
+                }
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { checked },
+                    set: { onCheckedChange($0) }
+                ))
+                .toggleStyle(SleepyToggleStyle())
+                .tint(colors.primary)   // checkedTrackColor=primary
+                .labelsHidden()
+            }
+            // ← #524 padding(horizontal = LocalMaterialOptionRowInset, vertical = 8)(原 vertical 4)
+            .padding(.horizontal, rowInset)
+            .padding(.vertical, 8)
+            .frame(minHeight: SettingsLayout.minRowHeight)
+            // ← 整行热区: 玻璃 = SettingsPreferenceEntry onClick 语义; classic 仅
+            //   classicRowTap 调用方(visibleDays)保留旧整行通路。不做 a11y 合并
+            //   (合并吞 switch 命中, 2026-10 全量 run 实证), 内层 Toggle 仍是
+            //   无障碍 switch 节点, 行手势只补坐标点击通路。
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard uiStyle == .liquidGlass || classicRowTap else { return }
+                onCheckedChange(!checked)
+            }
         }
-        .padding(.vertical, 4)
-        .frame(minHeight: SettingsLayout.minRowHeight)
     }
 }
 

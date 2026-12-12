@@ -453,7 +453,7 @@ final class SheetPlatformUITests: XCTestCase {
 
     func testTimetableCopyValidatesNameAndKeepsLandscapeKeyboardActionsReachable() {
         app.switchToPillTab("mine")
-        let tables = app.buttons["mine_all_tables"].firstMatch
+        let tables = app.buttons["mine_stat_tables"].firstMatch
         makeHittable(tables)
         tables.tap()
         let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table_select_' ")).firstMatch

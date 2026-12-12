@@ -106,7 +106,7 @@ final class EditTableHolidayUITests: XCTestCase {
                                "-SLEEPY_UI_TEST_SEED", "-SLEEPY_UI_TEST_HOLIDAYS", "-ui_style", style]
         app.sleepyLaunch()
         app.switchToPillTab("mine")
-        let tables = app.buttons["mine_all_tables"].firstMatch
+        let tables = app.buttons["mine_stat_tables"].firstMatch
         reveal(tables)
         tables.tap()
 

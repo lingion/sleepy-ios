@@ -54,13 +54,17 @@ enum WeekListWidgetDataLoader {
 
     static func loadData(kind: String, now today: Date = Date(),
                          overrideTableId: Int64? = nil,
-                         repository: ScheduleRepository? = nil) async -> WeekData {
+                         repository: ScheduleRepository? = nil,
+                         groupResolved: Bool? = nil,
+                         isWidgetProcess: Bool? = nil) async -> WeekData {
         let prefs = AppPrefs.shared
         let isDark = prefs.isDarkMode(isSystemDark: currentSystemDark())
         let themeKey = prefs.getThemeKey()
         let themeMode = prefs.getThemeMode()
         let fallback = WeekData(days: [], hasTable: false, isDark: isDark,
-                                themeKey: themeKey, themeMode: themeMode)
+                                themeKey: themeKey, themeMode: themeMode,
+                                containerUnavailable: WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                                        isWidgetProcess: isWidgetProcess))
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: today,
                                                               overrideTableId: overrideTableId),
               let repo = repository ?? WidgetLoader.makeRepo() else { return fallback }
@@ -99,7 +103,7 @@ struct WeekListWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekListWidgetEntry {
         WidgetArchiveLog.append(kind: "WeekListWidgetRV", family: context.family.description, result: "success")
         // 占位脸不读 DB (异步装载不能同步等); 真实数据在 snapshot/timeline 到达。
-        return WeekListWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false))
+        return WeekListWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekListWidgetEntry) -> Void) {
@@ -189,6 +193,7 @@ struct WeekListWidgetEntryView: View {
     @Environment(\.sleepyWidgetGalleryDate) private var galleryDate
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
     let entry: WeekListWidgetEntry
 
     var body: some View {
@@ -203,8 +208,10 @@ struct WeekListWidgetEntryView: View {
     private func content(renderingMode: SleepyWidgetRenderingMode) -> some View {
         let data = entry.data
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: entry.data.isDark, envScheme: widgetColorScheme)
+        // v1.1.0 #510: 逐 kind 外观 (背景不透明度 + 底色; 色标/胶囊开关不属本 kind)
         let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
                                     increasedContrast: widgetContrast == .increased)
+            .applyingAppearance(resolvedWidgetAppearance(kind: "WeekListWidgetRV", override: appearanceOverride))
         let colorless = AppPrefs.shared.isWidgetColorless()
         // issue#26: widget 全局一档别名开关
         let useAlias = AppPrefs.shared.isWidgetUseAlias()
@@ -239,7 +246,7 @@ struct WeekListWidgetEntryView: View {
                 : nil
             Group {
                 if !data.hasTable || days.isEmpty {
-                    Text(L10n.format("widget_create_schedule"))
+                    Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                         .font(.system(size: 15))
                         .foregroundColor(s.onSurface)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

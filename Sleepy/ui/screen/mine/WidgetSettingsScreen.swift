@@ -45,6 +45,7 @@ struct WidgetSettingsScreen: View {
     @SleepyNavigationState private var showManage = false
     // ← 刷新成功反馈: 按钮迁移自「我的」页, snackbar 链随迁
     @State private var snackMessage: String? = nil
+    @State private var topScrolled = false
 
     private let prefs = AppPrefs.shared
 
@@ -62,7 +63,7 @@ struct WidgetSettingsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("mine_widget"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("mine_widget"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: 12) {
                     manageEntry
@@ -77,7 +78,12 @@ struct WidgetSettingsScreen: View {
                             prefs.setWidgetColorless($0)
                             refreshWidgets()
                         }
-                        SubDivider()
+                        // ← 安卓: classic HorizontalDivider, glasmio 走 SettingToggleRow
+                        //   自带顶分隔线(SettingsCard 内容 grouped 环境)。显式 SubDivider
+                        //   只保留 classic, 防玻璃态双线。
+                        if style == .classic {
+                            SubDivider()
+                        }
                         SettingToggleRow(label: L10n.format("settings_widget_separator"),
                                          subtitle: L10n.format("settings_widget_separator_sub"),
                                          checked: widgetSeparator) {
@@ -116,7 +122,9 @@ struct WidgetSettingsScreen: View {
                 .padding(16)
                 // 页尾余量(→ 原版本 LocalNavExtraBottomPadding): 悬浮底栏不压按钮
                 .padding(.bottom, navExtra)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)
