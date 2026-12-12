@@ -453,11 +453,15 @@ private struct UndoDepthSettingsRow: View {
                             //   数字并截断 6 位。禁止 guard-return 整体拒收 —— SwiftUI
                             //   TextField 状态未变时不会把旧值写回 UITextField,
                             //   typeText 追加的字母会滞留在框内(实测 "12"+"abc"→"12abc")。
-                            //   按 ASCII 0-9 过滤(同 accepts 判据), 不用 isNumber/
-                            //   decimalDigits(含 Unicode Nd/No, 会破坏 Int 解析)。
+                            //   按 Unicode 标量级 ASCII 0-9 过滤(与 accepts 的
+                            //   utf8 48...57 判据一致), 不用 isNumber/decimalDigits
+                            //   (含 Unicode Nd/No, 会破坏 Int 解析), 也不用
+                            //   Character 级 ("0"..."9").contains —— keycap "1️⃣"/
+                            //   组合符簇会整簇通过, emoji 滞留且 value 返 nil。
+                            //   prefix(6) 作用于过滤后的纯数字串。
                             //   无条件回写(即使等值): 写入才触发 representable 更新
                             //   把过滤值刷回 UITextField; 条件跳过会复现滞留。
-                            let digits = String(text.filter { ("0"..."9").contains($0) }.prefix(6))
+                            let digits = String(String(text.unicodeScalars.filter { (48...57).contains($0.value) }).prefix(6))
                             input = digits
                             inputInvalid = UndoDepthInput.value(digits) == nil
                         }
