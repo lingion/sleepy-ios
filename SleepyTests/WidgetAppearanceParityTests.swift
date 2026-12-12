@@ -58,7 +58,10 @@ final class WidgetAppearanceParityTests: XCTestCase {
     }
 
     func testNormalizeAndFormatAreUppercaseSixDigit() {
-        XCTAssertEqual(WidgetAppearanceCore.normalizeHex("#ff6750a4"), "#FF6750")
+        // 8 位输入 = #AARRGGBB: 丢 alpha 保低 24 位 RGB (安卓 parseHexRgb and 0xFFFFFF)。
+        // "#FFFF6750" 的 RGB 是 FF6750; "#FF6750A4" 的 RGB 是 6750A4 (课程色 ARGB 串)。
+        XCTAssertEqual(WidgetAppearanceCore.normalizeHex("#ffff6750"), "#FF6750")
+        XCTAssertEqual(WidgetAppearanceCore.normalizeHex("#FF6750A4"), "#6750A4", "课程色 ARGB 的 RGB=6750A4")
         XCTAssertEqual(WidgetAppearanceCore.normalizeHex("#80ff6750"), "#FF6750")
         XCTAssertEqual(WidgetAppearanceCore.formatRgbHex(0x1234_5678), "#345678")
         XCTAssertNil(WidgetAppearanceCore.normalizeHex("not a color"))
@@ -82,7 +85,7 @@ final class WidgetAppearanceParityTests: XCTestCase {
     // MARK: - Core: 自定义色板 上限/去重/排除预设/takeLast/移除忽略大小写
 
     func testParseCustomColorsNormalizeDistinctTake12() {
-        let raw = (["#ff6750a4", "#FF6750A4", "#00897b"] + (0..<15).map { String(format: "#%06X", $0 + 0x110000) })
+        let raw = (["#ffff6750", "#FFFF6750", "#00897b"] + (0..<15).map { String(format: "#%06X", $0 + 0x110000) })
             .joined(separator: ",")
         let parsed = WidgetAppearanceCore.parseCustomColors(raw)
         XCTAssertEqual(parsed.count, 12)
@@ -95,14 +98,14 @@ final class WidgetAppearanceParityTests: XCTestCase {
     }
 
     func testSerializeCustomColorsRoundTrips() {
-        let colors = ["#ff6750a4", "#FF6750A4", "#00897b"]
+        let colors = ["#ffff6750", "#FFFF6750", "#00897b"]
         XCTAssertEqual(WidgetAppearanceCore.serializeCustomColors(colors), "#FF6750,#00897B")
         XCTAssertEqual(WidgetAppearanceCore.parseCustomColors(
             WidgetAppearanceCore.serializeCustomColors(colors)), ["#FF6750", "#00897B"])
     }
 
     func testAddCustomColorExcludesExistingAndPresetsAndTakesLast12() {
-        XCTAssertEqual(WidgetAppearanceCore.addCustomColor(["#FF6750"], hex: "#ff6750a4"), ["#FF6750"])
+        XCTAssertEqual(WidgetAppearanceCore.addCustomColor(["#FF6750"], hex: "#ffff6750"), ["#FF6750"])
         XCTAssertEqual(WidgetAppearanceCore.addCustomColor([], hex: "#FFF6EC"), [], "预设不入自定义板")
         XCTAssertEqual(WidgetAppearanceCore.addCustomColor(["#FF6750"], hex: "bad"), ["#FF6750"])
         let twelve = (0..<12).map { String(format: "#%06X", $0 + 0x110000) }
@@ -113,7 +116,7 @@ final class WidgetAppearanceParityTests: XCTestCase {
     }
 
     func testRemoveCustomColorIgnoresCase() {
-        XCTAssertEqual(WidgetAppearanceCore.removeCustomColor(["#FF6750", "#00897B"], hex: "#ff6750a4"),
+        XCTAssertEqual(WidgetAppearanceCore.removeCustomColor(["#FF6750", "#00897B"], hex: "#ffff6750"),
                        ["#00897B"])
         XCTAssertEqual(WidgetAppearanceCore.removeCustomColor(["#FF6750"], hex: "bad"), ["#FF6750"])
     }
@@ -143,7 +146,7 @@ final class WidgetAppearanceParityTests: XCTestCase {
 
     func testStoreWriteReadRoundTripAndClamp() {
         let a = WidgetAppearance(opacity: 42, courseColorMarker: true,
-                                 showRemainingCourseCapsule: false, backgroundColorHex: "#ff6750a4")
+                                 showRemainingCourseCapsule: false, backgroundColorHex: "#ffff6750")
         WidgetAppearanceStore.write(kind, a)
         var expected = a
         expected.backgroundColorHex = "#FF6750"
@@ -175,10 +178,10 @@ final class WidgetAppearanceParityTests: XCTestCase {
     }
 
     func testStoreCustomColorsAddRemovePersist() {
-        XCTAssertEqual(WidgetAppearanceStore.addCustomColor("#ff6750a4"), ["#FF6750"])
+        XCTAssertEqual(WidgetAppearanceStore.addCustomColor("#ffff6750"), ["#FF6750"])
         XCTAssertEqual(WidgetAppearanceStore.addCustomColor("#FFF6EC"), ["#FF6750"], "预设排除")
         XCTAssertEqual(WidgetAppearanceStore.readCustomColors(), ["#FF6750"])
-        XCTAssertEqual(WidgetAppearanceStore.removeCustomColor("#FF6750A4"), [], "移除忽略大小写")
+        XCTAssertEqual(WidgetAppearanceStore.removeCustomColor("#FFFF6750"), [], "移除忽略大小写")
         XCTAssertEqual(WidgetAppearanceStore.readCustomColors(), [])
     }
 
@@ -509,7 +512,7 @@ final class WidgetAppearanceParityTests: XCTestCase {
         let database = try AppDatabase.inMemory()
         WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 40, courseColorMarker: true,
                                                            showRemainingCourseCapsule: false,
-                                                           backgroundColorHex: "#FF6750A4"))
+                                                           backgroundColorHex: "#FFFF6750"))
         WidgetAppearanceStore.addCustomColor("#00897B")
         WidgetBindingStore.put(kind, tableId: 7)
 

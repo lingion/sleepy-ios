@@ -70,7 +70,7 @@ final class WidgetBackupProductionTests: XCTestCase {
         WidgetCompactWindowStore.setTodayFirst(kind, false)
         TodayDateNavStore.shift(kind, today, 2)
         WeekGridWideSettingsStore.write(.init(mode: .horizontal, labelSide: .right), kind: kind)
-        WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 40, backgroundColorHex: "#FF6750A4"))
+        WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 40, backgroundColorHex: "#FFFF6750"))
 
         let bytes = try export(database)
         let content = try MigrationPackageCodec.read(bytes)
