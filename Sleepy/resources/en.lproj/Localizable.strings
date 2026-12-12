@@ -290,6 +290,8 @@
 "export_saved_to" = "Saved to Download/Sleepy/%1$@";
 "export_share_subtitle" = "Short text format, pasteable into any chat app";
 "export_share_title" = "Share as Text";
+"export_web_link_title" = "Share Web Preview Link";
+"export_web_link_subtitle" = "Create an encrypted link to preview this schedule in Sleepy Web";
 "export_start_date" = "Term starts %1$@";
 "export_title" = "Export Schedule";
 "export_xiaoai_title" = "XiaoAI Schedule";

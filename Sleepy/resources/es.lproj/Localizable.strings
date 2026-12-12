@@ -290,6 +290,8 @@
 "export_saved_to" = "Guardado en Download/Sleepy/%1$@";
 "export_share_subtitle" = "Formato de texto corto, pegable en cualquier app de chat";
 "export_share_title" = "Compartir como texto";
+"export_web_link_title" = "Compartir enlace web";
+"export_web_link_subtitle" = "Genera un enlace cifrado para ver el horario en Sleepy Web";
 "export_start_date" = "Inicio del semestre %1$@";
 "export_title" = "Exportar horario";
 "export_xiaoai_title" = "Horario XiaoAI";

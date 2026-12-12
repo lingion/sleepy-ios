@@ -290,6 +290,8 @@
 "export_saved_to" = "已儲存到 Download/Sleepy/%1$@";
 "export_share_subtitle" = "短文字格式，可貼上到任何聊天工具";
 "export_share_title" = "分享文字";
+"export_web_link_title" = "分享網頁預覽連結";
+"export_web_link_subtitle" = "產生加密連結，開啟即可在 Sleepy Web 預覽課表";
 "export_start_date" = "開學 %1$@";
 "export_title" = "匯出課表";
 "export_xiaoai_title" = "小愛課程表";

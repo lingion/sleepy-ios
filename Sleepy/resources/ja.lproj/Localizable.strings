@@ -290,6 +290,8 @@
 "export_saved_to" = "Download/Sleepy/%1$@ に保存しました";
 "export_share_subtitle" = "短いテキスト形式、チャットアプリに貼り付け可能";
 "export_share_title" = "テキストを共有";
+"export_web_link_title" = "Webプレビューリンクを共有";
+"export_web_link_subtitle" = "暗号化リンクを作成し、Sleepy Webで時間割をすぐ表示";
 "export_start_date" = "学期開始 %1$@";
 "export_title" = "時間割をエクスポート";
 "export_xiaoai_title" = "小愛課題表";

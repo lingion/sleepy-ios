@@ -106,6 +106,32 @@ struct ExportScreen: View {
                         } else if let table = table {
                             SettingsSection(title: L10n.format("settings_export_sharing")) {
                                 VStack(spacing: 0) {
+                                    // ← v1.1.0 #520: 网页预览分享链接在导出分享组首位;
+                                    //   hydratedTable 优先(snapshot.effectiveTable), 绑定作息取 snapshot.periodTable,
+                                    //   与安卓 boundPeriod 从表绑定关系取同构; 结果走现有 snackbar 管线。
+                                    ExportItem(icon: "link",
+                                               title: L10n.format("export_web_link_title"),
+                                               subtitle: L10n.format("export_web_link_subtitle"),
+                                               id: "export_web_link_row") {
+                                        guard let snapshot = snapshotForExport(table.id) else { return }
+                                        let effective = snapshot.effectiveTable
+                                        do {
+                                            let link = try SleepyShareLinkCodec.encodeScheduleLink(
+                                                tableName: effective.name, startDate: effective.startDate,
+                                                maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
+                                                timeJson: effective.timeJson, courses: snapshot.courses,
+                                                periodTable: snapshot.periodTable.map {
+                                                    SleepyNativeExporter.PeriodTableExport(
+                                                        id: $0.id, name: $0.name,
+                                                        nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson)
+                                                })
+                                            shareSheet = ShareItem(text: link, subject: effective.name, url: nil)
+                                            snackMessage = L10n.format("export_copied_hint")
+                                        } catch {
+                                            snackMessage = L10n.format("export_failed")
+                                        }
+                                    }
+                                    RowDivider()
                                     ExportItem(icon: "star",
                                                title: L10n.format("settings_export_native_file_title"),
                                                subtitle: L10n.format("settings_export_native_file_sub"),
@@ -515,6 +541,7 @@ private struct ExportItem: View {
                     case "square.and.arrow.up": AndroidSettingsIcon(name: .share, size: 24)
                     case "sparkles": AndroidSettingsIcon(name: .smartToy, size: 24)
                     case "calendar": AndroidMaterialIcon(name: .calendarMonth, size: 24)
+                    case "link": AndroidMaterialIcon(name: .link, size: 24)
                     default: Image(systemName: icon).font(.system(size: 24))
                     }
                 } // ← 原默认 Icon 24dp

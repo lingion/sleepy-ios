@@ -178,6 +178,8 @@
 "export_json_subtitle" = "完整课表结构，可被 WakeUp 课表等同类 App 直接导入";
 "export_share_title" = "分享文本";
 "export_share_subtitle" = "短文本格式，可粘贴到任何聊天工具";
+"export_web_link_title" = "分享网页预览链接";
+"export_web_link_subtitle" = "生成加密链接，打开即在 Sleepy Web 预览课表";
 "export_xiaoai_title" = "小爱课程表";
 "export_xiaoai_subtitle" = "本地准备课表后交给小爱 App 预览并导入";
 "export_xiaoai_invalid" = "课表超出小爱支持范围或时间表无效，请检查周次、日期及节次设置";
