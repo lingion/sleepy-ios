@@ -44,25 +44,13 @@ struct PeriodTablesScreen: View {
         }
     }
 
+    // ← #519 子页顶栏统一: SettingsTopBar(高 64/标题 22/返回 48pt 触控槽),
+    //   既有 XCUITest 锚点 period_tables_back / period_tables_screen 原样保留。
     private var header: some View {
-        HStack {
-            Button(action: onBack) {
-                AndroidSettingsIcon(name: .arrowBack, size: 24)
-                    .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
-            }
-            .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
-            .frame(width: 48, height: 48)
-            .accessibilityLabel(Text(L10n.t("back")))
-            .accessibilityIdentifier("period_tables_back")
-            Spacer()
-            Text(L10n.t("period_tables_title"))
-                .font(.headline)
-                .accessibilityIdentifier("period_tables_screen")
-            Spacer()
-            Color.clear.frame(width: 30, height: 30)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        SettingsTopBar(title: L10n.t("period_tables_title"),
+                       titleIdentifier: "period_tables_screen",
+                       backIdentifier: "period_tables_back",
+                       onBack: onBack)
     }
 
     private var list: some View {

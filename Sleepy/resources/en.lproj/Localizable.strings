@@ -716,7 +716,6 @@
 "jw_url_submit" = "Open URL";
 "long_duration" = "Long duration";
 "manage_view_all_tables" = "View all";
-"mine_period_tables" = "Bell schedule";
 "notif_tomorrow_text_no_course" = "No classes tomorrow. Take a break!";
 "notif_tomorrow_title" = "Tomorrow · Classes: %1$d";
 "notif_tomorrow_title_no_course" = "No classes tomorrow";
@@ -823,12 +822,9 @@
 "settings_grid_pinch_zoom_sub" = "Use a two-finger vertical pinch on the timetable to change row height; disabled when off";
 "settings_grid_show_separators" = "Show grid separators";
 "settings_grid_show_separators_sub" = "Show additional row and column separators in the timetable grid";
-"settings_migration" = "Data migration";
-"settings_migration_export" = "Export full migration backup";
 "settings_migration_export_fail" = "Export failed";
 "settings_migration_export_ok" = ".sleepybackup exported";
 "settings_migration_export_sub" = "Create a .sleepybackup file";
-"settings_migration_import" = "Import from backup";
 "settings_migration_import_dialog_text" = "Overwrite clears all local timetables and settings, then restores from the backup. Merge keeps local data and only appends backup content.";
 "settings_migration_import_dialog_title" = "Import migration backup";
 "settings_migration_import_done" = "Imported %lld timetables and %lld courses";
@@ -954,6 +950,9 @@
 "manage_no_table_hint" = "Use Add Timetable below to import or create one";
 "settings_undo_depth" = "Undo history depth";
 "settings_undo_depth_label" = "Undo history depth input";
+/* v1.1.0 #519 备份两行(settings_core.xml) */
+"settings_backup_create" = "Create complete backup";
+"settings_backup_restore" = "Restore from backup";
 
 /* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
 "settings_group_appearance_display" = "Appearance & Display";
@@ -1118,9 +1117,6 @@
 "course_update_from_school" = "Update courses from academic system";
 "jw_sg_choose_adapter" = "Choose an import entry";
 
-"settings_schedule_management" = "Timetable management";
-"settings_application" = "App settings";
-"settings_data" = "Data";
 "settings_backup" = "Backup and restore";
 "settings_performance" = "Performance";
 "settings_editing" = "Editing";

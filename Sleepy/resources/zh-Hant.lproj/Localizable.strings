@@ -716,7 +716,6 @@
 "jw_url_submit" = "訪問網址";
 "long_duration" = "長課時";
 "manage_view_all_tables" = "查看全部";
-"mine_period_tables" = "作息表";
 "notif_tomorrow_text_no_course" = "明日無課,好好休息!";
 "notif_tomorrow_title" = "明天有 %1$d 次課";
 "notif_tomorrow_title_no_course" = "明天沒有課";
@@ -823,12 +822,9 @@
 "settings_grid_pinch_zoom_sub" = "在課表上用雙指上下捏放改變行高；關閉後不可捏放";
 "settings_grid_show_separators" = "顯示網格分隔線";
 "settings_grid_show_separators_sub" = "在課表網格中顯示額外的行列分隔線";
-"settings_migration" = "資料遷移";
-"settings_migration_export" = "匯出全量遷移設定";
 "settings_migration_export_fail" = "匯出失敗";
 "settings_migration_export_ok" = "已匯出 .sleepybackup";
 "settings_migration_export_sub" = "產生 .sleepybackup 備份檔案";
-"settings_migration_import" = "從備份匯入";
 "settings_migration_import_dialog_text" = "覆蓋匯入會清空本機全部課表與設定後依備份還原；合併匯入保留本機資料，僅追加備份中的內容。";
 "settings_migration_import_dialog_title" = "匯入遷移備份";
 "settings_migration_import_done" = "匯入完成：%lld 張課表、%lld 門課程";
@@ -954,6 +950,9 @@
 "manage_no_table_hint" = "點擊下方「新增課表」匯入或建立課表";
 "settings_undo_depth" = "復原保留步數";
 "settings_undo_depth_label" = "復原保留步數輸入框";
+/* v1.1.0 #519 备份两行(settings_core.xml) */
+"settings_backup_create" = "建立完整備份";
+"settings_backup_restore" = "從備份還原";
 
 /* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
 "settings_group_appearance_display" = "外觀與顯示";
@@ -1118,9 +1117,6 @@
 "course_update_from_school" = "從教務系統更新課程";
 "jw_sg_choose_adapter" = "選擇教務適配入口";
 
-"settings_schedule_management" = "課表管理";
-"settings_application" = "應用程式設定";
-"settings_data" = "資料";
 "settings_backup" = "備份與還原";
 "settings_performance" = "效能";
 "settings_editing" = "編輯操作";

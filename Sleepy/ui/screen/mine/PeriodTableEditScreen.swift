@@ -257,52 +257,39 @@ struct PeriodTableEditScreen: View {
         }
     }
 
+    // ← #519 子页顶栏统一: SettingsTopBar(高 64/标题 22/actions 间距 8)。
+    //   安卓 #525 (kt L167): 判据用导航参数 isNewUnsaved, 不用保存后翻 false 的 unsavedNew —
+    //   新建未保存页沿用管理页标题, 已有表编辑页显示「编辑作息表」, 保存后标题不跳变。
+    //   既有锚点 period_table_editor_<id> / period_table_copy 原样保留。
     private func headerBar(periodTable: PeriodTableEntity) -> some View {
-        HStack {
-            Button(action: handleBack) {
-                AndroidSettingsIcon(name: .arrowBack, size: 24)
-                    .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
+        SettingsTopBar(title: L10n.t(isNewUnsaved ? "period_tables_title" : "period_table_edit_title"),
+                       titleIdentifier: "period_table_editor_\(periodTableId)",
+                       onBack: handleBack) {
+            // v1.0.56 T11: 分享作息表(原生格式 / JSON 二选一)
+            Button(action: { showShareSheet = true }) {
+                AndroidSettingsIcon(name: .share, size: 24)
+                    .frame(width: uiStyle == .classic ? 48 : 44, height: uiStyle == .classic ? 48 : 44)
+                    .foregroundColor(colors.onBackground)
             }
             .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
             .frame(width: 48, height: 48)
-            .accessibilityLabel(Text(L10n.t("back")))
-            Spacer()
-            // 安卓 #525 (kt L167): 判据用导航参数 isNewUnsaved, 不用保存后翻 false 的 unsavedNew —
-            // 新建未保存页沿用管理页标题, 已有表编辑页显示「编辑作息表」, 保存后标题不跳变。
-            Text(L10n.t(isNewUnsaved ? "period_tables_title" : "period_table_edit_title"))
-                .font(.headline)
-                .accessibilityIdentifier("period_table_editor_\(periodTableId)")
-            Spacer()
-            HStack(spacing: 0) {
-                // v1.0.56 T11: 分享作息表(原生格式 / JSON 二选一)
-                Button(action: { showShareSheet = true }) {
-                    AndroidSettingsIcon(name: .share, size: 24)
-                        .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
-                        .foregroundColor(colors.onBackground)
-                }
-                .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
-                .frame(width: 48, height: 48)
             .accessibilityLabel(Text(L10n.t("period_table_share_sheet_title")))
-                Spacer().frame(width: 16)
-                // v1.0.56 T8: 复制先弹命名框, 确认后才落库; 成功回管理页
-                Button {
-                    if let suggested = viewModel.suggestPeriodTableCopyName(sourceId: periodTable.id) {
-                        copyName = suggested
-                        showCopyDialog = true
-                    }
-                } label: {
-                    AndroidSettingsIcon(name: .contentCopy, size: 24)
-                        .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
-                        .foregroundColor(colors.onBackground)
+            // v1.0.56 T8: 复制先弹命名框, 确认后才落库; 成功回管理页
+            Button {
+                if let suggested = viewModel.suggestPeriodTableCopyName(sourceId: periodTable.id) {
+                    copyName = suggested
+                    showCopyDialog = true
                 }
-                .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
-                .frame(width: 48, height: 48)
-            .accessibilityLabel(Text(L10n.t("period_table_copy")))
-                .accessibilityIdentifier("period_table_copy")
+            } label: {
+                AndroidSettingsIcon(name: .contentCopy, size: 24)
+                    .frame(width: uiStyle == .classic ? 48 : 44, height: uiStyle == .classic ? 48 : 44)
+                    .foregroundColor(colors.onBackground)
             }
+            .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
+            .frame(width: 48, height: 48)
+            .accessibilityLabel(Text(L10n.t("period_table_copy")))
+            .accessibilityIdentifier("period_table_copy")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
     // issue#40: 未保存的新表返回 = 放弃 — 清掉建表残留行, 与课表侧 discardNewTable 同语义

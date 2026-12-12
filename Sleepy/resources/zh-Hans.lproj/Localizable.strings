@@ -717,7 +717,6 @@
 "jw_url_submit" = "访问网址";
 "long_duration" = "长课时";
 "manage_view_all_tables" = "查看全部";
-"mine_period_tables" = "作息表";
 "notif_tomorrow_text_no_course" = "明日无课,好好休息!";
 "notif_tomorrow_title" = "明天有 %1$d 次课";
 "notif_tomorrow_title_no_course" = "明天没有课";
@@ -824,12 +823,9 @@
 "settings_grid_pinch_zoom_sub" = "在课表上用双指上下捏放改变行高；关闭后不可捏放";
 "settings_grid_show_separators" = "显示网格分隔线";
 "settings_grid_show_separators_sub" = "在课表网格中显示额外的行列分隔线";
-"settings_migration" = "数据迁移";
-"settings_migration_export" = "导出全量迁移配置";
 "settings_migration_export_fail" = "导出失败";
 "settings_migration_export_ok" = "已导出 .sleepybackup";
 "settings_migration_export_sub" = "生成 .sleepybackup 备份文件";
-"settings_migration_import" = "从备份导入";
 "settings_migration_import_dialog_text" = "覆盖导入会清空本机全部课表与设置后按备份还原；合并导入保留本机数据，仅追加备份中的内容。";
 "settings_migration_import_dialog_title" = "导入迁移备份";
 "settings_migration_import_done" = "导入完成：%lld 张课表、%lld 门课程";
@@ -955,6 +951,9 @@
 "manage_no_table_hint" = "点击下方“添加课表”导入或创建课表";
 "settings_undo_depth" = "撤回保留步数";
 "settings_undo_depth_label" = "撤回保留步数输入框";
+/* v1.1.0 #519 备份两行(settings_core.xml) */
+"settings_backup_create" = "创建完整备份";
+"settings_backup_restore" = "从备份恢复";
 
 /* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
 "settings_group_appearance_display" = "外观与显示";
@@ -1119,9 +1118,6 @@
 "course_update_from_school" = "从教务系统更新课程";
 "jw_sg_choose_adapter" = "选择教务适配入口";
 
-"settings_schedule_management" = "课表管理";
-"settings_application" = "应用设置";
-"settings_data" = "数据";
 "settings_backup" = "备份与恢复";
 "settings_performance" = "性能";
 "settings_editing" = "编辑操作";

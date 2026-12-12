@@ -381,11 +381,6 @@ private struct UndoDepthSettingsRow: View {
         _input = State(initialValue: String(positive))
     }
 
-    // Temporary fallbacks remain local until the shared strings gain these keys.
-    private func localized(_ key: String, defaultValue: String) -> String {
-        NSLocalizedString(key, bundle: LocaleHelper.currentBundle(), value: defaultValue, comment: "")
-    }
-
     private func apply(_ depth: Int) {
         if depth > 0 { committedDepth = depth }
         AppPrefs.shared.setUndoDepth(depth)
@@ -407,22 +402,22 @@ private struct UndoDepthSettingsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                Text(localized("settings_undo_depth", defaultValue: "Undo history depth"))
+                Text(L10n.format("settings_undo_depth"))
                     .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
-                Text(localized("settings_undo_experiment", defaultValue: "Experimental. History is stored in memory and clears when the app process ends."))
+                Text(L10n.format("settings_undo_experiment"))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(localized("settings_undo_mode", defaultValue: "History limit"))
+            Text(L10n.format("settings_undo_mode"))
                 .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
             SegmentedSwitcher(
                 options: [
-                    (UndoDepthMode.off, localized("settings_undo_off", defaultValue: "Off")),
-                    (.limited, localized("settings_undo_limited", defaultValue: "Limited")),
-                    (.unlimited, localized("settings_undo_unlimited", defaultValue: "Unlimited"))
+                    (UndoDepthMode.off, L10n.format("settings_undo_off")),
+                    (.limited, L10n.format("settings_undo_limited")),
+                    (.unlimited, L10n.format("settings_undo_unlimited"))
                 ],
                 selected: mode,
                 onSelect: { selected in
@@ -440,12 +435,12 @@ private struct UndoDepthSettingsRow: View {
                     apply(depth)
                 },
                 containerColor: colors.surfaceContainerHighest,
-                accessibilityTitle: localized("settings_undo_mode", defaultValue: "History limit")
+                accessibilityTitle: L10n.format("settings_undo_mode")
             )
 
             if mode == .limited {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                    Text(localized("settings_undo_depth_label", defaultValue: "Undo history depth input"))
+                    Text(L10n.format("settings_undo_depth_label"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(inputInvalid ? colors.error : colors.onSurfaceVariant)
                     TextField("", text: Binding(
@@ -473,7 +468,7 @@ private struct UndoDepthSettingsRow: View {
                     .toolbar {
                         ToolbarItemGroup(placement: .keyboard) {
                             Spacer()
-                            Button(localized("done", defaultValue: "Done")) {
+                            Button(L10n.format("done")) {
                                 undoFieldFocused = false
                                 commitOrRestoreDraft()
                             }
@@ -484,7 +479,7 @@ private struct UndoDepthSettingsRow: View {
                         if mode == .limited { commitOrRestoreDraft() }
                     }
                     .multilineTextAlignment(.trailing)
-                    .accessibilityLabel(localized("settings_undo_depth_label", defaultValue: "Undo history depth input"))
+                    .accessibilityLabel(L10n.format("settings_undo_depth_label"))
                     .accessibilityIdentifier("general_undo_depth_field")
                     .padding(12)
                     .frame(maxWidth: .infinity)
@@ -498,7 +493,7 @@ private struct UndoDepthSettingsRow: View {
                                 .accessibilityIdentifier("general_undo_depth_invalid")
                         }
                     }
-                    Text(localized("settings_undo_count_hint", defaultValue: "Enter a positive number of steps."))
+                    Text(L10n.format("settings_undo_count_hint"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(inputInvalid ? colors.error : colors.onSurfaceVariant)
                         .fixedSize(horizontal: false, vertical: true)
@@ -510,78 +505,81 @@ private struct UndoDepthSettingsRow: View {
     }
 }
 
-// ← 分组⑥ 数据迁移 (.sleepybackup 全量迁移): 导出行 / 导入行
-//   busy 时两行内容半透明(alpha 0.5), 重复点击由回调自身的 busy 守卫挡掉(同 原版本)。
+// ← v1.1.0 BackupScreen.kt: 备份两行(settings_backup_create/settings_backup_restore,
+//   副题沿用 settings_migration_export_sub/import_sub)。页题由 SettingsTopBar(settings_backup)
+//   承担, 原 settings_migration 节标题撤销; 说明行 descriptionStyle 置顶。
+//   busy 时两行内容半透明(alpha 0.5), 重复点击由回调自身的 busy 守卫挡掉(行为不变)。
 private struct MigrationSection: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let busy: Bool
     let onExport: () -> Void
     let onImport: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: L10n.format("settings_migration"))
-            // ← 原版本 labelSmall(11sp) + bottom padding 8
+        VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
             Text(L10n.format("settings_migration_sub"))
-                .font(.system(size: 11))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
-                .padding(.bottom, 8)
-            VStack(spacing: 0) {
-                Button(action: onExport) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.format("settings_migration_export"))
-                                .font(.system(size: 16, weight: .semibold)) // ← titleMedium(16) SemiBold
-                                .foregroundColor(colors.onSurface)
-                            Text(L10n.format("settings_migration_export_sub"))
-                                .font(.system(size: 12)) // ← bodySmall 12sp
-                                .foregroundColor(colors.onSurfaceVariant)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        AndroidMaterialIcon(name: .chevronRight, size: 20) // ← 全 app chevron 惯例 20pt(本页节假日/管理入口同值)
-                            .foregroundColor(colors.onSurfaceVariant)
-                    }
-                    .padding(16)
-                    // ← 原版本 Row.modifier .alpha(if (migrationBusy) 0.5f else 1f) 挂在**每行**
-                    //   的 modifier 链上(812), 不在外层 Column(807 只有 clip+background)——
-                    //   因此 busy 时卡底色与行分隔线保持全不透明, 只有行内容半透明。
-                    //   早先实现把 opacity 加在整卡上, 会让底色/分隔线一起变灰 = 视觉漂移。
-                    .opacity(busy ? 0.5 : 1)
-                    .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if uiStyle == .liquidGlass {
+                // ← glasmio: SettingsGroupedList 两 SettingsListRow(首行无线),
+                //   enabled=!busy 语义以行内容 alpha+回调守卫等价
+                SettingsGroupedList {
+                    SettingsListRow(title: L10n.format("settings_backup_create"),
+                                    detail: L10n.format("settings_migration_export_sub"),
+                                    showTopSeparator: false, onClick: onExport)
+                        .opacity(busy ? 0.5 : 1)
+                        .accessibilityIdentifier("settings_migration_export_row")
+                    SettingsListRow(title: L10n.format("settings_backup_restore"),
+                                    detail: L10n.format("settings_migration_import_sub"),
+                                    onClick: onImport)
+                        .opacity(busy ? 0.5 : 1)
+                        .accessibilityIdentifier("settings_migration_import_row")
                 }
-                .buttonStyle(SleepyButtonStyle())
-                .accessibilityIdentifier("settings_migration_export_row")
-                SubDivider()
-                Button(action: onImport) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.format("settings_migration_import"))
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(colors.onSurface)
-                            Text(L10n.format("settings_migration_import_sub"))
-                                .font(.system(size: 12))
-                                .foregroundColor(colors.onSurfaceVariant)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        AndroidMaterialIcon(name: .chevronRight, size: 20) // ← 全 app chevron 惯例 20pt(本页节假日/管理入口同值)
-                            .foregroundColor(colors.onSurfaceVariant)
-                    }
-                    .padding(16)
-                    // ← 同上行: 原版本 840 也是每行 .alpha, 不加在卡容器上
-                    .opacity(busy ? 0.5 : 1)
-                    .contentShape(Rectangle())
+            } else {
+                VStack(spacing: 0) {
+                    backupRow(title: L10n.format("settings_backup_create"),
+                              subtitle: L10n.format("settings_migration_export_sub"),
+                              identifier: "settings_migration_export_row", action: onExport)
+                    SubDivider()
+                    backupRow(title: L10n.format("settings_backup_restore"),
+                              subtitle: L10n.format("settings_migration_import_sub"),
+                              identifier: "settings_migration_import_row", action: onImport)
                 }
-                .buttonStyle(SleepyButtonStyle())
-                .accessibilityIdentifier("settings_migration_import_row")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(colors.surfaceContainer)
+                .cornerRadius(SleepyShapes.large)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainer)
-            .cornerRadius(SleepyShapes.large)
-            // busy 时不挂 allowsHitTesting(false): 原版本 也没禁命中——
-            // 两行的点击回调各自早退(onMigrationExportClick 的 if (migrationBusy) return /
-            // 导入行 if (!migrationBusy) importLauncher.launch), iOS 同构由
-            // onMigrationExportClick 的 guard 与 MigrationSection.onImport 的 if 守卫承担。
+            // busy 时不禁命中: 安卓也没禁——两行点击回调各自早退
+            // (onMigrationExportClick 的 guard 与 onImport 的 if 守卫承担)。
         }
+    }
+
+    // ← classic 行: headingStyle 标题 + bodySmall 副题 + chevron 20, padding 16,
+    //   行内容 alpha(busy 0.5), 卡底色/分隔线保持全不透明(每行挂 opacity 不挂整卡)。
+    private func backupRow(title: String, subtitle: String,
+                           identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                    Text(title)
+                        .font(SettingsLayout.headingStyle)
+                        .foregroundColor(colors.onSurface)
+                    Text(subtitle)
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                AndroidMaterialIcon(name: .chevronRight, size: 20)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+            .padding(16)
+            .opacity(busy ? 0.5 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -630,11 +628,5 @@ private struct SubDivider: View {
     }
 }
 
-private struct MajorDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
-    }
-}
+// (#531 对齐清理: MajorDivider 全仓零引用死代码已删; vertPunct 死状态已随
+//  LabSection 迁移清除 — 开关正式归属 WidgetSettingsScreen, 偏好键保留。)

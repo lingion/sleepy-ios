@@ -307,16 +307,25 @@ struct SettingsTopBar<Trailing: View>: View {
     let title: String
     var leadingStyle: LeadingStyle = .back
     var titleIdentifier: String = "settings_topbar_title"
+    var backIdentifier: String = "topbar_back"
+    // ← SleepySubpageScaffold pinnedScrollBehavior: 内容滚离顶部时容器色
+    //   background→surfaceContainer(M3 tonal elevation)。调用页把「是否在顶部」
+    //   接进来(默认 nil = 不联动, 既有调用点行为不变)。
+    var scrolled: Bool? = nil
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
     init(title: String,
          leadingStyle: LeadingStyle = .back,
          titleIdentifier: String = "settings_topbar_title",
+         backIdentifier: String = "topbar_back",
+         scrolled: Bool? = nil,
          onBack: @escaping () -> Void) where Trailing == EmptyView {
         self.title = title
         self.leadingStyle = leadingStyle
         self.titleIdentifier = titleIdentifier
+        self.backIdentifier = backIdentifier
+        self.scrolled = scrolled
         self.onBack = onBack
         self.trailing = { EmptyView() }
     }
@@ -324,58 +333,71 @@ struct SettingsTopBar<Trailing: View>: View {
     init(title: String,
          leadingStyle: LeadingStyle = .back,
          titleIdentifier: String = "settings_topbar_title",
+         backIdentifier: String = "topbar_back",
+         scrolled: Bool? = nil,
          onBack: @escaping () -> Void,
          @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title
         self.leadingStyle = leadingStyle
         self.titleIdentifier = titleIdentifier
+        self.backIdentifier = backIdentifier
+        self.scrolled = scrolled
         self.onBack = onBack
         self.trailing = trailing
     }
 
     var body: some View {
         // ← M3 TopAppBar: 容器高 64, 标题 titleLarge 22 Normal。
-        // 原生图标保持 intrinsic 尺寸; Classic 与 Android 共用48pt触控槽。
+        // 原生图标保持 intrinsic 尺寸; 返回键触控槽 48pt, 玻璃可视径 44pt
+        // (SleepySubpageScaffold 契约 44/48dp: classic GlassIconButton 48, glasmio 44)。
         HStack(spacing: 0) {
             Button(action: onBack) {
                 switch leadingStyle {
                 case .back:
                     AndroidSettingsIcon(name: .arrowBack, size: 24)
-                        .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
+                        .frame(width: uiStyle == .classic ? 48 : 44, height: uiStyle == .classic ? 48 : 44)
                         .foregroundColor(colors.onBackground)
                         .contentShape(Rectangle())
                 case .close:
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 22))
                         .symbolRenderingMode(.hierarchical)
-                        .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
+                        .frame(width: uiStyle == .classic ? 48 : 44, height: uiStyle == .classic ? 48 : 44)
                         .foregroundColor(colors.onSurfaceVariant)
                         .contentShape(Rectangle())
                 }
             }
             .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
             .frame(width: 48, height: 48)
-            .accessibilityIdentifier(leadingStyle == .close ? "topbar_close" : "topbar_back")
+            .accessibilityIdentifier(leadingStyle == .close ? "topbar_close" : backIdentifier)
             .accessibilityLabel(L10n.format(leadingStyle == .close ? "action_close" : "back"))
             .padding(.leading, 4)   // ← TopAppBarHorizontalPadding 4dp
             Text(title)
                 .accessibilityIdentifier(titleIdentifier)
                 .font(.system(size: 22))   // ← 原 TopAppBar titleLarge 22 Normal(去 Medium)
                 .foregroundColor(colors.onBackground)
+                .lineLimit(1)              // ← 标题 maxLines=1
+                .truncationMode(.tail)     // ← TextOverflow.Ellipsis
                 .padding(.leading, 4)   // ← 标题盒水平内边距 4dp
-            Spacer()
-            trailing()
+            Spacer(minLength: SettingsLayout.headerGap)
+            // ← actions Row spacedBy(xs=8dp); trailing 槽自带内容时按 8pt 间隔排
+            HStack(spacing: SettingsLayout.headerGap) {
+                trailing()
+            }
+            .padding(.trailing, 4)
         }
         .frame(height: 64)   // ← TopAppBarSmallTokens.ContainerHeight 64dp
         .background(
             Group {
                 if uiStyle == .liquidGlass {
                     Rectangle().fill(.ultraThinMaterial)
-                        .overlay(colors.background.opacity(0.65))
+                        .overlay((scrolled == true ? colors.surfaceContainer : colors.background).opacity(0.65))
                 } else {
-                    colors.background
+                    scrolled == true ? colors.surfaceContainer : colors.background
                 }
             }
         )
+        // ← pinnedScrollBehavior 滚动联动色变(M3 tonal elevation 等价)
+        .animation(.easeInOut(duration: 0.2), value: scrolled)
     }
 }
