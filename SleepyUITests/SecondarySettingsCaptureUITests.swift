@@ -698,7 +698,10 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
             format: "value BEGINSWITH 'sleepy-backup' OR label BEGINSWITH 'sleepy-backup'")).firstMatch
         let fileLabel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'sleepy-backup'")).firstMatch
         let save = app.buttons.matching(NSPredicate(format: "label IN {'Save', 'Move', 'Copy'}")).firstMatch
-        XCTAssertTrue(waitUntil(timeout: 15) {
+        // 冷启动负载下面板呈现可超 15s(CI 实测: 类首用例 automation session 80s,
+        // export tap 后 15.7s Save 才出现, 15s 预算恰在面板物化瞬间到期; 同跑
+        // 兄弟用例热态 6s 即开面板并真实导出成功)。生产导出管线无回归, 放宽预算。
+        XCTAssertTrue(waitUntil(timeout: 30) {
             save.exists && save.isHittable && (fileName.exists || fileLabel.exists)
         }, "Export must present the system file-saving panel")
         capture("secondary-backup-system-save-panel")
@@ -710,7 +713,7 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         // These rows remain hittable while migrationBusy is true. Reopening the
         // real pickers proves that cancellation also releases the operation lock.
         export.tap()
-        XCTAssertTrue(waitUntil(timeout: 15) {
+        XCTAssertTrue(waitUntil(timeout: 30) {
             save.exists && save.isHittable && (fileName.exists || fileLabel.exists)
         }, "Canceling export must allow another backup export to present its filename and Save action.\n\(app.debugDescription)")
         capture("secondary-backup-export-reopened-after-cancel")
