@@ -36,7 +36,8 @@ final class GroupColorDraftCommitTests: XCTestCase {
         try repo.insertCourse(CourseEntity(groupId: group, tableId: tableId, courseName: "数学",
             day: 5, startNode: 1, step: 2, startWeek: 1, endWeek: 16,
             color: "", colorMode: CourseColorMode.AUTO))
-        let courses = try repo.getCourses(tableId)
+        // 查询返回序随环境不同(CI 实证 id 1,4,2,3), 基线固定按 id 排序 — 锁逐字段还原, 不锁返回序
+        let courses = try repo.getCourses(tableId).sorted { $0.id < $1.id }
         return (repo, tableId, group, courses)
     }
 
@@ -57,7 +58,7 @@ final class GroupColorDraftCommitTests: XCTestCase {
 
         // 一次撤销同时回退组色与课程改动
         XCTAssertTrue(try repo.restoreLastSnapshot())
-        XCTAssertEqual(try repo.getCourses(tableId), stored)
+        XCTAssertEqual(try repo.getCourses(tableId).sorted { $0.id < $1.id }, stored)
     }
 
     func testNoDraftLeavesGroupColorUntouchedWhenCourseSaves() throws {
@@ -72,7 +73,7 @@ final class GroupColorDraftCommitTests: XCTestCase {
         XCTAssertTrue(saved.filter { $0.colorMode == CourseColorMode.GROUP }.allSatisfy { $0.color.isEmpty })
         XCTAssertEqual(saved.filter { $0.id == stored[0].id }.first?.note, "只改备注")
         XCTAssertTrue(try repo.restoreLastSnapshot())
-        XCTAssertEqual(try repo.getCourses(tableId), stored)
+        XCTAssertEqual(try repo.getCourses(tableId).sorted { $0.id < $1.id }, stored)
     }
 
     func testNewCourseDraftAppliesGroupColorToFollowRowsOnly() throws {
@@ -201,7 +202,7 @@ final class GroupColorDraftCommitTests: XCTestCase {
         XCTAssertEqual(saved[3].color, "")
         XCTAssertEqual(saved[3].colorMode, CourseColorMode.AUTO)
         XCTAssertTrue(try repo.restoreLastSnapshot())
-        XCTAssertEqual(try repo.getCourses(tableId), originals)
+        XCTAssertEqual(try repo.getCourses(tableId).sorted { $0.id < $1.id }, originals)
         XCTAssertFalse(repo.canUndo)
     }
 
