@@ -307,6 +307,7 @@ enum MigrationPrefsFileMap {
         "widget_compact_window_prefs",
         "widget_today_nav",
         "widget_wide_grid",
+        "widget_appearance",   // v1.1.0 #510 逐 kind 外观 (与 widget_bindings 同待遇)
     ]
     static let PERSISTED_STATE: [String] = []   // iOS 端当前无独立持久态; 预留给未来扩展
 

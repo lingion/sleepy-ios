@@ -85,6 +85,18 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                     guard value.type == .LONG || value.type == .INT else { throw invalid(fileName, key) }
                 case "widget_scroll_prefs", "widget_compact_window_prefs":
                     guard value.type == .BOOL else { throw invalid(fileName, key) }
+                case "widget_appearance":
+                    // 逻辑键: opacity_<kind>/marker_<kind>/capsule_<kind> = INT,
+                    // bg_<kind>/custom_colors = STRING (与安卓 prefs 键语义对应)。
+                    if key.hasPrefix("opacity_") || key.hasPrefix("marker_") || key.hasPrefix("capsule_") {
+                        guard value.type == .INT || value.type == .LONG || value.type == .BOOL else {
+                            throw invalid(fileName, key)
+                        }
+                    } else if key.hasPrefix("bg_") || key == "custom_colors" {
+                        guard value.type == .STRING else { throw invalid(fileName, key) }
+                    } else {
+                        throw invalid(fileName, key)
+                    }
                 default:
                     if key.hasPrefix("mode_") {
                         guard value.type == .STRING,
@@ -120,6 +132,8 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                 data = try JSONEncoder().encode(entries.mapValues(\.number))
             case "widget_scroll_prefs", "widget_compact_window_prefs":
                 data = try JSONEncoder().encode(entries.mapValues(\.bool))
+            case "widget_appearance":
+                data = try JSONEncoder().encode(RuntimeMigrationPrefsStore.appearanceFile(from: entries))
             default:
                 var root: [String: [String: String]] = [:]
                 for (key, value) in entries {
@@ -157,7 +171,8 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
     }
 
     private var widgetFiles: Set<String> {
-        ["widget_bindings", "widget_scroll_prefs", "widget_compact_window_prefs", "widget_today_nav", "widget_wide_grid"]
+        ["widget_bindings", "widget_scroll_prefs", "widget_compact_window_prefs", "widget_today_nav",
+         "widget_wide_grid", "widget_appearance"]
     }
 
     private func widgetURL(_ name: String) -> URL {
@@ -180,6 +195,24 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
         case "widget_scroll_prefs", "widget_compact_window_prefs":
             entries = try JSONDecoder().decode([String: Bool].self, from: data)
                 .mapValues { .init(type: .BOOL, bool: $0) }
+        case "widget_appearance":
+            // v1.1.0 #510: 逐 kind 外观 JSON → 逻辑键 (与安卓 prefs 键语义对应):
+            // opacity_<kind>/marker_<kind>/capsule_<kind>/bg_<kind> + custom_colors。
+            let file = try JSONDecoder().decode(WidgetAppearanceFile.self, from: data)
+            var values: [String: MigrationPrefsCodec.PrefValue] = [:]
+            for (kind, record) in file.kinds {
+                values["opacity_" + kind] = .init(type: .INT, number: Int64(record.opacity))
+                values["marker_" + kind] = .init(type: .BOOL, bool: record.courseColorMarker)
+                values["capsule_" + kind] = .init(type: .BOOL, bool: record.showRemainingCourseCapsule)
+                if let hex = record.backgroundColorHex {
+                    values["bg_" + kind] = .init(type: .STRING, string: hex)
+                }
+            }
+            if !file.customColors.isEmpty {
+                values["custom_colors"] = .init(type: .STRING,
+                    string: WidgetAppearanceCore.serializeCustomColors(file.customColors))
+            }
+            entries = values
         default:
             let root = try JSONDecoder().decode([String: [String: String]].self, from: data)
             var values: [String: MigrationPrefsCodec.PrefValue] = [:]
@@ -192,6 +225,29 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
         let snapshot = MigrationPrefsCodec.PrefsFileSnapshot(entries: entries)
         try validate(snapshot, fileName: name)
         return snapshot
+    }
+
+    /// 逻辑键 → widget_appearance.json (导入侧; 缺字段用默认值补齐, 与 Store 读口径一致)。
+    fileprivate static func appearanceFile(from entries: [String: MigrationPrefsCodec.PrefValue]) -> WidgetAppearanceFile {
+        var file = WidgetAppearanceFile()
+        if let raw = entries["custom_colors"]?.string {
+            file.customColors = WidgetAppearanceCore.parseCustomColors(raw)
+        }
+        var kinds = Set<String>()
+        for key in entries.keys {
+            for prefix in ["opacity_", "marker_", "capsule_", "bg_"] where key.hasPrefix(prefix) {
+                kinds.insert(String(key.dropFirst(prefix.count)))
+            }
+        }
+        for kind in kinds {
+            file.kinds[kind] = WidgetAppearanceFile.Record(
+                opacity: entries["opacity_" + kind].map { Int($0.number) } ?? 100,
+                courseColorMarker: entries["marker_" + kind].map { $0.bool || $0.number != 0 } ?? false,
+                showRemainingCourseCapsule: entries["capsule_" + kind].map { $0.bool || $0.number != 0 } ?? true,
+                backgroundColorHex: entries["bg_" + kind]?.string
+            )
+        }
+        return file
     }
 }
 

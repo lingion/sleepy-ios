@@ -4,7 +4,7 @@ import XCTest
 /// Exercises the stores used by the app and widget extension, rather than an unrelated defaults suite.
 final class WidgetBackupProductionTests: XCTestCase {
     private let fileNames = ["widget_bindings", "widget_scroll_prefs", "widget_compact_window_prefs",
-                             "widget_today_nav", "widget_wide_grid"]
+                             "widget_today_nav", "widget_wide_grid", "widget_appearance"]
     private var previousFiles: [String: Data] = [:]
     private var previousDomains: [String: [String: Any]] = [:]
     private let kind = "backup-production-test"
@@ -70,6 +70,7 @@ final class WidgetBackupProductionTests: XCTestCase {
         WidgetCompactWindowStore.setTodayFirst(kind, false)
         TodayDateNavStore.shift(kind, today, 2)
         WeekGridWideSettingsStore.write(.init(mode: .horizontal, labelSide: .right), kind: kind)
+        WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 40, backgroundColorHex: "#FF6750A4"))
 
         let bytes = try export(database)
         let content = try MigrationPackageCodec.read(bytes)
@@ -79,12 +80,15 @@ final class WidgetBackupProductionTests: XCTestCase {
         XCTAssertEqual(files["widget_scroll_prefs"]?.entries["scroll_" + kind], .init(type: .BOOL, bool: true))
         XCTAssertEqual(files["widget_wide_grid"]?.entries["mode_" + kind], .init(type: .STRING, string: "HORIZONTAL"))
         XCTAssertEqual(files["widget_wide_grid"]?.entries["side_" + kind], .init(type: .STRING, string: "RIGHT"))
+        XCTAssertEqual(files["widget_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 40))
+        XCTAssertEqual(files["widget_appearance"]?.entries["bg_" + kind], .init(type: .STRING, string: "#FF6750"))
 
         WidgetBindingStore.put(kind, tableId: 99)
         WidgetScrollStore.write(kind, false)
         WidgetCompactWindowStore.setTodayFirst(kind, true)
         TodayDateNavStore.remove(kind)
         WeekGridWideSettingsStore.write(.init(mode: .vertical, labelSide: .left), kind: kind)
+        WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 90))
         try restore(bytes, database)
 
         XCTAssertEqual(WidgetBindingStore.get(kind), 42)
@@ -92,6 +96,8 @@ final class WidgetBackupProductionTests: XCTestCase {
         XCTAssertFalse(WidgetCompactWindowStore.isTodayFirst(kind))
         XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(kind, today)), Calendar.epochDay(today) + 2)
         XCTAssertEqual(WeekGridWideSettingsStore.read(kind: kind), .init(mode: .horizontal, labelSide: .right))
+        XCTAssertEqual(WidgetAppearanceStore.read(kind),
+                       WidgetAppearance(opacity: 40, backgroundColorHex: "#FF6750"))
     }
 
     func testAndroidWideGridEnvelopeUsesTheNativeWidgetSettingsStore() throws {
