@@ -618,10 +618,16 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+        handleLongPress(state: recognizer.state, at: recognizer.location(in: window))
+    }
+
+    /// 可测窄入口(语义零改动): @objc 包装与测试共用同一逻辑体。
+    /// 测试以显式 state/point 驱动,不依赖识别器私有 state KVC 写入
+    /// (iOS 26 运行时该写入被静默忽略,state 停留 .possible,浮起永不发生)。
+    func handleLongPress(state: UIGestureRecognizer.State, at point: CGPoint) {
         guard drag?.awaitingConfirmation != true else { return }
         guard let window else { finishDrag(commit: false); return }
-        let point = recognizer.location(in: window)
-        switch recognizer.state {
+        switch state {
         case .began:
             beginDrag(at: point, in: window)
         case .changed:
@@ -890,25 +896,30 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func moveFloating(_ recognizer: UIPanGestureRecognizer) {
+        handleFloatingPan(state: recognizer.state,
+                          at: recognizer.location(in: window),
+                          translation: recognizer.translation(in: window))
+    }
+
+    /// 可测窄入口(语义零改动): @objc 包装与测试共用同一逻辑体,
+    /// 显式 state/point/translation 驱动,不依赖识别器私有 state KVC 写入。
+    func handleFloatingPan(state: UIGestureRecognizer.State, at point: CGPoint, translation: CGPoint) {
         guard drag?.source != nil, let preview, drag?.awaitingConfirmation != true else { return }
-        switch recognizer.state {
+        switch state {
         case .began:
             freezePreview()
-            let translation = recognizer.translation(in: window)
-            let point = recognizer.location(in: window)
             let down = CGPoint(x: point.x - translation.x, y: point.y - translation.y)
             movementAnchor = (down, preview.frame, down.y - preview.frame.minY)
             latestPoint = point
             beginMovement()
-            if let window { lockScrolling(at: recognizer.location(in: window), in: window) }
+            if let window { lockScrolling(at: point, in: window) }
         case .changed, .ended:
-            let point = recognizer.location(in: window)
             if let previous = latestPoint, abs(point.y - previous.y) > 0.5 {
                 lastVerticalDirection = point.y > previous.y ? 1 : -1
             }
             latestPoint = point
             updateLocation()
-            if recognizer.state == .ended { releaseFloating() }
+            if state == .ended { releaseFloating() }
         case .cancelled, .failed: returnToOrigin()
         default: break
         }

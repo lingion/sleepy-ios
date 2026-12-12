@@ -5,8 +5,10 @@ import XCTest
 
 /// ← FloatMenuEdgeColumnTest(#529+#533) + FloatDragRegressionTest(#530) 的 iOS 行为锁:
 /// 末列长按菜单竖排双胶囊、非末列保持横排、拖拽手势取消浮卡回原位可继续拖、
-/// 竖排菜单空档按槽命中放行空白点击。驱动真实 CourseDropTargetView 手势入口,
-/// 用桩识别器注入触点,不依赖 XCUITest。
+/// 竖排菜单空档按槽命中放行空白点击。驱动真实 CourseDropTargetView 的可测窄入口
+/// handleLongPress(state:at:)/handleFloatingPan(state:at:translation:)(与 @objc
+/// 手势包装共用同一逻辑体),显式 state/point 注入。不用识别器私有 state KVC 写入
+/// (iOS 26 运行时静默忽略该写入,state 停留 .possible,浮起永不发生),不依赖 XCUITest。
 @MainActor
 final class CourseFloatMenuAndDragCancelTests: XCTestCase {
     private var window: UIWindow!
@@ -75,29 +77,10 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         dropView.allCourses = [card]
     }
 
-    private final class StubLongPress: UILongPressGestureRecognizer {
-        var point: CGPoint = .zero
-        override func location(in view: UIView?) -> CGPoint { point }
-    }
-
-    private final class StubPan: UIPanGestureRecognizer {
-        var point: CGPoint = .zero
-        var shift: CGPoint = .zero
-        override func location(in view: UIView?) -> CGPoint { point }
-        override func translation(in view: UIView?) -> CGPoint { shift }
-    }
-
-    private func setState(_ recognizer: UIGestureRecognizer, _ state: UIGestureRecognizer.State) {
-        recognizer.setValue(state.rawValue, forKey: "state")
-    }
-
     private func lift(day: Int) {
         registerCard(day: day)
         let frame = liftedFrame(day: day)
-        let press = StubLongPress()
-        press.point = CGPoint(x: frame.midX, y: frame.midY)
-        setState(press, .began)
-        dropView.perform(NSSelectorFromString("handleLongPress:"), with: press)
+        dropView.handleLongPress(state: .began, at: CGPoint(x: frame.midX, y: frame.midY))
         XCTAssertNotNil(drag.source, "长按必须浮起课程")
         // UIStackView fillEqually/竖排重排在下一布局 pass 才落 frame;
         // 断言前让布局真跑,不读 .zero 帧。
@@ -191,20 +174,15 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
     func testCancelingDragGestureRestoresFloatingCardToOriginAndKeepsSession() throws {
         lift(day: 3)
         let origin = liftedFrame(day: 3)
-        let pan = StubPan()
-        pan.point = CGPoint(x: origin.midX, y: origin.midY)
-        pan.shift = .zero
-        setState(pan, .began)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .began, at: CGPoint(x: origin.midX, y: origin.midY),
+                                   translation: .zero)
         XCTAssertTrue(drag.isDragging)
 
-        pan.point = CGPoint(x: origin.midX + 60, y: origin.midY)
-        pan.shift = CGPoint(x: 60, y: 0)
-        setState(pan, .changed)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .changed, at: CGPoint(x: origin.midX + 60, y: origin.midY),
+                                   translation: CGPoint(x: 60, y: 0))
 
-        setState(pan, .cancelled)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .cancelled, at: CGPoint(x: origin.midX + 60, y: origin.midY),
+                                   translation: CGPoint(x: 60, y: 0))
         spin(0.6)
 
         let card = try XCTUnwrap(floatingCard(), "手势取消后浮卡必须存活")
@@ -224,18 +202,13 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         lift(day: 3)
         dropView.onMove = { _, _, _, _, _, _, _ in true } // 受理,停在待审批
         let origin = liftedFrame(day: 3)
-        let pan = StubPan()
-        pan.point = CGPoint(x: origin.midX, y: origin.midY)
-        pan.shift = .zero
-        setState(pan, .began)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .began, at: CGPoint(x: origin.midX, y: origin.midY),
+                                   translation: .zero)
         // 拖到 day 5 槽位(两列 88pt)后松手 → 走 finishDrag(commit: true) 审批路径。
-        pan.point = CGPoint(x: origin.midX + 88, y: origin.midY)
-        pan.shift = CGPoint(x: 88, y: 0)
-        setState(pan, .changed)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
-        setState(pan, .ended)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .changed, at: CGPoint(x: origin.midX + 88, y: origin.midY),
+                                   translation: CGPoint(x: 88, y: 0))
+        dropView.handleFloatingPan(state: .ended, at: CGPoint(x: origin.midX + 88, y: origin.midY),
+                                   translation: CGPoint(x: 88, y: 0))
         settleLayout()
 
         XCTAssertTrue(drag.awaitingConfirmation, "落卡必须停在待审批窗口")
@@ -262,17 +235,12 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         lift(day: 3)
         dropView.onMove = { _, _, _, _, _, _, _ in true }
         let origin = liftedFrame(day: 3)
-        let pan = StubPan()
-        pan.point = CGPoint(x: origin.midX, y: origin.midY)
-        pan.shift = .zero
-        setState(pan, .began)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
-        pan.point = CGPoint(x: origin.midX + 88, y: origin.midY)
-        pan.shift = CGPoint(x: 88, y: 0)
-        setState(pan, .changed)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
-        setState(pan, .ended)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .began, at: CGPoint(x: origin.midX, y: origin.midY),
+                                   translation: .zero)
+        dropView.handleFloatingPan(state: .changed, at: CGPoint(x: origin.midX + 88, y: origin.midY),
+                                   translation: CGPoint(x: 88, y: 0))
+        dropView.handleFloatingPan(state: .ended, at: CGPoint(x: origin.midX + 88, y: origin.midY),
+                                   translation: CGPoint(x: 88, y: 0))
         settleLayout()
         XCTAssertTrue(drag.awaitingConfirmation)
 
@@ -292,18 +260,15 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         XCTAssertEqual(drag.week, 1)
         XCTAssertEqual(drag.source?.displayWeek, 1)
         let origin = liftedFrame(day: 3)
-        let pan = StubPan()
-        pan.point = CGPoint(x: origin.midX, y: origin.midY)
-        pan.shift = .zero
-        setState(pan, .began)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .began, at: CGPoint(x: origin.midX, y: origin.midY),
+                                   translation: .zero)
         XCTAssertTrue(drag.isDragging)
         // 边缘翻页推进(updateLocation 翻页分支同款赋值):活周与视图周同步到 2。
         dropView.week = 2
         drag.week = 2
 
-        setState(pan, .cancelled)
-        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        dropView.handleFloatingPan(state: .cancelled, at: CGPoint(x: origin.midX, y: origin.midY),
+                                   translation: .zero)
         spin(0.6)
 
         XCTAssertNotNil(drag.source, "回原位后会话保留")
