@@ -54,7 +54,7 @@ final class SleepyUITests: XCTestCase {
         app.switchToPillTab("mine")
         // 注意: 底栏本身渲染一个 label="Me" 的 StaticText → staticTexts["Me"] 是假锚点。
         //   改用「我的」页独有入口标识作为锚点。
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5),
                       "我的页未出现 Me 标题")
     }
@@ -64,12 +64,12 @@ final class SleepyUITests: XCTestCase {
     func testMineSettingsNavigation() {
         app.switchToPillTab("mine")
         // 等我的页加载
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         // 6 个设置项都存在(通过 accessibilityIdentifier)
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"].exists, "all_tables 入口缺失")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_period_tables"].exists, "作息表入口缺失")
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"].exists, "all_tables 入口缺失")
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_period_tables"].exists, "作息表入口缺失")
         XCTAssertTrue(app.descendants(matching: .any)["mine_reminder"].exists, "reminder 入口缺失")
         XCTAssertTrue(app.descendants(matching: .any)["mine_appearance"].exists, "appearance 入口缺失")
         XCTAssertTrue(app.descendants(matching: .any)["mine_general"].exists, "general 入口缺失")
@@ -80,7 +80,7 @@ final class SleepyUITests: XCTestCase {
 
     func testAppearanceScreen() {
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         app.descendants(matching: .any)["mine_appearance"].tap()
@@ -93,7 +93,7 @@ final class SleepyUITests: XCTestCase {
 
     func testAboutScreen() {
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         app.descendants(matching: .any)["mine_about"].tap()
@@ -105,7 +105,7 @@ final class SleepyUITests: XCTestCase {
 
     func testReminderScreen() {
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         app.descendants(matching: .any)["mine_reminder"].tap()
@@ -117,7 +117,7 @@ final class SleepyUITests: XCTestCase {
 
     func testGeneralSettingsScreen() {
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         let general = app.buttons["mine_general"].firstMatch
@@ -150,10 +150,10 @@ final class SleepyUITests: XCTestCase {
 
     func testAllTablesScreen() {
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
-        app.descendants(matching: .any)["mine_all_tables"].tap()
+        app.descendants(matching: .any)["mine_stat_tables"].tap()
         XCTAssertTrue(app.staticTexts["All Schedules"].waitForExistence(timeout: 3),
                       "All Schedules 页未出现")
     }

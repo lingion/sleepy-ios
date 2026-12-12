@@ -84,7 +84,7 @@ final class NavigationTransitionCanvasUITests: XCTestCase {
     func testClassicChildPagesAndManualTableRoundTrips() {
         launch(style: "classic", forcePill: true)
         XCTAssertTrue(app.switchToPillTab("mine"))
-        app.buttons["mine_all_tables"].firstMatch.tap()
+        app.buttons["mine_stat_tables"].firstMatch.tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table_select_'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
         let originalIDs = Set(rows.allElementsBoundByIndex.map(\.identifier))
@@ -241,7 +241,7 @@ final class NavigationTransitionCanvasUITests: XCTestCase {
         reveal(appearance)
         XCTAssertTrue(appearance.label.contains("外观与主题"))
         capture("chinese-settings-names")
-        let tables = app.buttons["mine_all_tables"].firstMatch
+        let tables = app.buttons["mine_stat_tables"].firstMatch
         for _ in 0..<6 {
             if tables.isHittable { break }
             app.swipeDown()
@@ -286,7 +286,7 @@ final class NavigationTransitionCanvasUITests: XCTestCase {
                 tab.tap()
             }
         }
-        XCTAssertTrue(app.buttons["mine_all_tables"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].firstMatch.waitForExistence(timeout: 10))
         for identifier in ["mine_general", "mine_appearance", "mine_reminder"] {
             let entry = app.buttons[identifier].firstMatch
             reveal(entry)
@@ -298,7 +298,7 @@ final class NavigationTransitionCanvasUITests: XCTestCase {
             let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
                                                    object: back)
             XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed)
-            XCTAssertTrue(app.buttons["mine_all_tables"].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["mine_stat_tables"].firstMatch.waitForExistence(timeout: 10))
         }
     }
 

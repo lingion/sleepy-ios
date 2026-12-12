@@ -3,7 +3,7 @@
 //   新建→编辑页; back=discard(pendingNewTableId)→AllTables; save→AllTables;
 //   delete→AllTables(根Tab切至Schedule); 行点击非当前表=留在AllTables并更新选中态。
 //   删除/切表后回退与刷新由 observeAllTables sink 驱动(异步)。
-//   因此动作后重新走 mine_all_tables 进列表复查, 不假设停留页内容。
+//   因此动作后重新走 mine_stat_tables 进列表复查, 不假设停留页内容。
 
 import XCTest
 
@@ -30,8 +30,8 @@ final class TableSwitchUITests: XCTestCase {
     /// 注意 Mine 页入口按钮 label 也是 "All Schedules", 不能用它区分页面)。
     private func openAllTables() {
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
-        app.buttons["mine_all_tables"].tap()
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
+        app.buttons["mine_stat_tables"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["topbar_back"].waitForExistence(timeout: 5),
                       "未进入 All Schedules 列表页")
     }
@@ -99,7 +99,7 @@ final class TableSwitchUITests: XCTestCase {
         assertCurrentTable(current, file: file, line: line)
         // 回到 Mine, 保持状态干净
         app.descendants(matching: .any)["topbar_back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5))
     }
 
     /// 行点击切表(d3200bb ← 原版本 ce7f7924: 选表后留在本页, 选中态就地高亮)。
@@ -121,7 +121,7 @@ final class TableSwitchUITests: XCTestCase {
     /// All Schedules 顶栏返回 → Mine。
     private func backToMine() {
         app.descendants(matching: .any)["topbar_back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 5),
                       "返回后应在 Mine 页")
     }
 

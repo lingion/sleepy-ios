@@ -28,7 +28,7 @@ final class SwipeBackGestureUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pill_mine"].firstMatch
                           .waitForExistence(timeout: 5))
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         // 点 mine_general 入口打开设置 overlay
@@ -60,7 +60,7 @@ final class SwipeBackGestureUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pill_mine"].firstMatch
                           .waitForExistence(timeout: 5))
         app.switchToPillTab("mine")
-        XCTAssertTrue(app.descendants(matching: .any)["mine_all_tables"]
+        XCTAssertTrue(app.descendants(matching: .any)["mine_stat_tables"]
                           .waitForExistence(timeout: 5))
 
         let aboutEntry = app.descendants(matching: .any)["mine_about"].firstMatch

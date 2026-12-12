@@ -261,7 +261,7 @@ final class UIElementAuditUITests: XCTestCase {
     }
 
     private func navigateToAllTables() {
-        openMineSetting("mine_all_tables", assertAnchor: "topbar_back", scroll: false)
+        openMineSetting("mine_stat_tables", assertAnchor: "topbar_back", scroll: false)
     }
 
     private func navigateToAddCourseEmpty() {
@@ -686,23 +686,37 @@ final class UIElementAuditUITests: XCTestCase {
     func testA9_ScheduleSettingsMiddleAndBottomCapture() {
         launchApp(language: "en", uiStyle: "classic")
         openMineSetting("mine_schedule_settings", assertAnchor: "schedule_display_settings")
+        // v1.1.0: week/grid/conflict/holiday contents live in default-collapsed
+        // accordion cards (card_<title>); expand each header before revealing content.
+        func expandCard(_ id: String, sentinel: XCUIElement) {
+            let card = app.descendants(matching: .any)[id].firstMatch
+            revealAuditControl(card)
+            if !sentinel.exists {
+                card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            }
+            XCTAssertTrue(sentinel.waitForExistence(timeout: 5), "\(id) 展开后内容应出现")
+        }
         let week = app.staticTexts["Two-column week view"].firstMatch
+        expandCard("card_Week view", sentinel: week)
         revealAuditControl(week)
         captureScreenshot("A9_schedule-settings-week-content")
         let subInfo = app.staticTexts["Grid card sub-info"].firstMatch
+        expandCard("card_Grid", sentinel: subInfo)
         revealAuditControl(subInfo)
         captureScreenshot("A9_schedule-settings-grid-content")
         let pinch = app.staticTexts["Pinch to resize rows"].firstMatch
         revealAuditControl(pinch)
         captureScreenshot("A9_schedule-settings-grid-advanced")
-        let conflict = app.staticTexts["Conflicting course style"].firstMatch
+        let conflict = app.staticTexts["Stacked offset"].firstMatch
+        expandCard("card_Conflicting course style", sentinel: conflict)
         revealAuditControl(conflict)
         captureScreenshot("A9_schedule-settings-conflicts")
-        let holiday = app.buttons["settings_holiday_entry"].firstMatch
+        let holiday = app.descendants(matching: .any)["holiday_display_holiday"].firstMatch
+        expandCard("card_Holiday display", sentinel: holiday)
         revealAuditControl(holiday)
         captureScreenshot("A9_schedule-settings-holidays-bottom")
         tapAuditBack()
-        XCTAssertTrue(app.buttons["mine_all_tables"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["mine_stat_tables"].waitForExistence(timeout: 10))
     }
 
     func testA9_WidgetSettingsAndManagementEmptyStateCapture() {
