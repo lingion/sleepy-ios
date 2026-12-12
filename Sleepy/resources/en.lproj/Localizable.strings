@@ -1081,6 +1081,7 @@
 "widget_wide_grid_horizontal" = "Horizontal three days, advance daily";
 "widget_wide_grid_layout" = "4×2 grid layout";
 "widget_wide_grid_left" = "Day labels on the left";
+"widget_wide_grid_preview" = "Widget preview";
 "widget_wide_grid_preview_error" = "Could not load previews. Go back and try again.";
 "widget_wide_grid_right" = "Day labels on the right";
 "widget_wide_grid_unavailable" = "This widget was removed or is unavailable";

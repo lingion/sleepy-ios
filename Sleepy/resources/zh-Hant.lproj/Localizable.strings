@@ -1081,6 +1081,7 @@
 "widget_wide_grid_horizontal" = "橫向三天，逐日推進";
 "widget_wide_grid_layout" = "4×2 網格配置";
 "widget_wide_grid_left" = "星期標籤放左側";
+"widget_wide_grid_preview" = "小工具預覽";
 "widget_wide_grid_preview_error" = "預覽載入失敗，請返回後重試";
 "widget_wide_grid_right" = "星期標籤放右側";
 "widget_wide_grid_unavailable" = "此小工具已刪除或無法使用";

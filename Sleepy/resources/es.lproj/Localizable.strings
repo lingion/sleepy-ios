@@ -1081,6 +1081,7 @@
 "widget_wide_grid_horizontal" = "Tres días horizontales, avance diario";
 "widget_wide_grid_layout" = "Diseño de cuadrícula 4×2";
 "widget_wide_grid_left" = "Etiquetas de días a la izquierda";
+"widget_wide_grid_preview" = "Vista previa del widget";
 "widget_wide_grid_preview_error" = "No se pudieron cargar las vistas previas. Vuelve e inténtalo de nuevo.";
 "widget_wide_grid_right" = "Etiquetas de días a la derecha";
 "widget_wide_grid_unavailable" = "Este widget se ha eliminado o no está disponible";
