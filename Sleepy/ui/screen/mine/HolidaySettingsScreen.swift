@@ -50,6 +50,7 @@ struct HolidaySettingsScreen: View {
     @State private var transfers: [HolidayTransferEntry] = []
     @State private var tables: [TimeTableEntity] = []
     @State private var expandedGroups: Set<String> = []
+    @State private var topScrolled = false
 
     private func toggleGroup(_ key: String) {
         if expandedGroups.contains(key) { expandedGroups.remove(key) }
@@ -149,7 +150,7 @@ struct HolidaySettingsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("settings_holiday_title_rules"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("settings_holiday_title_rules"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: 16) {
                     yearSwitcher
@@ -161,7 +162,9 @@ struct HolidaySettingsScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .onAppear {

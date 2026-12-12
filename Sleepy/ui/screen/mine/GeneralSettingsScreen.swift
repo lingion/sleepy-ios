@@ -36,6 +36,7 @@ struct GeneralSettingsScreen: View {
     @State private var showImportPicker = false
     @State private var exportURL: URL? = nil
     @State private var migrationToast: String? = nil
+    @State private var topScrolled = false
 
     // ── 数据迁移(runMigrationImport / onMigrationExportClick / launchers) ──
 
@@ -145,7 +146,7 @@ struct GeneralSettingsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: pageTitle, onBack: onDismiss)
+            SettingsTopBar(title: pageTitle, scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: SettingsLayout.cardGap) {
                     if section == .general {
@@ -176,7 +177,9 @@ struct GeneralSettingsScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .navigationBarHidden(true)

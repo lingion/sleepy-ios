@@ -18,11 +18,12 @@ struct AllTablesScreen: View {
     @State private var updateTarget: JwImportDraftCodec.AuthorizedSchoolUpdate?
     @State private var updateActive = false
     @State private var periodTables: [PeriodTableEntity] = []
+    @State private var topScrolled = false
 
     var body: some View {
         let state = viewModel.state
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("all_tables"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("all_tables"), scrolled: topScrolled, onBack: onDismiss)
             if let duplicateError {
                 Text(duplicateError)
                     .font(.system(size: 12))
@@ -58,7 +59,9 @@ struct AllTablesScreen: View {
                         Spacer().frame(height: 16)
                     }
                     .padding(.horizontal, 16)
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .background(colors.background)
@@ -399,5 +402,35 @@ struct SettingsTopBar<Trailing: View>: View {
         )
         // ← pinnedScrollBehavior 滚动联动色变(M3 tonal elevation 等价)
         .animation(.easeInOut(duration: 0.2), value: scrolled)
+    }
+}
+
+// ← SleepySubpageScaffold nestedScroll(scrollBehavior.nestedScrollConnection) 的 iOS 15 等价:
+//   探针作 background 挂在 ScrollView 内容根(最末 padding 之后), GeometryReader 读
+//   内容顶缘在 ScrollView 命名坐标系的 minY: 静止=0, 下滚为负 → scrolled=true。
+//   用法: 页 @State topScrolled=false; SettingsTopBar(scrolled: topScrolled);
+//   ScrollView{ 内容根.background(SettingsTopBarScrollProbe(scrolled: $topScrolled)) }
+//     .coordinateSpace(name: SettingsTopBarScrollProbe.space)。
+//   background 不参与布局, 零视觉影响; Bool 同值赋值不触发重渲染。
+private struct SettingsTopBarScrolledKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct SettingsTopBarScrollProbe: View {
+    static let space = "settings_topbar_scroll"
+    @Binding var scrolled: Bool
+    /// 已有命名坐标系的滚动容器(如 SchoolSelect "schoolList")直接复用, 不叠加第二个名字。
+    var space: String = SettingsTopBarScrollProbe.space
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear.preference(
+                key: SettingsTopBarScrolledKey.self,
+                // 0.5pt 容差防亚像素抖动(pinnedScrollBehavior heightOffset != 0 等价)
+                value: geometry.frame(in: .named(space)).minY < -0.5
+            )
+        }
+        .onPreferenceChange(SettingsTopBarScrolledKey.self) { scrolled = $0 }
     }
 }

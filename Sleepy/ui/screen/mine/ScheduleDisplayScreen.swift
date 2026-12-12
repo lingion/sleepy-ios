@@ -186,6 +186,7 @@ struct ScheduleDisplayScreen: View {
     }
 
     @State private var expandedSections: Set<String> = DisplayExpandedSectionsStore.load()
+    @State private var topScrolled = false
     @SleepyNavigationState private var showPeriodHeaders = false
 
     private func toggleSection(_ key: String) {
@@ -195,7 +196,7 @@ struct ScheduleDisplayScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("mine_schedule_settings"), onBack: onBack)
+            SettingsTopBar(title: L10n.format("mine_schedule_settings"), scrolled: topScrolled, onBack: onBack)
             // 单滚动容器: 折叠/滚动不销毁滑杆进页基线(基线在 ScheduleDisplayContent @State)
             ScrollView {
                 VStack(spacing: SettingsLayout.cardGap) {
@@ -238,7 +239,9 @@ struct ScheduleDisplayScreen: View {
                 .padding(.horizontal, SettingsLayout.pageInset)
                 .padding(.top, SettingsLayout.pageInset)
                 .padding(.bottom, 24 + navExtra)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .navigationBarHidden(true)

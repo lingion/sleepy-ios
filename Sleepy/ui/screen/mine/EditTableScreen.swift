@@ -34,6 +34,7 @@ struct EditTableScreen: View {
 
     // Keep the outgoing editor intact while discarding its pending table.
     @State private var closingTable: TimeTableEntity? = nil
+    @State private var topScrolled = false
     @State private var loadedTableId: Int64? = nil
     @State private var loadedScheduleKey: String? = nil
     @State private var name = ""
@@ -145,7 +146,7 @@ struct EditTableScreen: View {
         let scheduleKey = "\(table.id)|\(effective?.id ?? -1)|\(timeJson)|\(scheduleEpoch)"
 
         return VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("edit_table_title"), onBack: { handleBack(table: table) })
+            SettingsTopBar(title: L10n.format("edit_table_title"), scrolled: topScrolled, onBack: { handleBack(table: table) })
             ScrollView {
                 VStack(spacing: 14) {
                     Spacer().frame(height: 2)
@@ -322,7 +323,9 @@ struct EditTableScreen: View {
                     Spacer().frame(height: 28)
                 }
                 .padding(.horizontal, 16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .onChange(of: table.id) { _ in enterSession(table: table) }

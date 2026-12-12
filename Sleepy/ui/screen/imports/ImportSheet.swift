@@ -169,6 +169,7 @@ struct ImportSheet: View {
     @FocusState private var fieldFocused: Bool
     @State private var editorFocused = false
     @State private var isLoading = false
+    @State private var topScrolled = false
     @State private var errorMsg: String? = nil
     @State private var previewSession = ImportPreviewSession()
     // v1.0.56 T9: 纯作息导入 — 解析结果只有作息表没课程时, 走独立确认框(只建作息表)
@@ -194,6 +195,7 @@ struct ImportSheet: View {
         let state = viewModel.state
         VStack(spacing: 0) {
         SettingsTopBar(title: L10n.format(targetTableId != nil ? "add_course_title" : "create_table_title"),
+                       scrolled: topScrolled,
                        onBack: onDismiss)
         ScrollViewReader { proxy in
         ScrollView {
@@ -328,12 +330,14 @@ struct ImportSheet: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
+            .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             .background {
                 if #unavailable(iOS 16.0) {
                     ImportNativeKeyboardDismissal().frame(width: 0, height: 0)
                 }
             }
         }
+        .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         .accessibilityIdentifier("import_methods_scroll")
         .modifier(ImportMethodsKeyboardDismissal())
         .background(colors.background)

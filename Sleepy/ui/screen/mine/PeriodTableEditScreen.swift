@@ -32,6 +32,7 @@ struct PeriodTableEditScreen: View {
     // 同 id 表的行/配置被外部更新(timeJson/smartConfigJson/updatedAt 任一变化)时随重载种子,
     // 对齐 原 collectAsState 流刷新; 未保存的本地编辑因键未变而保留。
     @State private var seededTableId: Int64? = nil
+    @State private var topScrolled = false
     @State private var seededRowsKey: String? = nil
     @State private var seededSmartKey: String? = nil
     @State private var name = ""
@@ -222,7 +223,9 @@ struct PeriodTableEditScreen: View {
                     Spacer().frame(height: 28)
                 }
                 .padding(.horizontal, 16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         // 数据装载(.onAppear reloadTables + .onReceive 观察流)改挂 body 总根, 见 body 注释 —
@@ -264,6 +267,7 @@ struct PeriodTableEditScreen: View {
     private func headerBar(periodTable: PeriodTableEntity) -> some View {
         SettingsTopBar(title: L10n.t(isNewUnsaved ? "period_tables_title" : "period_table_edit_title"),
                        titleIdentifier: "period_table_editor_\(periodTableId)",
+                       scrolled: topScrolled,
                        onBack: handleBack) {
             // v1.0.56 T11: 分享作息表(原生格式 / JSON 二选一)
             Button(action: { showShareSheet = true }) {

@@ -38,6 +38,7 @@ struct CourseListScreen: View {
     let onBack: () -> Void
 
     @EnvironmentObject var viewModel: ScheduleViewModel
+    @State private var topScrolled = false
 
     private var grouped: [CourseGroup] {
         groupCoursesForList(viewModel.state.courses)
@@ -47,7 +48,7 @@ struct CourseListScreen: View {
         VStack(spacing: 0) {
             // ← 原版本 TopAppBar(containerColor=background, titleContentColor/navigationIconContentColor
             //   =onBackground, titleLarge 22 左对齐, 高度 64): 复用兄弟页同款 SettingsTopBar
-            SettingsTopBar(title: L10n.t("course_list_title"), onBack: onBack)
+            SettingsTopBar(title: L10n.t("course_list_title"), scrolled: topScrolled, onBack: onBack)
             if grouped.isEmpty {
                 Spacer()
                 Text(L10n.t("course_list_empty"))
@@ -64,7 +65,9 @@ struct CourseListScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 24)
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .background(colors.background) // ← 原 Scaffold containerColor = colors.background

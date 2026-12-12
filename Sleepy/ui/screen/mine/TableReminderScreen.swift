@@ -152,13 +152,14 @@ struct TableReminderScreen: View {
     @State private var pendingIds: Set<Int64> = []
     @State private var snackMessage: String? = nil
     @State private var masterEnabled = AppPrefs.shared.isReminderEnabled()
+    @State private var topScrolled = false
 
     private let repo = ScheduleRepository(AppDatabase.getShared())
     @State private var tablesCancellable: AnyCancellable? = nil
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("settings_table_reminder_scope"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("settings_table_reminder_scope"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 TableReminderContent(
                     masterEnabled: masterEnabled,
@@ -168,7 +169,9 @@ struct TableReminderScreen: View {
                     rowBackground: colors.surfaceContainer
                 )
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .overlay(alignment: .bottom) {

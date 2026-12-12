@@ -39,6 +39,7 @@ struct CustomThemeEditorScreen: View {
     @State private var showDeleteConfirm = false
     @State private var showDiscardConfirm = false
     @State private var manualExpanded = false
+    @State private var topScrolled = false
 
     init(editing: CustomTheme?,
          nextThemeNumber: Int,
@@ -80,6 +81,7 @@ struct CustomThemeEditorScreen: View {
         VStack(spacing: 0) {
             SettingsTopBar(
                 title: L10n.format(editing == nil ? "theme_new" : "theme_custom_edit"),
+                scrolled: topScrolled,
                 onBack: requestBack
             )
             ScrollView {
@@ -189,7 +191,9 @@ struct CustomThemeEditorScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         // ── 取色器(公共组件)──

@@ -45,6 +45,7 @@ struct WidgetSettingsScreen: View {
     @SleepyNavigationState private var showManage = false
     // ← 刷新成功反馈: 按钮迁移自「我的」页, snackbar 链随迁
     @State private var snackMessage: String? = nil
+    @State private var topScrolled = false
 
     private let prefs = AppPrefs.shared
 
@@ -62,7 +63,7 @@ struct WidgetSettingsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("mine_widget"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("mine_widget"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: 12) {
                     manageEntry
@@ -121,7 +122,9 @@ struct WidgetSettingsScreen: View {
                 .padding(16)
                 // 页尾余量(→ 原版本 LocalNavExtraBottomPadding): 悬浮底栏不压按钮
                 .padding(.bottom, navExtra)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)

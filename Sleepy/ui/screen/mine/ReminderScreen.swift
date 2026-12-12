@@ -44,6 +44,7 @@ struct ReminderScreen: View {
     private let prefs = AppPrefs.shared
 
     @State private var masterEnabled = AppPrefs.shared.isReminderEnabled()
+    @State private var topScrolled = false
     @State private var dateRulesEnabled = AppPrefs.shared.isHolidayReminderRulesEnabled()
     @State private var publicHolidayReminder = AppPrefs.shared.isHolidayReminderPublicHolidayEnabled()
     @State private var transferHolidayReminder = AppPrefs.shared.isHolidayReminderTransferHolidayEnabled()
@@ -80,7 +81,7 @@ struct ReminderScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("reminder_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("reminder_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: SettingsLayout.cardGap) {
@@ -140,7 +141,9 @@ struct ReminderScreen: View {
                     .id("reminder_permissions")
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .background(colors.background)

@@ -16,6 +16,7 @@ struct AppearanceScreen: View {
     //   接线 .periodHeaderSettings 路由归共享文件 SleepyApp/SleepyNavigator, 见 needs_shared_wiring)
     var onOpenPeriodHeaderSettings: () -> Void = {}
     @State private var uiStyle = AppPrefs.shared.getUiStyle()
+    @State private var topScrolled = false
     @State private var navStyleIndex = NavStyleResolver.isFloatingRequested() ? 1 : 0
 
     @State private var currentKey: String
@@ -90,7 +91,7 @@ struct AppearanceScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("mine_appearance"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("mine_appearance"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: SettingsLayout.cardGap) {
                     SettingsSection(title: L10n.format("theme_appearance"), first: true) {
@@ -156,7 +157,9 @@ struct AppearanceScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .onReceive(prefs.themeKeyPublisher.receive(on: DispatchQueue.main)) { _ in

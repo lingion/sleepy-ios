@@ -21,6 +21,7 @@ struct PeriodTablesScreen: View {
     private var courseTables: [TimeTableEntity] { viewModel.state.tables }
     @State private var copyTarget: PeriodTableEntity?
     @State private var copyName: String = ""
+    @State private var topScrolled = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,6 +51,7 @@ struct PeriodTablesScreen: View {
         SettingsTopBar(title: L10n.t("period_tables_title"),
                        titleIdentifier: "period_tables_screen",
                        backIdentifier: "period_tables_back",
+                       scrolled: topScrolled,
                        onBack: onBack)
     }
 
@@ -63,7 +65,9 @@ struct PeriodTablesScreen: View {
                 Color.clear.frame(height: 80)
             }
             .padding(.horizontal, 16)
+            .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
         }
+        .coordinateSpace(name: SettingsTopBarScrollProbe.space)
     }
 
     private func row(_ pt: PeriodTableEntity) -> some View {

@@ -46,6 +46,7 @@ struct DailyAgendaScreen: View {
     @State private var agenda: DailyAgenda? = nil
     @State private var failed = false
     @State private var reloadToken = 0
+    @State private var topScrolled = false
 
     /// ← DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL) — 跟随 app 内语言
     /// (LocaleHelper.locale(for:)), 日期锚定 Asia/Shanghai (DateUtils 同口径)。
@@ -60,7 +61,7 @@ struct DailyAgendaScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.t("agenda_title"), onBack: onBack)
+            SettingsTopBar(title: L10n.t("agenda_title"), scrolled: topScrolled, onBack: onBack)
             ScrollView {
                 LazyVStack(spacing: 12) {
                     Text(fullDateFormatter.string(from: date))
@@ -101,7 +102,9 @@ struct DailyAgendaScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background) // ← 原 Scaffold containerColor
         .navigationBarHidden(true)

@@ -146,6 +146,33 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
         XCTAssertTrue(text.contains("var scrolled: Bool? = nil"))
         // backIdentifier 可定制(既有页面锚点保留通道)
         XCTAssertTrue(text.contains("var backIdentifier: String = \"topbar_back\""))
+        // 滚动探针: 命名坐标系 minY < -0.5 = 已滚动, background 挂载零布局影响
+        XCTAssertTrue(text.contains("struct SettingsTopBarScrollProbe: View"))
+        XCTAssertTrue(text.contains("geometry.frame(in: .named(space)).minY < -0.5"))
+        // 接线锁(Important 复审): 全部非排除 SettingsTopBar 调用页三件套齐 —
+        // @State topScrolled + scrolled: 传参 + 内容根探针。排除页(widget 域/
+        // About/Export/AddCourse)归其他任务, scrolled 缺省 nil 行为不变。
+        let wiredPages = [
+            "mine/AllTablesScreen", "mine/GeneralSettingsScreen", "mine/AppearanceScreen",
+            "mine/ReminderScreen", "mine/HolidaySettingsScreen", "mine/PeriodHeaderSettingsScreen",
+            "mine/ScheduleDisplayScreen", "mine/CourseListScreen", "mine/WidgetSettingsScreen",
+            "mine/PeriodTablesScreen", "mine/EditTableScreen", "mine/PeriodTableEditScreen",
+            "mine/TableReminderScreen", "mine/CustomThemeEditorScreen", "mine/LicenseScreen",
+            "imports/WakeUpShareImportSheet", "imports/ImportSheet", "imports/SchoolSelectScreen",
+            "today/DailyAgendaScreen",
+        ]
+        for page in wiredPages {
+            let pageText = try source("Sleepy/ui/screen/\(page).swift")
+            XCTAssertTrue(pageText.contains("@State private var topScrolled = false"),
+                          "\(page) 缺滚动状态")
+            XCTAssertTrue(pageText.contains("scrolled: topScrolled"),
+                          "\(page) 顶栏未接滚动联动")
+            XCTAssertTrue(pageText.contains(".background(SettingsTopBarScrollProbe(scrolled: $topScrolled"),
+                          "\(page) 滚动内容根缺探针")
+        }
+        // SchoolSelect 复用既有 schoolList 坐标系, 不叠第二个命名空间
+        let school = try source("Sleepy/ui/screen/imports/SchoolSelectScreen.swift")
+        XCTAssertTrue(school.contains("SettingsTopBarScrollProbe(scrolled: $topScrolled, space: \"schoolList\")"))
     }
 
     func testPeriodPagesUnifiedOnSettingsTopBar() throws {

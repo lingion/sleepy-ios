@@ -46,6 +46,7 @@ struct WakeUpShareImportSheet: View {
     @Environment(\.sleepyUIStyle) private var style
     @StateObject private var model: WakeUpShareImportModel
     @State private var input: String
+    @State private var topScrolled = false
     let onResolved: (String) -> Void
     let onCancel: () -> Void
 
@@ -63,7 +64,7 @@ struct WakeUpShareImportSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: text("wakeup_share_import_title", "导入 WakeUP 分享口令")) {
+            SettingsTopBar(title: text("wakeup_share_import_title", "导入 WakeUP 分享口令"), scrolled: topScrolled) {
                 model.cancel()
                 onCancel()
             }
@@ -95,7 +96,9 @@ struct WakeUpShareImportSheet: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .onDisappear { model.cancel() }
