@@ -54,14 +54,17 @@ enum WeekListWidgetDataLoader {
 
     static func loadData(kind: String, now today: Date = Date(),
                          overrideTableId: Int64? = nil,
-                         repository: ScheduleRepository? = nil) async -> WeekData {
+                         repository: ScheduleRepository? = nil,
+                         groupResolved: Bool? = nil,
+                         isWidgetProcess: Bool? = nil) async -> WeekData {
         let prefs = AppPrefs.shared
         let isDark = prefs.isDarkMode(isSystemDark: currentSystemDark())
         let themeKey = prefs.getThemeKey()
         let themeMode = prefs.getThemeMode()
         let fallback = WeekData(days: [], hasTable: false, isDark: isDark,
                                 themeKey: themeKey, themeMode: themeMode,
-                                containerUnavailable: WidgetLoader.containerUnavailable())
+                                containerUnavailable: WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                                        isWidgetProcess: isWidgetProcess))
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: today,
                                                               overrideTableId: overrideTableId),
               let repo = repository ?? WidgetLoader.makeRepo() else { return fallback }

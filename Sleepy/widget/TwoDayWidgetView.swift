@@ -36,7 +36,9 @@ struct TwoDayWidgetEntry: TimelineEntry {
 enum TwoDayWidgetDataLoader {
 
     static func loadData(kind: String, now: Date = Date(), overrideTableId: Int64? = nil,
-                         repository: ScheduleRepository? = nil) async -> TwoDayData {
+                         repository: ScheduleRepository? = nil,
+                         groupResolved: Bool? = nil,
+                         isWidgetProcess: Bool? = nil) async -> TwoDayData {
         // 自然日零点锚 (LocalDate.now()); 明天 = +1 自然日, 不用 86400 秒
         // 算术 (DST/时区下不保日界)
         let cal = Calendar.current
@@ -49,7 +51,8 @@ enum TwoDayWidgetDataLoader {
         let themeMode = prefs.getThemeMode()
         let fallback = TwoDayData(days: [], hasTable: false, isDark: isDark,
                                   themeKey: themeKey, themeMode: themeMode,
-                                  containerUnavailable: WidgetLoader.containerUnavailable())
+                                  containerUnavailable: WidgetLoader.containerUnavailable(groupResolved: groupResolved,
+                                                                                          isWidgetProcess: isWidgetProcess))
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: now,
                                                               overrideTableId: overrideTableId) else {
             return fallback

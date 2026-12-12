@@ -53,47 +53,99 @@ final class WidgetContainerReadFailureTests: XCTestCase {
         XCTAssertFalse(WidgetEmptyState.containerUnavailable(groupResolved: true, isWidgetProcess: false))
     }
 
-    // MARK: - C2: 容器不可用形态, 装载输出带读取失败语义
+    // MARK: - C2: 容器不可用形态, 装载输出带读取失败语义 (行为级, 走生产判定路径)
+
+    func testContainerUnavailableJudgementIsInjectableAndMatchesProductionRule() {
+        // 生产判定入口本身: 注入解析失败形态 = widget 进程读不到, 其余组合恒 false。
+        XCTAssertTrue(WidgetLoader.containerUnavailable(groupResolved: false, isWidgetProcess: true))
+        XCTAssertFalse(WidgetLoader.containerUnavailable(groupResolved: true, isWidgetProcess: true))
+        XCTAssertFalse(WidgetLoader.containerUnavailable(groupResolved: false, isWidgetProcess: false))
+        // 无注入 = 生产环境真实判定: 主 app 测试宿主恒 false。
+        XCTAssertFalse(WidgetLoader.containerUnavailable())
+    }
 
     func testLoaderFallbackCarriesReadFailureSemanticsWhenGroupUnresolvable() async throws {
-        // 构造容器不可用形态: 注入一个空 repo (等价于 AppGroupResolver 回退到
-        // 本进程私有 Documents 后读不到主 app 共享库 — 表集合为空)。
-        // 主 app 测试进程 containerUnavailable() 恒 false, 因此锁两层:
-        //   1) 数据层 fallback 本身 hasTable=false (真读不到);
-        //   2) 把 widget 进程会打的 containerUnavailable 标志叠上后,
-        //      titleKey 必须是读取失败而非「无课表」。
+        // 容器不可用形态: 空 repo (读不到主 app 共享库, 表集合为空) + 注入
+        // groupResolved=false / isWidgetProcess=true — 装载器 fallback 走的是
+        // 生产同一条 WidgetLoader.containerUnavailable → WidgetEmptyState 判定链,
+        // 输出标志由生产代码自己打上, 测试只手断言, 不手置 (复审 Important 2)。
         let emptyRepo = ScheduleRepository(try AppDatabase.inMemory())
         let today = DateUtils.parseDate("2026-12-14")!
 
-        let todayData = await TodayWidgetLoader.loadData(kind: "TodayWidgetRV", now: today, repository: emptyRepo)
+        let todayData = await TodayWidgetLoader.loadData(kind: "TodayWidgetRV", now: today, repository: emptyRepo,
+                                                         groupResolved: false, isWidgetProcess: true)
         XCTAssertFalse(todayData.hasTable)
-        var unavailableToday = todayData
-        unavailableToday.containerUnavailable = true
-        XCTAssertEqual(WidgetEmptyState.titleKey(for: unavailableToday), WidgetEmptyState.containerUnavailableKey)
+        XCTAssertTrue(todayData.containerUnavailable, "生产 fallback 必须自己携带读取失败标志")
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: todayData), WidgetEmptyState.containerUnavailableKey)
 
-        let twoDayData = await TwoDayWidgetDataLoader.loadData(kind: "TwoDayWidgetRV", now: today, repository: emptyRepo)
+        let twoDayData = await TwoDayWidgetDataLoader.loadData(kind: "TwoDayWidgetRV", now: today, repository: emptyRepo,
+                                                               groupResolved: false, isWidgetProcess: true)
         XCTAssertFalse(twoDayData.hasTable)
-        var unavailableTwoDay = twoDayData
-        unavailableTwoDay.containerUnavailable = true
-        XCTAssertEqual(WidgetEmptyState.titleKey(for: unavailableTwoDay), WidgetEmptyState.containerUnavailableKey)
+        XCTAssertTrue(twoDayData.containerUnavailable)
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: twoDayData), WidgetEmptyState.containerUnavailableKey)
 
-        let weekData = await WeekGridWidgetLoader.loadWeekData(kind: "WeekGridWidgetV19", now: today, repository: emptyRepo)
+        let weekData = await WeekGridWidgetLoader.loadWeekData(kind: "WeekGridWidgetV19", now: today, repository: emptyRepo,
+                                                               groupResolved: false, isWidgetProcess: true)
         XCTAssertFalse(weekData.hasTable)
-        var unavailableWeek = weekData
-        unavailableWeek.containerUnavailable = true
-        XCTAssertEqual(WidgetEmptyState.titleKey(for: unavailableWeek), WidgetEmptyState.containerUnavailableKey)
+        XCTAssertTrue(weekData.containerUnavailable)
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: weekData), WidgetEmptyState.containerUnavailableKey)
 
-        let listData = await WeekListWidgetDataLoader.loadData(kind: "WeekListWidgetRV", now: today, repository: emptyRepo)
+        let listData = await WeekListWidgetDataLoader.loadData(kind: "WeekListWidgetRV", now: today, repository: emptyRepo,
+                                                               groupResolved: false, isWidgetProcess: true)
         XCTAssertFalse(listData.hasTable)
-        var unavailableList = listData
-        unavailableList.containerUnavailable = true
-        XCTAssertEqual(WidgetEmptyState.titleKey(for: unavailableList), WidgetEmptyState.containerUnavailableKey)
+        XCTAssertTrue(listData.containerUnavailable)
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: listData), WidgetEmptyState.containerUnavailableKey)
 
-        let wideData = await WeekGridWideDataLoader.load(kind: "WeekGridVerticalWidget", now: today, repository: emptyRepo)
+        let wideData = await WeekGridWideDataLoader.load(kind: "WeekGridVerticalWidget", now: today, repository: emptyRepo,
+                                                         groupResolved: false, isWidgetProcess: true)
         XCTAssertFalse(wideData.hasTable)
-        var unavailableWide = wideData
-        unavailableWide.containerUnavailable = true
-        XCTAssertEqual(WidgetEmptyState.titleKey(for: unavailableWide), WidgetEmptyState.containerUnavailableKey)
+        XCTAssertTrue(wideData.containerUnavailable)
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: wideData), WidgetEmptyState.containerUnavailableKey)
+
+        // Wide 非法 kind 分支同样走生产判定 (load 的 guard 回退)。
+        let wideBadKind = await WeekGridWideDataLoader.load(kind: "NoSuchKind", now: today, repository: emptyRepo,
+                                                            groupResolved: false, isWidgetProcess: true)
+        XCTAssertTrue(wideBadKind.containerUnavailable)
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: wideBadKind), WidgetEmptyState.containerUnavailableKey)
+    }
+
+    // MARK: - C2b: WeekData → WidgetData 转换保真 (复审 Important 1)
+
+    func testWeekGridMinimumTodayDataPreservesEmptyStateFlags() {
+        // SMALL 档传播链: WeekGridWidgetEntry.minimumTodayEntry →
+        // WidgetCompactHelpers.weekGridMinimumTodayData → TodayWidgetEntryView。
+        // 转换丢标志 = 最常见档位又误报「无课表」— 用真源函数锁保真。
+        let today = DateUtils.parseDate("2026-12-14")!
+        var week = WeekData(days: [], hasTable: false)
+        week.containerUnavailable = true
+        let converted = WidgetCompactHelpers.weekGridMinimumTodayData(week, today: today)
+        XCTAssertTrue(converted.containerUnavailable, "容器不可用标志必须随 WeekData→WidgetData 转换保留")
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: converted), WidgetEmptyState.containerUnavailableKey)
+
+        var placeholder = WeekData(days: [], hasTable: false)
+        placeholder.isPlaceholder = true
+        let convertedPlaceholder = WidgetCompactHelpers.weekGridMinimumTodayData(placeholder, today: today)
+        XCTAssertTrue(convertedPlaceholder.isPlaceholder, "画廊占位标志必须随转换保留")
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: convertedPlaceholder), WidgetEmptyState.placeholderKey)
+
+        // 无标志输入零回归: 真空表转换后仍是「请先创建课表」。
+        let plain = WidgetCompactHelpers.weekGridMinimumTodayData(WeekData(days: [], hasTable: false), today: today)
+        XCTAssertFalse(plain.isPlaceholder)
+        XCTAssertFalse(plain.containerUnavailable)
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: plain), WidgetEmptyState.createScheduleKey)
+    }
+
+    func testWeekGridSmallEntryChainKeepsReadFailureSemantics() async throws {
+        // 端到端走生产入口: 装载器 (注入解析失败) → WeekGridWidgetEntry.minimumTodayEntry
+        // (SMALL 档真实转换点) → titleKey 仍必须是读取失败。
+        let emptyRepo = ScheduleRepository(try AppDatabase.inMemory())
+        let today = DateUtils.parseDate("2026-12-14")!
+        let week = await WeekGridWidgetLoader.loadWeekData(kind: "WeekGridWidgetV19", now: today, repository: emptyRepo,
+                                                           groupResolved: false, isWidgetProcess: true)
+        let entry = WeekGridWidgetEntry(date: today, data: week)
+        let small = entry.minimumTodayEntry.data
+        XCTAssertTrue(small.containerUnavailable, "SMALL 档 minimumTodayEntry 转换不得丢容器不可用标志")
+        XCTAssertEqual(WidgetEmptyState.titleKey(for: small), WidgetEmptyState.containerUnavailableKey)
     }
 
     func testRealEmptyTableInAppProcessStaysCreateSchedule() async throws {
@@ -209,8 +261,8 @@ final class WidgetContainerReadFailureTests: XCTestCase {
         ]
         for path in loaders {
             let source = try sourceText(path)
-            XCTAssertTrue(source.contains("containerUnavailable: WidgetLoader.containerUnavailable()")
-                          || source.contains("containerUnavailable = WidgetLoader.containerUnavailable()"),
+            XCTAssertTrue(source.contains("containerUnavailable: WidgetLoader.containerUnavailable(")
+                          || source.contains("containerUnavailable = WidgetLoader.containerUnavailable("),
                           "\(path) 装载 fallback 必须携带容器不可用判定")
         }
     }
