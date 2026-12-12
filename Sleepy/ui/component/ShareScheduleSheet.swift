@@ -162,7 +162,7 @@ private struct ShareRow: View {
                     case "square.and.arrow.up": AndroidSettingsIcon(name: .share, size: 24)
                     case "calendar": AndroidMaterialIcon(name: .calendarMonth, size: 24)
                     case "star": AndroidSettingsIcon(name: .star, size: 24)
-                    case "link": AndroidMaterialIcon(name: .link, size: 24)
+                    case "link": AndroidSettingsIcon(name: .link, size: 24)
                     default: Image(systemName: icon).font(.system(size: 24))
                     }
                 }   // ← M3 Icon 默认 24dp(原 ExportItem 未覆写 size),此前 20

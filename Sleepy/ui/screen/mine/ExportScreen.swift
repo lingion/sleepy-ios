@@ -541,7 +541,7 @@ private struct ExportItem: View {
                     case "square.and.arrow.up": AndroidSettingsIcon(name: .share, size: 24)
                     case "sparkles": AndroidSettingsIcon(name: .smartToy, size: 24)
                     case "calendar": AndroidMaterialIcon(name: .calendarMonth, size: 24)
-                    case "link": AndroidMaterialIcon(name: .link, size: 24)
+                    case "link": AndroidSettingsIcon(name: .link, size: 24)
                     default: Image(systemName: icon).font(.system(size: 24))
                     }
                 } // ← 原默认 Icon 24dp

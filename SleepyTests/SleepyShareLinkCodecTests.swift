@@ -142,6 +142,51 @@ final class SleepyShareLinkCodecTests: XCTestCase {
         }
     }
 
+    // 密文超 65536 上限: 200KB 合法封装(version+IV+ct+tag)在 GCM open 之前被拒
+    func testDecodeRejectsOversizedCiphertext() throws {
+        var envelope = Data([0x01])
+        envelope.append(Data((0..<12).map { UInt8($0) }))
+        envelope.append(Data(repeating: 0xAA, count: 200_000))   // ct 199984 + tag 16, 远超 65536
+        XCTAssertThrowsError(try SleepyShareLinkCodec.decodeToken(base64URLEncode(envelope))) { error in
+            XCTAssertEqual(error as? SleepyShareLinkCodecError, .tokenTooLarge)
+        }
+    }
+
+    // 解压产物非 UTF-8 → invalidUTF8; 是 UTF-8 但非 #sleepy-v1 → invalidPayload。
+    // 两例都用真实 key/AAD seal, 保证走满 GCM open + inflate 后才落进目标分支。
+    func testDecodeRejectsInvalidUtf8AndNonSleepyPayload() throws {
+        let key = SymmetricKey(data: Data(SHA256.hash(data: Data("sleepy-web-share-v1-key".utf8))).prefix(16))
+        let aad = Data("sleepy-share-v1".utf8)
+
+        func sealToken(_ plain: Data) throws -> String {
+            var dst = [UInt8](repeating: 0, count: 65_536)
+            let n = plain.withUnsafeBytes { src in
+                compression_encode_buffer(&dst, dst.count,
+                                          src.bindMemory(to: UInt8.self).baseAddress!, src.count,
+                                          nil, COMPRESSION_ZLIB)
+            }
+            XCTAssertGreaterThan(n, 0)
+            let nonce = try AES.GCM.Nonce(data: Data((0..<12).map { UInt8($0) }))
+            let sealed = try AES.GCM.seal(Data(dst[0..<n]), using: key, nonce: nonce, authenticating: aad)
+            var envelope = Data([0x01])
+            envelope.append(contentsOf: nonce)
+            envelope.append(sealed.ciphertext)
+            envelope.append(sealed.tag)
+            return base64URLEncode(envelope)
+        }
+
+        // 0xFF 0xFE 不是合法 UTF-8 序列
+        let badUtf8Token = try sealToken(Data([0xFF, 0xFE, 0x41, 0x42]))
+        XCTAssertThrowsError(try SleepyShareLinkCodec.decodeToken(badUtf8Token)) { error in
+            XCTAssertEqual(error as? SleepyShareLinkCodecError, .invalidUTF8)
+        }
+        // 合法 UTF-8 但缺 magic
+        let nonSleepyToken = try sealToken(Data("hello world".utf8))
+        XCTAssertThrowsError(try SleepyShareLinkCodec.decodeToken(nonSleepyToken)) { error in
+            XCTAssertEqual(error as? SleepyShareLinkCodecError, .invalidPayload)
+        }
+    }
+
     // exportRawBody: 无 marker 无 chk 无 source=/jw= 私有来源泄漏; exportFile 的 chk 不受影响
     func testExportRawBodyHasNoMarkerChkOrPrivateSource() {
         let c = CourseEntity(groupId: "g1", tableId: 1, courseName: "编译原理",
@@ -205,13 +250,9 @@ final class SleepyShareLinkCodecTests: XCTestCase {
             "share_format_json",
             "share_format_ics",
         ], "ShareScheduleSheet")
-        // Sheet 与安卓一致: web link 不带 periodTable(编码调用不得夹带 periodTable 实参)
-        guard let webRange = text.range(of: "share_format_web_link"),
-              let nativeRange = text.range(of: "share_format_native") else {
-            XCTFail("缺少 web link / native 条目"); return
-        }
-        let blockStart = text.index(webRange.lowerBound, offsetBy: -600, limitedBy: text.startIndex) ?? text.startIndex
-        let webBlock = text[blockStart..<nativeRange.lowerBound]
+        // Sheet 与安卓一致: web link 不带 periodTable(编码调用不得夹带 periodTable 实参)。
+        // 块边界 = 标记前最近的 ShareRow( 到标记后下一个 ShareRow( — 不用魔数回看, 块增长不失效。
+        let webBlock = try rowBlock(text, marker: "share_format_web_link", rowOpener: "ShareRow(")
         XCTAssertFalse(webBlock.contains("periodTable:"), "Sheet 的 web link 编码不得带 periodTable(对齐安卓)")
     }
 
@@ -223,15 +264,28 @@ final class SleepyShareLinkCodecTests: XCTestCase {
             "export_share_row",
             "export_json_row",
         ], "ExportScreen 分享组")
-        // 导出页 web link 必须带绑定作息(hydratedTable 优先): 编码调用消费 snapshot.periodTable
-        guard let webRange = text.range(of: "export_web_link_row"),
-              let nativeRange = text.range(of: "export_native_row") else {
-            XCTFail("缺少 web link / native 条目"); return
-        }
-        let blockStart = text.index(webRange.lowerBound, offsetBy: -900, limitedBy: text.startIndex) ?? text.startIndex
-        let webBlock = text[blockStart..<nativeRange.lowerBound]
+        // 导出页 web link 必须带绑定作息(hydratedTable 优先): 编码调用消费 snapshot.periodTable。
+        // 块边界 = 标记前最近的 ExportItem( 到标记后下一个 ExportItem( — 不用魔数回看。
+        let webBlock = try rowBlock(text, marker: "export_web_link_row", rowOpener: "ExportItem(")
         XCTAssertTrue(webBlock.contains("snapshot.effectiveTable"), "web link 必须用 hydratedTable(snapshot.effectiveTable)")
         XCTAssertTrue(webBlock.contains("periodTable: snapshot.periodTable"), "web link 必须带绑定作息")
+    }
+
+    /// 取标记所在条目的完整源码块: [标记前最近的 rowOpener, 标记后下一个 rowOpener)。
+    /// 找不到边界即 XCTFail(结构变了必须显式红, 不静默缩窗)。
+    private func rowBlock(_ text: String, marker: String, rowOpener: String,
+                          file: StaticString = #filePath, line: UInt = #line) throws -> Substring {
+        guard let markerRange = text.range(of: marker) else {
+            XCTFail("缺少条目标记: \(marker)", file: file, line: line)
+            throw XCTSkip("marker missing")
+        }
+        guard let opener = text.range(of: rowOpener, options: .backwards,
+                                      range: text.startIndex..<markerRange.lowerBound) else {
+            XCTFail("标记 \(marker) 前找不到 \(rowOpener) 边界", file: file, line: line)
+            throw XCTSkip("opener missing")
+        }
+        let end = text.range(of: rowOpener, range: markerRange.upperBound..<text.endIndex)?.lowerBound ?? text.endIndex
+        return text[opener.lowerBound..<end]
     }
 
     // MARK: - 测试内 Base64URL helper(与实现同构, 独立避免被测代码自证)
