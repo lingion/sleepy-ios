@@ -218,6 +218,7 @@
 		3A286A9B9BB78B4D392AF6A1 /* CourseReminderOccurrence.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24017430C8F45522822653B /* CourseReminderOccurrence.swift */; };
 		3A92584C16FFA7E99C2FF391 /* TodayWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4025E8D10A574C8F59C29E21 /* TodayWidgetView.swift */; };
 		3ACCEFDB8725C0B271811D0E /* WidgetBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32FA87FAC3D04B6686F6E0DB /* WidgetBindingStore.swift */; };
+		A21000015E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000055E6F708192A3B4C5 /* WidgetAppearance.swift */; };
 		3B15FB2D0AE51D71193BDFD9 /* QuickAddCourseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8914D7724268506DD70BA8A5 /* QuickAddCourseTests.swift */; };
 		3B2D244B78EAE423E480F02C /* CourseOccurrenceIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74C97682FCE677102A9970F1 /* CourseOccurrenceIdentity.swift */; };
 		3B54195E1B7FF9075762B522 /* ThemePresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B72E006270ED69703F906F4 /* ThemePresets.swift */; };
@@ -309,6 +310,7 @@
 		5365126C01E7E1602711895B /* ScheduleParityPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFE5BAE87F20540CE9685BA3 /* ScheduleParityPersistenceTests.swift */; };
 		5398A72D86E3469DD7440501 /* JwUndergradSchoolParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96EC818F81060B2BA92064A6 /* JwUndergradSchoolParser.swift */; };
 		53AC158C8004669728F082C0 /* WidgetBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32FA87FAC3D04B6686F6E0DB /* WidgetBindingStore.swift */; };
+		A21000025E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000055E6F708192A3B4C5 /* WidgetAppearance.swift */; };
 		53F0C9D8F4E03F09E46777C0 /* SmartPeriodConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F623ECECCA2E2A91223E72C /* SmartPeriodConfig.swift */; };
 		53F9DF7F71D561C42C323450 /* JwCnuParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A337335EF9A1B091F186DC9B /* JwCnuParser.swift */; };
 		54415F9A422A3316531244B9 /* ExcelFramesetHtmlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F073CC96AA4F3E04325AF65E /* ExcelFramesetHtmlTests.swift */; };
@@ -368,6 +370,7 @@
 		648A370197EFB17BA4D0B3E2 /* ManualTimeSlotLifecycleParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29456191934476C8AC88C1F /* ManualTimeSlotLifecycleParityTests.swift */; };
 		6490703A999373DFF63E3F2A /* SchoolSelectScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B4ADA3F4D0F22AB81E78C4 /* SchoolSelectScreen.swift */; };
 		656B92D8C96921200777C5F8 /* WidgetBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32FA87FAC3D04B6686F6E0DB /* WidgetBindingStore.swift */; };
+		A21000035E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000055E6F708192A3B4C5 /* WidgetAppearance.swift */; };
 		658D875BFD9C89E43F647582 /* CourseEditorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BF7FAB38EE44A780C793BD /* CourseEditorUITests.swift */; };
 		65B1F40F4C6052E987E212A9 /* MigrationPrefsCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533E6E3F3AB73AFB11C872D9 /* MigrationPrefsCodecTests.swift */; };
 		65C9E7BB070E6685B874942E /* school_cities.json.lzma in Resources */ = {isa = PBXBuildFile; fileRef = 9BD6C2BE146362F89A1069EA /* school_cities.json.lzma */; };
@@ -625,6 +628,7 @@
 		A76ADCEB0246E573A4F7C965 /* Jw1064ParsingSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0279EBB15712C285F1822B72 /* Jw1064ParsingSupport.swift */; };
 		A7955B820017D243FB4730FC /* AppClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79018F3456B69D229A88C9CB /* AppClock.swift */; };
 		A7AE959FB32BEF67BDD67260 /* WidgetBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32FA87FAC3D04B6686F6E0DB /* WidgetBindingStore.swift */; };
+		A21000045E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000055E6F708192A3B4C5 /* WidgetAppearance.swift */; };
 		A7E770E7D1250EBC905B0B8E /* JwCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39EE2EC9F37C40DBBE526D31 /* JwCourse.swift */; };
 		A835DEF11998D0E9F4418165 /* TimeTableValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBCDC0D6D4C72569B6B45B0 /* TimeTableValidation.swift */; };
 		A9647DE1C848F2D453209DD5 /* SleepyRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C278B59F722968BA27789DDB /* SleepyRoutes.swift */; };
@@ -1139,6 +1143,7 @@
 		32366CDB34A4D30D2E25CFF3 /* JwBnuzParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwBnuzParser.swift; sourceTree = "<group>"; };
 		3256067B02E3F8DEC9B0CC14 /* CourseDisplayUtilTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseDisplayUtilTests.swift; sourceTree = "<group>"; };
 		32FA87FAC3D04B6686F6E0DB /* WidgetBindingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBindingStore.swift; sourceTree = "<group>"; };
+		A21000055E6F708192A3B4C5 /* WidgetAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetAppearance.swift; sourceTree = "<group>"; };
 		3367512117ED9A28C3912E12 /* JwUcasParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwUcasParserTests.swift; sourceTree = "<group>"; };
 		33A8111380B5AD24AFAC8882 /* Android1064DataParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Android1064DataParityTests.swift; sourceTree = "<group>"; };
 		3406352597357F14F585C379 /* SchoolDomainMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolDomainMatch.swift; sourceTree = "<group>"; };
@@ -2055,6 +2060,7 @@
 				361943C96AEED91260036E34 /* WidgetArchiveLog.swift */,
 				CEF125DD0A1440952C9AB17A /* WidgetBackgroundCompat.swift */,
 				32FA87FAC3D04B6686F6E0DB /* WidgetBindingStore.swift */,
+				A21000055E6F708192A3B4C5 /* WidgetAppearance.swift */,
 				70745609A81489E4D9B7258B /* WidgetBoundaryScheduler.swift */,
 				945AE1E7D6D417CE3FBD4C89 /* WidgetCompactHelpers.swift */,
 				E640C1A188AC5138D468DFE2 /* WidgetCompactWindow.swift */,
@@ -3114,6 +3120,7 @@
 				0E07D9C3231364C3BC5A994F /* WeekGridWideCore.swift in Sources */,
 				338986A10D01A10B4E6D63F1 /* WidgetArchiveLog.swift in Sources */,
 				3ACCEFDB8725C0B271811D0E /* WidgetBindingStore.swift in Sources */,
+				A21000015E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */,
 				760B8B1DFA4B989E2C8B3A45 /* WidgetContent.swift in Sources */,
 				667CA00AB4F16A7952386049 /* WidgetDataLoaders.swift in Sources */,
 				7952DF9FF657ABE6875CD6E2 /* WidgetGalleryData.swift in Sources */,
@@ -3463,6 +3470,7 @@
 				6AD52E7F43DBCB0EDE8839AA /* WidgetArchiveLog.swift in Sources */,
 				24EB72FF16822D5D184758E2 /* WidgetBackgroundCompat.swift in Sources */,
 				A7AE959FB32BEF67BDD67260 /* WidgetBindingStore.swift in Sources */,
+				A21000045E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */,
 				E8FFF60B891CE44960D70D7B /* WidgetBoundaryScheduler.swift in Sources */,
 				10D9CFAD96128961F82A2FCE /* WidgetCompactHelpers.swift in Sources */,
 				0AED8607B9D56BD77547D929 /* WidgetCompactWindow.swift in Sources */,
@@ -3610,6 +3618,7 @@
 				47A68F16AF8D29100394A94A /* WidgetArchiveLog.swift in Sources */,
 				65F1489E9153008BDBBE50EC /* WidgetBackgroundCompat.swift in Sources */,
 				53AC158C8004669728F082C0 /* WidgetBindingStore.swift in Sources */,
+				A21000025E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */,
 				54620D37C6F1672D5703A55C /* WidgetBoundaryScheduler.swift in Sources */,
 				477159AE23906652A7C7FEBB /* WidgetCompactHelpers.swift in Sources */,
 				0568DAF58D4421523D9B7D26 /* WidgetCompactWindow.swift in Sources */,
@@ -3973,6 +3982,7 @@
 				42BD1E2CE229C8ABC3C25A7B /* WeekView.swift in Sources */,
 				03847F3F61372806191A3C1A /* WidgetArchiveLog.swift in Sources */,
 				656B92D8C96921200777C5F8 /* WidgetBindingStore.swift in Sources */,
+				A21000035E6F708192A3B4C5 /* WidgetAppearance.swift in Sources */,
 				41E4CB66648841DF940050C0 /* WidgetContent.swift in Sources */,
 				98A433888141B39883E37167 /* WidgetDataLoaders.swift in Sources */,
 				94C782E0DD98EF5B54FF72D8 /* WidgetGalleryData.swift in Sources */,

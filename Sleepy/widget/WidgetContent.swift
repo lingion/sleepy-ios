@@ -74,6 +74,13 @@ struct WidgetScheme {
     /// 历史兼容字段：禁止课程自定义色覆盖；真实模式看 renderingMode。
     let isGlass: Bool
     var renderingMode: SleepyWidgetRenderingMode = .fullColor
+    /// ← Scheme.minimal (v1.1.0 #510): 背景 0% 全透明 → 暖白墨色 + 文字阴影保可读
+    var minimal: Bool = false
+    /// ← Scheme.courseColorMarker (v1.1.0 #510): 课程条改画小色标 (仅 Today/TwoDay 写入)
+    var courseColorMarker: Bool = false
+    /// ← Scheme.courseFillAlpha (v1.1.0 #510): 课程卡底 alpha (nil = 不透明原样;
+    /// 背景半透时课程底色同 alpha, 0 = 全透明只留文字/色标)
+    var courseFillAlpha: Int? = nil
 }
 
 /// 按 themeKey + isDark 派生小组件配色。 ← resolveWidgetScheme

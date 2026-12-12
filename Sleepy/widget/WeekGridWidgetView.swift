@@ -140,6 +140,7 @@ struct WeekGridWidgetEntryView: View {
     @Environment(\.widgetFamily) private var widgetFamily
     @Environment(\.sleepyWidgetGalleryFamily) private var galleryFamily
     @Environment(\.colorScheme) private var widgetColorScheme
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
 
     var body: some View {
         // iOS 26 「透明/着色」样式探测 (← WidgetBackgroundCompat): glass 态配色换白 alpha;
@@ -149,6 +150,10 @@ struct WeekGridWidgetEntryView: View {
                 if WeekGridWidgetLayout.usesTodayFace(family: galleryFamily ?? widgetFamily,
                                                        width: geometry.size.width) {
                     WeekGridMinimumTodayFace(entry: entry)
+                        // v1.1.0 #510: 最小档复用 Today 渲染器, 但外观键 = 本 kind
+                        // (← todayData.copy(appearance = data.appearance)), 注入避免读 Today 键。
+                        .environment(\.sleepyWidgetAppearanceOverride,
+                                     appearanceOverride ?? WidgetAppearanceStore.read("WeekGridWidgetV19"))
                 } else {
                     gridBody(renderingMode: mode)
                 }
@@ -214,12 +219,18 @@ private struct WeekGridBody: View {
     let renderingMode: SleepyWidgetRenderingMode
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
 
     var body: some View {
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: data.isDark,
                                             envScheme: widgetColorScheme)
-        let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
-                                    increasedContrast: widgetContrast == .increased)
+        let base = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
+                                       increasedContrast: widgetContrast == .increased)
+        // v1.1.0 #510 (← WeekGridWidgetProvider.renderBitmap appearanceScheme 段):
+        // bgSurface/bgContainer/fgPrimary/fgOnSurface/fgOnSurfaceVar 走外观派生;
+        // bgToday/gridLine/unifiedCourseBg 保持主题原值 → 拆两份 scheme。
+        let appearance = resolvedWidgetAppearance(kind: "WeekGridWidgetV19", override: appearanceOverride)
+        let s = base.applyingAppearance(appearance)
         let colorless = AppPrefs.shared.isWidgetColorless()
         let referenceDate = galleryDate ?? Date()
         // issue#22: 同名课程多地点 — 跨天汇总 course 全集, 传取色入口做 AUTO/CUSTOM 按行判
@@ -377,7 +388,9 @@ private struct WeekGridBody: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sleepyWidgetBackground { s.surfaceContainer }  // bgContainer
+        // ← appearanceScheme?.bg ?: scheme.surfaceContainer: 外观配置存在时容器底
+        // 直接用外观 bg (已含 alpha/自定义色), 未配置保持主题 surfaceContainer。
+        .sleepyWidgetBackground { appearance != nil ? AnyView(s.bg) : AnyView(base.surfaceContainer) }
         .cornerRadius(18)
         .widgetURL(URL(string: "sleepy://open"))
     }

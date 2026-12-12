@@ -318,8 +318,9 @@ enum WidgetWindows {
     }
 
     /// 每列独立窗口: 今天列 TIME_WINDOW / 明天列 HEAD; 行高 36 (← renderTwoDayRegular maxRowH)
+    /// footerH: ← computeTwoDayWindowInputs showCapsule=false → 0 (页脚不占预算, 填满模式)
     static func twoDay(days: [DayData], heightDp: CGFloat, tier: WidgetLayoutTier,
-                       nowMin: Int?) -> [WidgetWindowCore.WindowResult] {
+                       nowMin: Int?, footerH: CGFloat = footerHDp) -> [WidgetWindowCore.WindowResult] {
         let availH = twoDayAvailH(heightDp: heightDp, tier: tier)
         return days.map { day in
             let rows = ConflictLayoutEngine.weekLaneRows(day.courses, timeJson: day.timeJson)
@@ -332,7 +333,8 @@ enum WidgetWindows {
                 availH: availH,
                 mode: useTimeWindow ? .timeWindow : .head,
                 nowMin: useTimeWindow ? nowMin : nil,
-                gapDp: WidgetRowGeometry.twoDayRowGap
+                gapDp: WidgetRowGeometry.twoDayRowGap,
+                footerH: footerH
             )
         }
     }

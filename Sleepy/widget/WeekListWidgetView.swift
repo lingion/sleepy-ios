@@ -189,6 +189,7 @@ struct WeekListWidgetEntryView: View {
     @Environment(\.sleepyWidgetGalleryDate) private var galleryDate
     @Environment(\.colorScheme) private var widgetColorScheme
     @Environment(\.colorSchemeContrast) private var widgetContrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
     let entry: WeekListWidgetEntry
 
     var body: some View {
@@ -203,8 +204,10 @@ struct WeekListWidgetEntryView: View {
     private func content(renderingMode: SleepyWidgetRenderingMode) -> some View {
         let data = entry.data
         let isDark = effectiveWidgetIsDark(themeMode: data.themeMode, snapshotIsDark: entry.data.isDark, envScheme: widgetColorScheme)
+        // v1.1.0 #510: 逐 kind 外观 (背景不透明度 + 底色; 色标/胶囊开关不属本 kind)
         let s = resolveWidgetScheme(themeKey: data.themeKey, isDark: isDark, renderingMode: renderingMode,
                                     increasedContrast: widgetContrast == .increased)
+            .applyingAppearance(resolvedWidgetAppearance(kind: "WeekListWidgetRV", override: appearanceOverride))
         let colorless = AppPrefs.shared.isWidgetColorless()
         // issue#26: widget 全局一档别名开关
         let useAlias = AppPrefs.shared.isWidgetUseAlias()

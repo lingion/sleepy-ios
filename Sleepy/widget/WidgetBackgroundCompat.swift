@@ -19,6 +19,43 @@ private struct WidgetGalleryDateKey: EnvironmentKey {
     static let defaultValue: Date? = nil
 }
 
+private struct WidgetAppearanceOverrideKey: EnvironmentKey {
+    static let defaultValue: WidgetAppearance? = nil
+}
+
+extension EnvironmentValues {
+    /// 编辑页实时预览注入拖动中的外观 (#533): nil = 渲染端按 kind 读
+    /// WidgetAppearanceStore; 非 nil = 预览消费实时值而非 Store 旧值。
+    var sleepyWidgetAppearanceOverride: WidgetAppearance? {
+        get { self[WidgetAppearanceOverrideKey.self] }
+        set { self[WidgetAppearanceOverrideKey.self] = newValue }
+    }
+}
+
+/// 渲染端外观读取单一入口: 预览注入优先, 否则按 kind 读共享容器存储。
+func resolvedWidgetAppearance(kind: String, override: WidgetAppearance?) -> WidgetAppearance? {
+    override ?? (WidgetAppearanceScope.appliesTo(kind: kind) ? WidgetAppearanceStore.read(kind) : nil)
+}
+
+/// ← minimal 态文字阴影 (安卓 setShadowLayer(1.25dp, 0, 1dp, 0x80000000)):
+/// 背景 0% 全透明时文字补阴影保可读。SwiftUI 等价 = shadow(color:radius:x:y:)。
+struct WidgetMinimalTextShadow: ViewModifier {
+    let minimal: Bool
+    func body(content: Content) -> some View {
+        if minimal {
+            content.shadow(color: Color.black.opacity(0.5), radius: 1.25, x: 0, y: 1)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func widgetMinimalShadow(_ minimal: Bool) -> some View {
+        modifier(WidgetMinimalTextShadow(minimal: minimal))
+    }
+}
+
 extension EnvironmentValues {
     /// App gallery reuses the production renderer at a fixed representative family.
     /// A nil value retains the WidgetKit host's family and container background.

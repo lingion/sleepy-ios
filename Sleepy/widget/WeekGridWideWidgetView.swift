@@ -195,13 +195,19 @@ struct WeekGridWideWidgetEntryView: View {
     let entry: WeekGridWideWidgetEntry
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.sleepyWidgetAppearanceOverride) private var appearanceOverride
 
     var body: some View {
             WidgetGlassModeContent { mode in
                 let dark = effectiveWidgetIsDark(themeMode: entry.data.themeMode, snapshotIsDark: entry.data.isDark,
                                                  envScheme: colorScheme)
-                let scheme = resolveWidgetScheme(themeKey: entry.data.themeKey, isDark: dark,
+                // v1.1.0 #510 (← WeekGridWideRenderer appearanceScheme): 背景/标签/
+                // 空态文字走外观派生, 课程卡取色仍用主题原 scheme。
+                let baseScheme = resolveWidgetScheme(themeKey: entry.data.themeKey, isDark: dark,
                     renderingMode: mode, increasedContrast: contrast == .increased)
+                let appearance = resolvedWidgetAppearance(kind: entry.settings.mode.widgetKind,
+                                                          override: appearanceOverride)
+                let scheme = baseScheme.applyingAppearance(appearance)
                 GeometryReader { proxy in
                     let geometry = WeekGridWideGeometry.make(data: entry.data, settings: entry.settings,
                         now: entry.date, size: proxy.size, fontScale: fontScale)
@@ -212,7 +218,7 @@ struct WeekGridWideWidgetEntryView: View {
                         }
                         ForEach(geometry.cards) { card in
                             WideCourseCard(card: card, allCourses: entry.data.days.flatMap(\.courses),
-                                           scheme: scheme, fontScale: fontScale)
+                                           scheme: baseScheme, fontScale: fontScale)
                                 .frame(width: card.bounds.width, height: card.bounds.height)
                                 .offset(x: card.bounds.minX, y: card.bounds.minY)
                         }
@@ -225,7 +231,9 @@ struct WeekGridWideWidgetEntryView: View {
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                     .clipped()
                 }
-                .sleepyWidgetBackground { scheme.surface }
+                // ← WeekGridWideRenderer: paint.color = appearanceScheme.bg
+                // (外观未配置时 = 主题 surface, 行为不变)。
+                .sleepyWidgetBackground { scheme.bg }
                 .cornerRadius(18)
             }
             .widgetURL(URL(string: "sleepy://open"))
