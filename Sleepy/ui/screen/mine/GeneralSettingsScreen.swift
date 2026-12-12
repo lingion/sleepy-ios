@@ -590,7 +590,11 @@ private struct UndoDepthSettingsRow: View {
                             input = digits
                             inputInvalid = UndoDepthInput.value(digits) == nil
                         },
-                        onCommit: { commitOrRestoreDraft() },
+                        // mode 守卫: 聚焦中切 Off/Unlimited 时 representable 拆除,
+                        // UITextField 离窗自动 resign 仍会派发 async commit; @State
+                        // 活读此刻 mode 已是 off/unlimited, 跳过提交, 防有效草稿
+                        // 把 onSelect 刚写的 0/-1 覆盖回正深度。
+                        onCommit: { if mode == .limited { commitOrRestoreDraft() } },
                         onFocusChange: { focused in undoFieldFocused = focused }
                     )
                     .onDisappear {
