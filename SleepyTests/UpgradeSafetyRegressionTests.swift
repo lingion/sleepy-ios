@@ -459,9 +459,34 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
         try verify.close()
     }
 
+    /// 从 start 起取第一个花括号配平的块体(不含首尾花括号)。格式无关的函数体提取。
+    private func braceBalancedBody(_ text: String, from start: String.Index) -> String? {
+        guard let open = text.range(of: "{", range: start..<text.endIndex) else { return nil }
+        var depth = 1
+        var cursor = open.upperBound
+        while depth > 0, cursor < text.endIndex {
+            let ch = text[cursor]
+            if ch == "{" { depth += 1 } else if ch == "}" { depth -= 1 }
+            cursor = text.index(after: cursor)
+        }
+        guard depth == 0 else { return nil }
+        return String(text[open.upperBound..<text.index(before: cursor)])
+    }
+
     func testProductionOpenFailureBranchIsFatalErrorNotSilentEmptyDatabase() throws {
-        // 结构锁 (不强求测试进程真触发 fatalError): 生产入口 convenience init()
-        // 的 catch 分支必须是 fatalError 保原库, 禁止回退内存库/临时库顶替。
+        // A2 结构锁 (deferred minor 收口, 语义 token 版):
+        // 行为级覆盖已由 testMigrationFailureThrowsAndOriginalDataIsPreserved 承担
+        // (throws 入口真触发迁移失败 + 原行保留)。生产 convenience init() 把打开路径
+        // 硬编码为 AppGroupResolver.sharedDirectory(), 无可注入失败点; 加注入点需要改
+        // 生产(本任务禁), 故本测试保持结构锁, 但锚定从「字符串区间截段」放宽为语义 token:
+        //   1) convenience init 声明容忍空白/换行差异(正则 \s*), 函数体用花括号配平提取,
+        //      不再依赖「下一个 convenience init(persistentURL」的文本距离;
+        //   2) catch 块体单独配平提取, fatalError 调用与「保原库」语义注释(保留/原数据库/
+        //      不删除/不替换 任一)必须落在同一 catch 块内 — 邻近性由块边界保证;
+        //   3) throws 语义注释锁放宽为「迁移失败」+「向上抛」两个语义 token 同现。
+        // 脆断边界(记录在案): 仍依赖 catch 块内的中文注释措辞与 fatalError 字面调用;
+        // 若生产改写注释措辞或改用 preconditionFailure 等等价崩溃 API, 本测试会红,
+        // 届时应同步更新 token 而不是删测试。真正的行为防线在上面的 throws 测试。
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../Sleepy/data/AppDatabase.swift")
@@ -469,20 +494,29 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
         guard let source = try? String(contentsOf: url, encoding: .utf8) else {
             throw XCTSkip("源文件不在盘(真机宿主?) — 结构锁需在模拟器/主机构建运行")
         }
-        let ns = source as NSString
-        let initRange = ns.range(of: "convenience init() {")
-        XCTAssertNotEqual(initRange.location, NSNotFound, "生产入口 convenience init() 必须存在")
-        let nextInit = ns.range(of: "convenience init(persistentURL",
-                                options: [], range: NSRange(location: initRange.location,
-                                                            length: ns.length - initRange.location))
-        let bodyEnd = nextInit.location == NSNotFound ? ns.length : nextInit.location
-        let body = ns.substring(with: NSRange(location: initRange.location, length: bodyEnd - initRange.location))
-        XCTAssertTrue(body.contains("catch"), "打开失败必须有显式 catch 分支")
-        XCTAssertTrue(body.contains("fatalError("), "catch 分支必须 fatalError 保原库, 禁止静默空库顶替")
-        XCTAssertFalse(body.contains("DatabaseQueue()"), "catch 分支禁止退到内存库")
-        XCTAssertFalse(body.contains("temporaryDirectory"), "catch 分支禁止临时库顶替")
-        // throws 入口注释契约: 迁移失败向上抛, 调用方不得吞掉
-        XCTAssertTrue(source.contains("迁移失败向上抛"), "throws 语义注释锁")
+        // 主 App 分支是文件内第一个 convenience init()(GRDB 版); 第二个是
+        // WIDGET_EXT/WATCH_APP 的 LiteSQLite 变体, 不在本锁范围。
+        guard let initDecl = source.range(of: #"convenience\s+init\s*\(\s*\)"#,
+                                          options: .regularExpression) else {
+            return XCTFail("生产入口 convenience init() 必须存在")
+        }
+        guard let body = braceBalancedBody(source, from: initDecl.upperBound) else {
+            return XCTFail("convenience init() 函数体花括号不配平")
+        }
+        guard let catchRange = body.range(of: #"\bcatch\b"#, options: .regularExpression),
+              let catchBody = braceBalancedBody(body, from: catchRange.upperBound) else {
+            return XCTFail("打开失败必须有显式 catch 分支且块体配平")
+        }
+        XCTAssertTrue(catchBody.range(of: #"fatalError\s*\("#, options: .regularExpression) != nil,
+                      "catch 分支必须 fatalError 保原库, 禁止静默空库顶替")
+        let preserveTokens = ["保留", "原数据库", "不删除", "不替换"]
+        XCTAssertTrue(preserveTokens.contains { catchBody.contains($0) },
+                      "catch 块内必须有保原库语义注释(保留/原数据库/不删除/不替换)")
+        XCTAssertFalse(catchBody.contains("DatabaseQueue()"), "catch 分支禁止退到内存库")
+        XCTAssertFalse(catchBody.contains("temporaryDirectory"), "catch 分支禁止临时库顶替")
+        // throws 入口语义注释锁: 迁移失败向上抛, 调用方不得吞掉(token 同现, 不锁整句格式)
+        XCTAssertTrue(source.contains("迁移失败") && source.contains("向上抛"),
+                      "throws 语义注释锁: 迁移失败必须向上抛")
     }
 
     // MARK: - A3: 二次打开幂等
