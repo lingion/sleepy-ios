@@ -149,7 +149,9 @@ final class AlignmentV110MineSettingsTests: XCTestCase {
 
     func testViewWeekIconGeometryRegistered() throws {
         let text = try source("Sleepy/ui/component/AndroidSettingsIcon.swift")
-        XCTAssertTrue(text.contains("case viewWeek"), "viewWeek 未注册进 Name 枚举")
+        // Name 枚举为逗号并列 case 行, 锁 viewWeek 成员本身(带边界防前缀误配)
+        XCTAssertTrue(text.contains(" viewWeek,") || text.contains("case viewWeek\n"),
+                      "viewWeek 未注册进 Name 枚举")
         XCTAssertTrue(text.contains("case .viewWeek: return AndroidSettingsIconGeometry.viewWeek"))
         XCTAssertTrue(text.contains("static let viewWeek = Path"))
     }

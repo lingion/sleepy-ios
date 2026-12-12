@@ -41,8 +41,21 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
                        "显示页折叠键混入了其他页键空间")
         // load 缺省 = 空集(全收起), 无默认展开注入
         XCTAssertTrue(text.contains("Set(AppPrefs.shared.sharedBackedStore.stringArray(forKey: KEY) ?? [])"))
-        XCTAssertFalse(text.contains("expandedSections.insert(\"week\")") && !text.contains("toggleSection"),
-                       "默认展开注入")
+        // 守卫式断言(修恒真断言): insert 全文件只允许一处, 且该处必须落在
+        // toggleSection 函数体内(用户点按通路)。任何默认展开注入(@State 初值/
+        // onAppear 预展开)都会使计数 > 1 或位置越界 → 红。
+        XCTAssertEqual(text.components(separatedBy: "expandedSections.insert(").count - 1, 1,
+                       "expandedSections.insert 应只出现一次(默认展开注入即红)")
+        if let toggle = text.range(of: "private func toggleSection"),
+           let insert = text.range(of: "expandedSections.insert(") {
+            XCTAssertTrue(insert.lowerBound > toggle.lowerBound &&
+                          text.distance(from: toggle.lowerBound, to: insert.lowerBound) < 300,
+                          "唯一 insert 必须位于 toggleSection 函数体内")
+        } else {
+            XCTFail("toggleSection 或 insert 通路缺失")
+        }
+        XCTAssertTrue(text.contains("@State private var expandedSections: Set<String> = DisplayExpandedSectionsStore.load()"),
+                      "折叠态初值必须来自 load()(默认空集)")
         // 变更即落库(rememberSaveable 等价)
         XCTAssertTrue(text.contains(".onChange(of: expandedSections) { DisplayExpandedSectionsStore.save($0) }"))
     }
