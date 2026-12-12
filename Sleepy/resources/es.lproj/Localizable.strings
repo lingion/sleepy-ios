@@ -954,6 +954,14 @@
 "manage_no_table_hint" = "Usa Añadir horario para importar o crear uno";
 "settings_undo_depth" = "Pasos del historial de deshacer";
 "settings_undo_depth_label" = "Número de pasos de deshacer";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "Apariencia y pantalla";
+"settings_group_schedule_reminders" = "Recordatorios y horario";
+"settings_group_general_data" = "General y datos";
+"settings_state_on" = "Activado";
+"settings_state_off" = "Desactivado";
+"settings_update_available_short" = "Actualización";
 "period_table_delete_failed" = "No se completó la eliminación. Los datos no cambiaron. Actualiza e inténtalo de nuevo.";
 "wakeup_share_import_title" = "Importar código de WakeUP";
 "wakeup_share_import_hint" = "Pega un código de WakeUP o el mensaje completo para obtener y previsualizar el horario en línea.";

@@ -955,6 +955,14 @@
 "manage_no_table_hint" = "点击下方“添加课表”导入或创建课表";
 "settings_undo_depth" = "撤回保留步数";
 "settings_undo_depth_label" = "撤回保留步数输入框";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "外观与显示";
+"settings_group_schedule_reminders" = "提醒与日程";
+"settings_group_general_data" = "通用与数据";
+"settings_state_on" = "已开启";
+"settings_state_off" = "已关闭";
+"settings_update_available_short" = "有新版本";
 "period_table_delete_failed" = "删除未完成，数据未改动，请刷新后重试。";
 "wakeup_share_import_title" = "导入 WakeUP 分享口令";
 "wakeup_share_import_hint" = "粘贴 WakeUP 分享口令或完整分享文案，联网获取课表后预览。";

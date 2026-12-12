@@ -954,6 +954,14 @@
 "manage_no_table_hint" = "Use Add Timetable below to import or create one";
 "settings_undo_depth" = "Undo history depth";
 "settings_undo_depth_label" = "Undo history depth input";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "Appearance & Display";
+"settings_group_schedule_reminders" = "Reminders & Schedule";
+"settings_group_general_data" = "General & Data";
+"settings_state_on" = "On";
+"settings_state_off" = "Off";
+"settings_update_available_short" = "Update";
 "period_table_delete_failed" = "Deletion did not complete. Data is unchanged. Refresh and try again.";
 "wakeup_share_import_title" = "Import WakeUP Share Code";
 "wakeup_share_import_hint" = "Paste a WakeUP share code or the full share message to retrieve and preview the timetable online.";

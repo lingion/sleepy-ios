@@ -954,6 +954,14 @@
 "manage_no_table_hint" = "下の「時間割を追加」からインポートまたは作成できます";
 "settings_undo_depth" = "元に戻す履歴の件数";
 "settings_undo_depth_label" = "履歴の保持件数の入力";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "外観と表示";
+"settings_group_schedule_reminders" = "リマインダーと予定";
+"settings_group_general_data" = "一般とデータ";
+"settings_state_on" = "オン";
+"settings_state_off" = "オフ";
+"settings_update_available_short" = "更新あり";
 "period_table_delete_failed" = "削除できませんでした。データは変更されていません。更新して再試行してください。";
 "wakeup_share_import_title" = "WakeUP 共有コードをインポート";
 "wakeup_share_import_hint" = "WakeUP 共有コードまたは共有メッセージを貼り付けて、オンラインで時間割を取得しプレビューします。";

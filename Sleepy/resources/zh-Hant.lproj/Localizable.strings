@@ -954,6 +954,14 @@
 "manage_no_table_hint" = "點擊下方「新增課表」匯入或建立課表";
 "settings_undo_depth" = "復原保留步數";
 "settings_undo_depth_label" = "復原保留步數輸入框";
+
+/* v1.1.0 #519 Mine 四分组标题与状态摘要(settings_core.xml) */
+"settings_group_appearance_display" = "外觀與顯示";
+"settings_group_schedule_reminders" = "提醒與行程";
+"settings_group_general_data" = "一般與資料";
+"settings_state_on" = "已開啟";
+"settings_state_off" = "已關閉";
+"settings_update_available_short" = "有新版本";
 "period_table_delete_failed" = "刪除未完成，資料未變更，請重新整理後再試。";
 "wakeup_share_import_title" = "匯入 WakeUP 分享代碼";
 "wakeup_share_import_hint" = "貼上 WakeUP 分享代碼或完整分享文字，連線取得課表後預覽。";

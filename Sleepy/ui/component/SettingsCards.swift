@@ -14,7 +14,8 @@ enum SettingsLayout {
     static let headerGap: CGFloat = 8
     static let descriptionGap: CGFloat = 4
     static let controlGap: CGFloat = 12
-    static let minRowHeight: CGFloat = 48
+    static let minRowHeight: CGFloat = 52   // ← v1.1.0 minRowHeight 52(原 48)
+    static let dividerInset: CGFloat = 16   // ← v1.1.0 分隔线水平内距 dividerInset=md
     static let headingStyle = Font.system(size: 14, weight: .semibold)
     static let itemStyle = Font.system(size: 14)
     static let descriptionStyle = Font.system(size: 12)

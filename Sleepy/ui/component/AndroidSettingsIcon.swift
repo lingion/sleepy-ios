@@ -8,7 +8,7 @@ import SwiftUI
 /// Source: AndroidX Compose Material Icons 1.7.8 official sources, 24-unit viewport.
 struct AndroidSettingsIcon: View {
     enum Name {
-        case edit, schedule, dateRange, notifications, palette, tune, widgets, saveAlt, info, autoAwesome
+        case edit, schedule, dateRange, viewWeek, notifications, palette, tune, widgets, saveAlt, info, autoAwesome
         case close, delete, expandMore, expandLess, arrowBack, checkCircle, removeCircleOutline
         case refresh
         case fileUpload, share, newReleases, bugReport, openInNew, email, groups, contentCopy, person, code
@@ -37,6 +37,7 @@ struct AndroidSettingsIcon: View {
         case .edit: return AndroidSettingsIconGeometry.edit
         case .schedule: return AndroidSettingsIconGeometry.schedule
         case .dateRange: return AndroidSettingsIconGeometry.dateRange
+        case .viewWeek: return AndroidSettingsIconGeometry.viewWeek
         case .notifications: return AndroidSettingsIconGeometry.notifications
         case .palette: return AndroidSettingsIconGeometry.palette
         case .tune: return AndroidSettingsIconGeometry.tune
@@ -176,6 +177,41 @@ private enum AndroidSettingsIconGeometry {
         path.addLine(to: CGPoint(x: 13, y: 11))
         path.addLine(to: CGPoint(x: 11, y: 11))
         path.addLine(to: CGPoint(x: 11, y: 13))
+        path.closeSubpath()
+    }
+
+    // ← Icons.Outlined.ViewWeek(v1.1.0 mine_schedule_settings 专用)。
+    //   官方 google/material-design-icons src/action/view_week/materialiconsoutlined/24px.svg:
+    //   M20,4H4C2.9,4,2,4.9,2,6v12c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V6C22,4.9,21.1,4,20,4z
+    //   M8,18H4V6h4V18z M14,18h-4V6h4V18z M20,18h-4V6h4V18z
+    static let viewWeek = Path { path in
+        path.move(to: CGPoint(x: 20, y: 4))
+        path.addLine(to: CGPoint(x: 4, y: 4))
+        path.addCurve(to: CGPoint(x: 2, y: 6), control1: CGPoint(x: 2.9, y: 4), control2: CGPoint(x: 2, y: 4.9))
+        path.addLine(to: CGPoint(x: 2, y: 18))
+        path.addCurve(to: CGPoint(x: 4, y: 20), control1: CGPoint(x: 2, y: 19.1), control2: CGPoint(x: 2.9, y: 20))
+        path.addLine(to: CGPoint(x: 20, y: 20))
+        path.addCurve(to: CGPoint(x: 22, y: 18), control1: CGPoint(x: 21.1, y: 20), control2: CGPoint(x: 22, y: 19.1))
+        path.addLine(to: CGPoint(x: 22, y: 6))
+        path.addCurve(to: CGPoint(x: 20, y: 4), control1: CGPoint(x: 22, y: 4.9), control2: CGPoint(x: 21.1, y: 4))
+        path.closeSubpath()
+        path.move(to: CGPoint(x: 8, y: 18))
+        path.addLine(to: CGPoint(x: 4, y: 18))
+        path.addLine(to: CGPoint(x: 4, y: 6))
+        path.addLine(to: CGPoint(x: 8, y: 6))
+        path.addLine(to: CGPoint(x: 8, y: 18))
+        path.closeSubpath()
+        path.move(to: CGPoint(x: 14, y: 18))
+        path.addLine(to: CGPoint(x: 10, y: 18))
+        path.addLine(to: CGPoint(x: 10, y: 6))
+        path.addLine(to: CGPoint(x: 14, y: 6))
+        path.addLine(to: CGPoint(x: 14, y: 18))
+        path.closeSubpath()
+        path.move(to: CGPoint(x: 20, y: 18))
+        path.addLine(to: CGPoint(x: 16, y: 18))
+        path.addLine(to: CGPoint(x: 16, y: 6))
+        path.addLine(to: CGPoint(x: 20, y: 6))
+        path.addLine(to: CGPoint(x: 20, y: 18))
         path.closeSubpath()
     }
 
