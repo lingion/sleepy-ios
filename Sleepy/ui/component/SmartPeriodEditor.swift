@@ -313,25 +313,32 @@ private struct AssignmentGroupSection: View {
         let minimumCell = max(48, scaledCellWidth)
         let cardsPerRow = min(8, max(1, Int((positionGridWidth + gap) / (minimumCell + gap))))
         let rows = Array(Array(0..<slotCount).chunked(into: cardsPerRow))
-        return VStack(spacing: gap) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, rowIndices in
-                HStack(spacing: gap) {
-                    ForEach(rowIndices, id: \.self) { posIdx in
-                        PositionCard(label: labelFor(posIdx),
-                                     selected: assigns.indices.contains(posIdx) && assigns[posIdx] == groupIdx,
-                                     groupColor: groupColor) { onToggle(posIdx) }
-                    }
-                    ForEach(0..<(cardsPerRow - rowIndices.count), id: \.self) { _ in
-                        Color.clear.frame(maxWidth: .infinity, minHeight: 48)
+        return SleepyNativeGlassGroup(spacing: gap) {
+            VStack(spacing: gap) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, rowIndices in
+                    HStack(spacing: gap) {
+                        ForEach(rowIndices, id: \.self) { posIdx in
+                            PositionCard(label: labelFor(posIdx),
+                                         selected: assigns.indices.contains(posIdx) && assigns[posIdx] == groupIdx,
+                                         groupColor: groupColor) { onToggle(posIdx) }
+                        }
+                        ForEach(0..<(cardsPerRow - rowIndices.count), id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity, minHeight: 48)
+                        }
                     }
                 }
             }
         }
         .background(GeometryReader { geometry in
             Color.clear
-                .onAppear { positionGridWidth = geometry.size.width }
-                .onChange(of: geometry.size.width) { positionGridWidth = $0 }
+                .onAppear { updatePositionGridWidth(geometry.size.width) }
+                .onChange(of: geometry.size.width) { updatePositionGridWidth($0) }
         })
+    }
+
+    private func updatePositionGridWidth(_ width: CGFloat) {
+        guard width.isFinite, width > 0, abs(width - positionGridWidth) > 0.5 else { return }
+        positionGridWidth = width
     }
 }
 
