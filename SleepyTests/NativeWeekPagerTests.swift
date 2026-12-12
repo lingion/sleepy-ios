@@ -90,13 +90,15 @@ final class NativeWeekPagerTests: XCTestCase {
         let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
         window.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
         var created: TrackingPageController?
+        // 成员序 = 生产声明序: selection/maxWeek/animationsEnabled(默认)/pageSignature(默认)/
+        // onSelect/content/makeController;有默认值的省略,其余按声明顺序传。
         let pager = NativeWeekPager(selection: 1, maxWeek: 20,
+            onSelect: { _ in }, content: { PageMarker(week: $0) },
             makeController: {
                 let controller = TrackingPageController(transitionStyle: .scroll, navigationOrientation: .horizontal)
                 created = controller
                 return controller
-            },
-            onSelect: { _ in }, content: { PageMarker(week: $0) })
+            })
         let host = UIHostingController(rootView: pager)
         window.rootViewController = host
         window.isHidden = false
