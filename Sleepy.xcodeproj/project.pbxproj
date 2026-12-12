@@ -101,6 +101,7 @@
 		18ECA3085EC4D063C5DBCA50 /* JwEams5Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A86F82646BCD36EE693111 /* JwEams5Parser.swift */; };
 		1A03E7B24F75E9894A37C228 /* WeekCountRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A93D82DEC3DE82C22BE07E2 /* WeekCountRecoveryTests.swift */; };
 		1A2B3C4D5E6F708192A3B4C5 /* GroupColorDraftCommitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */; };
+		A11000015E6F708192A3B4C5 /* AlignmentV110SmallTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11000025E6F708192A3B4C5 /* AlignmentV110SmallTests.swift */; };
 		1AB5B03F3F6BFD0906325574 /* CourseHueStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C1972DF48A00AB2312D9DF0 /* CourseHueStore.swift */; };
 		1AFA83E76F1078F6CB3E50E8 /* PeriodHeaderFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A77AF7764775265B10AE2B /* PeriodHeaderFormatter.swift */; };
 		1B318A9029D25230B53028BD /* schools.json.lzma in Resources */ = {isa = PBXBuildFile; fileRef = FED6B027DB946BC48EBED32D /* schools.json.lzma */; };
@@ -1299,6 +1300,7 @@
 		6B54C7ABE0AD4B91392A32A1 /* TimeTableUtilsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTableUtilsTests.swift; sourceTree = "<group>"; };
 		6B57447FD00F186468439771 /* DailyAgendaLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyAgendaLoader.swift; sourceTree = "<group>"; };
 		6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupColorDraftCommitTests.swift; sourceTree = "<group>"; };
+		A11000025E6F708192A3B4C5 /* AlignmentV110SmallTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlignmentV110SmallTests.swift; sourceTree = "<group>"; };
 		6B9605A27EE773F13A53F202 /* CourseDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseDetailSheet.swift; sourceTree = "<group>"; };
 		6C3F6B5708FBF3585FFE2EC2 /* JwClassicEamsParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwClassicEamsParser.swift; sourceTree = "<group>"; };
 		6C59F234B6D20EED4305B2B8 /* WeekGridWideWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekGridWideWidgetView.swift; sourceTree = "<group>"; };
@@ -2301,6 +2303,7 @@
 				54F508425C2B7ED006CF2A11 /* CourseColorPreviewTests.swift */,
 				5F19B09B9CF4562AD9450D43 /* CourseColorUtilTests.swift */,
 				6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */,
+				A11000025E6F708192A3B4C5 /* AlignmentV110SmallTests.swift */,
 				D81A47CC19CD103543B9322D /* CourseColorWriteGlueTests.swift */,
 				4137A928F47C7A0A6EFD9C2D /* CourseCustomTimeContractTests.swift */,
 				425CDED54ED7F74106731E8F /* CourseDaoChainTests.swift */,
@@ -3651,6 +3654,7 @@
 				EEB496D14C5D19FEC6045674 /* CourseColorPreviewTests.swift in Sources */,
 				955AA3AAA68DB122F123785B /* CourseColorUtilTests.swift in Sources */,
 				1A2B3C4D5E6F708192A3B4C5 /* GroupColorDraftCommitTests.swift in Sources */,
+				A11000015E6F708192A3B4C5 /* AlignmentV110SmallTests.swift in Sources */,
 				48048B19335D586C4A1CF4B8 /* CourseColorWriteGlueTests.swift in Sources */,
 				4E4E619C364DDD1DAEF0F5A8 /* CourseCustomTimeContractTests.swift in Sources */,
 				2AB1C979346A5D643A0C2F16 /* CourseDaoChainTests.swift in Sources */,
