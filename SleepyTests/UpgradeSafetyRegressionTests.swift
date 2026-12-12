@@ -566,4 +566,86 @@ final class UpgradeSafetyRegressionTests: XCTestCase {
         }
         try app.dbQueue.close()
     }
+
+    // MARK: - A5: 种子 DDL 副本对账 (deferred minor 收口)
+
+    /// PRAGMA table_info 列形快照: 列名 → (类型, notnull, 默认值, 主键位)。
+    private func columnShape(_ db: Database, table: String) throws -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for row in try Row.fetchAll(db, sql: "PRAGMA table_info(\(table))") {
+            let name: String = row["name"]
+            let type: String = row["type"]
+            let notnull: Int = row["notnull"]
+            let pk: Int = row["pk"]
+            let dflt: String = (row["dflt_value"] as String?) ?? "NULL"
+            out[name] = [type.uppercased(), String(notnull), dflt, String(pk)]
+        }
+        return out
+    }
+
+    private func assertColumnShapesEqual(_ seed: [String: [String]], _ prod: [String: [String]],
+                                         _ label: String) {
+        XCTAssertEqual(Set(seed.keys), Set(prod.keys),
+                       "\(label) 列集合漂移: 种子副本与生产真实建表不一致")
+        for column in seed.keys.sorted() {
+            XCTAssertEqual(seed[column], prod[column],
+                           "\(label).\(column) 列形(类型/notnull/默认值/主键)漂移")
+        }
+    }
+
+    /// 种子 DDL 与生产 v19 终态对账: A4 只夹逼 grdb_migrations 标识集合, 手工 DDL
+    /// 副本(seedV19Database / makeV1ShapeDatabaseWithRows 的 partial migrator)与
+    /// 生产 AppDatabase.migrator 之间没有单一真源引用, 列漂移此前无告警。
+    /// 本测试跑真实 migrator 建全新库, PRAGMA table_info 逐列对账:
+    ///   a) v19 终态种子 vs 全新库终态 — 六张业务表逐列(名/类型/notnull/默认值/主键);
+    ///   b) v1 形态种子 vs 生产 migrator 只跑 v1 两条后的形态 — 两张基础表逐列。
+    /// 任一侧漂移(改列名/类型/默认值/加删列)即红。
+    func testSeedDDLColumnShapesMatchProductionMigrator() throws {
+        // a) v19 终态对账
+        let seedURL = dbURL("seed-v19-shape.db")
+        try seedV19Database(at: seedURL)
+        let seedQueue = try DatabaseQueue(path: seedURL.path)
+        let seedShapes = try seedQueue.read { db in
+            try Self.allTables.reduce(into: [String: [String: [String]]]()) {
+                $0[$1] = try columnShape(db, table: $1)
+            }
+        }
+        try seedQueue.close()
+        let fresh = try AppDatabase(persistentURL: dbURL("prod-v19-shape.db"))
+        let prodShapes = try fresh.dbQueue.read { db in
+            try Self.allTables.reduce(into: [String: [String: [String]]]()) {
+                $0[$1] = try columnShape(db, table: $1)
+            }
+        }
+        try fresh.dbQueue.close()
+        for table in Self.allTables {
+            assertColumnShapesEqual(seedShapes[table] ?? [:], prodShapes[table] ?? [:], "v19.\(table)")
+        }
+
+        // b) v1 形态对账: GRDB 不暴露枚举已注册迁移体的 API, 无法只跑生产 v1 两条;
+        //    以「全新库终态里 v1 已有列的列形」为生产真源(v4..v19 只加列不改 v1
+        //    旧列, A1a 已锁旧列零变化), v1 副本列集合必须是终态列集合的子集且列形一致。
+        let v1SeedURL = dbURL("seed-v1-shape.db")
+        try makeV1ShapeDatabaseWithRows(at: v1SeedURL)
+        let v1SeedQueue = try DatabaseQueue(path: v1SeedURL.path)
+        let v1SeedShapes = try v1SeedQueue.read { db -> [String: [String: [String]]] in
+            var out: [String: [String: [String]]] = [:]
+            for table in ["time_tables", "courses"] {
+                out[table] = try columnShape(db, table: table)
+            }
+            return out
+        }
+        try v1SeedQueue.close()
+        for table in ["time_tables", "courses"] {
+            let seed = v1SeedShapes[table] ?? [:]
+            let prod = prodShapes[table] ?? [:]
+            XCTAssertFalse(seed.isEmpty, "v1.\(table) 种子列形为空")
+            XCTAssertTrue(Set(seed.keys).isSubset(of: Set(prod.keys)),
+                          "v1.\(table) 副本出现生产终态没有的列")
+            for column in seed.keys.sorted() {
+                XCTAssertEqual(seed[column], prod[column],
+                               "v1.\(table).\(column) 列形与生产 v1 旧列漂移(v4..v19 不改旧列)")
+            }
+        }
+    }
 }
