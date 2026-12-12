@@ -93,8 +93,14 @@ final class AlignmentV110SmallTests: XCTestCase {
                       "标题判据必须是导航参数 isNewUnsaved (kt L167), 不是保存后翻 false 的 unsavedNew")
         XCTAssertFalse(source.contains("unsavedNew ? \"period_tables_title\""),
                        "禁用 unsavedNew 状态作标题判据 — 保存后标题会错切")
-        XCTAssertTrue(source.contains("accessibilityIdentifier(\"period_table_editor_\\(periodTableId)\")"),
-                      "标题锚点 period_table_editor_<id> 保留")
+        // Task 5 顶栏统一后锚点经 SettingsTopBar(titleIdentifier:) 下发, 组件内落到
+        // Text(title).accessibilityIdentifier(titleIdentifier) — 锁锚点值与下发链, 不锁挂点写法。
+        XCTAssertTrue(source.contains("titleIdentifier: \"period_table_editor_\\(periodTableId)\"")
+                      || source.contains("accessibilityIdentifier(\"period_table_editor_\\(periodTableId)\")"),
+                      "标题锚点 period_table_editor_<id> 保留(直挂或经 SettingsTopBar titleIdentifier)")
+        let topBar = try sourceText("Sleepy/ui/screen/mine/AllTablesScreen.swift")
+        XCTAssertTrue(topBar.contains(".accessibilityIdentifier(titleIdentifier)"),
+                      "SettingsTopBar 必须把 titleIdentifier 挂到标题 Text 上")
     }
 
     func testPeriodTableEditTitleValuesMatchAndroidGolden() {
