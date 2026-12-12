@@ -272,7 +272,6 @@
 "about_feedback_email_body" = "請描述你遇到的問題或建議：\n\n— 環境 —\n（選填）\n";
 "about_feedback_no_mail_app" = "找不到可用的電子郵件應用，請改用 GitHub Issue";
 "about_title" = "關於";
-"about_version" = "版本資訊";
 "about_version_detail" = "版本 %1$@（建構 %2$d）";
 "action_cancel" = "取消";
 "action_confirm" = "確定";

@@ -24,20 +24,16 @@ struct AboutScreen: View {
                     appNameHeader
 
                     Group {
-                    // Version info card
+                    // Version info card — 安卓 #523: 关于页不再渲染「版本信息」标题,
+                    // 卡内只剩图标 + about_version_detail 单条文本(v1.1.0 AboutScreen.kt 版本卡)。
                     InfoCard(inset: 20) {
                         HStack(spacing: 12) {
                             AndroidSettingsIcon(name: .newReleases, size: 24)
                                 .foregroundColor(colors.primary)
-                            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                                Text(L10n.format("about_version"))
-                                    .font(SettingsLayout.headingStyle)
-                                    .foregroundColor(colors.onSurface)
-                                Text(L10n.format("about_version_detail",
-                                                 VersionUtils.currentVersionName, buildCode))
-                                    .font(SettingsLayout.descriptionStyle)
-                                    .foregroundColor(colors.onSurfaceVariant)
-                            }
+                            Text(L10n.format("about_version_detail",
+                                             VersionUtils.currentVersionName, buildCode))
+                                .font(SettingsLayout.descriptionStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
                         }
                     }
                     Spacer().frame(height: 12)

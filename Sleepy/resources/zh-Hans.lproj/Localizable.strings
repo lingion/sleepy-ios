@@ -304,7 +304,6 @@
 "notif_daily_text_no_course" = "好好休息，享受一天！";
 "notif_room_unknown" = "未知教室";
 "about_title" = "关于";
-"about_version" = "版本信息";
 "about_version_detail" = "版本 %1$@（构建 %2$d）";
 "about_author" = "作者";
 "about_author_name" = "Lingion";

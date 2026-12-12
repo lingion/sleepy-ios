@@ -272,7 +272,6 @@
 "about_feedback_email_body" = "問題やアイデアを説明してください：\n\n— 環境 —\n（任意）\n";
 "about_feedback_no_mail_app" = "メールアプリが見つかりません。GitHub Issue を使用してください。";
 "about_title" = "について";
-"about_version" = "バージョン情報";
 "about_version_detail" = "バージョン %1$@（ビルド %2$d）";
 "action_cancel" = "キャンセル";
 "action_confirm" = "OK";
