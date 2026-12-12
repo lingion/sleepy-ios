@@ -194,8 +194,10 @@ enum CourseFloatMenuPolicy {
     }
 }
 
-/// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡; 拖拽中(含边缘落卡待审批)永不收。
-/// isHolding 覆盖拖拽与审批等待——等价安卓 chipPending「边缘落卡已属目标周, 选中周滞后时不清」。
+/// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡; 拖拽中或边缘落卡待审批永不收。
+/// isHolding 入参 = 调用方合成的「持有中」: CourseDragContext.isHolding 只覆盖拖拽/把手
+/// (settleFloating 即清), 审批窗口须由调用方并上 awaitingConfirmation ——
+/// 合成后等价安卓 dragging||chipPending「边缘落卡已属目标周, 选中周滞后时不清」。
 /// cardWeek = 浮卡当前活周(CourseFloatState.week 语义): 边缘翻页后松手回原位,
 /// 活周停留在目的周而源周 displayWeek 不变,收层必须按活周比较。
 enum CourseFloatWeekPolicy {

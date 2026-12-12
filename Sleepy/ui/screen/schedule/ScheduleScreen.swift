@@ -580,10 +580,12 @@ private struct WeekPager: View {
                 viewModel.cancelPendingCourseMove()
             }
             .onChange(of: viewModel.state.selectedWeek) { week in
-                // ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽/边缘落卡待审批(isHolding)不收。
-                // 比较对象=浮卡当前活周(边缘翻页推进,松手回原位后停目的周),非源周 displayWeek。
+                // ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽中或边缘落卡待审批恒不收
+                // (isHolding 只覆盖拖拽/把手,settleFloating 即清;审批窗口由 awaitingConfirmation 单独表达,
+                // 等价安卓 dragging||chipPending)。比较对象=浮卡当前活周,非源周 displayWeek。
                 if CourseFloatWeekPolicy.shouldDismiss(cardWeek: drag.week,
-                                                       selectedWeek: week, isHolding: drag.isHolding) {
+                                                       selectedWeek: week,
+                                                       isHolding: drag.isHolding || drag.awaitingConfirmation) {
                     drag.end()
                 }
             }

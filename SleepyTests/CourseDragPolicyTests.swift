@@ -83,8 +83,9 @@ final class CourseDragPolicyTests: XCTestCase {
     }
 
     /// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽与边缘落卡待审批期间
-    /// (isHolding,等价 dragging||chipPending)选中周滞后不得收层。
-    /// cardWeek=浮卡活周:边缘翻页后松手回原位,活周=2 而源周=1,手动翻回 1 必须收层。
+    /// (isHolding 入参=调用方合成 isHolding||awaitingConfirmation,等价 dragging||chipPending)
+    /// 选中周滞后不得收层。cardWeek=浮卡活周:边缘翻页后松手回原位,活周=2 而源周=1,
+    /// 手动翻回 1 必须收层。
     func testFloatDismissesOnlyOnManualWeekChangeWhileNotHolding() {
         XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 3, isHolding: false))
         XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 2, isHolding: false))
@@ -92,6 +93,25 @@ final class CourseDragPolicyTests: XCTestCase {
         XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: nil, selectedWeek: 3, isHolding: false))
         // 侦察缺口第 5 条场景:活周 2、源周 1,用户手动翻回 1 → 收层(旧实现按源周判 1==1 残留)。
         XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 1, isHolding: false))
+    }
+
+    /// ← 复审补充: finishDrag(commit: true) 先 settleFloating(isHolding=false)再置
+    /// awaitingConfirmation=true,待审批窗口内 isHolding 单独为 false;调用方必须并上
+    /// awaitingConfirmation 合成持有态,否则手动翻周会把浮卡与 pending 确认一起收掉。
+    @MainActor
+    func testPendingConfirmationCountsAsHoldingForDismissGuard() {
+        let context = CourseDragContext()
+        // 待审批窗口的真实状态组合: settleFloating 已清 isHolding, awaitingConfirmation=true。
+        context.isHolding = false
+        context.awaitingConfirmation = true
+        context.week = 2
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: context.week, selectedWeek: 3,
+            isHolding: context.isHolding || context.awaitingConfirmation),
+            "待审批窗口内手动翻到别的周不得收层(否则 pending move 悬空)")
+        // 审批完成/取消后 awaitingConfirmation 落 false,守卫恢复按活周比较。
+        context.awaitingConfirmation = false
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: context.week, selectedWeek: 3,
+            isHolding: context.isHolding || context.awaitingConfirmation))
     }
 
     /// ← CourseFloatState.week(#530): begin 记源周,end 清空;活周字段独立于

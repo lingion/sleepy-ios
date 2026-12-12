@@ -217,6 +217,74 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         XCTAssertNil(drag.projection, "落点投影清空")
     }
 
+    /// ← 复审补充(#530 chipPending 语义): 落卡进待审批窗口后 settleFloating 已清
+    /// isHolding,收层守卫必须并上 awaitingConfirmation——窗口内手动翻到别的周,
+    /// 浮卡与 pending 确认不得被收掉;审批取消回原位后守卫恢复按活周比较。
+    func testPendingConfirmationWindowSurvivesManualWeekChangeUntilResolved() throws {
+        lift(day: 3)
+        dropView.onMove = { _, _, _, _, _, _, _ in true } // 受理,停在待审批
+        let origin = liftedFrame(day: 3)
+        let pan = StubPan()
+        pan.point = CGPoint(x: origin.midX, y: origin.midY)
+        pan.shift = .zero
+        setState(pan, .began)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        // 拖到 day 5 槽位(两列 88pt)后松手 → 走 finishDrag(commit: true) 审批路径。
+        pan.point = CGPoint(x: origin.midX + 88, y: origin.midY)
+        pan.shift = CGPoint(x: 88, y: 0)
+        setState(pan, .changed)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        setState(pan, .ended)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        settleLayout()
+
+        XCTAssertTrue(drag.awaitingConfirmation, "落卡必须停在待审批窗口")
+        XCTAssertFalse(drag.isHolding, "settleFloating 已清 isHolding,窗口只剩 awaitingConfirmation")
+        XCTAssertNotNil(drag.source)
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: drag.week, selectedWeek: 3,
+            isHolding: drag.isHolding || drag.awaitingConfirmation),
+            "待审批窗口内手动翻到别的周不得收层(单看 isHolding 会误收,pending move 悬空)")
+        XCTAssertNotNil(floatingCard(), "浮卡存活")
+
+        // 审批取消 → returnToOrigin,awaitingConfirmation 落 false,守卫恢复。
+        drag.resolveConfirmation(saved: false)
+        spin(0.6)
+        XCTAssertFalse(drag.awaitingConfirmation)
+        XCTAssertNotNil(drag.source, "取消后会话保留可续拖")
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: drag.week, selectedWeek: 2,
+            isHolding: drag.isHolding || drag.awaitingConfirmation),
+            "审批结束后手动换周守卫恢复按活周比较")
+    }
+
+    /// ← 复审补充: 审批完成(saved: true)走 finishDrag(commit: false) → context.end,
+    /// 活周/会话全清,守卫因 cardWeek=nil 恒不收(无浮卡可收)。
+    func testConfirmedMoveEndsSessionAndClearsLiveWeek() throws {
+        lift(day: 3)
+        dropView.onMove = { _, _, _, _, _, _, _ in true }
+        let origin = liftedFrame(day: 3)
+        let pan = StubPan()
+        pan.point = CGPoint(x: origin.midX, y: origin.midY)
+        pan.shift = .zero
+        setState(pan, .began)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        pan.point = CGPoint(x: origin.midX + 88, y: origin.midY)
+        pan.shift = CGPoint(x: 88, y: 0)
+        setState(pan, .changed)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        setState(pan, .ended)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        settleLayout()
+        XCTAssertTrue(drag.awaitingConfirmation)
+
+        drag.resolveConfirmation(saved: true)
+        spin(0.3)
+        XCTAssertFalse(drag.awaitingConfirmation)
+        XCTAssertNil(drag.source, "审批完成后会话结束")
+        XCTAssertNil(drag.week, "活周随 end 清空")
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: drag.week, selectedWeek: 2,
+            isHolding: drag.isHolding || drag.awaitingConfirmation))
+    }
+
     /// ← 侦察缺口第 5 条(#530): 边缘翻页推进活周后无落点松手,浮卡回原位几何,
     /// 但活周停留在目的周(源周不变);手动翻回源周必须收层,按源周比较会残留。
     func testReturnToOriginKeepsLiveWeekAtDestinationForDismissGuard() throws {
