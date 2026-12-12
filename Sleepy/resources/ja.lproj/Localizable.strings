@@ -746,6 +746,7 @@
 "period_table_unbound" = "未バインド（この時間割の時限を使用）";
 "period_tables_tab" = "時程表";
 "period_tables_title" = "時程表";
+"period_table_edit_title" = "時程表を編集";
 "possible_schools" = "候補の学校";
 "reminder_before_class_preview_dynamic" = "例：%@、次の授業は「%@」、%@、教室%4$s%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "例：通知対象の授業はありません。";

@@ -746,6 +746,7 @@
 "period_table_unbound" = "未綁定（使用本表作息）";
 "period_tables_tab" = "作息表";
 "period_tables_title" = "作息表";
+"period_table_edit_title" = "編輯作息表";
 "possible_schools" = "可能的學校";
 "reminder_before_class_preview_dynamic" = "範例：%@，下節課是「%@」，於 %@ 在 %4$s 上課%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "範例：未來沒有可提醒的課程。";

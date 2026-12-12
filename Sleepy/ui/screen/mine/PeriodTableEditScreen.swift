@@ -267,7 +267,9 @@ struct PeriodTableEditScreen: View {
             .frame(width: 48, height: 48)
             .accessibilityLabel(Text(L10n.t("back")))
             Spacer()
-            Text(L10n.t("period_tables_title"))
+            // 安卓 #525 (kt L167): 判据用导航参数 isNewUnsaved, 不用保存后翻 false 的 unsavedNew —
+            // 新建未保存页沿用管理页标题, 已有表编辑页显示「编辑作息表」, 保存后标题不跳变。
+            Text(L10n.t(isNewUnsaved ? "period_tables_title" : "period_table_edit_title"))
                 .font(.headline)
                 .accessibilityIdentifier("period_table_editor_\(periodTableId)")
             Spacer()

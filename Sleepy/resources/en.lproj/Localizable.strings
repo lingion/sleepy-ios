@@ -746,6 +746,7 @@
 "period_table_unbound" = "Not bound (use this table's periods)";
 "period_tables_tab" = "Bell schedule";
 "period_tables_title" = "Bell schedule";
+"period_table_edit_title" = "Edit bell schedule";
 "possible_schools" = "Possible schools";
 "reminder_before_class_preview_dynamic" = "Example: %@ — next class: %@ at %@ in %4$s%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "Example: No upcoming classes to remind you about.";

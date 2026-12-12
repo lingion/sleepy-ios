@@ -746,6 +746,7 @@
 "period_table_unbound" = "Sin vincular (usa los períodos de este horario)";
 "period_tables_tab" = "Horario de períodos";
 "period_tables_title" = "Horario de períodos";
+"period_table_edit_title" = "Editar horario de períodos";
 "possible_schools" = "Posibles centros";
 "reminder_before_class_preview_dynamic" = "Ejemplo: %@: próxima clase %@ a las %@ en %4$s%5$s";
 "reminder_before_class_preview_dynamic_no_course" = "Ejemplo: No hay próximas clases que recordar.";
