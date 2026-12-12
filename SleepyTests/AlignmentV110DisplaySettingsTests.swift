@@ -227,6 +227,20 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         }
     }
 
+    // MARK: - 折叠卡内容 grouped 环境(visibleDays 玻璃顶分隔线可达)
+
+    func testSettingsCardProvidesGroupedEnvironment() throws {
+        let cards = try source("Sleepy/ui/component/SettingsCards.swift")
+        // SettingsCard 内容区提供 grouped 分隔线语义(玻璃 true/classic false)+ 零行内距,
+        // 否则卡内 SettingToggleRow(showTopSeparator: day > 1) 的顶线永不绘制。
+        XCTAssertTrue(cards.contains(".environment(\\.settingsGroupedSeparators, uiStyle == .liquidGlass)"),
+                      "SettingsCard 内容未提供 groupedSeparators 环境(玻璃 visibleDays 顶线丢失)")
+        // Holiday 分段控件垂直 12 内距(安卓 Modifier.padding(vertical = 12.dp))
+        let holiday = try source("Sleepy/ui/screen/mine/HolidayDisplaySettings.swift")
+        XCTAssertTrue(holiday.contains(".padding(.vertical, 12)"),
+                      "Holiday SegmentedSwitcher 垂直 12 内距缺失")
+    }
+
     func testSectionTitleHorizontalInset() throws {
         let text = try source("Sleepy/ui/component/SettingsCards.swift")
         // #524 SettingsSection 标题 16pt 水平内距

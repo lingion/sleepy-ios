@@ -225,6 +225,7 @@ let sleepySettingsExpand = Animation.spring(response: 0.31, dampingFraction: 1.0
 // animateFloatAsState)与内容 .transition 由同一 value 驱动 → 同拍。
 struct SettingsCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let title: String
     let expanded: Bool
     let onToggle: () -> Void
@@ -272,6 +273,11 @@ struct SettingsCard<Content: View>: View {
                 .padding(.horizontal, SettingsLayout.cardInset)
                 .padding(.top, SettingsLayout.headerGap)
                 .padding(.bottom, SettingsLayout.cardInset)
+                // ← glasmio SettingsCard = SettingsGroupedList 包 AccordionContent:
+                //   卡内行同样拿到 grouped 分隔线语义(visibleDays day>1 顶线)与
+                //   零行内距(卡已垫 16, 行不重复)。classic 不画行线, 与安卓一致。
+                .environment(\.settingsOptionRowInset, 0)
+                .environment(\.settingsGroupedSeparators, uiStyle == .liquidGlass)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }

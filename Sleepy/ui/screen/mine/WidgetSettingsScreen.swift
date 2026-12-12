@@ -77,7 +77,12 @@ struct WidgetSettingsScreen: View {
                             prefs.setWidgetColorless($0)
                             refreshWidgets()
                         }
-                        SubDivider()
+                        // ← 安卓: classic HorizontalDivider, glasmio 走 SettingToggleRow
+                        //   自带顶分隔线(SettingsCard 内容 grouped 环境)。显式 SubDivider
+                        //   只保留 classic, 防玻璃态双线。
+                        if style == .classic {
+                            SubDivider()
+                        }
                         SettingToggleRow(label: L10n.format("settings_widget_separator"),
                                          subtitle: L10n.format("settings_widget_separator_sub"),
                                          checked: widgetSeparator) {

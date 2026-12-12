@@ -44,6 +44,8 @@ struct HolidayDisplaySettings: View {
                               selected: style, onSelect: {
                                   style = $0; prefs.setHolidayStyle($0)
                               }, containerColor: colors.surfaceContainerHighest)
+                // ← v1.1.0 ScheduleDisplayGroups.kt: Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                .padding(.vertical, 12)
         }
         .accessibilityIdentifier("holiday_display_settings")
     }
