@@ -83,13 +83,42 @@ final class NativeWeekPagerTests: XCTestCase {
     }
 
     /// ← overscrollEffect = null(#530): 翻周容器无边界拉伸回弹。
-    func testQueueScrollViewDisablesEdgeBounce() async {
-        let harness = Harness()
-        defer { harness.close() }
-        harness.update(1)
-        await flushMainQueue()
-        let queueScroll = try? XCTUnwrap(harness.controller.view.subviews.compactMap { $0 as? UIScrollView }.first)
-        guard let scroll = queueScroll else { return XCTFail("queue scroll view missing") }
+    /// 走真实 SwiftUI 宿主路径(UIHostingController 挂载触发 makeUIViewController,
+    /// 注入追踪子类),不手工复刻配置。
+    func testQueueScrollViewDisablesEdgeBounce() async throws {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
+        window.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        var created: TrackingPageController?
+        let pager = NativeWeekPager(selection: 1, maxWeek: 20,
+            makeController: {
+                let controller = TrackingPageController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+                created = controller
+                return controller
+            },
+            onSelect: { _ in }, content: { PageMarker(week: $0) })
+        let host = UIHostingController(rootView: pager)
+        window.rootViewController = host
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        func findPager(_ view: UIView) -> UIPageViewController? {
+            if let pvc = view.next as? UIPageViewController { return pvc }
+            for child in view.subviews { if let p = findPager(child) { return p } }
+            return nil
+        }
+        var pvc: UIPageViewController?
+        for _ in 0..<20 {
+            await flushMainQueue()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+            if let found = findPager(window) { pvc = found; break }
+        }
+        let controller = try XCTUnwrap(pvc, "SwiftUI 宿主必须经 makeUIViewController 建分页控制器")
+        XCTAssertTrue(created === controller, "生产 make 路径必须使用注入的控制器工厂")
+        controller.view.layoutIfNeeded()
+        let scroll = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UIScrollView }.first)
         XCTAssertFalse(scroll.bounces)
         XCTAssertFalse(scroll.alwaysBounceHorizontal)
         XCTAssertFalse(scroll.alwaysBounceVertical)
@@ -116,6 +145,9 @@ final class NativeWeekPagerTests: XCTestCase {
         let settledCurrent = try XCTUnwrap(controller.viewControllers?.first)
         let settledNext = try XCTUnwrap(controller.dataSource?.pageViewController(controller, viewControllerAfter: settledCurrent))
         controller.delegate?.pageViewController?(controller, willTransitionTo: [settledNext])
+        // UIKit 完成转场时已把 viewControllers 换成目的页;追踪控制器立即装页,
+        // didFinishAnimating 读到的 displayedWeek 才是真实静止页。
+        controller.setViewControllers([settledNext], direction: .forward, animated: false)
         controller.delegate?.pageViewController?(controller, didFinishAnimating: true,
                                                  previousViewControllers: [settledCurrent], transitionCompleted: true)
         await flushMainQueue()
@@ -126,6 +158,7 @@ final class NativeWeekPagerTests: XCTestCase {
         let midCurrent = try XCTUnwrap(controller.viewControllers?.first)
         let midNext = try XCTUnwrap(controller.dataSource?.pageViewController(controller, viewControllerAfter: midCurrent))
         controller.delegate?.pageViewController?(controller, willTransitionTo: [midNext])
+        controller.setViewControllers([midNext], direction: .forward, animated: false)
         harness.update(1)
         controller.delegate?.pageViewController?(controller, didFinishAnimating: true,
                                                  previousViewControllers: [midCurrent], transitionCompleted: true)
@@ -191,6 +224,11 @@ final class NativeWeekPagerTests: XCTestCase {
             // This dedicated window must never become the app's key window.
             window.isHidden = false
             controller.view.layoutIfNeeded()
+            // 走生产配置路径:makeUIViewController 在排队滚动视图就绪后调
+            // attachFallbackPan(含 configureQueueScroll 边界回弹抑制)。
+            if let scroll = controller.view.subviews.compactMap({ $0 as? UIScrollView }).first {
+                coordinator.attachFallbackPan(to: controller, scrollView: scroll)
+            }
         }
 
         func update(_ week: Int, maxWeek: Int = 20) {

@@ -14,9 +14,13 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    /// 测试注入点:生产恒为 PagingController;契约测试用追踪子类截获转场请求。
+    var makeController: () -> UIPageViewController = {
+        PagingController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+    }
+
     func makeUIViewController(context: Context) -> UIPageViewController {
-        let controller = PagingController(transitionStyle: .scroll,
-            navigationOrientation: .horizontal)
+        let controller = makeController()
         controller.view.backgroundColor = .clear
         controller.view.isOpaque = false
         controller.view.clipsToBounds = true
@@ -535,7 +539,8 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 
 /// Prevent UIPageViewController's internal _UIQueuingScrollView from adjusting
 /// top/bottom insets or drifting vertically when embedded inside NavigationController on iOS 15.
-private final class PagingController: UIPageViewController {
+/// 非 private:契约测试以追踪子类走 makeUIViewController 真实配置路径。
+class PagingController: UIPageViewController {
     /// 排队滚动视图晚建时的补配置回调(边界回弹抑制,← overscrollEffect = null)。
     var onLayoutQueueScroll: ((UIScrollView) -> Void)?
 

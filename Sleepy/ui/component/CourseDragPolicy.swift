@@ -196,10 +196,12 @@ enum CourseFloatMenuPolicy {
 
 /// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡; 拖拽中(含边缘落卡待审批)永不收。
 /// isHolding 覆盖拖拽与审批等待——等价安卓 chipPending「边缘落卡已属目标周, 选中周滞后时不清」。
+/// cardWeek = 浮卡当前活周(CourseFloatState.week 语义): 边缘翻页后松手回原位,
+/// 活周停留在目的周而源周 displayWeek 不变,收层必须按活周比较。
 enum CourseFloatWeekPolicy {
-    static func shouldDismiss(sourceWeek: Int?, selectedWeek: Int, isHolding: Bool) -> Bool {
-        guard !isHolding, let sourceWeek else { return false }
-        return sourceWeek != selectedWeek
+    static func shouldDismiss(cardWeek: Int?, selectedWeek: Int, isHolding: Bool) -> Bool {
+        guard !isHolding, let cardWeek else { return false }
+        return cardWeek != selectedWeek
     }
 }
 

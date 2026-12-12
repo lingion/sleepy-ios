@@ -84,11 +84,38 @@ final class CourseDragPolicyTests: XCTestCase {
 
     /// ← ScheduleFloatWeekEffect(#530): 手动换周才收浮卡;拖拽与边缘落卡待审批期间
     /// (isHolding,等价 dragging||chipPending)选中周滞后不得收层。
+    /// cardWeek=浮卡活周:边缘翻页后松手回原位,活周=2 而源周=1,手动翻回 1 必须收层。
     func testFloatDismissesOnlyOnManualWeekChangeWhileNotHolding() {
-        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: 2, selectedWeek: 3, isHolding: false))
-        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: 2, selectedWeek: 2, isHolding: false))
-        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: 2, selectedWeek: 3, isHolding: true))
-        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(sourceWeek: nil, selectedWeek: 3, isHolding: false))
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 3, isHolding: false))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 2, isHolding: false))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 3, isHolding: true))
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: nil, selectedWeek: 3, isHolding: false))
+        // 侦察缺口第 5 条场景:活周 2、源周 1,用户手动翻回 1 → 收层(旧实现按源周判 1==1 残留)。
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: 2, selectedWeek: 1, isHolding: false))
+    }
+
+    /// ← CourseFloatState.week(#530): begin 记源周,end 清空;活周字段独立于
+    /// source.displayWeek,边缘翻页推进不回写源身份。
+    @MainActor
+    func testFloatLiveWeekTracksBeginAndEndSeparatelyFromSourceWeek() throws {
+        let context = CourseDragContext()
+        let table = TimeTableEntity(name: "活周", startDate: "2026-09-07", maxWeek: 3, id: 1)
+        let course = CourseEntity(groupId: "live", tableId: 1, courseName: "课程", day: 3,
+            startNode: 1, step: 2, startWeek: 1, endWeek: 3, color: "#FF6750A4", id: 7)
+        XCTAssertNil(context.week)
+        _ = try XCTUnwrap(context.begin(course, week: 1, frame: CGRect(x: 100, y: 100, width: 40, height: 100),
+            touch: nil, table: table, allCourses: [course], transfers: []))
+        XCTAssertEqual(context.week, 1)
+        context.week = 2 // 边缘翻页推进活周
+        XCTAssertEqual(context.source?.displayWeek, 1, "源身份不随翻页改写")
+        XCTAssertEqual(context.week, 2)
+        // 松手回原位后 isDragging=false、isHolding 仍 true(浮着);此处锁非拖拽静止浮卡场景。
+        context.isDragging = false
+        context.isHolding = false
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: context.week, selectedWeek: 1,
+                                                          isHolding: context.isHolding))
+        context.end()
+        XCTAssertNil(context.week)
     }
 
     @MainActor

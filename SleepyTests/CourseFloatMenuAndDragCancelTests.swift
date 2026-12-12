@@ -99,6 +99,15 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         setState(press, .began)
         dropView.perform(NSSelectorFromString("handleLongPress:"), with: press)
         XCTAssertNotNil(drag.source, "长按必须浮起课程")
+        // UIStackView fillEqually/竖排重排在下一布局 pass 才落 frame;
+        // 断言前让布局真跑,不读 .zero 帧。
+        settleLayout()
+    }
+
+    private func settleLayout() {
+        window.layoutIfNeeded()
+        spin(0.05)
+        window.layoutIfNeeded()
     }
 
     private func floatingCard() -> UIView? {
@@ -151,17 +160,30 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
     }
 
     /// ← popupBoundsList(#533): 竖排两枚胶囊之间的空档不属于菜单,空白点击照常收层。
+    /// 锁 window 级真实命中链:bar 是 window 直接子视图,若 bar 自身吞掉空档,
+    /// backdrop 收不到点击,收层路径断裂 — 必须 window.hitTest 穿透到 backdrop。
+    /// button.frame 是 bar 局部坐标,window 级断言一律先 convert 到 window 坐标系。
     func testStackedMenuGapBetweenCapsulesPassesOutsideTapThrough() throws {
         lift(day: 7)
+        settleLayout()
         let card = try XCTUnwrap(floatingCard())
         let edit = try XCTUnwrap(button("course_float_edit"))
+        XCTAssertFalse(edit.frame.isEmpty, "布局必须已落 frame")
         let backdrop = try XCTUnwrap(window.subviews.first {
             NSStringFromClass(type(of: $0)).contains("CourseFloatingOutsideView")
         })
-        let gap = CGPoint(x: card.frame.midX, y: (edit.frame.maxY + card.frame.minY) / 2)
-        XCTAssertNotNil(backdrop.hitTest(gap, with: nil), "两枚胶囊之间的空档必须放行空白点击")
-        XCTAssertNil(backdrop.hitTest(CGPoint(x: edit.frame.midX, y: edit.frame.midY), with: nil),
-                     "点在「调整本次」胶囊上不得当空白消费")
+        let editWin = edit.convert(edit.bounds, to: window)
+        let gap = CGPoint(x: card.frame.midX, y: (editWin.maxY + card.frame.minY) / 2)
+        let gapHit = window.hitTest(gap, with: nil)
+        XCTAssertTrue(gapHit === backdrop || gapHit === card || gapHit?.isDescendant(of: card) == true,
+                      "空档点击必须穿透菜单容器到收层/卡路径,实际命中 \(String(describing: gapHit))")
+        let editHit = window.hitTest(CGPoint(x: editWin.midX, y: editWin.midY), with: nil)
+        XCTAssertTrue(editHit === edit || editHit?.isDescendant(of: edit) == true,
+                      "点在「调整本次」胶囊上必须命中按钮")
+        XCTAssertFalse(dropView.shouldInterceptOutsideTap(at: CGPoint(x: editWin.midX, y: editWin.midY)),
+                       "胶囊命中不得当空白消费")
+        XCTAssertTrue(dropView.shouldInterceptOutsideTap(at: CGPoint(x: 5, y: 700)),
+                      "远离浮层的空白必须拦截收层")
     }
 
     // MARK: - 手势取消回原位(#530 FloatDragRegressionTest)
@@ -193,5 +215,38 @@ final class CourseFloatMenuAndDragCancelTests: XCTestCase {
         let bar = try XCTUnwrap(actionBar())
         XCTAssertFalse(bar.isHidden, "回原位后菜单恢复可见")
         XCTAssertNil(drag.projection, "落点投影清空")
+    }
+
+    /// ← 侦察缺口第 5 条(#530): 边缘翻页推进活周后无落点松手,浮卡回原位几何,
+    /// 但活周停留在目的周(源周不变);手动翻回源周必须收层,按源周比较会残留。
+    func testReturnToOriginKeepsLiveWeekAtDestinationForDismissGuard() throws {
+        lift(day: 3)
+        XCTAssertEqual(drag.week, 1)
+        XCTAssertEqual(drag.source?.displayWeek, 1)
+        let origin = liftedFrame(day: 3)
+        let pan = StubPan()
+        pan.point = CGPoint(x: origin.midX, y: origin.midY)
+        pan.shift = .zero
+        setState(pan, .began)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        XCTAssertTrue(drag.isDragging)
+        // 边缘翻页推进(updateLocation 翻页分支同款赋值):活周与视图周同步到 2。
+        dropView.week = 2
+        drag.week = 2
+
+        setState(pan, .cancelled)
+        dropView.perform(NSSelectorFromString("moveFloating:"), with: pan)
+        spin(0.6)
+
+        XCTAssertNotNil(drag.source, "回原位后会话保留")
+        XCTAssertEqual(drag.source?.displayWeek, 1, "源身份不改写")
+        XCTAssertEqual(drag.week, 2, "活周停留在目的周")
+        XCTAssertFalse(drag.isDragging)
+        XCTAssertTrue(CourseFloatWeekPolicy.shouldDismiss(cardWeek: drag.week, selectedWeek: 1,
+                                                          isHolding: drag.isDragging),
+                      "手动翻回源周 1:按活周 2 判必须收层(旧实现按源周判 1==1 残留)")
+        XCTAssertFalse(CourseFloatWeekPolicy.shouldDismiss(cardWeek: drag.week, selectedWeek: 2,
+                                                           isHolding: drag.isDragging),
+                       "选中周与活周一致时不收")
     }
 }

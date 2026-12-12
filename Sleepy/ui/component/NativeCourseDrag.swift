@@ -23,6 +23,9 @@ final class CourseDragContext: ObservableObject {
         var cardCenterX: CGFloat? = nil
     }
     @Published var source: Source?
+    /// ← CourseFloatState.week(#530): 浮卡当前活周。边缘翻页即推进;松手回原位后
+    /// 活周停留在目的周(源周 displayWeek 不变),手动换周收层按活周比较。
+    @Published var week: Int?
     @Published var projection: CGRect?
     @Published var isDragging = false
     @Published var edgeFeedback = CourseDragEdgeFeedback()
@@ -60,6 +63,7 @@ final class CourseDragContext: ObservableObject {
                         occurrence: occurrence, origin: origin,
                         grabOffsetY: max(0, min(frame.height, origin.y - frame.minY)),
                         snapOffsetY: origin.y - sourceRowTop, cardCenterX: frame.midX)
+        self.week = week
         isHolding = true
         isDragging = false
         awaitingConfirmation = false
@@ -83,6 +87,7 @@ final class CourseDragContext: ObservableObject {
     func end() {
         traceCourseDrag("context end")
         source = nil
+        week = nil
         if projection != nil { projection = nil }
         sessionToken = nil
         isHolding = false
@@ -402,6 +407,22 @@ private final class CourseFloatingPreviewView: UIView {
     }
 }
 
+/// ← popupBoundsList(#533): 竖排菜单容器只当定位骨架,空档不吞点击 —
+/// bar 是 window 直接子视图,默认 hitTest 会把两枚胶囊之间的空档当自身命中,
+/// outsideTap/backdrop 全被挡;重写为仅按钮槽命中,空档穿透到收层路径。
+final class CourseFloatingActionStack: UIStackView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard axis == .vertical, !isHidden, isUserInteractionEnabled, alpha > 0.01 else {
+            return super.hitTest(point, with: event)
+        }
+        for button in arrangedSubviews where button is UIButton && !button.isHidden
+            && button.isUserInteractionEnabled && button.frame.contains(point) {
+            return button.hitTest(convert(point, to: button), with: event) ?? button
+        }
+        return nil
+    }
+}
+
 final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     var drag: CourseDragContext? {
         willSet {
@@ -530,7 +551,7 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
         host = nil
     }
 
-    fileprivate func shouldInterceptOutsideTap(at windowPoint: CGPoint) -> Bool {
+    func shouldInterceptOutsideTap(at windowPoint: CGPoint) -> Bool {
         guard let window, activeToken != nil, drag?.awaitingConfirmation != true else { return false }
         let inPreview = preview.map { $0.point(inside: $0.convert(windowPoint, from: window), with: nil) } ?? false
         // ← popupBoundsList(#533): 按槽命中;竖排两枚胶囊之间的空档不属于菜单。
@@ -538,9 +559,12 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     }
 
     private var menuHitRects: [CGRect] {
-        guard let actions, !actions.isHidden else { return [] }
+        guard let actions, !actions.isHidden, let window else { return [] }
         if actions.axis == .vertical {
-            return actions.arrangedSubviews.filter { $0 is UIButton && !$0.isHidden }.map { $0.frame }
+            // 按钮 frame 是 bar 局部坐标,必须换算到 window 再与 windowPoint 比较。
+            return actions.arrangedSubviews
+                .filter { $0 is UIButton && !$0.isHidden }
+                .map { actions.convert($0.frame, to: window) }
         }
         return [actions.frame]
     }
@@ -725,7 +749,7 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
     private func makeFloatingActions(in window: UIWindow) {
         // ← FloatActionPopup(#529+#533): 横排整条一枚胶囊;末列改竖排双胶囊,
         // 「调整本次」挂卡顶、「删除本次」挂卡底,各自独立胶囊居中、独立命中矩形。
-        let bar = UIStackView()
+        let bar = CourseFloatingActionStack()
         bar.spacing = 0
         bar.distribution = menuStacked ? .fill : .fillEqually
         bar.axis = menuStacked ? .vertical : .horizontal
@@ -1014,6 +1038,7 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
                 if var grid = drag.grids[next] { grid.frame.origin.y -= delta; drag.grids[next] = grid }
             }
             week = next
+            drag.week = next
             target = nil
             drag.projection = nil
             onChangeWeek(next)
@@ -1125,6 +1150,9 @@ final class CourseDropTargetView: UIView, UIGestureRecognizerDelegate {
 
     private func returnToOrigin(revertSpan: Bool = false) {
         guard let source = drag?.source, let original = sourceFrame else { finishDrag(commit: false); return }
+        // ← 侦察缺口第 5 条(#530): 边缘翻页后无落点松手,浮卡回原位几何但活周
+        // 停留在目的周(card.week 语义);选中周回写源周,手动换周收层按活周判。
+        drag?.week = week
         if revertSpan {
             currentRange = QuickAddRange(day: source.displayDay, startNode: source.renderedCourse.startNode,
                 endNode: source.renderedCourse.startNode + source.renderedCourse.step - 1)
