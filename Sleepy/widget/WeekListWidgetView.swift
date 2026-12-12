@@ -60,7 +60,8 @@ enum WeekListWidgetDataLoader {
         let themeKey = prefs.getThemeKey()
         let themeMode = prefs.getThemeMode()
         let fallback = WeekData(days: [], hasTable: false, isDark: isDark,
-                                themeKey: themeKey, themeMode: themeMode)
+                                themeKey: themeKey, themeMode: themeMode,
+                                containerUnavailable: WidgetLoader.containerUnavailable())
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: today,
                                                               overrideTableId: overrideTableId),
               let repo = repository ?? WidgetLoader.makeRepo() else { return fallback }
@@ -99,7 +100,7 @@ struct WeekListWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekListWidgetEntry {
         WidgetArchiveLog.append(kind: "WeekListWidgetRV", family: context.family.description, result: "success")
         // 占位脸不读 DB (异步装载不能同步等); 真实数据在 snapshot/timeline 到达。
-        return WeekListWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false))
+        return WeekListWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekListWidgetEntry) -> Void) {
@@ -242,7 +243,7 @@ struct WeekListWidgetEntryView: View {
                 : nil
             Group {
                 if !data.hasTable || days.isEmpty {
-                    Text(L10n.format("widget_create_schedule"))
+                    Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                         .font(.system(size: 15))
                         .foregroundColor(s.onSurface)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -30,9 +30,10 @@ struct TodayWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayWidgetEntry {
         WidgetArchiveLog.append(kind: "TodayWidgetRV", family: context.family.description, result: "success")
         // 占位脸不读 DB (async 装载不能同步等, 与 TwoDay/WeekList placeholder 同规)。
+        // isPlaceholder=true: 画廊/加载示例不得渲染成「无课表」空态 (升级安全回归 C 线)。
         return TodayWidgetEntry(date: Date(), data: WidgetData(date: Date(), courses: [],
                                                                timeJson: TimeTableUtils.DEFAULT_TIME_JSON,
-                                                               hasTable: false))
+                                                               hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
@@ -343,7 +344,7 @@ struct TodayWidgetEntryView: View {
                                  scheme s: WidgetScheme, colorless: Bool,
                                  displayMode: String, useAlias: Bool) -> some View {
         if !data.hasTable {
-            Text(L10n.format("widget_create_schedule"))
+            Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                 .font(.system(size: 15))
                 .foregroundColor(s.onSurface)
         } else if data.semesterStatus != .inRange {

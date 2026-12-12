@@ -22,6 +22,8 @@
 "no_course" = "Free";
 "widget_create_schedule" = "Please create a schedule first";
 "widget_open_sleepy" = "Open Sleepy to add";
+"widget_placeholder_hint" = "Sample preview";
+"widget_container_unavailable" = "Can't read schedule data. Open Sleepy to sync";
 "more_sections" = "%1$d more...";
 "tomorrow" = "Tomorrow";
 "n_course_periods" = "%1$d course periods";

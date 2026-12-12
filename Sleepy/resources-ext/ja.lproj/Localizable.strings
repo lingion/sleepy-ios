@@ -22,6 +22,8 @@
 "no_course" = "空き";
 "widget_create_schedule" = "最初に時間割を作成してください";
 "widget_open_sleepy" = "Sleepyを開いて追加";
+"widget_placeholder_hint" = "サンプルプレビュー";
+"widget_container_unavailable" = "時間割を読み込めません。Sleepyを開いて同期してください";
 "more_sections" = "他に %1$d コマ…";
 "tomorrow" = "明日";
 "n_course_periods" = "%1$dコマ";

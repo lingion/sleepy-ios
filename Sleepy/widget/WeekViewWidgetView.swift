@@ -27,7 +27,7 @@ struct WeekViewWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekViewWidgetEntry {
         WidgetArchiveLog.append(kind: "WeekViewWidgetRV", family: context.family.description, result: "success")
         // 占位脸不读 DB (异步装载不能同步等); 真实数据在 snapshot/timeline 到达。
-        return WeekViewWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false))
+        return WeekViewWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekViewWidgetEntry) -> Void) {
@@ -161,7 +161,7 @@ struct WeekViewWidgetEntryView: View {
                 : nil
             Group {
                 if !data.hasTable || days.isEmpty {
-                    Text(L10n.format("widget_create_schedule"))
+                    Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                         .font(.system(size: 15))
                         .foregroundColor(s.onSurface)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

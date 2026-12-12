@@ -13,7 +13,7 @@ struct WeekGridWideWidgetProvider: TimelineProvider {
 
     func placeholder(in context: Context) -> WeekGridWideWidgetEntry {
         WidgetArchiveLog.append(kind: mode.widgetKind, family: context.family.description, result: "success")
-        return WeekGridWideWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false),
+        return WeekGridWideWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true),
                                       settings: WeekGridWideSettings(mode: mode))
     }
 
@@ -225,7 +225,7 @@ struct WeekGridWideWidgetEntryView: View {
                                 .offset(x: card.bounds.minX, y: card.bounds.minY)
                         }
                         if !entry.data.hasTable {
-                            Text(L10n.format("widget_create_schedule"))
+                            Text(L10n.format(WidgetEmptyState.titleKey(for: entry.data)))
                                 .font(.system(size: 12)).foregroundColor(scheme.onSurface)
                                 .frame(width: proxy.size.width, height: proxy.size.height)
                         }

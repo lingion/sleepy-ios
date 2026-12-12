@@ -41,9 +41,52 @@ struct WidgetData {
     var isGrey: Bool = false
     /// 自动跳最近有课日状态 (← v1.0.60 WidgetData.weekDisplayStatus)
     var weekDisplayStatus: WeekDisplayStatus = .normal
+    /// 占位脸 (画廊 placeholder / 加载示例) — 不是真实空表, 空态不得报「无课表」。
+    var isPlaceholder: Bool = false
+    /// 共享容器不可用且本进程读不到主 app 数据库 — 「读不到」而非「无课表」
+    /// (仅 widget 进程 AppGroupResolver 解析失败时为 true; 主 app 沙箱即真源, 恒 false)。
+    var containerUnavailable: Bool = false
 
     var dayName: String { DateUtils.localizedDay(DateUtils.todayDayOfWeek(today: date)) }
     var dateLabel: String { DateUtils.shortDateSlash(date) }
+}
+
+/// 空态语义三分 (升级安全回归 C 线, 防「有课表但读不到」被误报成「无课表」):
+///   1. 占位脸 → 示例提示 (placeholder 是画廊/加载示例, 不代表用户没有课表);
+///   2. 容器不可用 → 读取失败提示 (widget 进程 App Group 解析失败, 数据在但读不到);
+///   3. 其余 → 真空表「请先创建课表」(原有语义, 行为不变)。
+/// 纯函数返回文案键, 不触碰渲染 — 测试锁语义标志, 不锁像素。
+enum WidgetEmptyState {
+    static let placeholderKey = "widget_placeholder_hint"
+    static let containerUnavailableKey = "widget_container_unavailable"
+    static let createScheduleKey = "widget_create_schedule"
+
+    static func titleKey(hasTable: Bool, isPlaceholder: Bool, containerUnavailable: Bool) -> String {
+        if isPlaceholder { return placeholderKey }
+        if !hasTable && containerUnavailable { return containerUnavailableKey }
+        return createScheduleKey
+    }
+
+    /// 容器不可用判定 (纯逻辑): 只有 widget 进程的共享容器解析失败才是「读不到」;
+    /// 主 app 进程回退沙箱 Documents 本身就是真实存储, 空表即真空表。
+    static func containerUnavailable(groupResolved: Bool, isWidgetProcess: Bool) -> Bool {
+        isWidgetProcess && !groupResolved
+    }
+
+    static func titleKey(for data: WidgetData) -> String {
+        titleKey(hasTable: data.hasTable, isPlaceholder: data.isPlaceholder,
+                 containerUnavailable: data.containerUnavailable)
+    }
+
+    static func titleKey(for data: WeekData) -> String {
+        titleKey(hasTable: data.hasTable, isPlaceholder: data.isPlaceholder,
+                 containerUnavailable: data.containerUnavailable)
+    }
+
+    static func titleKey(for data: TwoDayData) -> String {
+        titleKey(hasTable: data.hasTable, isPlaceholder: data.isPlaceholder,
+                 containerUnavailable: data.containerUnavailable)
+    }
 }
 
 /// 4 元组:背景 / 主题强调色 / 正文色 / 次要色
@@ -233,6 +276,9 @@ struct WeekData {
     /// NEAREST_BUSY_DAY 档时被自动跳到的那一天 (WeekData.nearestBusyTargetDate,
     /// 周网格 SMALL 最小档 weekGridMinimumTodayData 定位单日; nil 回退旧口径)
     var nearestBusyTargetDate: Date? = nil
+    /// 占位脸/容器不可用标志 — 语义同 WidgetData (WidgetEmptyState 三分空态)。
+    var isPlaceholder: Bool = false
+    var containerUnavailable: Bool = false
 }
 
 /// 两天视图数据 ← TwoDayData
@@ -250,4 +296,7 @@ struct TwoDayData {
     /// 时渲染/装载端走 findNearestBusyDays(count=2) 的「最近两个未来有课日」窗口,
     /// 用户 2026-09-23 定稿, 不再是 targetDate+1 日历相邻日)
     var weekDisplayStatus: WeekDisplayStatus = .normal
+    /// 占位脸/容器不可用标志 — 语义同 WidgetData (WidgetEmptyState 三分空态)。
+    var isPlaceholder: Bool = false
+    var containerUnavailable: Bool = false
 }

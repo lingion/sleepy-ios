@@ -196,6 +196,8 @@
 "action_close" = "Cerrar";
 "widget_create_schedule" = "Por favor cree un horario primero";
 "widget_open_sleepy" = "Abre Sleepy para agregar";
+"widget_placeholder_hint" = "Vista previa de ejemplo";
+"widget_container_unavailable" = "No se pueden leer los datos. Abre Sleepy para sincronizar";
 "more_sections" = "%1$d más...";
 "tomorrow" = "Mañana";
 "n_course_periods" = "%1$d períodos de curso";

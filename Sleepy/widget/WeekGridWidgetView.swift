@@ -31,7 +31,7 @@ struct WeekGridWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekGridWidgetEntry {
         WidgetArchiveLog.append(kind: "WeekGridWidgetV19", family: context.family.description, result: "success")
         // 占位脸不读 DB (异步装载不能同步等); 真实数据在 snapshot/timeline 到达。
-        return WeekGridWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false))
+        return WeekGridWidgetEntry(date: Date(), data: WeekData(days: [], hasTable: false, isPlaceholder: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekGridWidgetEntry) -> Void) {
@@ -269,7 +269,7 @@ private struct WeekGridBody: View {
             if !data.hasTable || data.days.isEmpty || data.days.allSatisfy({ $0.courses.isEmpty }) {
                 GeometryReader { geometry in
                     let title = data.semesterStatus == .inRange
-                        ? L10n.format("widget_create_schedule")
+                        ? L10n.format(WidgetEmptyState.titleKey(for: data))
                         : L10n.format(data.semesterStatus == .beforeStart
                                       ? "semester_not_started" : "semester_ended")
                     let hint = L10n.format(data.semesterStatus == .inRange

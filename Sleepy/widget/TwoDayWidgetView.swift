@@ -48,7 +48,8 @@ enum TwoDayWidgetDataLoader {
         let themeKey = prefs.getThemeKey()
         let themeMode = prefs.getThemeMode()
         let fallback = TwoDayData(days: [], hasTable: false, isDark: isDark,
-                                  themeKey: themeKey, themeMode: themeMode)
+                                  themeKey: themeKey, themeMode: themeMode,
+                                  containerUnavailable: WidgetLoader.containerUnavailable())
         guard let source = await WidgetWeekDataLoader.resolve(kind, repository: repository, now: now,
                                                               overrideTableId: overrideTableId) else {
             return fallback
@@ -103,7 +104,7 @@ struct TwoDayWidgetProvider: TimelineProvider {
         //   —— 写死 today/+86400、星期走 DateUtils.todayDayOfWeek 无调休映射、isGrey 恒 false、
         //   无 weekDisplayStatus, gallery 里会露出与真实档不一致的脸。真实数据 snapshot/timeline 到达。
         return TwoDayWidgetEntry(date: Date(),
-                                 data: TwoDayData(days: [], hasTable: false),
+                                 data: TwoDayData(days: [], hasTable: false, isPlaceholder: true),
                                  nowMin: WidgetWindows.nowMinutes(Date()))
     }
 
@@ -286,7 +287,7 @@ struct TwoDayWidgetEntryView: View {
                                                    columnCount: data.days.count)
             VStack(alignment: .leading, spacing: 0) {
                 if !data.hasTable || data.days.isEmpty {
-                    Text(L10n.format("widget_create_schedule"))
+                    Text(L10n.format(WidgetEmptyState.titleKey(for: data)))
                         .font(.system(size: 15))
                         .foregroundColor(s.onSurface)
                     Spacer(minLength: 0)

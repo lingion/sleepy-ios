@@ -100,7 +100,8 @@ struct LockScreenCourseProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayWidgetEntry {
         TodayWidgetEntry(
             date: Date(),
-            data: WidgetData(date: Date(), courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON, hasTable: false),
+            data: WidgetData(date: Date(), courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON,
+                             hasTable: false, isPlaceholder: true),
             nowMin: nil
         )
     }
@@ -227,7 +228,7 @@ private struct LockScreenCourseEntryView: View {
     @ViewBuilder
     private func inlineView(rows: [LockScreenCourseWidget.Row], useAlias: Bool) -> some View {
         if !entry.data.hasTable {
-            Text(L10n.format("widget_create_schedule"))
+            Text(L10n.format(WidgetEmptyState.titleKey(for: entry.data)))
         } else if entry.data.semesterStatus == .beforeStart {
             Text(L10n.format("semester_not_started"))
         } else if entry.data.semesterStatus == .afterEnd {
@@ -248,7 +249,7 @@ private struct LockScreenCourseEntryView: View {
                 .lineLimit(1)
                 .widgetAccentable()
             if !entry.data.hasTable {
-                Text(L10n.format("widget_create_schedule"))
+                Text(L10n.format(WidgetEmptyState.titleKey(for: entry.data)))
                     .font(.system(size: 12))
                     .lineLimit(2)
             } else if entry.data.semesterStatus != .inRange {

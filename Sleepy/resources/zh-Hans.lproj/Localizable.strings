@@ -241,6 +241,8 @@
 "action_close" = "关闭";
 "widget_create_schedule" = "请先创建课表";
 "widget_open_sleepy" = "打开 Sleepy 开始添加";
+"widget_placeholder_hint" = "示例预览";
+"widget_container_unavailable" = "暂时无法读取课表，请打开 Sleepy 同步";
 "more_sections" = "还有 %1$d 节…";
 "tomorrow" = "明天";
 "n_course_periods" = "%1$d 节课程";
