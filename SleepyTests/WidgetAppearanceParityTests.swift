@@ -45,7 +45,7 @@ final class WidgetAppearanceParityTests: XCTestCase {
     // MARK: - Core: hex 解析 / 规范化 / 非法值
 
     func testParseHexRgbAcceptsBothFormsAndForcesOpaque() {
-        XCTAssertEqual(WidgetAppearanceCore.parseHexRgb("#FF6750A4"), 0xFFFF_6750 | 0xA4, "8 位 ARGB 原样")
+        XCTAssertEqual(WidgetAppearanceCore.parseHexRgb("#FF6750A4"), 0xFF67_50A4, "8 位 ARGB 原样")
         XCTAssertEqual(WidgetAppearanceCore.parseHexRgb("#6750A4"), 0xFF67_50A4)
         XCTAssertEqual(WidgetAppearanceCore.parseHexRgb("#006750A4"), 0xFF67_50A4, "8 位 alpha 被丢弃, 强不透明")
         XCTAssertEqual(WidgetAppearanceCore.parseHexRgb("  #fff6ec  "), 0xFFFF_F6EC, "trim + 小写")
@@ -295,7 +295,13 @@ final class WidgetAppearanceParityTests: XCTestCase {
         XCTAssertFalse(applied.minimal)
     }
 
-    // MARK: - 窗口预算: 胶囊关闭高度回收 (纯逻辑)
+    // MARK: - 窗口预算: 胶囊关闭高度回收 (纯逻辑, 严格计数)
+    //
+    // 高度选在跨行边界: Today 行 30 距 4 → n 行预算 30+34(n-1);
+    // heightDp 162: 有底部条 availH=162-30-28=104 → 3 行 (98≤104<132);
+    // 隐藏回收 28 → 132 → 4 行。TwoDay 行 36 距 6 → n 行 36+42(n-1);
+    // heightDp 164: availH=164-44=120, 胶囊占 20 → 预算 100 → 2 行 (78≤100<120);
+    // footerH=0 填满 → 120 → 3 行。回收失效 (预算没加回/页脚仍占位) 即红。
 
     func testTodayWindowReclaimsNavBarWhenBarHidden() {
         let courses = (0..<8).map { i in
@@ -305,14 +311,12 @@ final class WidgetAppearanceParityTests: XCTestCase {
         var data = WidgetData(date: Date(), courses: courses,
                               timeJson: TimeTableUtils.DEFAULT_TIME_JSON, hasTable: true)
         data.semesterStatus = .inRange
-        let withBar = TodayWidgetEntryView.window(data: data, heightDp: 160, tier: .medium,
+        let withBar = TodayWidgetEntryView.window(data: data, heightDp: 162, tier: .medium,
                                                   nowMin: nil, bottomBarVisible: true)
-        let withoutBar = TodayWidgetEntryView.window(data: data, heightDp: 160, tier: .medium,
+        let withoutBar = TodayWidgetEntryView.window(data: data, heightDp: 162, tier: .medium,
                                                      nowMin: nil, bottomBarVisible: false)
-        XCTAssertNotNil(withBar)
-        XCTAssertNotNil(withoutBar)
-        XCTAssertGreaterThanOrEqual(withoutBar!.visible.count, withBar!.visible.count,
-                                    "底部条隐藏 → 正文预算增大, 可见行不减少")
+        XCTAssertEqual(withBar?.visible.count, 3, "有底部条: availH 104 装 3 行")
+        XCTAssertEqual(withoutBar?.visible.count, 4, "隐藏回收 28: availH 132 装 4 行")
     }
 
     func testTwoDayWindowFooterZeroWhenCapsuleHidden() {
@@ -323,14 +327,156 @@ final class WidgetAppearanceParityTests: XCTestCase {
         }, timeJson: TimeTableUtils.DEFAULT_TIME_JSON)
         var data = TwoDayData(days: [day], hasTable: true)
         data.semesterStatus = .inRange
-        let shown = TwoDayWidgetEntryView.twoDayWindows(data: data, heightDp: 160, tier: .medium,
+        let shown = TwoDayWidgetEntryView.twoDayWindows(data: data, heightDp: 164, tier: .medium,
                                                         nowMin: nil, showCapsule: true)
-        let hidden = TwoDayWidgetEntryView.twoDayWindows(data: data, heightDp: 160, tier: .medium,
+        let hidden = TwoDayWidgetEntryView.twoDayWindows(data: data, heightDp: 164, tier: .medium,
                                                          nowMin: nil, showCapsule: false)
-        XCTAssertNotNil(shown)
-        XCTAssertNotNil(hidden)
-        XCTAssertGreaterThanOrEqual(hidden![0].visible.count, shown![0].visible.count,
-                                    "胶囊关闭 → footerH=0, 窗口填满模式可见行不减少")
+        XCTAssertEqual(shown?[0].visible.count, 2, "胶囊占 20: 预算 100 装 2 行")
+        XCTAssertEqual(shown?[0].hiddenAheadCourses, 6)
+        XCTAssertEqual(hidden?[0].visible.count, 3, "footerH=0 填满: 预算 120 装 3 行")
+        XCTAssertEqual(hidden?[0].hiddenAheadCourses, 5, "溢出仍计数")
+    }
+
+    // MARK: - 升级安全: 无存储记录 = nil, 装配层保持原路径
+
+    func testReadOptionalNilWithoutRecord() {
+        XCTAssertNil(WidgetAppearanceStore.readOptional(kind), "无记录 = nil (安卓 appearance 可空)")
+        XCTAssertEqual(WidgetAppearanceStore.read(kind), WidgetAppearance(), "read 仍回默认 (编辑页展示)")
+        WidgetAppearanceStore.write(kind, WidgetAppearance())
+        XCTAssertEqual(WidgetAppearanceStore.readOptional(kind), WidgetAppearance(),
+                       "显式写过默认值 = 有记录, 消费外观")
+        WidgetAppearanceStore.remove(kind)
+        XCTAssertNil(WidgetAppearanceStore.readOptional(kind), "remove 后回到无记录")
+    }
+
+    func testResolvedAppearanceNilForUnconfiguredKindKeepsOriginalBackground() {
+        // 装配层回归锚 (函数层): 未配置 kind → resolvedWidgetAppearance nil →
+        // WeekGrid 容器底走 base.surfaceContainer 而非 s.bg(=surface)。
+        // 存量默认: surfaceContainer ≠ surface, 恒非 nil 即升级变色事故。
+        for mode in [SleepyWidgetRenderingMode.fullColor, .accented] {
+            let base = resolveWidgetScheme(themeKey: ThemePresets.KEY_DEFAULT, isDark: false,
+                                           renderingMode: mode)
+            let appearance = resolvedWidgetAppearance(kind: "WeekGridWidgetV19", override: nil)
+            XCTAssertNil(appearance, "无记录必须 nil, mode=\(mode)")
+            let s = base.applyingAppearance(appearance)
+            // 装配表达式镜像 (源码契约锁真表达式, 见 testWeekGridAssemblyContract):
+            let containerBg = appearance != nil ? s.bg : base.surfaceContainer
+            XCTAssertEqual(containerBg, base.surfaceContainer,
+                           "无记录容器底 = 主题 surfaceContainer (含玻璃档白 20%)")
+        }
+        // 全 7 kind 同口径: 无记录一律 nil。
+        for variant in allWidgetVariants {
+            XCTAssertNil(resolvedWidgetAppearance(kind: variant.kind, override: nil), variant.kind)
+        }
+        // 预览注入优先于无记录。
+        XCTAssertEqual(resolvedWidgetAppearance(kind: "WeekGridWidgetV19",
+                                                override: WidgetAppearance(opacity: 30))?.opacity, 30)
+    }
+
+    // MARK: - 源码契约: 装配层底色/网格线 + 预览置顶顺序 (锚真实代码非注释)
+
+    private var repoRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private func source(_ relativePath: String) throws -> String {
+        let url = repoRoot.appendingPathComponent(relativePath)
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            throw XCTSkip("源文件不在盘(真机宿主?) — 源码契约需在模拟器/主机构建运行: \(url.path)")
+        }
+        return text
+    }
+
+    private func assertOrdered(_ text: String, _ markers: [String], _ ctx: String,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        var positions: [Int] = []
+        for marker in markers {
+            guard let r = text.range(of: marker) else {
+                XCTFail("\(ctx) 缺少条目: \(marker)", file: file, line: line)
+                return
+            }
+            positions.append(text.distance(from: text.startIndex, to: r.lowerBound))
+        }
+        XCTAssertEqual(positions, positions.sorted(), "\(ctx) 顺序违约: \(markers) 必须按声明顺序出现",
+                       file: file, line: line)
+        XCTAssertEqual(Set(positions).count, positions.count, "\(ctx) 条目位置重复", file: file, line: line)
+    }
+
+    func testWeekGridAssemblyContract() throws {
+        // 单一读取入口必须走 readOptional (恒非 nil = 存量升级变色事故)。
+        let compat = try source("Sleepy/widget/WidgetBackgroundCompat.swift")
+        XCTAssertTrue(compat.contains("WidgetAppearanceStore.readOptional(kind)"),
+                      "resolvedWidgetAppearance 必须 readOptional, 无记录回 nil")
+        // WeekGrid 容器底三分: 有外观 s.bg, 无外观 base.surfaceContainer。
+        let grid = try source("Sleepy/widget/WeekGridWidgetView.swift")
+        XCTAssertTrue(grid.contains("appearance != nil ? AnyView(s.bg) : AnyView(base.surfaceContainer)"),
+                      "WeekGrid 容器底: 无记录必须保持主题 surfaceContainer")
+        XCTAssertTrue(grid.contains("WeekGridSeparators(ctx: ctx, color: base.surfaceVariant)"),
+                      "网格线必须主题原值 (Provider.kt:233), 不吃外观派生")
+        XCTAssertTrue(grid.contains("let bgToday = base.primaryContainer"),
+                      "today 高亮保持主题 primaryContainer")
+        XCTAssertTrue(grid.contains(".fill(bgToday.opacity(40.0 / 255.0))"),
+                      "today 列高亮吃 bgToday 而非外观派生")
+        XCTAssertTrue(grid.contains("surfaceFill: bgSurface, todayFill: bgToday"),
+                      "日头卡底走 bgSurface/bgToday 双源")
+        // 宽网格网格线同契约 (WideRenderer.kt:181)。
+        let wide = try source("Sleepy/widget/WeekGridWideWidgetView.swift")
+        XCTAssertTrue(wide.contains("separators(geometry).stroke(baseScheme.surfaceVariant"),
+                      "宽网格网格线必须主题原值")
+    }
+
+    func testEditSectionsPreviewFirstOrder() throws {
+        // #533 预览置顶不变量: 预览承载者 (宽网格族 WideGridSection / 其余
+        // AppearanceSection) 永远最先, 之后 Schedule/Alias/CompactWindow。
+        let text = try source("Sleepy/ui/screen/widget/WidgetEditScreen.swift")
+        assertOrdered(text, [
+            "WidgetEditWideGridSection(scope: s)",
+            "WidgetEditAppearanceSection(scope: s)",
+            "WidgetEditScheduleSection(scope: s)",
+            "WidgetEditAliasSection(scope: s)",
+            "WidgetEditCompactWindowSection(scope: s)",
+        ], "WidgetEditScreen sections")
+    }
+
+    func testAppearanceSectionPreviewBeforeControls() throws {
+        // 外观区内部: 预览卡在滑杆/底色板/开关/重置之前 (安卓 previewTop <
+        // sliderTop 且 previewTop < resetTop 的源码序等价锁)。
+        let text = try source("Sleepy/ui/screen/widget/WidgetEditScreen.swift")
+        assertOrdered(text, [
+            "widget_appearance_heading",
+            "previewCard\n",
+            "opacityControl\n",
+            "backgroundColorControl\n",
+            "widget_course_marker",
+            "widget_capsule",
+            "widget_reset_appearance",
+        ], "WidgetEditAppearanceSection body")
+        XCTAssertTrue(text.contains("identifier: \"widget_opacity_slider\""), "滑杆锚点必须在")
+    }
+
+    func testWideGridSectionPreviewBeforePicker() throws {
+        // 宽网格族: 预览卡在模式/标签侧 Picker 之前。
+        let text = try source("Sleepy/ui/screen/widget/WidgetEditWideGridSection.swift")
+        assertOrdered(text, [
+            "previewCard(for: scope.wideGridSettings.mode)",
+            "Picker(L10n.format(\"widget_wide_grid_layout\")",
+        ], "WidgetEditWideGridSection body")
+    }
+
+    // MARK: - loadTwoDay 回退链: 不足两个有课日 → [target, target+1]
+
+    func testTwoDayFallbackDatesTakesTwoOrTargetPair() {
+        let target = DateUtils.parseDate("2026-12-14")!
+        let d1 = DateUtils.parseDate("2026-12-16")!
+        let d2 = DateUtils.parseDate("2026-12-18")!
+        let d3 = DateUtils.parseDate("2026-12-20")!
+        XCTAssertEqual(WidgetAppearancePreview.twoDayFallbackDates(target: target, nearest: [d1, d2, d3]),
+                       [d1, d2], "≥2 取前两个")
+        let expectedNext = Calendar.current.date(byAdding: .day, value: 1, to: target)!
+        XCTAssertEqual(WidgetAppearancePreview.twoDayFallbackDates(target: target, nearest: [d1]),
+                       [target, expectedNext], "仅 1 个有课日 → [target, target+1]")
+        XCTAssertEqual(WidgetAppearancePreview.twoDayFallbackDates(target: target, nearest: []),
+                       [target, expectedNext], "0 个 → [target, target+1]")
     }
 
     // MARK: - 预览示例: 只存在预览模型, 不落库
