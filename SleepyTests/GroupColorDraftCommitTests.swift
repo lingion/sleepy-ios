@@ -206,12 +206,37 @@ final class GroupColorDraftCommitTests: XCTestCase {
         XCTAssertFalse(repo.canUndo)
     }
 
-    /// 契约2/3 库侧: 不保存退出/确认弹窗取消都不触发落库 — 库逐行原样且无撤回快照
+    /// 契约2/3 库侧: 不保存退出/确认弹窗取消都不触发落库 — 库逐行原样且无撤回快照。
+    /// 修零操作恒真(deferred minor 收口): 先造真实草稿差异(改色+改备注)并断言差异存在,
+    /// 再走「退出/取消 = 仓库零调用」路径断言库不动; 末尾正对照把同一份草稿真保存一次,
+    /// 证明库断言与 canUndo 断言对真实写入敏感(写入即红), 不是恒真摆设。
     func testPipelineContract2And3LeavingOrCancellingWritesNothing() throws {
-        let (repo, tableId, _, originals) = try makePipelineRepository()
-        // 确认/取消只动页面 @State(见 AlignmentV110SmallTests 源码契约), 仓库零调用
+        let (repo, tableId, group, originals) = try makePipelineRepository()
+        let picked = "#FF00FF00"
+        var drafts = AddCourseScreen.applyGroupColorPipeline(originals, isEditing: true,
+                                                             draftGroupColorHex: picked,
+                                                             savedGroupColorHex: Self.groupColor)
+        drafts = drafts.map { row -> CourseEntity in var c = row; c.note = "暂存未提交"; return c }
+        // 差异真实存在: 草稿相对库行已改色+改备注, 不是零操作输入
+        XCTAssertNotEqual(drafts, originals, "前置: 草稿必须与库行存在真实差异")
+        XCTAssertEqual(drafts.filter { $0.colorMode == CourseColorMode.GROUP }.map(\.color),
+                       Array(repeating: picked, count: 2), "前置: 改色已进草稿")
+
+        // 契约2 不保存退出 / 契约3 确认弹窗取消: 只动页面 @State(见 AlignmentV110SmallTests
+        // 源码契约), 草稿丢弃, 仓库零调用 — 库逐行原样且无撤回快照
         XCTAssertEqual(try repo.getCourses(tableId).sorted { $0.id < $1.id }, originals)
         XCTAssertFalse(repo.canUndo, "不保存就退出, 不得留下撤回快照")
+
+        // 正对照: 同一份草稿真保存 → 上面的断言必须能变红(写入可被检测), 再撤销还原
+        try repo.saveCourseDrafts(tableId: tableId, editingGroupId: group, drafts: drafts,
+                                  pendingGroupColorHex: picked)
+        let saved = try repo.getCourses(tableId).sorted { $0.id < $1.id }
+        XCTAssertNotEqual(saved, originals, "正对照: 真保存必须改变库行 — 否则本测试断言对写入失明")
+        XCTAssertEqual(saved.filter { $0.colorMode == CourseColorMode.GROUP }.map(\.color),
+                       Array(repeating: picked, count: 2))
+        XCTAssertTrue(repo.canUndo, "正对照: 真保存必须留下撤回快照")
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(try repo.getCourses(tableId).sorted { $0.id < $1.id }, originals)
     }
 
     /// 契约4: 没碰组色直接保存 → 行与保存前逐字节一致
