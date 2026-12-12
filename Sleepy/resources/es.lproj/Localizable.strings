@@ -1294,3 +1294,19 @@
 "settings_nearest_busy_day_scope_widget_weekgrid" = "Widgets de cuadrícula semanal";
 "settings_nearest_busy_day_scope_widget_weekgrid_sub" = "Incluye estándar, pequeño y cuadrículas 4×2 horizontal/vertical";
 "settings_nearest_busy_day_scope_widget_weeklist" = "Widgets de lista y vista semanal";
+
+/* Widget appearance (v1.1.0 #510 + #533) */
+"widget_appearance_section_title" = "Apariencia del widget";
+"widget_background_opacity" = "Opacidad del fondo %1$d%%";
+"widget_background_color" = "Color de fondo";
+"widget_background_color_default" = "Seguir tema predeterminado";
+"widget_background_color_custom" = "Color de fondo personalizado";
+"widget_add_custom_color" = "Añadir color personalizado";
+"widget_remove_custom_color" = "Quitar color personalizado";
+"widget_course_color_marker" = "Usar marcadores de color pequeños";
+"widget_show_remaining_course_capsule" = "Mostrar cápsula de cursos restantes";
+"widget_reset_appearance" = "Restablecer apariencia";
+"widget_preview_sample_math" = "Matemáticas avanzadas";
+"widget_preview_sample_english" = "Inglés universitario";
+"widget_preview_sample_math_room" = "Edificio principal 201";
+"widget_preview_sample_english_room" = "Edificio de idiomas 305";

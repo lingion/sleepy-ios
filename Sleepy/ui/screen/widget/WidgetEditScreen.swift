@@ -32,6 +32,12 @@ struct WidgetEditScope {
     var onCompactTodayFirstChange: (Bool) -> Void = { _ in }
     var wideGridSettings: WeekGridWideSettings = WeekGridWideSettings()
     var onWideGridSettingsChange: (WeekGridWideSettings) -> Void = { _ in }
+    // ← v1.1.0 #510: 逐 kind 外观 + 全局自定义色板 (回调写 WidgetAppearanceStore + reload)
+    var appearance: WidgetAppearance = WidgetAppearance()
+    var onAppearanceChange: (WidgetAppearance) -> Void = { _ in }
+    var customBackgroundColors: [String] = []
+    var onAddCustomBackgroundColor: (String) -> Void = { _ in }
+    var onRemoveCustomBackgroundColor: (String) -> Void = { _ in }
 }
 
 // ← WidgetEditSection.kt 的协议扩展点在 SwiftUI 下不成立(existential View 不能做
@@ -51,7 +57,10 @@ func makeWidgetEditScope(kind: String,
                          onUseAliasChange: @escaping (Bool) -> Void = { _ in },
                          onScrollEnabledChange: @escaping (Bool) -> Void = { _ in },
                          onCompactTodayFirstChange: @escaping (Bool) -> Void = { _ in },
-                         onWideGridSettingsChange: @escaping (WeekGridWideSettings) -> Void = { _ in }) -> WidgetEditScope {
+                         onWideGridSettingsChange: @escaping (WeekGridWideSettings) -> Void = { _ in },
+                         onAppearanceChange: @escaping (WidgetAppearance) -> Void = { _ in },
+                         onAddCustomBackgroundColor: @escaping (String) -> Void = { _ in },
+                         onRemoveCustomBackgroundColor: @escaping (String) -> Void = { _ in }) -> WidgetEditScope {
     let repo = WidgetLoader.makeRepo()
     let all = repo.map { (try? $0.getAllTables()) ?? [] } ?? []
     var available: [TimeTableEntity] = []
@@ -78,7 +87,12 @@ func makeWidgetEditScope(kind: String,
         compactTodayFirst: WidgetCompactWindowStore.isTodayFirst(kind),
         onCompactTodayFirstChange: onCompactTodayFirstChange,
         wideGridSettings: WeekGridWideSettingsStore.read(kind: kind),
-        onWideGridSettingsChange: onWideGridSettingsChange
+        onWideGridSettingsChange: onWideGridSettingsChange,
+        appearance: WidgetAppearanceStore.read(kind),
+        onAppearanceChange: onAppearanceChange,
+        customBackgroundColors: WidgetAppearanceStore.readCustomColors(),
+        onAddCustomBackgroundColor: onAddCustomBackgroundColor,
+        onRemoveCustomBackgroundColor: onRemoveCustomBackgroundColor
     )
 }
 
@@ -111,10 +125,16 @@ struct WidgetEditScreen: View {
                 LazyVStack(spacing: SettingsLayout.sectionGap) {
                     if let s = scope {
                         // 仅呈现 WidgetKit 渲染实际消费的设置。
+                        // 预览置顶不变量 (#533, ← 安卓 sections buildList 注释): 带预览图的
+                        // 分区永远排在所有交互控件之前 — 宽网格族预览在 WideGrid 分区,
+                        // 其余 kind 预览在 Appearance 分区头部, 两者互斥, 谁承载预览谁先上。
+                        if WidgetEditWideGridSection.appliesTo(kind: s.kind) {
+                            WidgetEditWideGridSection(scope: s)
+                        }
+                        WidgetEditAppearanceSection(scope: s)
                         WidgetEditScheduleSection(scope: s)
                         WidgetEditAliasSection(scope: s)
                         WidgetEditCompactWindowSection(scope: s)
-                        WidgetEditWideGridSection(scope: s)
                     }
                 }
                 .padding(SettingsLayout.pageInset)
@@ -161,8 +181,471 @@ struct WidgetEditScreen: View {
                 WeekGridWideSettingsStore.write(settings, kind: kind)
                 WidgetCenter.shared.reloadTimelines(ofKind: kind)
                 reloadScope()
+            },
+            onAppearanceChange: { appearance in
+                // ← vm.setAppearance: 写 Store + 全量刷 widget + 重读
+                WidgetAppearanceStore.write(kind, appearance)
+                WidgetCenter.shared.reloadAllTimelines()
+                reloadScope()
+            },
+            onAddCustomBackgroundColor: { hex in
+                // ← vm.addCustomBackgroundColor: normalize → 入色板 → 选中该色
+                // (0% 透明时抬到 85, 否则选色后仍全透明「看着没生效」)。
+                guard let normalized = WidgetAppearanceCore.normalizeHex(hex) else { return }
+                WidgetAppearanceStore.addCustomColor(normalized)
+                var next = WidgetAppearanceStore.read(kind)
+                next.backgroundColorHex = normalized
+                if next.opacity == 0 { next.opacity = 85 }
+                WidgetAppearanceStore.write(kind, next)
+                WidgetCenter.shared.reloadAllTimelines()
+                reloadScope()
+            },
+            onRemoveCustomBackgroundColor: { hex in
+                // ← vm.removeCustomBackgroundColor: 移出色板; 当前选中该色 → 回跟随主题。
+                guard let normalized = WidgetAppearanceCore.normalizeHex(hex) else { return }
+                WidgetAppearanceStore.removeCustomColor(normalized)
+                let current = WidgetAppearanceStore.read(kind)
+                if let selected = current.backgroundColorHex,
+                   selected.caseInsensitiveCompare(normalized) == .orderedSame {
+                    var next = current
+                    next.backgroundColorHex = nil
+                    WidgetAppearanceStore.write(kind, next)
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+                reloadScope()
             }
         )
+    }
+}
+
+// ← WidgetEditAppearanceSection.kt (v1.1.0 #510 + #533 预览置顶): "小组件外观" 分区 —
+//   实时预览 + 背景不透明度滑杆 (幽灵基线) + 底色板 (默认主题/5 预设/自定义) +
+//   Today/TwoDay 样式开关 + 恢复默认外观。全部注册 kind 显示 (背景项);
+//   宽网格族的预览由 WidgetEditWideGridSection 承载, 本节不重复画预览。
+//   non-private: 门控纯函数与预览采样供 SleepyTests 锁死 (同 CompactWindowSection 先例)。
+struct WidgetEditAppearanceSection: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var style
+    let scope: WidgetEditScope
+
+    // 拖动中的实时不透明度 (预览消费此值而非 Store 旧值); nil = 未拖动, 用 scope 值。
+    @State private var liveOpacity: Int? = nil
+    // 幽灵基线: 进页按 kind 采样一次 Store, 绝不接落库 setter (← opacityBaseline
+    // remember(widgetId) 契约; 拖动即落库会让 scope.appearance.opacity 跟着当前值跑)。
+    @State private var opacityBaseline: Int? = nil
+    @State private var showColorPicker = false
+    @State private var previewToday: WidgetData? = nil
+    @State private var previewTwoDay: TwoDayData? = nil
+    @State private var previewWeek: WeekData? = nil
+
+    static func appliesTo(kind: String) -> Bool { WidgetAppearanceScope.appliesTo(kind: kind) }
+
+    private var liveAppearance: WidgetAppearance {
+        var a = scope.appearance
+        if let liveOpacity { a.opacity = liveOpacity }
+        return a
+    }
+
+    private var standardPreview: Bool { WidgetAppearanceScope.supportsStyleToggles(kind: scope.kind) }
+    private var wideGridPreview: Bool { WidgetEditWideGridSection.appliesTo(kind: scope.kind) }
+
+    var body: some View {
+        if Self.appliesTo(kind: scope.kind) {
+            VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
+                Text(L10n.format("widget_appearance_section_title"))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(colors.onSurface)
+                    .accessibilityIdentifier("widget_appearance_heading")
+
+                if !wideGridPreview {
+                    previewCard
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    opacityControl
+                    Divider().padding(.horizontal, 16)
+                    backgroundColorControl
+                    if standardPreview {
+                        Divider().padding(.horizontal, 16)
+                        toggleRow(label: L10n.format("widget_course_color_marker"),
+                                  isOn: scope.appearance.courseColorMarker,
+                                  identifier: "widget_course_marker") { checked in
+                            var next = liveAppearance
+                            next.courseColorMarker = checked
+                            scope.onAppearanceChange(next)
+                        }
+                        Divider().padding(.horizontal, 16)
+                        toggleRow(label: L10n.format("widget_show_remaining_course_capsule"),
+                                  isOn: scope.appearance.showRemainingCourseCapsule,
+                                  identifier: "widget_capsule") { checked in
+                            var next = liveAppearance
+                            next.showRemainingCourseCapsule = checked
+                            scope.onAppearanceChange(next)
+                        }
+                    }
+                    Divider().padding(.horizontal, 16)
+                    Button {
+                        // ← 重置按钮: write 默认值 (色板全局共享, 不随单 kind 重置清空)
+                        liveOpacity = 100
+                        scope.onAppearanceChange(WidgetAppearance())
+                    } label: {
+                        Text(L10n.format("widget_reset_appearance"))
+                            .font(.system(size: 16))
+                            .foregroundColor(colors.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SleepyButtonStyle())
+                    .accessibilityIdentifier("widget_reset_appearance")
+                }
+                .padding(.vertical, 8)
+                .background(colors.surfaceContainer)
+                .cornerRadius(16)
+            }
+            .onAppear {
+                if opacityBaseline == nil {
+                    opacityBaseline = WidgetAppearanceStore.read(scope.kind).opacity
+                }
+            }
+            .task(id: previewReloadKey) { await loadPreview() }
+            .sheet(isPresented: $showColorPicker) {
+                // ← ColorPickerDialog 复用: iOS 等价 = NativeColorPicker (原生取色面板)
+                NativeColorPicker(initialHex: scope.appearance.backgroundColorHex
+                    ?? WidgetAppearanceCore.formatRgbHex(0xFF67_50A4)) { hex in
+                    showColorPicker = false
+                    scope.onAddCustomBackgroundColor(hex)
+                }
+            }
+        }
+    }
+
+    // MARK: 不透明度滑杆 (← GlassSlider: 0..100 整数, 拖动实时落库, 幽灵基线 0.5 容差)
+
+    private var opacityControl: some View {
+        let value = liveAppearance.opacity
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.format("widget_background_opacity", value))
+                .font(.system(size: 16))
+                .foregroundColor(colors.onSurface)
+            NativeBaselineSlider(
+                value: Double(value), range: 0...100,
+                baseline: opacityBaseline.map(Double.init),
+                label: L10n.format("widget_background_opacity", value),
+                valueText: "\(value)",
+                onValueChange: { raw in
+                    let rounded = min(max(Int(raw.rounded()), 0), 100)
+                    liveOpacity = rounded
+                    // ← onValueChange: 拖动期间实时写 Store + reload (幽灵基线不受影响)
+                    if rounded != scope.appearance.opacity {
+                        var next = scope.appearance
+                        next.opacity = rounded
+                        scope.onAppearanceChange(next)
+                    }
+                },
+                onFinished: {},
+                step: 1,
+                baselineTolerance: 0.5,
+                onValueCommit: { raw in
+                    let committed = min(max(Int(raw.rounded()), 0), 100)
+                    liveOpacity = committed
+                    if committed != scope.appearance.opacity {
+                        var next = scope.appearance
+                        next.opacity = committed
+                        scope.onAppearanceChange(next)
+                    }
+                },
+                identifier: "widget_opacity_slider")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    // MARK: 底色板 (← DefaultThemeSwatch + PRESET + custom + AddCustomColorButton)
+
+    private var backgroundColorControl: some View {
+        let selectedHex = WidgetAppearanceCore.normalizeHex(scope.appearance.backgroundColorHex)
+        let removable = selectedHex.flatMap { hex in
+            scope.customBackgroundColors.contains { $0.caseInsensitiveCompare(hex) == .orderedSame } ? hex : nil
+        }
+        let swatches = Array(NSOrderedSet(array: WidgetAppearanceCore.PRESET_BACKGROUND_HEXES
+            + scope.customBackgroundColors)) as? [String] ?? []
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(L10n.format("widget_background_color"))
+                    .font(.system(size: 16))
+                    .foregroundColor(colors.onSurface)
+                Spacer()
+                Text(selectedHex ?? L10n.format("widget_background_color_default"))
+                    .font(.footnote)
+                    .foregroundColor(colors.onSurfaceVariant)
+                if let removable {
+                    Button {
+                        scope.onRemoveCustomBackgroundColor(removable)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(colors.onSurfaceVariant)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SleepyButtonStyle())
+                    .accessibilityLabel(L10n.format("widget_remove_custom_color"))
+                    .accessibilityIdentifier("widget_remove_custom_color")
+                }
+            }
+            // ← FlowRow: 预设 + 自定义 (distinct 保序) + 添加按钮, 36dp 圆形色板
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 36, maximum: 36), spacing: 10)],
+                      alignment: .leading, spacing: 10) {
+                defaultSwatch(selected: selectedHex == nil)
+                ForEach(swatches, id: \.self) { hex in
+                    colorSwatch(hex: hex,
+                                selected: selectedHex?.caseInsensitiveCompare(hex) == .orderedSame)
+                }
+                addSwatch
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func defaultSwatch(selected: Bool) -> some View {
+        Button {
+            var next = liveAppearance
+            next.backgroundColorHex = nil
+            scope.onAppearanceChange(next)
+        } label: {
+            Circle()
+                .fill(colors.surfaceContainer)
+                .frame(width: 36, height: 36)
+                .overlay(
+                    Image(systemName: selected ? "checkmark" : "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(selected ? colors.primary : colors.onSurfaceVariant)
+                )
+                .overlay(Circle().stroke(selected ? colors.primary : Color.clear, lineWidth: 2))
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityLabel(L10n.format("widget_background_color_default"))
+        .accessibilityIdentifier("widget_bg_swatch_default")
+    }
+
+    private func colorSwatch(hex: String, selected: Bool) -> some View {
+        let argb = WidgetAppearanceCore.parseHexRgb(hex) ?? 0xFF00_0000
+        let checkTint: Color = WidgetAppearanceCore.isDarkBackground(argb) ? .white : .black
+        return Button {
+            // ← 选色: 0% 透明时抬到 85 (否则选了色仍全透明不可见)
+            var next = liveAppearance
+            if next.opacity == 0 { next.opacity = 85; liveOpacity = 85 }
+            next.backgroundColorHex = hex
+            scope.onAppearanceChange(next)
+        } label: {
+            Circle()
+                .fill(WidgetAppearanceCore.color(argb))
+                .frame(width: 36, height: 36)
+                .overlay(
+                    Group {
+                        if selected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(checkTint)
+                        }
+                    }
+                )
+                .overlay(Circle().stroke(selected ? colors.primary : colors.onSurfaceVariant.opacity(0.3),
+                                         lineWidth: selected ? 2 : 1))
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityLabel(hex)
+        .accessibilityIdentifier("widget_bg_swatch_\(hex)")
+    }
+
+    private var addSwatch: some View {
+        Button {
+            showColorPicker = true
+        } label: {
+            Circle()
+                .strokeBorder(colors.onSurfaceVariant.opacity(0.6),
+                              style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .frame(width: 36, height: 36)
+                .overlay(
+                    AndroidMaterialIcon(name: .add, size: 18)
+                        .foregroundColor(colors.onSurfaceVariant)
+                )
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityLabel(L10n.format("widget_add_custom_color"))
+        .accessibilityIdentifier("widget_bg_swatch_add")
+    }
+
+    private func toggleRow(label: String, isOn: Bool, identifier: String,
+                           onChange: @escaping (Bool) -> Void) -> some View {
+        Toggle(label, isOn: Binding(get: { isOn }, set: onChange))
+            .toggleStyle(.switch)
+            .tint(colors.primary)
+            .font(.system(size: 16))
+            .padding(.horizontal, 16)
+            .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: 实时预览 (← WidgetAppearancePreview: 真实数据优先, 空日回退, 全无课示例)
+
+    private var previewReloadKey: String {
+        // themeKey 入预览键 (主题切换立即重渲染); 外观经环境注入实时消费, 不入键。
+        "\(scope.kind)|\(scope.currentBinding ?? 0)|\(scope.useAlias)|\(AppPrefs.shared.getThemeKey())"
+    }
+
+    @ViewBuilder
+    private var previewCard: some View {
+        ZStack {
+            // ← 预览衬底 0xFF30362E (半透明/全透明外观下可辨)
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(.sRGB, red: 0x30 / 255.0, green: 0x36 / 255.0, blue: 0x2E / 255.0))
+            previewFace
+                .padding(12)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 160)
+        .accessibilityIdentifier("widget_appearance_preview")
+    }
+
+    @ViewBuilder
+    private var previewFace: some View {
+        if scope.kind == "TodayWidgetRV", let data = previewToday {
+            TodayWidgetEntryView(entry: TodayWidgetEntry(date: data.date, data: data,
+                                                         nowMin: WidgetWindows.nowMinutes(Date())))
+                .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+                .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .allowsHitTesting(false)
+        } else if scope.kind == "TwoDayWidgetRV", let data = previewTwoDay {
+            TwoDayWidgetEntryView(entry: TwoDayWidgetEntry(date: Date(), data: data,
+                                                           nowMin: WidgetWindows.nowMinutes(Date())))
+                .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+                .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .allowsHitTesting(false)
+        } else if let week = previewWeek {
+            weekPreviewFace(week)
+        } else {
+            ProgressView()
+        }
+    }
+
+    @ViewBuilder
+    private func weekPreviewFace(_ week: WeekData) -> some View {
+        Group {
+            switch scope.kind {
+            case "WeekGridWidgetV19":
+                WeekGridWidgetEntryView(entry: WeekGridWidgetEntry(date: Date(), data: week))
+                    .environment(\.sleepyWidgetGalleryFamily, .systemLarge)
+            case "WeekListWidgetRV":
+                WeekListWidgetEntryView(entry: WeekListWidgetEntry(date: Date(), data: week))
+                    .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+            default:
+                WeekViewWidgetEntryView(entry: WeekViewWidgetEntry(date: Date(), data: week))
+                    .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+            }
+        }
+        .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .allowsHitTesting(false)
+    }
+
+    private func loadPreview() async {
+        if scope.kind == "TodayWidgetRV" {
+            previewToday = await WidgetAppearancePreview.loadToday(kind: scope.kind)
+        } else if scope.kind == "TwoDayWidgetRV" {
+            previewTwoDay = await WidgetAppearancePreview.loadTwoDay(kind: scope.kind)
+        } else if !wideGridPreview {
+            previewWeek = await WeekGridWidgetLoader.loadWeekData(kind: scope.kind)
+        }
+    }
+}
+
+// ← WidgetAppearancePreview.kt: 编辑页专用预览数据。示例课只存在预览模型, 绝不落库。
+enum WidgetAppearancePreview {
+    /// ← sampleCourses: 高数 1-2 节 + 大英 3-4 节, 六语文案, 固定色。
+    static func sampleCourses(today: Date) -> [CourseEntity] {
+        let dow = DateUtils.todayDayOfWeek(today: today)
+        return [
+            CourseEntity(groupId: "preview-1", tableId: -1,
+                         courseName: L10n.t("widget_preview_sample_math"),
+                         room: L10n.t("widget_preview_sample_math_room"), day: dow,
+                         startNode: 1, step: 2, startWeek: 1, endWeek: 16,
+                         color: "#FF6750A4", colorMode: 2, id: -1),
+            CourseEntity(groupId: "preview-2", tableId: -1,
+                         courseName: L10n.t("widget_preview_sample_english"),
+                         room: L10n.t("widget_preview_sample_english_room"), day: dow,
+                         startNode: 3, step: 2, startWeek: 1, endWeek: 16,
+                         color: "#FF3D8BCD", colorMode: 2, id: -2)
+        ]
+    }
+
+    static func todaySample(today: Date, themeKey: String = ThemePresets.KEY_DEFAULT,
+                            isDark: Bool = false, themeMode: String? = nil) -> WidgetData {
+        WidgetData(date: today, courses: sampleCourses(today: today),
+                   timeJson: TimeTableUtils.DEFAULT_TIME_JSON, hasTable: true,
+                   isDark: isDark, themeKey: themeKey, themeMode: themeMode)
+    }
+
+    /// ← loadToday: 今日有课 → 今日; 空日回退最近有课日 (display.targetDate);
+    /// 全无课 → 六语示例 (保留真实主题)。
+    static func loadToday(kind: String) async -> WidgetData {
+        let today = Calendar.current.startOfDay(for: Date())
+        let data = await TodayWidgetLoader.loadData(kind: kind)
+        if !data.courses.isEmpty { return data }
+        if let source = await WidgetWeekDataLoader.resolve(kind, now: Date()) {
+            let target = source.localDate(onCivilDay: source.display.targetDate)
+            if !Calendar.current.isDate(target, inSameDayAs: data.date),
+               !source.coursesOnDisplayDate(target).isEmpty {
+                let fallback = await TodayWidgetLoader.loadData(kind: kind, now: target)
+                if !fallback.courses.isEmpty { return fallback }
+            }
+        }
+        return todaySample(today: today, themeKey: data.themeKey, isDark: data.isDark,
+                           themeMode: data.themeMode)
+    }
+
+    /// ← loadTwoDay: 任一列有课 → 真实数据; 否则回退最近两个有课日;
+    /// 全无课 → 示例课 + 空列 (保留双列)。
+    static func loadTwoDay(kind: String) async -> TwoDayData {
+        let today = Calendar.current.startOfDay(for: Date())
+        let data = await TwoDayWidgetDataLoader.loadData(kind: kind)
+        if data.days.contains(where: { !$0.courses.isEmpty }) { return data }
+        if let source = await WidgetWeekDataLoader.resolve(kind, now: Date()) {
+            let nearest = WeekDisplayResolver.findNearestBusyDays(
+                startDate: source.table.startDate,
+                actualWeek: source.display.actualWeek,
+                maxWeek: source.table.maxWeek,
+                today: source.display.today,
+                courses: source.courses,
+                count: 2,
+                transfers: source.transfers,
+                civilDates: true
+            ).map { source.localDate(onCivilDay: $0) }
+            if nearest.count >= 2 {
+                let days = nearest.prefix(2).map { date in
+                    DayData(date: date, dayOfWeek: DateUtils.todayDayOfWeek(today: date),
+                            courses: source.coursesOnDisplayDate(date),
+                            timeJson: source.table(onDisplayDate: date).timeJson)
+                }
+                if days.contains(where: { !$0.courses.isEmpty }) {
+                    var next = data
+                    next.days = Array(days)
+                    next.hasTable = true
+                    next.semesterStatus = .inRange
+                    return next
+                }
+            }
+        }
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
+        return TwoDayData(days: [
+            DayData(date: today, dayOfWeek: DateUtils.todayDayOfWeek(today: today),
+                    courses: sampleCourses(today: today), timeJson: TimeTableUtils.DEFAULT_TIME_JSON),
+            DayData(date: tomorrow, dayOfWeek: DateUtils.todayDayOfWeek(today: tomorrow),
+                    courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON)
+        ], hasTable: true, isDark: data.isDark, themeKey: data.themeKey, themeMode: data.themeMode)
     }
 }
 

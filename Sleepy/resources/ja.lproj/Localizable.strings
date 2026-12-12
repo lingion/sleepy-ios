@@ -1294,3 +1294,19 @@
 "settings_nearest_busy_day_scope_widget_weekgrid" = "週間グリッドウィジェット";
 "settings_nearest_busy_day_scope_widget_weekgrid_sub" = "標準・小・4×2 横/縦グリッドを含む";
 "settings_nearest_busy_day_scope_widget_weeklist" = "週間リスト・週間ビューウィジェット";
+
+/* Widget appearance (v1.1.0 #510 + #533) */
+"widget_appearance_section_title" = "ウィジェットの外観";
+"widget_background_opacity" = "背景の不透明度 %1$d%%";
+"widget_background_color" = "背景色";
+"widget_background_color_default" = "デフォルトテーマに従う";
+"widget_background_color_custom" = "カスタム背景色";
+"widget_add_custom_color" = "カスタムカラーを追加";
+"widget_remove_custom_color" = "カスタムカラーを削除";
+"widget_course_color_marker" = "授業に小さな色マーカーを使う";
+"widget_show_remaining_course_capsule" = "残りの授業カプセルを表示";
+"widget_reset_appearance" = "外観をリセット";
+"widget_preview_sample_math" = "高等数学";
+"widget_preview_sample_english" = "大学英語";
+"widget_preview_sample_math_room" = "本館 201";
+"widget_preview_sample_english_room" = "外国語棟 305";
