@@ -40,10 +40,10 @@ If you assigned a custom group color to a course, the course editor now has a "r
 
 ## Verification
 
-- Tests: [UNIT_TOTAL] unit cases, 0 failures, 0 errors (Xcode 26.3, iOS Simulator, CI on the release commit).
+- Tests: 3013 unit cases, 0 failures, 0 errors (Xcode 26.3, iOS Simulator, CI on the release commit).
 - UI tests: all UI classes touched since v1.0.69 re-run per class on master, all green.
-- IPA: unsigned Release build `Sleepy-1.1.0-[BUILD].ipa`; SHA-256 in the attached `SHA256SUMS.txt`. The App Store / TestFlight build is signed and uploaded separately from the same commit.
-- Build: version 1.1.0, build [BUILD].
+- IPA: unsigned Release build `Sleepy-1.1.0-71.ipa`; SHA-256 in the attached `SHA256SUMS.txt`. The App Store / TestFlight build is signed and uploaded separately from the same code state.
+- Build: version 1.1.0, build 71.
 - Upstream contributors: @PE884818 (Today-widget opacity, Android PR #505 carried via #510) and @jim139129 (Android PRs #523/#524/#525/#529/#530/#531 whose behaviors this release ports).
 
 ---
@@ -90,8 +90,8 @@ If you assigned a custom group color to a course, the course editor now has a "r
 
 ## 验证
 
-- 测试：[UNIT_TOTAL] 项单元用例，0 失败 0 错误（Xcode 26.3，iOS 模拟器，发布 commit 上的 CI）。
+- 测试：3013 项单元用例，0 失败 0 错误（Xcode 26.3，iOS 模拟器，发布 commit 上的 CI）。
 - UI 测试：v1.0.69 以来触改的全部 UI 类在 master 按类实跑，全绿。
-- IPA：无签名 Release 构建 `Sleepy-1.1.0-[BUILD].ipa`，SHA-256 见随附 `SHA256SUMS.txt`。App Store / TestFlight 构建为同一 commit 的签名包，另行上传。
-- 构建：版本 1.1.0，构建号 [BUILD]。
+- IPA：无签名 Release 构建 `Sleepy-1.1.0-71.ipa`，SHA-256 见随附 `SHA256SUMS.txt`。App Store / TestFlight 构建为同一代码状态的签名包，另行上传。
+- 构建：版本 1.1.0，构建号 71。
 - 上游贡献者：@PE884818（今日小组件不透明度，安卓 PR #505 经 #510 延续）与 @jim139129（本版本移植其安卓 PR #523/#524/#525/#529/#530/#531 的行为）。
