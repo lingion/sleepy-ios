@@ -20,6 +20,13 @@ extension MainActor {
 #endif
 
 final class CourseColorCommitBoundaryTests: XCTestCase {
+    /// 每例结束清场: CLASSIC 早退分支把单例刷回空快照, 不发通知, 零副作用;
+    /// 避免本类残留 hueMap 影响后续测试类。
+    @MainActor
+    override func tearDown() async throws {
+        await CourseHueStore.shared.refresh(mode: AppPrefs.COURSE_COLOR_MODE_CLASSIC, dao: nil)
+    }
+
     /// 通知时刻同步捕获的快照日志。refresh 在同一 MainActor 临界区内赋值并发通知,
     /// queue: .main 的监听闭包在主线程同步执行,捕获值即该次刷新的快照,此后不可变;
     /// 断言不再读活单例,外来测试类的异步 refresh 覆盖不影响已捕获证据。
@@ -87,6 +94,7 @@ final class CourseColorCommitBoundaryTests: XCTestCase {
         defer { NotificationCenter.default.removeObserver(observer) }
         XCTAssertEqual(CourseColorWriteGlue.recalcAll(dao: db.courseColorDao, gids: [gid], prefs: prefs), 1)
         let expected = try db.courseColorDao.getHueMap(CourseColorEntity.globalTableKey)
+        XCTAssertFalse(expected.isEmpty)
         let deadline = Date().addingTimeInterval(2)
         while !log.contains(expected) {
             if Date() >= deadline {
@@ -101,7 +109,16 @@ final class CourseColorCommitBoundaryTests: XCTestCase {
         XCTAssertEqual(CourseColorWriteGlue.recalcAll(dao: foreign.courseColorDao, gids: [foreignGid], prefs: prefs), 1)
         let foreignMap = try foreign.courseColorDao.getHueMap(CourseColorEntity.globalTableKey)
         await CourseHueStore.shared.refresh(mode: AppPrefs.COURSE_COLOR_MODE_CUSTOM, dao: foreign.courseColorDao)
-        XCTAssertEqual(CourseHueStore.shared.hueMap, foreignMap)
+        // 消抖: 外来 recalcAll 同样派发不等待的 invalidate Task, 可能晚于上面的
+        // await refresh 再次覆盖单例; 带期限短轮询等 foreignMap 落地, 不做一次性硬断言。
+        let foreignDeadline = Date().addingTimeInterval(2)
+        while CourseHueStore.shared.hueMap != foreignMap {
+            if Date() >= foreignDeadline {
+                XCTFail("外来 refresh 后 2s 内单例未收敛到 foreignMap; foreignMap=\(foreignMap)")
+                return
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
         XCTAssertTrue(log.contains(expected), "外来 refresh 覆盖后,通知时刻捕获的本例快照必须仍在日志中")
     }
 }
