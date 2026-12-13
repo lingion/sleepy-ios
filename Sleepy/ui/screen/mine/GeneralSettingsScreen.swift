@@ -2,6 +2,7 @@
 // ← v1.1.0 #519: 显示设置内容体已迁至 ScheduleDisplayScreen(CommonDisplaySettings/
 //   WeekDisplaySettings/GridDisplaySettings), 本页只余 通用(.general) 与 备份(.backup)。
 import SwiftUI
+import UIKit
 import WidgetKit
 import UniformTypeIdentifiers
 
@@ -358,6 +359,15 @@ enum UndoDepthMode: Hashable {
 /// Android's digits-only count draft: at most six ASCII digits; only a positive
 /// integer can be committed. Empty/zero drafts remain editable without disabling undo.
 enum UndoDepthInput {
+    /// ← v1.1.0 onValueChange digits-only 语义: 剔除非 ASCII 数字并截断 6 位。
+    ///   按 Unicode 标量级 ASCII 0-9 过滤(与 accepts 的 utf8 48...57 判据一致),
+    ///   不用 isNumber/decimalDigits(含 Unicode Nd/No, 会破坏 Int 解析), 也不用
+    ///   Character 级 ("0"..."9").contains —— keycap "1️⃣"/组合符簇会整簇通过,
+    ///   emoji 滞留且 value 返 nil。prefix(6) 作用于过滤后的纯数字串。
+    static func filterDigits(_ text: String) -> String {
+        String(String(text.unicodeScalars.filter { (48...57).contains($0.value) }).prefix(6))
+    }
+
     static func accepts(_ text: String) -> Bool {
         text.count <= 6 && text.utf8.allSatisfy { (48...57).contains($0) }
     }
@@ -368,13 +378,138 @@ enum UndoDepthInput {
     }
 }
 
+/// UITextField 子类: 给 SwiftUI 一个内在高度, 否则 representable 会被压成 0 高。
+private final class UndoDepthField: UITextField {
+    override var intrinsicContentSize: CGSize {
+        let h = (font?.lineHeight ?? UIFont.preferredFont(forTextStyle: .body).lineHeight)
+        return CGSize(width: UIView.noIntrinsicMetric, height: ceil(h) + 4)
+    }
+}
+
+// Undo-depth draft field backed by UITextField so equal-value drafts resync too.
+/// 等值草稿重同步是本组件存在的理由: SwiftUI TextField 的 Binding set 在过滤值与
+/// 旧 @State 相等时不重建视图, UITextField 里 typeText 追加的字母会滞留显示
+/// (CI run 48992590842: "12"+typeText("abc") 实得 "12abc")。这里把过滤后的文本
+/// 直接写回 UITextField(绕过 SwiftUI diff), updateUIView 再兜外部状态变更。
+private struct UndoDepthTextField: UIViewRepresentable {
+    @Binding var text: String
+    /// 外部焦点位(模式切换置 false 时等价旧 @FocusState 收键盘)。
+    var focused: Bool
+    var onTextChange: (String) -> Void
+    var onCommit: () -> Void
+    var onFocusChange: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UndoDepthField(frame: .zero)
+        field.delegate = context.coordinator
+        context.coordinator.textField = field
+        field.keyboardType = .numberPad
+        field.returnKeyType = .done
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.textAlignment = .right
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.text = text
+        field.borderStyle = .none
+        field.backgroundColor = .clear
+        // numberPad 无回车键, Done 只能由 inputAccessoryView 提供(锚点同旧 toolbar)。
+        // 显式给足宽度, 否则 flexibleSpace 会把 Done 挤出可命中区。
+        let bar = UIToolbar(frame: CGRect(x: 0, y: 0,
+                                          width: UIScreen.main.bounds.width, height: 44))
+        let spacer = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
+        let done = UIBarButtonItem(title: L10n.format("done"), style: .done,
+                                   target: context.coordinator,
+                                   action: #selector(Coordinator.doneTapped))
+        done.accessibilityIdentifier = "general_undo_depth_done"
+        bar.items = [spacer, done]
+        field.inputAccessoryView = bar
+        field.addTarget(context.coordinator,
+                        action: #selector(Coordinator.editingChanged),
+                        for: .editingChanged)
+        // XCUITest 锚点: 与旧 SwiftUI TextField 相同的调用形, 真 UITextField 即 textFields 元素。
+        field.accessibilityIdentifier = "general_undo_depth_field"
+        field.accessibilityLabel = L10n.format("settings_undo_depth_label")
+        field.accessibilityValue = text
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        // 外部状态变更(模式切换恢复最后有效值)不等即回写; 焦点不在时保持权威。
+        if field.text != text { field.text = text }
+        if field.accessibilityValue != text { field.accessibilityValue = text }
+        field.accessibilityLabel = L10n.format("settings_undo_depth_label")
+        // 外部收焦点(模式切换): resign 挪出视图更新事务 —— 同步 resign 会把
+        // didEndEditing → @State 写入拉进更新期("Modifying state during view
+        // update" 未定义行为), 且切 Off/Unlimited 的拆除路径会用旧草稿覆盖
+        // onSelect 刚写的 0/-1。async 后与旧实现 DispatchQueue.main.async 同拍。
+        if !focused, field.isFirstResponder {
+            DispatchQueue.main.async {
+                if field.isFirstResponder { field.resignFirstResponder() }
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: UndoDepthTextField
+        weak var textField: UITextField?
+        /// 过滤回写期间屏蔽 editingChanged 递归(set text 不触发, 但保险)。
+        private var applyingFilter = false
+
+        init(_ parent: UndoDepthTextField) { self.parent = parent }
+
+        @objc func editingChanged() {
+            guard !applyingFilter, let field = textField else { return }
+            let raw = field.text ?? ""
+            let digits = UndoDepthInput.filterDigits(raw)
+            if digits != raw {
+                // 不过 SwiftUI 更新循环, 直接重同步 UITextField —— 等值草稿也生效。
+                applyingFilter = true
+                field.text = digits
+                applyingFilter = false
+            }
+            field.accessibilityValue = digits
+            parent.onTextChange(digits)
+        }
+
+        @objc func doneTapped() {
+            // 提交统一走 didEndEditing, 避免 resign+显式 commit 双跑。
+            textField?.resignFirstResponder()
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            parent.onFocusChange(true)
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            // 焦点位即时同步(纯布尔, 不触发提交); commit 恢复 main.async 派发,
+            // 保持 didEndEditing 单一提交路径, 不在 resign 调用栈内写 @State。
+            let parent = self.parent
+            parent.onFocusChange(false)
+            DispatchQueue.main.async { parent.onCommit() }
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            // 同样统一走 didEndEditing 提交。
+            textField.resignFirstResponder()
+            return false
+        }
+    }
+}
+
 private struct UndoDepthSettingsRow: View {
     @Environment(\.localWakeUpColors) private var colors
     @State private var mode = UndoDepthMode(depth: AppPrefs.shared.getUndoDepth())
     @State private var input: String
     @State private var committedDepth: Int
     @State private var inputInvalid = false
-    @FocusState private var undoFieldFocused: Bool
+    /// 撤销深度输入框现由 UITextField representable 承接, 焦点用普通状态位表达
+    /// (SwiftUI @FocusState 管不到 representable 内部的首响应者)。
+    @State private var undoFieldFocused = false
 
     init() {
         let depth = AppPrefs.shared.getUndoDepth()
@@ -446,54 +581,25 @@ private struct UndoDepthSettingsRow: View {
                     Text(L10n.format("settings_undo_depth_label"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(inputInvalid ? colors.error : colors.onSurfaceVariant)
-                    TextField("", text: Binding(
-                        get: { input },
-                        set: { text in
-                            // ← v1.1.0 onValueChange digits-only 语义: 剔除非 ASCII
-                            //   数字并截断 6 位。禁止 guard-return 整体拒收 —— SwiftUI
-                            //   TextField 状态未变时不会把旧值写回 UITextField,
-                            //   typeText 追加的字母会滞留在框内(实测 "12"+"abc"→"12abc")。
-                            //   按 Unicode 标量级 ASCII 0-9 过滤(与 accepts 的
-                            //   utf8 48...57 判据一致), 不用 isNumber/decimalDigits
-                            //   (含 Unicode Nd/No, 会破坏 Int 解析), 也不用
-                            //   Character 级 ("0"..."9").contains —— keycap "1️⃣"/
-                            //   组合符簇会整簇通过, emoji 滞留且 value 返 nil。
-                            //   prefix(6) 作用于过滤后的纯数字串。
-                            //   无条件回写(即使等值): 写入才触发 representable 更新
-                            //   把过滤值刷回 UITextField; 条件跳过会复现滞留。
-                            let digits = String(String(text.unicodeScalars.filter { (48...57).contains($0.value) }).prefix(6))
+                    // 过滤/等值重同步在 UndoDepthTextField.Coordinator.editingChanged
+                    // 内直写 UITextField(根因见组件头注释); 这里只承接状态与红显。
+                    UndoDepthTextField(
+                        text: Binding(get: { input }, set: { input = $0 }),
+                        focused: undoFieldFocused,
+                        onTextChange: { digits in
                             input = digits
                             inputInvalid = UndoDepthInput.value(digits) == nil
-                        }
-                    ))
-                    .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                    .submitLabel(.done)
-                    .focused($undoFieldFocused)
-                    .onChange(of: undoFieldFocused) { focused in
-                        if !focused {
-                            DispatchQueue.main.async { commitOrRestoreDraft() }
-                        }
-                    }
-                    .onSubmit {
-                        undoFieldFocused = false
-                        DispatchQueue.main.async { commitOrRestoreDraft() }
-                    }
-                    .toolbar {
-                        ToolbarItemGroup(placement: .keyboard) {
-                            Spacer()
-                            Button(L10n.format("done")) {
-                                undoFieldFocused = false
-                                commitOrRestoreDraft()
-                            }
-                            .accessibilityIdentifier("general_undo_depth_done")
-                        }
-                    }
+                        },
+                        // mode 守卫: 聚焦中切 Off/Unlimited 时 representable 拆除,
+                        // UITextField 离窗自动 resign 仍会派发 async commit; @State
+                        // 活读此刻 mode 已是 off/unlimited, 跳过提交, 防有效草稿
+                        // 把 onSelect 刚写的 0/-1 覆盖回正深度。
+                        onCommit: { if mode == .limited { commitOrRestoreDraft() } },
+                        onFocusChange: { focused in undoFieldFocused = focused }
+                    )
                     .onDisappear {
                         if mode == .limited { commitOrRestoreDraft() }
                     }
-                    .multilineTextAlignment(.trailing)
                     .accessibilityLabel(L10n.format("settings_undo_depth_label"))
                     .accessibilityIdentifier("general_undo_depth_field")
                     .padding(12)
