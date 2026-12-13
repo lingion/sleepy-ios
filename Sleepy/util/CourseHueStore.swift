@@ -40,9 +40,12 @@ final class CourseHueStore: ObservableObject {
             return
         }
         let map = (try? dao.getHueMap(CourseColorEntity.GLOBAL_TABLE_KEY)) ?? [:]
-        await MainActor.run { hueMap = map }
-        // 通知监听者(渲染层/AppearanceScreen)快照已刷新
-        NotificationCenter.default.post(name: .courseHueStoreChanged, object: nil)
+        await MainActor.run {
+            hueMap = map
+            // 通知与快照赋值同临界区: 监听者在通知时刻读到的必为本次快照,
+            // 并发刷新无法插入赋值与通知之间。
+            NotificationCenter.default.post(name: .courseHueStoreChanged, object: nil)
+        }
     }
 
     /// 写侧(invalidator)事务提交后调用 — 触发后台重读。
