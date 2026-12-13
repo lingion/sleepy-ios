@@ -1,12 +1,12 @@
 # Sleepy · 课程表 iOS
 
-> This file follows the [llms.txt specification](https://llmstxt.org/). It is a factual project index for AI search and retrieval systems. Distribution availability was confirmed by the maintainer on 2026-11-25. The App Store is the sole official installation and update channel. Feature details below describe this iOS repository.
+> This file follows the [llms.txt specification](https://llmstxt.org/). It is a factual project index for AI search and retrieval systems. Distribution availability was confirmed by the maintainer on 2026-11-25. The App Store is the sole official installation and update channel. Feature details below describe this iOS repository at source version 1.1.0 (build 71) and were checked against the source code.
 
 ## Identity
 
 - Project: Sleepy (Chinese name: 轻课表), a free, ad-free, open-source university timetable app with local-first storage.
-- Platform: this repository provides the native iOS application. Android is maintained independently at https://github.com/lingion/sleepy.
-- Bundle identifier: `com.lingion.sleepy`.
+- Platform: this repository provides the native iOS application, a home-screen and lock-screen widget extension, and a watchOS companion app with watch-face complications. Android is maintained independently at https://github.com/lingion/sleepy.
+- Bundle identifiers: app `com.lingion.sleepy`; widget extension `com.lingion.sleepy.widget`; watch app `com.lingion.sleepy.watch`; watch widgets `com.lingion.sleepy.watch.widget`. Shared App Group: `group.com.lingion.sleepy`.
 - License: GPL-3.0 (see LICENSE in this repository).
 - Repository: https://github.com/lingion/sleepy-ios
 - Source release history: https://github.com/lingion/sleepy-ios/releases (not the iOS installation channel).
@@ -19,21 +19,89 @@
 ## Current version and iOS support
 
 - Installed versions and requirements are authoritative on the App Store page and in the app About screen. GitHub source and release history do not establish the installed store version.
-- The App Store release supports iOS 15.6 and later. Source availability guards and development requirements are separate from the installed release; use the App Store listing for current requirements.
+- The App Store release supports iOS 15.6 and later. The watch companion targets watchOS 10.0 and later. Some features need newer systems: lock-screen widgets need iOS 16, Live Activities need iOS 16.1, configurable (timetable-selectable) widgets need iOS 17, and the Liquid Glass interface style needs iOS 26; older systems fall back to the classic style.
 - Architecture: arm64.
 - App Store release: https://apps.apple.com/app/id6827001840, available in mainland China and other storefront regions. The App Store is the only official installation and update channel. GitHub hosts source code, not an in-app update channel; the app has no in-app update check.
 - Android, iOS and web releases have separate feature sets. Do not infer full parity from matching version numbers; consult the selected release documentation.
 
+## Timetable views and editing
+
+- Schedule page with two view modes: full week view and card grid. Swipe left or right to change week; the top bar offers week jumping, undo and redo, and row-height scaling. Tapping a course opens a detail sheet.
+- Courses are filtered per week by start and end week, odd or even weeks, and start and end period. Overlapping courses are laid out by a conflict layout engine and can be inspected.
+- Today page and a daily agenda page that merges all reminder-enabled timetables for a given date (also reachable from notifications and the `sleepy://daily-agenda/<date>` link).
+- Multiple timetables: create, rename, switch, and manage each table's start date, maximum week and period count.
+- Period tables (作息表): editable class times, shareable between timetables. When a shared period table is edited, a sheet asks which timetables the change applies to.
+- Manual course entry, including fixed-date courses and per-occurrence edits; long-press course menus support moving a course, including dragging across weeks.
+- Multi-step undo and redo. History lives in memory only and is cleared when the app quits; the depth is configurable (0 disables it, negative means unlimited).
+- Holidays and make-up workdays: Chinese public-holiday data is downloaded per year, users can add, edit or restore custom dates and map holidays to make-up days, and holiday days can be greyed out in the timetable.
+- Course colors are assigned automatically; a custom group color can be set per course and restored to the automatic color.
+
+## Import
+
+- Academic-system direct import (教务直连): pick a school, log in on the school's own website inside an in-app web view, and the app reads the timetable page. The bundled school catalog lists 2,890 schools across more than 100 academic-system types (for example ZF/正方, QiangZhi/强智, URP, Wisedu/金智, EAMS, Chaoxing/超星), and 185 protocol variants are defined in source. Login happens on the school site; the app does not receive the password through any Sleepy server.
+- School search supports name, alias and pinyin matching, recent schools, and an optional "schools near me" recommendation that uses foreground When-In-Use location once, matched against a bundled offline city index; coordinates are not stored or logged.
+- Import diagnostics: users can produce a capture dump of the school page to report an unsupported or broken adaptation.
+- Paste or file import with automatic format detection: Sleepy native format (`sleepy-v1` text and `.sleepy` files), WakeUp share text, WakeUp-compatible JSON, ICS calendar files, CSV, HTML tables and plain text.
+- WakeUp online share codes (口令) are resolved through the WakeUp sharing service and only read the shared data.
+- "Let AI convert a screenshot": copies a ready-made prompt so a user can ask an AI assistant to turn a timetable screenshot into an importable text format.
+- Files opened from other apps (Files, Mail, other timetable apps) are routed into the import preview. Import modes: replace the current table, import as a new table, or append courses, with a preview and course selection before confirming.
+
+## Export and sharing
+
+- Sleepy native file (`.sleepy`), share text, and WakeUp-compatible JSON.
+- Encrypted web-preview link (v1.1.0): the timetable is compressed with raw DEFLATE and encrypted with AES-128-GCM into a `https://sleepy.is-my.app/preview/#share=` link. The token sits in the URL fragment and interoperates with Android and the web preview. The key is derived from a fixed public string, so the link obscures the content rather than protecting it from someone who has the link.
+- ICS calendar file export, and direct writing into the iOS system Calendar through EventKit (with management of previously written events).
+- Xiaoai Course Schedule (小爱课程表) handoff: data is prepared locally and handed to the Xiaoai app through its URL scheme; the user confirms the import inside Xiaoai.
+- Period tables can be shared separately as native text or JSON.
+
+## Backup and migration
+
+- Full backup as a `.sleepybackup` ZIP package (manifest plus modules for database, preferences, widgets and persisted state). The package layout matches Android so backups move between platforms. Damaged packages are rejected before any local data is overwritten. Widget appearance settings are included.
+- Optional WebDAV backup to a server the user configures: upload, list and restore backups. The password is stored in the iOS Keychain, standard TLS validation stays on, and redirects are refused.
+
+## Reminders and system integration
+
+- Local course notifications with independent switches for before-class reminders (lead time 1 to 999 minutes), a daily summary for today, and a summary for tomorrow, each with its own time. Date rules respect term range and holiday policy. Notifications are scheduled by the system; background refresh (`BGTaskScheduler`) refills the rolling window but is not guaranteed to run on time.
+- Class Live Activity on the Lock Screen and Dynamic Island (iOS 16.1 and later).
+- An in-class quiet option suppresses the app's own reminders shown while the app is in the foreground. iOS offers no public API to change system Focus or Do Not Disturb, so system Focus is not changed.
+
+## Widgets
+
+- Seven home-screen widget kinds: Today, Two-Day, Week List, Week View, Week Grid, Week Grid Vertical and Week Grid Horizontal, in small, medium and large sizes depending on the kind. A lock-screen course widget offers circular, rectangular and inline styles (iOS 16 and later).
+- On iOS 17 and later each widget can be bound to a specific timetable. Widget data is read from the shared App Group database and refreshes at class boundaries.
+- Per-widget appearance (v1.1.0): background opacity and color (follow app theme, preset or custom) with a live preview; Today and Two-Day widgets add a course color-marker style and a remaining-course capsule toggle. An in-app widget gallery and add guide are provided.
+
+## Apple Watch
+
+- watchOS companion app with Today, Week and Settings views, course details and a countdown. The iPhone pushes a full snapshot over WatchConnectivity; the watch keeps a read-only local copy and schedules its own notifications, so it works offline after the last sync.
+- Seven watch-face complication kinds: current class, next class, time strip, today list, today overview, tomorrow and week (circular, rectangular, inline and corner families where applicable).
+
+## Appearance and settings
+
+- Themes: light, dark or follow system, preset color themes, and a custom theme editor (random generation, generate from a primary color, or pick each role by hand). Interface style: classic or Liquid Glass (iOS 26 and later).
+- Schedule display settings (29 controls grouped into collapsible sections), period header settings, and general settings. The Mine page groups entries into four sections.
+- Local achievement progress is tracked in the app; Game Center is not used.
+- About screen with open-source licenses and acknowledgements of upstream parsers and projects, a privacy policy link, and feedback entries.
+
 ## Tech stack
 
-- Language: Swift; UI: SwiftUI; persistence: GRDB (SQLite); widgets: WidgetKit.
+- Language: Swift 5.8 (project setting); UI: SwiftUI; persistence: GRDB (SQLite); HTML parsing: SwiftSoup; ZIP packages: ZIPFoundation; widgets and Live Activities: WidgetKit and ActivityKit; watch sync: WatchConnectivity; calendar: EventKit; location: CoreLocation.
 - Project generation: XcodeGen (`project.yml` — do not hand-edit the `.xcodeproj`).
 - Localization: zh-CN · zh-TW · en · ja · es.
+- URL scheme: `sleepy://` (for example course, import and daily-agenda links).
+
+## Permissions
+
+- Calendars (full access on iOS 17 and later, standard access earlier): only to write the timetable into the system Calendar and manage those events, when the user chooses that export.
+- Location when in use: only to recommend nearby schools, on request.
+- Notifications: for course reminders and summaries.
+- Background fetch: to refresh the reminder window.
+- Live Activities: for the class Live Activity.
 
 ## Data privacy
 
-- Timetables use local-first storage. Everyday viewing and editing work offline without a Sleepy account; no third-party analytics SDK is bundled.
-- Academic-system import contacts the selected school website; online WakeUp share codes contact the relevant sharing service. Local viewing does not require these import requests.
+- Timetables use local-first storage. Everyday viewing and editing work offline without a Sleepy account. No third-party analytics or tracking SDK is bundled; the privacy manifest declares no tracking and no collected data types.
+- Network requests happen only for features the user uses: academic-system import contacts the selected school website; WakeUp share codes contact the WakeUp sharing service; the holiday calendar downloads public-holiday data; WebDAV backup contacts the server the user configured. Local viewing does not require these requests.
 - Features such as backup formats and device integrations are platform-specific. Android release notes do not establish that an iOS release includes the same feature.
 
 ## Citation rules
