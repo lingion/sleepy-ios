@@ -33,6 +33,11 @@ struct TodayScreen: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.localNavExtraBottomPadding) private var navExtra
     @Environment(\.localCoursePalette) private var palette
+    // ← TodayScreen.kt LaunchedEffect(viewModel){ refreshWeekDisplay() } +
+    //   DisposableEffect ON_RESUME { refreshWeekDisplay() }: 首次进页与每次回前台
+    //   都要重算"最近有课日"/当前周语境, 否则跨午夜或从后台恢复后横幅会用陈旧 now
+    //   算出的语境, 直到数据库课表/调休变更才被动刷新。
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var viewModel: ScheduleViewModel
     /// ★ 平板双栏右半紧凑变体(TodayScreen.kt CompactTodayPane, PR#114):
     ///   无页面背景(surfaceContainerLow 卡片透出)、水平 16/垂直 12 内衬、
@@ -168,6 +173,15 @@ struct TodayScreen: View {
                     selectedCourse = nil
                     viewModel.occurrenceSaved()
                 })
+        }
+        // ← LaunchedEffect(viewModel){ refreshWeekDisplay() }: 首次进页重算一次。
+        .onAppear {
+            viewModel.recalculateWeekDisplay()
+        }
+        // ← DisposableEffect ON_RESUME { refreshWeekDisplay() }: 回前台(含首次变为
+        //   active)重算, 覆盖"锁屏过夜/切后台跨周期后回到本页"场景, 与安卓同源行为。
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { viewModel.recalculateWeekDisplay() }
         }
     }
 }
