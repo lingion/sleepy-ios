@@ -396,6 +396,9 @@ struct CommonDisplaySettings: View {
 
     // ← 最近有课日: 主开关 + 展开区(触发二档分段夹两条 0.5 分隔线 + 六范围开关)。
     //   v1.1.0 触发器不再是嵌套 SettingsFlatCard, 而是 Text+SegmentedSwitcher+说明行。
+    // @MainActor: 本计算属性内直接调用 viewModel(@MainActor) 方法, 不像 body 那样
+    // 能从 View 协议见证推断隔离域, 需显式标注(否则 release 工具链按非隔离闭包报错)。
+    @MainActor
     private var nearestBusyDayGroup: some View {
         DisplaySettingsGroup(richContent: true) {
             SettingToggleRow(label: L10n.format("settings_nearest_busy_day"),
