@@ -306,10 +306,10 @@ private struct TodayHeader: View {
                     Button(action: onBackToToday) {
                         Text(L10n.t("today_back_to_today"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(colors.onSecondaryContainer)
+                            .foregroundColor(colors.onPrimaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(colors.secondaryContainer)
+                            .background(colors.primaryContainer)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(SleepyButtonStyle())
@@ -318,10 +318,10 @@ private struct TodayHeader: View {
                     Button(action: onShowNearestBusyDay) {
                         Text(L10n.t("schedule_nearest_busy_day"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(colors.onPrimaryContainer)
+                            .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(colors.primaryContainer)
+                            .background(colors.secondaryContainer)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(SleepyButtonStyle())
