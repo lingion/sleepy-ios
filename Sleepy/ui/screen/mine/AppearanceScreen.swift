@@ -29,6 +29,9 @@ struct AppearanceScreen: View {
     @State private var courseColorMode = AppPrefs.shared.getCourseColorMode()
     @State private var hueSession = HueEditingSession(initialHue: AppPrefs.shared.getCourseColorSeedHue())
     @State private var previewGroups: [CourseColorPreview] = []
+    // ← Android AppearanceScreen.kt onRecalc: course_color_recalc_done Toast(重算组数);
+    //   iOS 沿用本文件内已有 snack 展示惯例(TableReminderScreen 同款, 2.5s 自动消失)。
+    @State private var snackMessage: String? = nil
     private let prefs = AppPrefs.shared
 
     init(onDismiss: @escaping () -> Void,
@@ -162,6 +165,24 @@ struct AppearanceScreen: View {
             .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
+        .overlay(alignment: .bottom) {
+            if let msg = snackMessage {
+                Text(msg)
+                    .font(.system(size: 14))
+                    .accessibilityIdentifier("appearance_recalc_snackbar")
+                    .foregroundColor(colors.onSurface)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(colors.surfaceContainerHighest)
+                    .cornerRadius(8)
+                    .padding(.bottom, 12)
+                    .task(id: msg) {
+                        try? await Task.sleep(nanoseconds: 2_500_000_000)
+                        guard !Task.isCancelled else { return }
+                        withAnimation { snackMessage = nil }
+                    }
+            }
+        }
         .onReceive(prefs.themeKeyPublisher.receive(on: DispatchQueue.main)) { _ in
             let stored = prefs.getThemeKey()
             guard currentKey != stored else { return }
@@ -234,11 +255,12 @@ struct AppearanceScreen: View {
         let repo = ScheduleRepository(db)
         let gids = repo.getAllGroupIds()
         Task {
-            _ = await CourseColorWriteGlue.recalcAll(
+            let n = await CourseColorWriteGlue.recalcAll(
                 mode: prefs.getCourseColorMode(), dao: db.courseColorDao, gids: gids
             )
             await refreshHueStore()
             refreshWidgets()
+            snackMessage = L10n.format("course_color_recalc_done", n)
         }
     }
 
