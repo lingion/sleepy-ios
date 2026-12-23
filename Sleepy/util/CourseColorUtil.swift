@@ -364,6 +364,40 @@ enum CourseColorUtil {
         }
     }
 
+    /// iOS 26 accented/vibrant 小组件渲染下, 系统把所有不透明内容整组染成单一色调,
+    /// 只保留各自的 alpha (Apple "Optimizing your widget for accented rendering mode"
+    /// 的平台行为, 自定义 RGB 和派生 hue 都传不到屏幕上, 无法在 App 侧绕过)。
+    /// 「课程小色标」在这一档下唯一还留得住的区分维度是 alpha: 同一张卡片内深浅仍然
+    /// 会被系统保留下来。把每行课程的 hue(CUSTOM 色看自身色相, AUTO/GROUP 看派生色相)
+    /// 量化成一条 alpha 阶梯, 让玻璃档下不同课程仍能靠卡底深浅分清彼此,
+    /// 而不是退化成所有课同一块白板(旧实现在这里没做任何按行区分, 等价于直接关闭了
+    /// 小色标功能)。colorless 仍回落到扁平中性档, 与非玻璃档语义一致。
+    static func glassAlphaWithGroupRows(
+        _ row: CourseEntity, groupRows: [CourseEntity], colorless: Bool = false,
+        persistedHue: Float? = nil, steps: Int = 8, base: Double = 0.16, span: Double = 0.34
+    ) -> Double {
+        if colorless { return base + span * 0.5 }
+        let hue: Float
+        switch row.colorMode {
+        case CourseColorMode.CUSTOM:
+            if let argb = parseColorUInt32(row.color) {
+                hue = hueOf(Int(argb))
+            } else {
+                hue = persistedHue ?? stableHue(row.groupId)
+            }
+        case CourseColorMode.AUTO:
+            hue = GoldenAngleColor.forRow(
+                row, groupRows, groupSourceColorHex(groupRows), persistedBaseHue: persistedHue
+            )
+        default:  // GROUP(0) 或未知值 → 组级行为
+            hue = persistedHue ?? stableHue(row.groupId)
+        }
+        let normalized = ((hue.truncatingRemainder(dividingBy: 360)) + 360)
+            .truncatingRemainder(dividingBy: 360)
+        let bucket = min(steps - 1, Int(normalized / (360.0 / Float(steps))))
+        return base + span * (Double(bucket) / Double(max(1, steps - 1)))
+    }
+
     /// 组色源 — 同 groupId 内 colorMode=GROUP 中 id 最小的行的 color
     static func groupSourceColorHex(_ groupRows: [CourseEntity]) -> String {
         var source: CourseEntity? = groupRows
