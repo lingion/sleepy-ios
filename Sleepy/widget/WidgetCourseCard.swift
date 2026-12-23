@@ -126,17 +126,20 @@ struct WidgetCourseCard: View {
     var body: some View {
         // 统一取色入口 (决策 D3) — colorless 灰底传 secondaryContainer
         // issue#22: 改走 *WithGroupRows 三态入口
-        // iOS 26 「透明/着色」样式 (scheme.isGlass): 课程色卡系统整组染白失层级 →
-        // 改画白 alpha 卡底 (secondaryContainer=玻璃档 30%), 文字走 onSurface 阶梯 (← WidgetBackgroundCompat)
+        // iOS 26 「透明/着色」样式 (scheme.isGlass): 课程色卡系统整组染白失层级, hue 传不到屏幕上 →
+        // 按行 hue 换算白 alpha 阶梯(CourseColorUtil.glassAlphaWithGroupRows), 用深浅区分课程取代色相区分,
+        // 文字走 onSurface 阶梯 (← WidgetBackgroundCompat)
         let glass = scheme.isGlass
-        let bgColor = glass ? scheme.secondaryContainer
+        let bgColor = glass
+            ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(course,
+                groupRows: groupRows.isEmpty ? [course] : groupRows, colorless: colorless,
+                persistedHue: CourseHueStore.hueFor(groupId: course.groupId)))
             : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(course,
             groupRows: groupRows.isEmpty ? [course] : groupRows,
             isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
             persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
         // 文字色亮度自适应 (决策 D5-13) — 深色自定义课色上切白字, 浅色底仍 onSurface
-        // ← v1.1.0 drawCourse: 小色标/0% 透明 (minimal) 态文字统一 scheme.onSurface
-        let textColor = (glass || scheme.courseColorMarker || scheme.minimal) ? scheme.onSurface
+        let textColor = glass ? scheme.onSurface
             : CourseColorUtil.textColorOn(bg: bgColor, isDark: scheme.isDark,
                                           onSurface: scheme.onSurface)
         let timeStr = timeString
@@ -147,7 +150,7 @@ struct WidgetCourseCard: View {
         // ← WidgetBitmapRenderers.kt:153: 灰显行且「删除线」样式 → 课程名加删除线 (仅 dim 不删线是旧缺口)
         let strike = isGrey && AppPrefs.shared.getHolidayStyle() == "strikethrough"
 
-        let textBlock = VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(displayName)
                 .strikethrough(strike)
                 .font(.system(size: fontSizeSp, weight: .bold))
@@ -157,34 +160,10 @@ struct WidgetCourseCard: View {
             }
         }
         .foregroundColor(textColor)
-        .widgetMinimalShadow(scheme.minimal)
-
-        if scheme.courseColorMarker {
-            // ← drawCourse courseColorMarker 分支 (v1.1.0 #510): 无卡底,
-            // 左侧 3dp 宽色标 (高 = min(行高×0.65, 20), 垂直居中, 圆角 1),
-            // 文字左内距 8dp (原 pad 3 → 8)。
-            GeometryReader { geo in
-                let markerH = min(geo.size.height * 0.65, 20)
-                HStack(alignment: .center, spacing: 0) {
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(bgColor)
-                        .frame(width: 3, height: markerH)
-                    textBlock
-                        .padding(.leading, 5) // 色标右缘 3 + 文字起点 8 = 间距 5
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        } else {
-            // ← courseFillAlpha (v1.1.0 #510): 背景半透时课程卡底同 alpha (不双层叠加),
-            // nil = 不透明原样 (默认外观零改动)。
-            let fill = scheme.courseFillAlpha.map { bgColor.opacity(Double($0) / 255) } ?? bgColor
-            textBlock
-                .padding(.horizontal, 3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .background(fill)
-                .cornerRadius(8)
-        }
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(bgColor)
+        .cornerRadius(8)
     }
 
     // ★ displayMode (决策 D5-12, 对齐 CourseTableView.LessonRow):

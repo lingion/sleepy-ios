@@ -797,11 +797,16 @@ private struct WeekGridColorBandColumn: View {
                 let laneW = ctx.dayW * CGFloat(rect.laneWidthFraction)
                 // iOS 26 「透明/着色」样式保留白色阶梯；普通模式的统一底色
                 // 与 Android 同用主题 secondaryContainer，正常不再叠加淡化透明度。
-                let baseColor = scheme.isGlass ? Color.white
+                let laneGroupRows = allCourses.filter { $0.groupId == course.groupId }.isEmpty
+                    ? [course] : allCourses.filter { $0.groupId == course.groupId }
+                // iOS 26 「透明/着色」样式: hue 传不到屏幕上 → 按行 hue 换算白 alpha 阶梯区分课程
+                let baseColor = scheme.isGlass
+                    ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(course,
+                        groupRows: laneGroupRows, colorless: colorless,
+                        persistedHue: CourseHueStore.hueFor(groupId: course.groupId)))
                     : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
                     course,
-                    groupRows: allCourses.filter { $0.groupId == course.groupId }.isEmpty
-                        ? [course] : allCourses.filter { $0.groupId == course.groupId },
+                    groupRows: laneGroupRows,
                     isDark: scheme.isDark, neutralColor: scheme.secondaryContainer,
                     colorless: colorless,
                     persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
@@ -901,7 +906,12 @@ private struct WeekGridCourseCard: View {
         // alpha → 课程色失去区分且深底白字判白与卡面同色。玻璃档改白 alpha 阶梯:
         // 卡底 secondaryContainer(30%)、文字 onSurface(100%), 层级靠透明度 (← WidgetBackgroundCompat)
         let glass = scheme.isGlass
-        let baseColor = glass ? Color.white : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
+        // iOS 26 「透明/着色」样式: hue 传不到屏幕上 → 按行 hue 换算白 alpha 阶梯区分课程
+        let baseColor = glass
+            ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(course,
+                groupRows: groupRows.isEmpty ? [course] : groupRows, colorless: colorless,
+                persistedHue: CourseHueStore.hueFor(groupId: course.groupId)))
+            : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
             course, groupRows: groupRows.isEmpty ? [course] : groupRows,
             isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
             persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
@@ -932,10 +942,10 @@ private struct WeekGridCourseCard: View {
         .frame(width: cardW, height: cardH, alignment: .topLeading)
         .background(
             // Android 统一底色正常 255、灰显 153；彩色课程正常 200、灰显 120。
-            // 玻璃档 = secondaryContainer (白 30%, 文字白 100% 对比足够)
+            // 玻璃档: baseColor 已按课程 hue 换算成白色阶梯 alpha, 这里统一叠加灰显淡化,
+            // 让玻璃档下不同课程、灰显与否都保留可辨识层级 (旧实现固定 secondaryContainer, 等价于关闭区分)。
             RoundedRectangle(cornerRadius: 10)
-                .fill(glass ? scheme.secondaryContainer
-                            : baseColor.opacity(fillAlpha / 255.0))
+                .fill(baseColor.opacity(fillAlpha / 255.0))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10)

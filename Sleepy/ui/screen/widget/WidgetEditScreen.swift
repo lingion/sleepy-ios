@@ -558,7 +558,7 @@ struct WidgetEditAppearanceSection: View {
         } else if scope.kind == "TwoDayWidgetRV" {
             previewTwoDay = await WidgetAppearancePreview.loadTwoDay(kind: scope.kind)
         } else if !wideGridPreview {
-            previewWeek = await WeekGridWidgetLoader.loadWeekData(kind: scope.kind)
+            previewWeek = await WidgetAppearancePreview.loadWeek(kind: scope.kind)
         }
     }
 }
@@ -595,12 +595,31 @@ enum WidgetAppearancePreview {
         let today = Calendar.current.startOfDay(for: Date())
         let data = await TodayWidgetLoader.loadData(kind: kind)
         if !data.courses.isEmpty { return data }
-        if let source = await WidgetWeekDataLoader.resolve(kind, now: Date()) {
+        // root cause: the old code fed the already-resolved target back into loadData
+        // as a second "now"; the second resolve's display/binding state can diverge
+        // from the source used in the precheck, so fallback.courses can come back
+        // empty even though that day was just confirmed to have courses, and the
+        // title row still reads weekDisplayStatus=nearestBusyDay from the pre-fallback
+        // data while the body falls through to an empty state. Build the WidgetData
+        // directly from the already-resolved source instead of resolving a second time.
+        if let source = await WidgetWeekDataLoader.resolve(kind, now: Date()),
+           source.display.status == .nearestBusyDay {
             let target = source.localDate(onCivilDay: source.display.targetDate)
-            if !Calendar.current.isDate(target, inSameDayAs: data.date),
-               !source.coursesOnDisplayDate(target).isEmpty {
-                let fallback = await TodayWidgetLoader.loadData(kind: kind, now: target)
-                if !fallback.courses.isEmpty { return fallback }
+            let visible = source.coursesOnDisplayDate(target)
+            if !Calendar.current.isDate(target, inSameDayAs: data.date), !visible.isEmpty {
+                let civil = source.civilDay(onDisplayDate: target)
+                return WidgetData(
+                    date: target,
+                    courses: visible,
+                    timeJson: source.table(on: civil).timeJson,
+                    hasTable: true,
+                    isDark: data.isDark,
+                    themeKey: data.themeKey,
+                    themeMode: data.themeMode,
+                    semesterStatus: source.semesterStatus(onDisplayDate: target, usesTransfer: true),
+                    isToday: false,
+                    isGrey: await HolidayManager.shouldGrey(civil, tableId: source.table.id),
+                    weekDisplayStatus: .nearestBusyDay)
             }
         }
         return todaySample(today: today, themeKey: data.themeKey, isDark: data.isDark,
@@ -656,6 +675,35 @@ enum WidgetAppearancePreview {
             DayData(date: tomorrow, dayOfWeek: DateUtils.todayDayOfWeek(today: tomorrow),
                     courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON)
         ], hasTable: true, isDark: data.isDark, themeKey: data.themeKey, themeMode: data.themeMode)
+    }
+
+    /// ← loadWeek: Week-family (WeekGrid/WeekList/WeekView) edit-preview wrapper.
+    /// Mirrors loadToday/loadTwoDay: real week if any day has courses; otherwise
+    /// inject the same six-language sample courses into today's slot so the
+    /// editor preview is never a genuinely empty week (issue: 预览无示例课表).
+    static func loadWeek(kind: String) async -> WeekData {
+        let data = await WeekGridWidgetLoader.loadWeekData(kind: kind)
+        guard !data.hasTable || data.days.isEmpty || data.days.allSatisfy({ $0.courses.isEmpty }) else {
+            return data
+        }
+        let today = Calendar.current.startOfDay(for: Date())
+        let todayDow = DateUtils.todayDayOfWeek(today: today)
+        let baseDays: [DayData] = data.days.isEmpty
+            ? (1...7).map { dow in
+                let date = Calendar.current.date(byAdding: .day, value: dow - todayDow, to: today) ?? today
+                return DayData(date: date, dayOfWeek: dow, courses: [],
+                               timeJson: TimeTableUtils.DEFAULT_TIME_JSON)
+            }
+            : data.days
+        let days = baseDays.map { day -> DayData in
+            guard day.dayOfWeek == todayDow else { return day }
+            return DayData(date: day.date, dayOfWeek: day.dayOfWeek,
+                           courses: sampleCourses(today: day.date),
+                           timeJson: TimeTableUtils.DEFAULT_TIME_JSON, isGrey: day.isGrey)
+        }
+        return WeekData(days: days, hasTable: true, isDark: data.isDark, themeKey: data.themeKey,
+                        themeMode: data.themeMode, showDate: data.showDate,
+                        visibleDays: data.visibleDays.isEmpty ? Set(1...7) : data.visibleDays)
     }
 }
 

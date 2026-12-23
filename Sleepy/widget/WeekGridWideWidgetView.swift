@@ -306,8 +306,14 @@ private struct WideCourseCard: View {
 
     var body: some View {
         let colorless = AppPrefs.shared.isWidgetColorless()
-        let base = scheme.isGlass ? Color.white : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
-            card.course, groupRows: allCourses.filter { $0.groupId == card.course.groupId },
+        let cardGroupRows = allCourses.filter { $0.groupId == card.course.groupId }
+        // iOS 26 「透明/着色」样式: hue 传不到屏幕上 → 按行 hue 换算白 alpha 阶梯区分课程
+        let base = scheme.isGlass
+            ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(card.course,
+                groupRows: cardGroupRows, colorless: colorless,
+                persistedHue: CourseHueStore.hueFor(groupId: card.course.groupId)))
+            : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
+            card.course, groupRows: cardGroupRows,
             isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
             persistedHue: CourseHueStore.hueFor(groupId: card.course.groupId))
         let color = scheme.isGlass ? scheme.onSurface : foreground(base)
@@ -336,7 +342,7 @@ private struct WideCourseCard: View {
         .padding(inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: min(6, card.bounds.height / 4))
-            .fill(scheme.isGlass ? scheme.secondaryContainer : base.opacity(
+            .fill(scheme.isGlass ? base.opacity(card.isGrey ? 0.6 : 1) : base.opacity(
                 colorless ? (card.isGrey ? 0.6 : 1) : (card.isGrey ? 120.0 / 255 : 220.0 / 255))))
         .clipped()
     }
