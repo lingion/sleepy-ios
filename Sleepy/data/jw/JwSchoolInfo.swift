@@ -55,6 +55,21 @@ struct JwSchoolInfo: Equatable {
     /// T13: pending/grad_pending 状态 — 待适配(点行弹申请适配弹窗, 不进 WebView)
     var isPending: Bool { status == Self.STATUS_PENDING || status == Self.STATUS_GRAD_PENDING }
 
+    /// ← JwSchoolInfo.kt isHhuUndergraduateSource: 五大节强智式网格与其它学校共用,
+    /// 用选中的来源(目录项/自定义 URL)而非页面特征来识别河海大学。
+    var isHhuUndergraduateSource: Bool {
+        if !catalogId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !sortKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return stableKey == "H_河海大学"
+        }
+        // 自定义 URL 没有目录键,按实际 host 判定,不按 URL 路径里的名字判定。
+        guard let components = URLComponents(string: url),
+              components.scheme?.lowercased() == "https",
+              components.user == nil, components.password == nil,
+              let host = components.host?.lowercased() else { return false }
+        return host == "jwxt.hhu.edu.cn" || host == "webvpn.hhu.edu.cn"
+    }
+
     /// 是否可以进入教务导入流程。
     /// ← 原版本 canImport: (已支持 或 (未验证 且 该协议有 parser)) 且 有可用 URL。
     var canImport: Bool {

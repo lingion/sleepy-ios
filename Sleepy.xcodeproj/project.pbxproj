@@ -873,6 +873,7 @@
 		EE370D4EE99E09A66A682D22 /* TodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4416D5B0BDC66E042718596B /* TodayScreen.swift */; };
 		EE9348BCB56CABC491781EAF /* JwSchoolStatusRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2727CEE6CD1D58B6CDF74F0 /* JwSchoolStatusRegressionTests.swift */; };
 		EEB496D14C5D19FEC6045674 /* CourseColorPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54F508425C2B7ED006CF2A11 /* CourseColorPreviewTests.swift */; };
+		3B8F49A094FB0B7C0C660442 /* JwHhuTimetableParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7088F2D0B3FBA31591DB9F /* JwHhuTimetableParserTests.swift */; };
 		EF1ED903407BFCB87EF76E9B /* JwImportDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9610BD61FF13088540D20D20 /* JwImportDraft.swift */; };
 		EF26E72FFCCC4063FB540C9C /* JwUndergradLegacyParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3959A2A9AA52FF79ADDDD3B /* JwUndergradLegacyParser.swift */; };
 		EF4A9ABD04494F4F9A5FAE87 /* HolidayCivilDayAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B86B824C466FC89217642B5E /* HolidayCivilDayAuditTests.swift */; };
@@ -1245,6 +1246,7 @@
 		546B26ACF03A2765C7FE7164 /* DuplicateTableAtomicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateTableAtomicTests.swift; sourceTree = "<group>"; };
 		547FA015C2ED83C464E4A228 /* JwImportDraftCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwImportDraftCodecTests.swift; sourceTree = "<group>"; };
 		54F508425C2B7ED006CF2A11 /* CourseColorPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseColorPreviewTests.swift; sourceTree = "<group>"; };
+		0C7088F2D0B3FBA31591DB9F /* JwHhuTimetableParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JwHhuTimetableParserTests.swift; sourceTree = "<group>"; };
 		54F8C6D3080AE57961A4E115 /* RealUserScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealUserScheduleTests.swift; sourceTree = "<group>"; };
 		553FA7B6646303950A014DFA /* PeriodTableEditScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodTableEditScreen.swift; sourceTree = "<group>"; };
 		55E80733E53FBC8E4F9A0FE6 /* WatchAgendaCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAgendaCoreTests.swift; sourceTree = "<group>"; };
@@ -2309,6 +2311,7 @@
 				3A1FF9D29D0561321FEBCBF9 /* CourseColorHarmonyTests.swift */,
 				0BB53AB9E6835DF8A6C070C8 /* CourseColorMigrationTests.swift */,
 				54F508425C2B7ED006CF2A11 /* CourseColorPreviewTests.swift */,
+				0C7088F2D0B3FBA31591DB9F /* JwHhuTimetableParserTests.swift */,
 				5F19B09B9CF4562AD9450D43 /* CourseColorUtilTests.swift */,
 				6B7C8D9E0F1A2B3C4D5E6F70 /* GroupColorDraftCommitTests.swift */,
 				A11000025E6F708192A3B4C5 /* AlignmentV110SmallTests.swift */,
@@ -3664,6 +3667,7 @@
 				88437932F9E2E298F313850C /* CourseColorHarmonyTests.swift in Sources */,
 				EC281CA8CDDCD6B370B3D7C2 /* CourseColorMigrationTests.swift in Sources */,
 				EEB496D14C5D19FEC6045674 /* CourseColorPreviewTests.swift in Sources */,
+				3B8F49A094FB0B7C0C660442 /* JwHhuTimetableParserTests.swift in Sources */,
 				955AA3AAA68DB122F123785B /* CourseColorUtilTests.swift in Sources */,
 				1A2B3C4D5E6F708192A3B4C5 /* GroupColorDraftCommitTests.swift in Sources */,
 				A11000015E6F708192A3B4C5 /* AlignmentV110SmallTests.swift in Sources */,

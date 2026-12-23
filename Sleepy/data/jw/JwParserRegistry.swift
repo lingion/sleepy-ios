@@ -314,11 +314,27 @@ enum JwParserRegistry {
 
     /// 显式分发：type 已知时按工厂表单派。
     /// 未在表内的 type → 抛 JwParseError(等价 Kotlin IllegalArgumentException 语义,消息同形)。
-    static func parserFor(_ type: String, _ html: String) throws -> JwParser {
+    static func parserFor(_ type: String, _ html: String, school: JwSchoolInfo? = nil) throws -> JwParser {
+        if let hhu = hhuParser(type, html, school) { return hhu }
         guard let f = factoryFor(type) else {
             throw JwParseError(message: "协议 \(type) 暂不支持")
         }
         return f(html)
+    }
+
+    /// ← JwParserRegistry.kt hhuParser: 河海大学五大节网格与强智/URP 页面结构相似,
+    /// 仅靠协议 type 容易误配到通用 parser；用 school 身份判定做特判，优先级高于工厂表。
+    private static func hhuParser(_ declaredType: String?, _ html: String, _ school: JwSchoolInfo?) -> JwHhuTimetableParser? {
+        if let declaredType, declaredType != JwProtocol.TYPE_URP, declaredType != JwProtocol.TYPE_QZ { return nil }
+        guard school?.isHhuUndergraduateSource == true else { return nil }
+        let parser = JwHhuTimetableParser(html)
+        return parser.matches() ? parser : nil
+    }
+
+    /// ← JwParserRegistry.kt isHhuTimetable: 判断一份 frame HTML 是否会走河海特判 parser,
+    /// 供 WebView 抓取层区分"登录态误判"判据而不重复 school/type 判定逻辑。
+    static func isHhuTimetable(_ type: String?, _ html: String, _ school: JwSchoolInfo?) -> Bool {
+        hhuParser(type, html, school) != nil
     }
 
     /// schools.json type 能否被 Registry 路由(SchoolsJsonConsistencyTest 用)
@@ -346,6 +362,23 @@ enum JwParserRegistry {
     /// 性能注意：所有 parser 都会被实例化并 generateCourseList 一次（含 0 课情形）。
     /// 单测应控制 fixture 大小（< 50KB）以保持测试快速。
     static func selectBest(_ html: String, declaredType: String? = nil) -> ([JwCourse], [ParserAttemptSnapshot]) {
+        return selectBest(html, declaredType: declaredType, school: nil)
+    }
+
+    /// ← JwParserRegistry.kt selectBest(html, declaredType, school): school 非空且命中
+    /// hhuParser 特判时，直接用河海解析器结果，不进入通用候选裁决（避免被其它 QZ/URP 变体抢位）。
+    static func selectBest(_ html: String, declaredType: String?, school: JwSchoolInfo?) -> ([JwCourse], [ParserAttemptSnapshot]) {
+        if let hhu = hhuParser(declaredType, html, school) {
+            let courses = (try? hhu.generateCourseList()) ?? []
+            let attempt = ParserAttemptSnapshot(
+                parserName: "JwHhuTimetableParser",
+                type: declaredType ?? JwProtocol.TYPE_URP,
+                courseCount: courses.count,
+                confidence: hhu.confidenceValue,
+                matchedFeatures: hhu.matchedFeatureList,
+                exception: nil)
+            return (courses, [attempt])
+        }
         var attempts: [ParserAttemptSnapshot] = []
         var candidates = allCandidates(html)
         if let declaredType, !candidates.contains(where: { $0.0 == declaredType }), let factory = factoryFor(declaredType) { candidates.append((declaredType, factory(html))) }

@@ -140,7 +140,7 @@ final class JwImportViewModel: ObservableObject {
 
     /// T8: 显式分发的纯函数形式(不依赖 UIKit / GRDB)。 ← parseHtmlStatic
     /// 返回 (courses, attempts); 未知 type 包装 JwParseError 给 T9 分类。
-    static func parseHtmlStatic(_ html: String, _ protocolType: String) throws -> (courses: [JwCourse], attempts: [ParserAttemptSnapshot]) {
+    static func parseHtmlStatic(_ html: String, _ protocolType: String, school: JwSchoolInfo? = nil) throws -> (courses: [JwCourse], attempts: [ParserAttemptSnapshot]) {
         // ← kt:264-272 SCAU / Element UI 形态覆盖。
         // 目录里较早的 SCAU 条目登记的是 QZ, 老 URL 还可能判成 ZF,
         // 但只有"完整解析出的 Element UI 课表形态"才允许覆盖它们。
@@ -148,7 +148,7 @@ final class JwImportViewModel: ObservableObject {
            html.contains("el-table__body-wrapper"), html.contains("el-table__body") {
             let scau = JwScauParser(html)
             if !scau.parseElementUiStrategy().isEmpty {
-                return try parseHtmlStatic(html, JwProtocol.TYPE_SCAU)
+                return try parseHtmlStatic(html, JwProtocol.TYPE_SCAU, school: school)
             }
         }
         // ← kt:266-272 ECUPL Script 子协议覆盖: 目录条目登记的是 CLASSIC_EAMS,
@@ -158,9 +158,9 @@ final class JwImportViewModel: ObservableObject {
            JwEcuplScriptParser.firstMatch(JwEcuplScriptParser.reCourseTable, html) != nil,
            JwEcuplScriptParser.firstMatch(JwEcuplScriptParser.reNewActivity8, html) != nil,
            html.contains("addActivityByTime(") {
-            return try parseHtmlStatic(html, JwProtocol.TYPE_ECUPL_SCRIPT)
+            return try parseHtmlStatic(html, JwProtocol.TYPE_ECUPL_SCRIPT, school: school)
         }
-        guard let parser = try? JwParserRegistry.parserFor(protocolType, html) else {
+        guard let parser = try? JwParserRegistry.parserFor(protocolType, html, school: school) else {
             // 已知 type 不在工厂表: 包装 JwParseError 给 T9 分类
             throw JwParseError(
                 message: "协议 \(protocolType) 暂不支持",
@@ -772,16 +772,16 @@ enum JwParseDispatch {
         let error: String?
     }
 
-    static func parse(_ html: String, _ protocolType: String) -> Outcome {
+    static func parse(_ html: String, _ protocolType: String, school: JwSchoolInfo? = nil) -> Outcome {
         // ← kt:106 protocolType.isBlank() — isBlank 含换行等全部 Unicode 空白
         if protocolType.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || protocolType == JwProtocol.TYPE_JW_HOME {
             // 未知协议(URL 直接登录): 跑全部候选按 confidence/课程数裁决
-            let best = JwParserRegistry.selectBest(html, declaredType: nil)
+            let best = JwParserRegistry.selectBest(html, declaredType: nil, school: school)
             return Outcome(courses: best.0, attempts: best.1, error: nil)
         }
         do {
-            let r = try JwImportViewModel.parseHtmlStatic(html, protocolType)
+            let r = try JwImportViewModel.parseHtmlStatic(html, protocolType, school: school)
             return Outcome(courses: r.courses, attempts: r.attempts, error: nil)
         } catch let e as JwParseError {
             return Outcome(courses: [], attempts: e.attempts, error: e.message)

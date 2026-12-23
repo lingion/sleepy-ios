@@ -916,7 +916,7 @@ struct JwImportFlow: View {
         // ← 原 parseHtml 在 scope.launch try/catch 内: parser 抛异常 →
         //   errorMsg = jw_parse_failed(message) + jw_parse_failed_hint。
         //   iOS parse 返回 Outcome(error), 语义映射: error 非空 = 原版本 异常路径。
-        let parsed = JwParseDispatch.parse(htmlForParse, effectiveType ?? "")
+        let parsed = JwParseDispatch.parse(htmlForParse, effectiveType ?? "", school: sch)
         if let parseError = parsed.error {
             errorMsg = L10n.format("jw_parse_failed", parseError)
                 + L10n.format("jw_parse_failed_hint")

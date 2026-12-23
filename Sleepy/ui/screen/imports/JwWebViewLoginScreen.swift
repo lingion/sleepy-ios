@@ -1162,7 +1162,7 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
                let unquoted = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? String {
                 payload = unquoted
             }
-            onResult(FrameTraversalTree.selectBestFrame(FrameSnapshotList.fromJson(payload), declaredType: self.school.type))
+            onResult(FrameTraversalTree.selectBestFrame(FrameSnapshotList.fromJson(payload), declaredType: self.school.type, school: self.school))
         }
     }
 
