@@ -1231,6 +1231,7 @@
 "webdav_confirm_upload" = "アップロードを確認";
 "webdav_date_unknown" = "不明";
 "webdav_directory" = "バックアップフォルダー";
+"webdav_directory_hint" = "上記の WebDAV アドレスからの相対パスです。複数階層を指定できます";
 "webdav_directory_create_notice" = "接続テスト時に、このアカウント内へ指定したフォルダーを作成することがあります。";
 "webdav_error_archive_size" = "展開したアーカイブが大きすぎます。";
 "webdav_error_authentication" = "サーバーがユーザー名またはパスワードを拒否しました。確認して再試行してください。";

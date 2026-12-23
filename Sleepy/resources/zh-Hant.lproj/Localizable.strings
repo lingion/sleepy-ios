@@ -1231,6 +1231,7 @@
 "webdav_confirm_upload" = "確認上傳";
 "webdav_date_unknown" = "未知";
 "webdav_directory" = "備份目錄";
+"webdav_directory_hint" = "相對於上方的 WebDAV 位址，可使用多層目錄";
 "webdav_directory_create_notice" = "測試連線時，Sleepy 可能會在此帳戶下建立所填的備份目錄。";
 "webdav_error_archive_size" = "備份解壓縮後的資料量超過限制。";
 "webdav_error_authentication" = "伺服器拒絕使用者名稱或密碼，請檢查後重試。";

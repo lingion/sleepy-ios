@@ -1231,6 +1231,7 @@
 "webdav_confirm_upload" = "Confirmar subida";
 "webdav_date_unknown" = "Desconocido";
 "webdav_directory" = "Carpeta de copias";
+"webdav_directory_hint" = "Relativa a la dirección WebDAV anterior; se permiten carpetas anidadas";
 "webdav_directory_create_notice" = "Al probar la conexión, Sleepy puede crear la carpeta indicada en esta cuenta.";
 "webdav_error_archive_size" = "El archivo contiene demasiados datos al descomprimirse.";
 "webdav_error_authentication" = "El servidor rechazó el nombre de usuario o la contraseña. Compruébalos e inténtalo de nuevo.";

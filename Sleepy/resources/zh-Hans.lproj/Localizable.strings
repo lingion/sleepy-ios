@@ -1232,6 +1232,7 @@
 "webdav_confirm_upload" = "确认上传";
 "webdav_date_unknown" = "未知";
 "webdav_directory" = "备份目录";
+"webdav_directory_hint" = "相对于上面的 WebDAV 地址，可使用多级目录";
 "webdav_directory_create_notice" = "测试连接时，Sleepy 可能会在此账户下创建填写的备份目录。";
 "webdav_error_archive_size" = "备份解压后的数据量超过限制。";
 "webdav_error_authentication" = "服务器拒绝了用户名或密码，请检查后重试。";

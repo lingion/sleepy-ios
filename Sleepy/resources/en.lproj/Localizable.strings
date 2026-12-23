@@ -1231,6 +1231,7 @@
 "webdav_confirm_upload" = "Confirm upload";
 "webdav_date_unknown" = "Unknown";
 "webdav_directory" = "Backup directory";
+"webdav_directory_hint" = "Relative to the WebDAV address above; nested directories are allowed";
 "webdav_directory_create_notice" = "Testing the connection may create the directory you entered on this account.";
 "webdav_error_archive_size" = "This archive contains too much data after unpacking.";
 "webdav_error_authentication" = "The server rejected the username or password. Check them and try again.";
