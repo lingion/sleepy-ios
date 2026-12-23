@@ -690,6 +690,13 @@
 "import_drafts_empty" = "目前沒有已儲存的匯入草稿";
 "jw_diag_export_btn" = "匯出排查全量包";
 "jw_diag_export_chooser" = "分享排查包";
+"jw_diag_school_action" = "排錯測試：%1$@（不儲存課表）";
+"jw_diag_capture" = "抓取測試";
+"jw_diag_capture_hint" = "僅排錯，不儲存課表";
+"jw_diag_result_title" = "抓取測試結果";
+"jw_diag_result_summary" = "抓到 %1$d 筆課程記錄，教務提供了 %2$d 個節次的時間。結果不會儲存為課表。請對照教務網頁，有誤就匯出排查包。";
+"jw_diag_result_course" = "%1$@\n%2$@ 第 %3$d-%4$d 節，第 %5$@ 週\n教師：%6$@\n教室：%7$@";
+"jw_diag_result_missing" = "未提供";
 "jw_diag_export_failed" = "排查包產生失敗：%@";
 "jw_diag_export_saved" = "排查包已存到 Download/Sleepy/教务日志/%@";
 "jw_diag_exporting" = "正在產生排查包…";

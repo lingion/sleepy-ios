@@ -94,6 +94,9 @@ struct JwWebViewLoginScreen: View {
     var selectedSgAdapterId: String = ""
     var onSgAdapterSelected: ((String) -> Void)? = nil
     let locksImportEntry: Bool
+    // ← 原版本 diagnosticOnly: 排错测试入口复用本屏时为 true, 仅换抓取按钮文案/提示
+    // (jw_diag_capture / jw_diag_capture_hint), 行为(抓取/解析)不变, 调用方负责短路落库。
+    let diagnosticOnly: Bool
     @State private var chosenSgAdapterId = ""
     @State private var sgAdapterChoices: [JwSgAssetBridge.Manifest.Adapter] = []
     @State private var showSgAdapterChoices = false
@@ -125,7 +128,8 @@ struct JwWebViewLoginScreen: View {
          onCaptureSnapshotResult: ((FrameCaptureResult) -> Void)? = nil,
          selectedSgAdapterId: String = "",
          onSgAdapterSelected: ((String) -> Void)? = nil,
-         locksImportEntry: Bool = false) {
+         locksImportEntry: Bool = false,
+         diagnosticOnly: Bool = false) {
         self.school = school
         self.onHtmlCaptured = onHtmlCaptured
         self.onBack = onBack
@@ -136,6 +140,7 @@ struct JwWebViewLoginScreen: View {
         self.selectedSgAdapterId = selectedSgAdapterId
         self.onSgAdapterSelected = onSgAdapterSelected
         self.locksImportEntry = locksImportEntry
+        self.diagnosticOnly = diagnosticOnly
         _chosenSgAdapterId = State(initialValue: selectedSgAdapterId)
         _desktopUa = State(initialValue: JwClassicEamsFetch.initialDesktopUa(school))
     }
@@ -319,7 +324,7 @@ struct JwWebViewLoginScreen: View {
             Button(action: capture) {
                 HStack(spacing: 6) {
                     AndroidSettingsIcon(name: .checkCircle, size: 22)
-                    Text(L10n.format("jw_import_page"))
+                    Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                 }
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onPrimary)
@@ -524,7 +529,7 @@ struct JwWebViewLoginScreen: View {
     private var captureBar: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.format("jw_after_login"))
+                Text(L10n.format(diagnosticOnly ? "jw_diag_capture_hint" : "jw_after_login"))
                     .font(.system(size: 12))
                     .foregroundColor(colors.onSurfaceVariant)
                 Text(JwCaptureGuidance.navigationHint(for: school.type))
@@ -535,7 +540,7 @@ struct JwWebViewLoginScreen: View {
             Button(action: capture) {
                 HStack(spacing: 6) {
                     AndroidSettingsIcon(name: .checkCircle, size: 24)   // ← 原 CheckCircle 默认 24dp
-                    Text(L10n.format("jw_import_page"))
+                    Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                 }
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(webViewCoordinator == nil

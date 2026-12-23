@@ -250,6 +250,16 @@ struct JwImportFlow: View {
     // ← catalogNotice: 选校准入确认(未验证/待适配条目点进前的告知弹窗)
     //   ← 原 `var catalogNotice by remember { mutableStateOf<JwSchoolInfo?>(null) }`
     @State private var catalogNotice: JwSchoolInfo? = nil
+    // 待处理的 catalogNotice 是否来自排错入口(而非正常导入选校); 接受后分流到
+    // diagnosticSchool 而非 selectedSchool。← 原 `catalogNoticeForDiagnostics`
+    @State private var catalogNoticeForDiagnostics = false
+    // ← diagnosticSchool: 排错测试入口选中的学校(非 nil 时复用同一 WebViewLogin
+    //   页做一次性抓取+解析, 不写草稿/不进预览/不落库)。← 原
+    //   `var diagnosticSchool by remember { mutableStateOf<JwSchoolInfo?>(null) }`
+    @State private var diagnosticSchool: JwSchoolInfo? = nil
+    // ← diagnosticCapture: 排错测试解析完成后展示的一次性结果(JwDiagnosticResultDialog)。
+    //   ← 原 `var diagnosticCapture by remember { mutableStateOf<JwDiagnosticCapture?>(null) }`
+    @State private var diagnosticCapture: JwDiagnosticCapture? = nil
     // ← reportDialogSchool: 未验证学校导入成功后的报告弹窗(2026-10-18 离线回路)
     //   ← 原 `var reportDialogSchool by remember { mutableStateOf<JwSchoolInfo?>(null) }`
     @State private var reportDialogSchool: JwSchoolInfo? = nil
@@ -284,8 +294,28 @@ struct JwImportFlow: View {
                     school: school,
                     onDismiss: { catalogNotice = nil },
                     onConfirm: {
-                        openSelectedSchool(school, acceptedCatalogNotice: true)
+                        if catalogNoticeForDiagnostics {
+                            catalogNoticeForDiagnostics = false
+                            catalogNotice = nil
+                            diagnosticSchool = school
+                            exitDraftState.activeImport = requiresDraftExitConfirmation
+                            navigateToStage(.webViewLogin)
+                        } else {
+                            openSelectedSchool(school, acceptedCatalogNotice: true)
+                        }
                     })
+                    .transition(.opacity)
+                    .zIndex(3)
+            }
+
+            // ← 排错测试一次性抓取结果(JwDiagnosticResultDialog, 不离开 WebView 页)
+            if let capture = diagnosticCapture {
+                JwDiagnosticResultDialog(
+                    capture: capture,
+                    exporting: dumpProgress != nil,
+                    status: statusMsg,
+                    onExport: { exportDiagnosticDump(capture.school) },
+                    onClose: { diagnosticCapture = nil })
                     .transition(.opacity)
                     .zIndex(3)
             }
@@ -407,9 +437,24 @@ struct JwImportFlow: View {
         let route = JwImportEntryRoute(school: school, acceptedCatalogNotice: acceptedCatalogNotice)
         catalogNotice = route.catalogNotice
         guard route.stage == .webViewLogin else { return }
+        diagnosticSchool = nil
         selectedSchool = school
         exitDraftState.activeImport = requiresDraftExitConfirmation
         navigateToStage(route.stage)
+    }
+
+    /// ← SchoolSelectScreen.onDiagnoseSchool: 排错测试入口, 不写 selectedSchool,
+    /// 未验证/待适配学校先走同一个 catalogNotice 告知弹窗(标记来源为排错)。
+    private func openDiagnosticSchool(_ school: JwSchoolInfo) {
+        if school.canImport && !school.isUnverified {
+            catalogNoticeForDiagnostics = false
+            diagnosticSchool = school
+            exitDraftState.activeImport = requiresDraftExitConfirmation
+            navigateToStage(.webViewLogin)
+        } else {
+            catalogNoticeForDiagnostics = true
+            catalogNotice = school
+        }
     }
 
     private func handleDismissAttempt() {
@@ -430,6 +475,8 @@ struct JwImportFlow: View {
         } else {
             parseLifecycle.invalidate()
             statusMsg = nil
+            diagnosticSchool = nil
+            diagnosticCapture = nil
             exitDraftState.activeImport = false
             navigateToStage(.selectSchool)
         }
@@ -451,7 +498,7 @@ struct JwImportFlow: View {
 
     private func nativeBackDisabled(for pageStage: JwStage) -> Bool {
         if isApplying || exitDraftState.confirmationVisible || catalogNotice != nil ||
-            reportDialogSchool != nil || errorMsg != nil {
+            reportDialogSchool != nil || errorMsg != nil || diagnosticCapture != nil {
             return true
         }
         if pageStage == .configureConfirm && configurationReturnsToPreview { return false }
@@ -504,7 +551,9 @@ struct JwImportFlow: View {
             flowPage(for: .selectSchool) {
                 SchoolSelectScreen(onSchoolSelected: { school in
                     openSelectedSchool(school)
-                }, onDismiss: { requestExit() })
+                }, onDismiss: { requestExit() }, onDiagnoseSchool: { school in
+                    openDiagnosticSchool(school)
+                })
             }
             .sleepyNavigationPage(item: loginRoute, changes: _stage.changes,
                                   canvas: { colors.background.ignoresSafeArea() }) { _ in
@@ -515,7 +564,7 @@ struct JwImportFlow: View {
 
     private var webViewPage: some View {
         flowPage(for: .webViewLogin) {
-            if let school = selectedSchool {
+            if let school = diagnosticSchool ?? selectedSchool {
                 JwWebViewLoginScreen(
                     school: school,
                     onHtmlCaptured: onHtmlCaptured,
@@ -530,9 +579,10 @@ struct JwImportFlow: View {
                         Task { @MainActor in
                             lastDiagnosticSnapshot = await captureSuccessfulDiagnosticSnapshot(result)
                         }
-                    }, selectedSgAdapterId: selectedSgAdapterId,
+                    }, selectedSgAdapterId: diagnosticSchool != nil ? "" : selectedSgAdapterId,
                     onSgAdapterSelected: { selectedSgAdapterId = $0; checkpointDraft() },
-                    locksImportEntry: updateExistingCourses)
+                    locksImportEntry: updateExistingCourses,
+                    diagnosticOnly: diagnosticSchool != nil)
             } else if updateExistingCourses {
                 Color.clear
             } else {
@@ -929,6 +979,17 @@ struct JwImportFlow: View {
             // T9 诊断壳: classify 先做页面级嗅探再选文案 (← JwImportActivity.kt:740)
             errorMsg = JwImportParserWarnings.emptyResultMessage(
                 html: html, school: sch, protocolType: effectiveType, attempts: attempts)
+            statusMsg = nil
+            return
+        }
+        if diagnosticSchool != nil {
+            // ← 原版本 JwImportActivity.kt: `if (diagnosing != null) { diagnosticCapture =
+            //   JwDiagnosticCapture(...); statusMsg = null; return@launch }` — 仅排错,
+            //   到此为止, 不写待导入状态/草稿/最近学校, 停留在 WebViewLogin 页上展示结果弹窗。
+            let periodCount = JwSourcePeriods.resolve(
+                htmlForParse, effectiveType, schoolName: sch.name, captured: periods).count
+            diagnosticCapture = JwDiagnosticCapture(school: sch, courses: courses, periodCount: periodCount)
+            diagnosticSchool = nil
             statusMsg = nil
             return
         }
@@ -1721,6 +1782,84 @@ struct JwErrorDialog: View {
             .padding(.horizontal, 24)
         }
         .accessibilityIdentifier("jw_error_dialog")
+    }
+}
+
+// ← 一次仅排错抓取的结果弹窗(JwDiagnosticResultDialog.kt)：逐条列出解析结果,
+// 方便用户对照教务网页, 再决定是否导出排查包。出现在 WebViewLogin 页上方
+// (不离开抓取页), 关闭后保留在原 WebView 以便继续排查或重新抓取。
+struct JwDiagnosticResultDialog: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let capture: JwDiagnosticCapture
+    let exporting: Bool
+    let status: String?
+    let onExport: () -> Void
+    let onClose: () -> Void
+
+    private var detailsText: String {
+        let missing = L10n.t("jw_diag_result_missing")
+        return capture.courses.map { course -> String in
+            let parity: String
+            switch course.type {
+            case 1: parity = " " + L10n.t("week_odd")
+            case 2: parity = " " + L10n.t("week_even")
+            default: parity = ""
+            }
+            let dayLabel = (1...7).contains(course.day) ? L10n.dayName(course.day - 1) : String(course.day)
+            return L10n.format("jw_diag_result_course",
+                course.name, dayLabel, course.startNode, course.endNode,
+                "\(course.startWeek)-\(course.endWeek)\(parity)",
+                course.teacher.isEmpty ? missing : course.teacher,
+                course.room.isEmpty ? missing : course.room)
+        }.joined(separator: "\n\n")
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.4)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L10n.t("jw_diag_result_title"))
+                    .font(.system(size: 24))
+                    .foregroundColor(colors.onSurface)
+                    .padding(.bottom, 12)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(L10n.format("jw_diag_result_summary", capture.courses.count, capture.periodCount))
+                        .font(.system(size: 14))
+                        .foregroundColor(colors.onSurfaceVariant)
+                    ScrollView {
+                        Text(detailsText)
+                            .font(.system(size: 12))
+                            .foregroundColor(colors.onSurfaceVariant)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("jw_diag_result")
+                    }
+                    .frame(maxHeight: 280)
+                    if exporting { ProgressView().frame(maxWidth: .infinity) }
+                    if let status {
+                        Text(status)
+                            .font(.system(size: 12))
+                            .foregroundColor(colors.onSurfaceVariant)
+                            .accessibilityIdentifier("jw_diag_result_status")
+                    }
+                    DialogActionButtons(
+                        confirmText: L10n.format("jw_pending_close"),
+                        onConfirm: onClose,
+                        thirdText: L10n.format("jw_diag_export_btn"),
+                        onThird: onExport,
+                        confirmEnabled: !exporting,
+                        confirmIdentifier: "jw_diag_result_close")
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
+                .fill(colors.surfaceContainerHigh))
+            .padding(.horizontal, 24)
+        }
+        .accessibilityIdentifier("jw_diag_result_dialog")
     }
 }
 

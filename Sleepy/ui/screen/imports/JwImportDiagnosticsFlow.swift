@@ -10,6 +10,14 @@ struct JwDiagnosticSnapshot {
     var resourceReplayJson: String? = nil
     var networkLiveJson: String? = nil
 }
+
+/// 一次仅排错抓取的结果，只用于显示，不落库。
+/// ← ui/screen/imports/JwConfirmDiagnostics.kt JwDiagnosticCapture data class
+struct JwDiagnosticCapture {
+    let school: JwSchoolInfo
+    let courses: [JwCourse]
+    let periodCount: Int
+}
 //                                    exportDiagnosticDump 管线 (行 235-376) 纯逻辑拆出
 //
 // 排查全量包导出管线编排器。原版本 把这段 inline 在 Activity 的 Compose

@@ -690,6 +690,13 @@
 "import_drafts_empty" = "No saved import drafts";
 "jw_diag_export_btn" = "Export Diagnostic Package";
 "jw_diag_export_chooser" = "Share Diagnostic Package";
+"jw_diag_school_action" = "Test capture for %1$@ (nothing is saved)";
+"jw_diag_capture" = "Test Capture";
+"jw_diag_capture_hint" = "Diagnostics only, no timetable is saved";
+"jw_diag_result_title" = "Test Capture Result";
+"jw_diag_result_summary" = "Course records captured: %1$d. Period times provided by the school: %2$d. Nothing is saved as a timetable. Compare this with the school website and export the package if something is wrong.";
+"jw_diag_result_course" = "%1$@\n%2$@, periods %3$d-%4$d, weeks %5$@\nTeacher: %6$@\nRoom: %7$@";
+"jw_diag_result_missing" = "Not provided";
 "jw_diag_export_failed" = "Failed to generate package: %@";
 "jw_diag_export_saved" = "Saved to Download/Sleepy/教务日志/%@";
 "jw_diag_exporting" = "Generating diagnostic package…";
