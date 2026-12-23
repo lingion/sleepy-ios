@@ -512,16 +512,21 @@ struct WidgetEditAppearanceSection: View {
     @ViewBuilder
     private var previewFace: some View {
         if scope.kind == "TodayWidgetRV", let data = previewToday {
+            // ← 真实档位透传(修复): 原先恒 .systemMedium, 与该 kind 实际放置的
+            // family(小/中/大)不一致时, 预览呈现的 tier/人数与桌面实际渲染不符;
+            // Android 侧 loadOtherBitmap 按 WidgetVariant.SMALL/REGULAR 精确选宽高,
+            // 等价语义 = 用 scope.family, 未知(理论不可达, 唯一调用点恒传入)才兜底。
             TodayWidgetEntryView(entry: TodayWidgetEntry(date: data.date, data: data,
                                                          nowMin: WidgetWindows.nowMinutes(Date())))
-                .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+                .environment(\.sleepyWidgetGalleryFamily, scope.family ?? .systemMedium)
                 .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .allowsHitTesting(false)
         } else if scope.kind == "TwoDayWidgetRV", let data = previewTwoDay {
+            // ← 同上: 真实档位透传。
             TwoDayWidgetEntryView(entry: TwoDayWidgetEntry(date: Date(), data: data,
                                                            nowMin: WidgetWindows.nowMinutes(Date())))
-                .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+                .environment(\.sleepyWidgetGalleryFamily, scope.family ?? .systemMedium)
                 .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .allowsHitTesting(false)
@@ -537,14 +542,22 @@ struct WidgetEditAppearanceSection: View {
         Group {
             switch scope.kind {
             case "WeekGridWidgetV19":
+                // ← 真实档位透传(修复): WeekGridWidgetEntryView 按
+                // WeekGridWidgetLayout.usesTodayFace(family:) 在 systemSmall 下整体换成
+                // Today 迷你脸(与常规/宽网格完全不同的呈现), 恒传 .systemLarge 会让小档
+                // 实例(安卓侧对应 WeekGridSmallWidgetProvider, 已被 iOS 合并进本 kind 的
+                // family 维度)的外观编辑预览展示成从未在桌面出现过的大网格脸。
                 WeekGridWidgetEntryView(entry: WeekGridWidgetEntry(date: Date(), data: week))
-                    .environment(\.sleepyWidgetGalleryFamily, .systemLarge)
+                    .environment(\.sleepyWidgetGalleryFamily, scope.family ?? .systemLarge)
             case "WeekListWidgetRV":
+                // ← 真实档位透传: WeekListWidgetView 的 isCompact = family == .systemSmall
+                // 切到"三天窗口"紧凑脸, 同理恒传 .systemMedium 会错配小档实例。
                 WeekListWidgetEntryView(entry: WeekListWidgetEntry(date: Date(), data: week))
-                    .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+                    .environment(\.sleepyWidgetGalleryFamily, scope.family ?? .systemMedium)
             default:
+                // ← WeekView 同上(isCompact 逻辑同构)。
                 WeekViewWidgetEntryView(entry: WeekViewWidgetEntry(date: Date(), data: week))
-                    .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+                    .environment(\.sleepyWidgetGalleryFamily, scope.family ?? .systemMedium)
             }
         }
         .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
