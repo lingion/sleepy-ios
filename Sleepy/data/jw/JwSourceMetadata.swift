@@ -127,9 +127,12 @@ enum JwSourcePeriods {
         if type == JwProtocol.TYPE_NWPU_POST { return JwNwpuPostSourceMetadata.periods(source) }
         if type == "shu2024" { return JwUndergradBHtmlParser.shuPeriods }
         if type == "shsmu" { return JwUndergradClockParser.shsmuPeriods.enumerated().map { ($0.offset + 1, $0.element.0, $0.element.1) } }
+        let undergradC = JwUndergradCSourcePeriods.resolve(type ?? "")
+        if !undergradC.isEmpty { return undergradC }
+        let postgrad = JwPostgradSourcePeriods.resolve(type ?? "")
+        if !postgrad.isEmpty { return postgrad }
         let times: String
         switch type {
-        case "shtu_post", "shtu_post_2024": times = "08:15-09:00 09:10-09:55 10:15-11:00 11:10-11:55 13:00-13:45 13:55-14:40 15:00-15:45 15:55-16:40 16:50-17:35 18:00-18:45 18:55-19:40 19:50-20:35 20:45-21:30"
         case "wist" where schoolName.contains("武汉船舶职业技术学院"):
             times = "08:10-08:55 09:05-09:50 10:10-10:55 11:05-11:50 12:30-13:10 13:20-14:00 14:00-14:45 14:55-15:40 16:00-16:45 16:55-17:40 19:00-19:45 19:55-20:40"
         case "qz_fspt": times = "08:40-09:20 09:25-10:05 10:25-11:05 11:10-11:50 14:00-14:40 14:45-15:25 15:45-16:25 16:30-17:10 19:00-19:40 19:45-20:25 20:35-21:15 21:20-22:00"
