@@ -321,24 +321,43 @@ struct JwWebViewLoginScreen: View {
     private var glassFloatingCaptureBar: some View {
         HStack {
             Spacer()
-            Button(action: capture) {
-                HStack(spacing: 6) {
-                    AndroidSettingsIcon(name: .checkCircle, size: 22)
-                    Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
+            VStack(alignment: .trailing, spacing: 6) {
+                // ← 原版本 JwImportGlassCaptureBar 的 HintCard: 玻璃主题下只剩抓取按钮,
+                // 丢了登录后该导航到哪个页面的提示文案(classic 风格一直都有), 用户在玻璃
+                // 主题下不知道下一步该干什么。补回同样两行文案, 跟随按钮一起拖动停靠。
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.format(diagnosticOnly ? "jw_diag_capture_hint" : "jw_after_login"))
+                        .font(.system(size: 12))
+                        .foregroundColor(colors.onSurfaceVariant)
+                    Text(JwCaptureGuidance.navigationHint(for: school.type))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(colors.onSurface)
                 }
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onPrimary)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .sleepyControlSurface(
-                    cornerRadius: SleepyShapes.extraLarge,
-                    tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
-                    prominent: true
-                )
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
+                .accessibilityIdentifier("jw_glass_capture_hint")
+
+                Button(action: capture) {
+                    HStack(spacing: 6) {
+                        AndroidSettingsIcon(name: .checkCircle, size: 22)
+                        Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
+                    }
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onPrimary)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .sleepyControlSurface(
+                        cornerRadius: SleepyShapes.extraLarge,
+                        tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
+                        prominent: true
+                    )
+                }
+                .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
+                .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
+                .disabled(webViewCoordinator == nil)
+                .accessibilityIdentifier("jw_glass_capture_btn")
             }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
-            .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
-            .disabled(webViewCoordinator == nil)
             .offset(x: captureDragOffset.width + captureLiveDrag.width,
                     y: captureDragOffset.height + captureLiveDrag.height)
             .simultaneousGesture(
@@ -351,7 +370,6 @@ struct JwWebViewLoginScreen: View {
                         captureDragOffset.height += value.translation.height
                     }
             )
-            .accessibilityIdentifier("jw_glass_capture_btn")
         }
     }
 
