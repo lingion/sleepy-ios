@@ -12,10 +12,10 @@ enum JwClassicEamsFetch {
     static let actionPath = "courseTableForStd!courseTable.action"
     static let entryPath = "courseTableForStd.action"
 
+    /// 桌面 UA 初值判据移植自 ClassicEamsWebVpn.kt，落点见 ClassicEamsWebVpn.swift
+    /// (此前本地实现漏了 school.enableFetch 条件，与安卓判据不等价，现改为委托对齐)。
     static func initialDesktopUa(_ school: JwSchoolInfo) -> Bool {
-        guard school.type == JwProtocol.TYPE_CLASSIC_EAMS, let url = URL(string: school.url),
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
-        return url.host?.lowercased() == "webvpn.nbcc.edu.cn"
+        ClassicEamsWebVpn.initialDesktopUa(school)
     }
 
     static let js = #"""
