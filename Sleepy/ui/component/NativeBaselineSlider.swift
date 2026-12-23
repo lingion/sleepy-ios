@@ -47,6 +47,8 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
 
     func makeUIView(context: Context) -> BaselineSliderView {
         let view = BaselineSliderView()
+        view.slider.addTarget(context.coordinator, action: #selector(Coordinator.touchDown(_:)),
+                              for: .touchDown)
         view.slider.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
         view.slider.addTarget(context.coordinator, action: #selector(Coordinator.finished(_:)),
                               for: [.touchUpInside, .touchUpOutside, .touchCancel])
@@ -79,12 +81,29 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         var parent: NativeBaselineSliderTrack
+        // ← GlassSlider.kt(liquidglass) LiquidGlassHaptics.selectionClick: 按下即触感一次，
+        //   拖动中每跨一个"档位"(steps>0 用 steps+1 档，连续滑杆按 40 档近似)再触感一次。
+        private let haptic = UISelectionFeedbackGenerator()
+        private var lastHapticTick: Int?
         init(_ parent: NativeBaselineSliderTrack) { self.parent = parent }
+        @objc func touchDown(_ slider: BaselineInputSlider) {
+            guard slider.isEnabled else { return }
+            haptic.prepare()
+            haptic.selectionChanged()
+            lastHapticTick = tickIndex(for: slider.value, slider: slider)
+        }
         @objc func changed(_ slider: BaselineInputSlider) {
             slider.value = slider.constrainedValue(slider.value)
             // 去掉 Float 桥接噪声，避免 0.70 被父层 5% 量化误截成 0.65。
             let value = (Double(slider.value) * 1_000_000).rounded() / 1_000_000
             parent.onValueChange(min(parent.range.upperBound, max(parent.range.lowerBound, value)))
+            if slider.isTracking, slider.isEnabled {
+                let tick = tickIndex(for: slider.value, slider: slider)
+                if tick != lastHapticTick {
+                    haptic.selectionChanged()
+                    lastHapticTick = tick
+                }
+            }
             // VoiceOver/键盘调整没有 touchUp，同样需要落盘。
             if !slider.isTracking { commit(slider) }
         }
@@ -92,6 +111,20 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
         private func commit(_ slider: BaselineInputSlider) {
             parent.onValueCommit(Double(slider.constrainedValue(slider.value)))
             parent.onFinished()
+        }
+        /// ← GlassSlider.kt: fraction(value) * (steps>0 ? steps+1 : 40)，四舍五入。
+        ///   iOS `step` 是连续增量(非 Android 的档位数)，用总量程/增量换算档位数。
+        private func tickIndex(for value: Float, slider: BaselineInputSlider) -> Int {
+            let span = slider.maximumValue - slider.minimumValue
+            guard span.isFinite, span > 0 else { return 0 }
+            let fraction = (value - slider.minimumValue) / span
+            let buckets: Float
+            if let step = slider.step, step.isFinite, step > 0 {
+                buckets = (span / step).rounded() + 1
+            } else {
+                buckets = 40
+            }
+            return Int((fraction * buckets).rounded())
         }
     }
 }
