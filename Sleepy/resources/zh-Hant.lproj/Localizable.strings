@@ -84,6 +84,7 @@
 "import_week_start" = "第一週從哪天開始";
 "import_confirm" = "確認匯入";
 "import_all_conflict" = "沒有可附加課程，全部與現有課表衝突";
+"import_conflict_skipped" = "以下課程與現有課程時間衝突，未匯入：%1$@";
 "import_content_empty" = "內容為空";
 "read_failed" = "讀取失敗: %1$@";
 "format_wakeup_share" = "WakeUp 分享文字";

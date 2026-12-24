@@ -84,6 +84,7 @@
 "import_week_start" = "First week starts on";
 "import_confirm" = "Confirm Import";
 "import_all_conflict" = "All courses conflict — nothing to append";
+"import_conflict_skipped" = "These courses overlap existing ones and were not imported: %1$@";
 "import_content_empty" = "Content is empty";
 "read_failed" = "Read failed: %1$@";
 "format_wakeup_share" = "WakeUp share text";

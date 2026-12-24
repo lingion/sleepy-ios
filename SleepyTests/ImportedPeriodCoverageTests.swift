@@ -108,3 +108,56 @@ final class ImportedPeriodCoverageTests: XCTestCase {
         XCTAssertFalse(Sleepy.UndoManager.shared.hasSnapshot)
     }
 }
+
+/// 追加导入提交阶段与预览必须用同一套冲突判定。
+final class ImportAppendConflictTests: XCTestCase {
+    override func setUp() { super.setUp(); Sleepy.UndoManager.shared.clear() }
+    override func tearDown() { Sleepy.UndoManager.shared.clear(); super.tearDown() }
+
+    private func course(_ name: String, type: Int) -> CourseEntity {
+        .init(groupId: name, tableId: 0, courseName: name, day: 1, startNode: 1, step: 2,
+              startWeek: 1, endWeek: 16, type: type, color: "#FF6750A4")
+    }
+
+    private func importing(_ mode: ImportApplyMode, incoming: [CourseEntity]) throws -> (ScheduleRepository, Int64?, [String]) {
+        let database = try AppDatabase.inMemory()
+        let times = #"[{"node":1,"start":"08:00","end":"08:45"},{"node":2,"start":"09:00","end":"09:45"}]"#
+        let target = try database.timeTableDao.insert(.init(name: "Target", startDate: "2026-11-02",
+            nodesPerDay: 2, timeJson: times, isDefault: true))
+        var odd = course("Odd", type: 1)
+        odd.tableId = target
+        try database.courseDao.insert(odd)
+        let repository = ScheduleRepository(database)
+        let result = ScheduleParser.ParseResult(tableName: "Source", startDate: "2026-11-02",
+            courses: incoming, timeJson: times, nodesPerDay: 2)
+        let preview = try XCTUnwrap(ImportSheet.buildImportPreview(result, targetTableId: target, repository: repository))
+        var messages: [String] = []
+        let saved = ImportSheet.applyImportPreview(preview: preview, mode: mode,
+            confirmedStartDateRaw: "2026-11-02", confirmedTableName: "Merged", confirmedTimeJson: times,
+            onImported: {}, onError: { messages.append($0) }, repository: repository)
+        return (repository, saved, messages)
+    }
+
+    func testEvenWeekCourseSurvivesAppendNonConflictBesideOddWeekCourse() throws {
+        let (repository, saved, messages) = try importing(.appendNonConflict, incoming: [course("Even", type: 2)])
+        let id = try XCTUnwrap(saved)
+        XCTAssertEqual(Set(try repository.getCourses(id).map(\.courseName)), ["Odd", "Even"])
+        XCTAssertTrue(messages.isEmpty)
+    }
+
+    func testEvenWeekCourseSurvivesAppendAsNew() throws {
+        let (repository, saved, _) = try importing(.appendAsNew, incoming: [course("Even", type: 2)])
+        let id = try XCTUnwrap(saved)
+        XCTAssertEqual(Set(try repository.getCourses(id).map(\.courseName)), ["Odd", "Even"])
+    }
+
+    func testSkippedConflictingCoursesAreNamed() throws {
+        for mode in [ImportApplyMode.appendNonConflict, .appendAsNew] {
+            let (_, saved, messages) = try importing(mode,
+                incoming: [course("Clash", type: 1), course("Even", type: 2)])
+            XCTAssertNotNil(saved)
+            XCTAssertEqual(messages.count, 1)
+            XCTAssertTrue(messages.first?.contains("Clash") == true)
+        }
+    }
+}

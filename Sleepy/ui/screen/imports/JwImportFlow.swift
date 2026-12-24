@@ -1453,7 +1453,8 @@ struct JwImportFlow: View {
             parseResult: varResult,
             existingCourses: preview.existingCourses,
             conflicts: preview.conflicts,
-            multiLocationWarnings: preview.multiLocationWarnings)
+            multiLocationWarnings: preview.multiLocationWarnings,
+            effectiveTimeJson: preview.effectiveTimeJson)
         var imported = false
         _ = ImportSheet.applyImportPreview(
             preview: adjusted,

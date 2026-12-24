@@ -84,6 +84,7 @@
 "import_week_start" = "La primera semana empieza el";
 "import_confirm" = "Confirmar importación";
 "import_all_conflict" = "Todos los cursos tienen conflictos — nada que añadir";
+"import_conflict_skipped" = "Estos cursos se solapan con los existentes y no se importaron: %1$@";
 "import_content_empty" = "El contenido está vacío";
 "read_failed" = "Error de lectura: %1$@";
 "format_wakeup_share" = "Texto compartido de WakeUp";

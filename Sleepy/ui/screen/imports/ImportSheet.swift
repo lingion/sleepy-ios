@@ -1971,9 +1971,10 @@ extension ImportSheet {
             onImported()
             return newTableId
         case .appendNonConflict:
-            let cleanCourses = preview.parseResult.courses.filter { incoming in
-                !preview.existingCourses.contains { Self.coursesConflict(incoming, $0) }
-            }
+            let split = splitByConflict(preview.parseResult.courses, existing: preview.existingCourses,
+                                        timeJson: preview.effectiveTimeJson)
+            let cleanCourses = split.clean
+            var notes = [conflictSkippedNote(split.conflicted)].compactMap { $0 }
             if cleanCourses.isEmpty {
                 onError(L10n.format("import_all_conflict"))
                 return nil
@@ -1996,7 +1997,7 @@ extension ImportSheet {
                 return nil
             }
             if survivors.count < cleanCourses.count {
-                onError(L10n.format("import_three_layers_dropped", dayNames(droppedDays)))
+                notes.append(L10n.format("import_three_layers_dropped", dayNames(droppedDays)))
             }
             var courses = survivors
             for i in courses.indices {
@@ -2007,6 +2008,7 @@ extension ImportSheet {
                 incomingTimeJson: preview.parseResult.timeJson,
                 requiredNodeCount: preview.parseResult.nodesPerDay,
                 keepGroups: preview.parseResult.groupIdsAuthoritative)
+            if !notes.isEmpty { onError(notes.joined(separator: "\n")) }
             onImported()
             return preview.targetTableId
         case .appendAsNew:
@@ -2036,9 +2038,10 @@ extension ImportSheet {
             // v7.10.16i: 老课全量保留。v7.10.16j(用户 2026-09-03「新课表=纯老表复制」):
             // 三层闸门改为**只拦新增冲突** — 候选违规判定只看新增候选本身是否比原表
             // 多出新层(before/after 对比); 原表已有超层不再连坐, 冲突课不进新课表(防重复入库)。
-            let cleanIncoming = incoming.courses.filter { inc in
-                !preview.existingCourses.contains { existing in Self.coursesConflict(inc, existing) }
-            }
+            let split = splitByConflict(incoming.courses, existing: preview.existingCourses,
+                                        timeJson: preview.effectiveTimeJson)
+            let cleanIncoming = split.clean
+            var notes = [conflictSkippedNote(split.conflicted)].compactMap { $0 }
             let oldCourses: [CourseEntity]
             if let b = base {
                 oldCourses = try repo.getCourses(b.id)
@@ -2049,7 +2052,7 @@ extension ImportSheet {
             let afterDays = ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses + cleanIncoming)
             if afterDays != beforeDays {
                 let droppedDays = afterDays.subtracting(beforeDays)
-                onError(L10n.format("import_three_layers_kept", dayNames(droppedDays)))
+                notes.append(L10n.format("import_three_layers_kept", dayNames(droppedDays)))
             }
             // 全量合并入库: 老课 + 全部非重复导入课(仅提示, 不再剔除 — 闸门只拦编辑恶化,
             // 合并是新建课表, 用户明确要的就是并集)
@@ -2069,6 +2072,7 @@ extension ImportSheet {
                 courses: oldCourses + cleanIncoming,
                 periodTable: mergedPeriod,
                 keepGroups: preview.parseResult.groupIdsAuthoritative)
+            if !notes.isEmpty { onError(notes.joined(separator: "\n")) }
             onImported()
             return newTableId
         case .appendAll:
@@ -2175,17 +2179,27 @@ extension ImportSheet {
         days.sorted().map { DateUtils.localizedDay($0) }.joined(separator: " / ")
     }
 
-    // ← coursesConflict: 同日 + 周次区间重叠 + 节次区间重叠
-    // nonisolated: 纯函数(只读 CourseEntity 值字段), 原版本 无线程约束 —
-    // 预览冲突计算在 Task.detached 后台段调用(JwImportFlow rebuildPreview)。
-    nonisolated static func coursesConflict(_ a: CourseEntity, _ b: CourseEntity) -> Bool {
-        if a.day != b.day { return false }
-        if a.endWeek < b.startWeek || b.endWeek < a.startWeek { return false }
-        let aStart = a.startNode
-        let aEnd = a.startNode + a.step - 1
-        let bStart = b.startNode
-        let bEnd = b.startNode + b.step - 1
-        return aStart <= bEnd && bStart <= aEnd
+    /// 提交阶段与预览共用 CourseImportPolicy.conflicts(识别单双周与指定周次)。
+    static func splitByConflict(_ incoming: [CourseEntity], existing: [CourseEntity],
+                                timeJson: String) -> (clean: [CourseEntity], conflicted: [CourseEntity]) {
+        var clean: [CourseEntity] = []
+        var conflicted: [CourseEntity] = []
+        for course in incoming {
+            if existing.contains(where: { CourseImportPolicy.conflicts(course, $0, timeJson: timeJson) }) {
+                conflicted.append(course)
+            } else {
+                clean.append(course)
+            }
+        }
+        return (clean, conflicted)
+    }
+
+    /// 被跳过课程的提示, 课程名按出现顺序去重; 没有跳过返回 nil。
+    static func conflictSkippedNote(_ courses: [CourseEntity]) -> String? {
+        guard !courses.isEmpty else { return nil }
+        var seen = Set<String>()
+        let names = courses.map { $0.courseName }.filter { seen.insert($0).inserted }
+        return L10n.format("import_conflict_skipped", names.joined(separator: " / "))
     }
 
     // ← uniqueImportedTableName

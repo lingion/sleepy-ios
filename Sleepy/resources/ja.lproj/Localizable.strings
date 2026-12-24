@@ -84,6 +84,7 @@
 "import_week_start" = "第1週の開始日";
 "import_confirm" = "インポート";
 "import_all_conflict" = "すべて競合しています — 追加できる授業がありません";
+"import_conflict_skipped" = "次の授業は既存の授業と時間が重なるため、取り込みませんでした：%1$@";
 "import_content_empty" = "内容が空です";
 "read_failed" = "読み取り失敗: %1$@";
 "format_wakeup_share" = "WakeUp 共有テキスト";
