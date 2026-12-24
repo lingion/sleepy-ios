@@ -601,8 +601,8 @@ struct ReminderScreen: View {
         let parts = selectedTime.split(separator: ":").compactMap { Int($0) }
         let defaultHour = target == .today ? 7 : 22   // ← 原 initialHour fallback (默认 07:00/22:00)
         return WheelPickerSheet(title: L10n.format("reminder_pick_time"),
-                                confirmText: L10n.format("action_confirm"),
-                                dismissText: L10n.format("action_cancel"),
+                                confirmText: L10n.format("ok"),
+                                dismissText: L10n.format("cancel"),
                                 // UI 测试依赖的锚点 (ReminderPermissionUITests test02/03)
                                 confirmIdentifier: "reminder_time_confirm",
                                 dismissIdentifier: "reminder_time_cancel",

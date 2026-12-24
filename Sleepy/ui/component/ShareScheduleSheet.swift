@@ -91,7 +91,7 @@ struct ShareScheduleSheet: View {
         }
         // 有意差异: 原 containerColor = colors.surface,iOS 用系统弹层背景;条目图标 Material outlined → SF Symbols
         .alert(L10n.t("export_failed"), isPresented: $showExportError) {
-            Button(L10n.t("action_confirm"), role: .cancel) {}
+            Button(L10n.t("ok"), role: .cancel) {}
         }
         .sheet(item: $shareSheet) { item in
             SharePayloadSheet(text: item.text, subject: item.subject, url: item.url)

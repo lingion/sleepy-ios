@@ -280,8 +280,6 @@
 "about_feedback_no_mail_app" = "No se encontró ninguna app de correo. Usa un Issue de GitHub.";
 "about_title" = "Acerca de";
 "about_version_detail" = "Versión %1$@ (Compilación %2$d)";
-"action_cancel" = "Cancelar";
-"action_confirm" = "Aceptar";
 "course_color" = "Color";
 "export_copied_hint" = "Panel de compartir abierto";
 "export_course_count" = "%1$d cursos";

@@ -302,8 +302,6 @@
 "reminder_notif_denied_title" = "通知权限已被拒绝";
 "reminder_notif_denied_sub" = "iOS 不会再次弹出授权请求，请前往系统设置手动开启通知。";
 "reminder_pick_time" = "选择提醒时间";
-"action_confirm" = "确定";
-"action_cancel" = "取消";
 "notif_daily_title" = "今天有 %1$d 次课";
 "notif_daily_title_no_course" = "今天没有课";
 "notif_daily_text_no_course" = "好好休息，享受一天！";

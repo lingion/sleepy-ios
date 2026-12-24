@@ -280,8 +280,6 @@
 "about_feedback_no_mail_app" = "找不到可用的電子郵件應用，請改用 GitHub Issue";
 "about_title" = "關於";
 "about_version_detail" = "版本 %1$@（建構 %2$d）";
-"action_cancel" = "取消";
-"action_confirm" = "確定";
 "course_color" = "顏色";
 "export_copied_hint" = "已叫起分享面板";
 "export_course_count" = "%1$d 門課程";

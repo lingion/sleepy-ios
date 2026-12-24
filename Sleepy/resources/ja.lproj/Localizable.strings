@@ -280,8 +280,6 @@
 "about_feedback_no_mail_app" = "メールアプリが見つかりません。GitHub Issue を使用してください。";
 "about_title" = "について";
 "about_version_detail" = "バージョン %1$@（ビルド %2$d）";
-"action_cancel" = "キャンセル";
-"action_confirm" = "OK";
 "course_color" = "色";
 "export_copied_hint" = "共有パネルを開きました";
 "export_course_count" = "%1$d 授業";

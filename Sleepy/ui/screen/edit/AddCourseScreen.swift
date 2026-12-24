@@ -235,7 +235,7 @@ struct AddCourseScreen: View {
             title: L10n.format("group_color_confirm_title"),
             titleIdentifier: "confirm_group_color",
             message: groupColorConfirmMessage,
-            confirmText: L10n.format("action_confirm"),
+            confirmText: L10n.format("ok"),
             // 弹窗关闭会先清掉暂存值, 这里在构建弹窗时取走本次选中的颜色
             onConfirm: { [hex = pendingGroupColorHex] in
                 if let hex { confirmGroupColor(hex) }
