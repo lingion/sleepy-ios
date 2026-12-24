@@ -92,6 +92,13 @@ final class WidgetGalleryParityTests: XCTestCase {
         XCTAssertTrue(WidgetGalleryData.rows(groups, expandedKey: "removed").allSatisfy { !$0.expanded })
     }
 
+    func testGallerySampleCarriesTheRequestedThemeKey() {
+        let sample = WidgetGallerySampleData.make(themeKey: "ocean")
+        XCTAssertEqual(sample.today.themeKey, "ocean")
+        XCTAssertEqual(sample.week.themeKey, "ocean")
+        XCTAssertEqual(sample.twoDay.themeKey, "ocean")
+    }
+
     func testWideGridGeometryClipsLongCoursesAndMeasuresTheVisibleCard() throws {
         let sample = WidgetGallerySampleData.make()
         let now = sample.today.date.addingTimeInterval(13 * 3600)
