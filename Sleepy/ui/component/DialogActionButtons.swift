@@ -202,3 +202,31 @@ struct SleepySnackbar: View {
             }
     }
 }
+
+/// 页面内的整宽色块按钮, 与添加课程页的保存按钮同款。secondary 用于取消等次级操作。
+struct SleepyBlockActionButton: View {
+    let title: String
+    var secondary = false
+    var enabled = true
+    let action: () -> Void
+
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var style
+
+    var body: some View {
+        let container = secondary ? colors.secondaryContainer : colors.primary
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(secondary ? colors.onSecondaryContainer : colors.onPrimary)
+                .frame(maxWidth: .infinity)
+                .frame(height: style == .liquidGlass ? nil : 48)
+                .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: container, prominent: !secondary)
+        }
+        .sleepyPlatformButtonStyle(prominent: !secondary, cornerRadius: SleepyShapes.large)
+        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
+        .tint(container)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : SleepyTheme.Alpha.inactive)
+    }
+}

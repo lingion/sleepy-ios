@@ -281,21 +281,10 @@ struct CalendarImportDialog: View {
             .foregroundColor(colors.error)
     }
 
-    @ViewBuilder
     private var previewButton: some View {
-        let button = Button {
+        SleepyBlockActionButton(title: L10n.t("calendar_preview_action"),
+                                enabled: !busy && !selectedCalendarId.isEmpty) {
             runPreview()
-        } label: {
-            Text(L10n.t("calendar_preview_action"))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, style == .liquidGlass ? 0 : 10)
-        }
-        .disabled(busy || selectedCalendarId.isEmpty)
-        if style == .liquidGlass {
-            button.sleepyPlatformButtonStyle(prominent: true)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        } else {
-            button.buttonStyle(.borderedProminent)
         }
     }
 

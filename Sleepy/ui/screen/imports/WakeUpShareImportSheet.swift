@@ -43,7 +43,6 @@ final class WakeUpShareImportModel: ObservableObject {
 @MainActor
 struct WakeUpShareImportSheet: View {
     @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
     @StateObject private var model: WakeUpShareImportModel
     @State private var input: String
     @State private var topScrolled = false
@@ -71,6 +70,7 @@ struct WakeUpShareImportSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(text("wakeup_share_import_hint", "粘贴 WakeUP 分享口令或完整分享文案，联网获取课表后预览。"))
+                        .font(.system(size: 14))
                         .foregroundColor(colors.onSurfaceVariant)
                     TextEditor(text: $input)
                         .frame(minHeight: 140)
@@ -104,31 +104,18 @@ struct WakeUpShareImportSheet: View {
         .onDisappear { model.cancel() }
     }
 
-    @ViewBuilder
     private var cancelRequestButton: some View {
-        let button = Button(text("wakeup_share_cancel_request", "取消请求")) { model.cancel() }
-            .accessibilityIdentifier("wakeup_share_cancel_request")
-        if style == .liquidGlass {
-            button.sleepyPlatformButtonStyle(shape: .capsule)
-                .frame(minHeight: 44)
-        } else {
-            button
+        SleepyBlockActionButton(title: text("wakeup_share_cancel_request", "取消请求"), secondary: true) {
+            model.cancel()
         }
+        .accessibilityIdentifier("wakeup_share_cancel_request")
     }
 
-    @ViewBuilder
     private var fetchButton: some View {
-        let button = Button(text("wakeup_share_fetch", "获取并预览")) {
+        SleepyBlockActionButton(title: text("wakeup_share_fetch", "获取并预览"),
+                                enabled: !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
             model.fetch(input, onResolved: onResolved)
         }
-        .tint(colors.primary)
-        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .accessibilityIdentifier("wakeup_share_fetch")
-        if style == .liquidGlass {
-            button.sleepyPlatformButtonStyle(prominent: true, shape: .capsule)
-                .frame(minHeight: 44)
-        } else {
-            button.buttonStyle(.borderedProminent)
-        }
     }
 }
