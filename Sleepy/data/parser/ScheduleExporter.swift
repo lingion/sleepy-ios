@@ -205,7 +205,30 @@ enum ScheduleExporter {
                 }
             }
         }
-        for c in exported {
+        // 指定周次课(type=3)的 RRULE 表达不了离散周: 按连续周段拆成多个每周事件,
+        // 再导入时解析器把同一时段的各段合回相同的周次集合。
+        let events = exported.flatMap { course -> [(c: CourseEntity, runSuffix: String)] in
+            guard course.type == 3, course.fixedDate == nil, let weeks = course.explicitWeeks() else {
+                return [(course, "")]
+            }
+            var runs: [(Int, Int)] = []
+            for week in weeks.sorted() {
+                if let last = runs.last, week == last.1 + 1 {
+                    runs[runs.count - 1].1 = week
+                } else {
+                    runs.append((week, week))
+                }
+            }
+            return runs.map { run in
+                var part = course
+                part.type = 0
+                part.startWeek = run.0
+                part.endWeek = run.1
+                part.selectedWeeks = ""
+                return (part, runs.count > 1 ? "-w\(run.0)" : "")
+            }
+        }
+        for (c, runSuffix) in events {
             // 单双周(type=1 单周/2 双周)按起止周奇偶选第一个实际发生周
             let firstWeek: Int
             switch c.type {
@@ -274,7 +297,7 @@ enum ScheduleExporter {
             lines.append("BEGIN:VEVENT")
             // ← UID:${c.id}-${c.courseName.hashCode()}@sleepy (hashCode 用稳定 djb2 代理,Kotlin hashCode 不跨语言)
             let dateSuffix = c.fixedDate.map { "-" + $0 } ?? ""
-            lines.append("UID:\(c.id)-\(stableHash(c.courseName))\(dateSuffix)@sleepy")
+            lines.append("UID:\(c.id)-\(stableHash(c.courseName))\(dateSuffix)\(runSuffix)@sleepy")
             // ← ZonedDateTime.now(UTC) 形如 2026-08-24T09:30:00.123Z[TZID 无],剔非数字保留 15 位+"Z"
             let stamp = utcStampCompact()
             lines.append("DTSTAMP:\(stamp)Z")

@@ -232,4 +232,20 @@ final class ScheduleParserFormatTests: XCTestCase {
             parsed.courses.map { "\($0.courseName) \($0.type) \($0.startWeek)-\($0.endWeek)" }.sorted(),
             ["按次数 1 1-9", "截止在空档周 1 1-5", "仅一次 0 1-1"].sorted())
     }
+
+    func testIcsRoundTripKeepsSelectedWeeks() throws {
+        let table = TimeTableEntity(name: "t", startDate: "2026-02-23", id: 1)
+        for weeks in [[3, 4, 7, 11], [1, 3, 5], [2, 3], [9]] {
+            var course = biweeklyCourse("指定周", day: 1, start: weeks.first!, end: weeks.last!, type: 3)
+            course.selectedWeeks = weeks.map(String.init).joined(separator: ",")
+
+            let ics = ScheduleExporter.exportIcs(table, [course])
+            let parsed = try ScheduleParser.parse(ics, defaultTableId: 1).get()
+
+            let imported = parsed.courses.flatMap { c in (c.startWeek...c.endWeek).filter { c.inWeek($0) } }
+            XCTAssertEqual(imported.sorted(), weeks)
+            let uids = ics.components(separatedBy: "\n").filter { $0.hasPrefix("UID:") }
+            XCTAssertEqual(uids.count, Set(uids).count)
+        }
+    }
 }
