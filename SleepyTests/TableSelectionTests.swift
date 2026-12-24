@@ -235,6 +235,11 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertEqual(failures.count, 1)
     }
 
+    func testNewTableStartDateIsGregorianLastMonday() throws {
+        let wednesday = try XCTUnwrap(DateUtils.parseDate("2026-12-23"))
+        XCTAssertEqual(ScheduleViewModel.newTableStartDate(now: wednesday), "2026-12-14")
+    }
+
     func testWatchPayloadCarriesTheSelectionAndOlderPayloadsStillDecode() throws {
         let (repo, _, b) = try makeRepo()
         AppPrefs.shared.setCurrentTableId(b)

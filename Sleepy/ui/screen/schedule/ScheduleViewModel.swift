@@ -447,6 +447,14 @@ final class ScheduleViewModel: ObservableObject {
         writeFailures.send(L10n.format("write_failed"))
     }
 
+    /// 新课表默认开学日: 上周一, 固定按公历输出, 不受设备历法影响。
+    nonisolated static func newTableStartDate(now: Date) -> String {
+        let today = DateUtils.civilDay(now)
+        let offset = DateUtils.todayDayOfWeek(today: today) - 1 + 7
+        let monday = DateUtils.civilCalendar.date(byAdding: .day, value: -offset, to: today) ?? today
+        return DateUtils.fullDate(monday)
+    }
+
     /// Create a new empty table with auto-generated name. ← createEmptyTable
     /// - Parameter commitSelection: true=立刻切到新表; false=只插入不切(调用方回滚/后切)
     @discardableResult
@@ -458,19 +466,11 @@ final class ScheduleViewModel: ObservableObject {
             index += 1
             name = L10n.format("default_table_with_num", index)
         }
-        // 上周一(本周一往前 7 天 — iOS weekday 数学)
-        let cal = DateUtils.isoCalendar
-        let now = AppClock.now
-        let todayDow = DateUtils.todayDayOfWeek(today: now)
-        let lastWeekMonday = cal.date(byAdding: .day, value: -(todayDow - 1 + 7), to: now) ?? now
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.timeZone = DateUtils.isoCalendar.timeZone
         // 没有任何表时,新表自动 isDefault = true,避免"无默认表"
         let isFirstTable = state.tables.isEmpty
         let table = TimeTableEntity(
             name: name,
-            startDate: f.string(from: lastWeekMonday),
+            startDate: Self.newTableStartDate(now: AppClock.now),
             isDefault: isFirstTable)
         let history = commitSelection ? nil : UndoManager.shared.checkpoint()
         let id: Int64
