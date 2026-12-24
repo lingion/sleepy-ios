@@ -1314,14 +1314,12 @@ struct WeekJumpMenu: View {
             let rows = (max(maxWeek, 1) - 1) / columns + 1
             let gridHeight = CGFloat(rows) * stride - 8
             ZStack {
-                Color.black.opacity(0.32)
+                SleepyScrim()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onDismiss)
                 menuPanel(gridHeight: min(gridHeight, min(400, max(geometry.size.height - 176, 40))))
                     .frame(width: panelWidth, alignment: .leading)
-                    .background(colors.surfaceContainerHigh)
-                    .cornerRadius(28)
-                    .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                    .sleepyDialogCard(colors)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("week_jump_dialog")
             }

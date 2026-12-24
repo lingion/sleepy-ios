@@ -34,7 +34,7 @@ struct CenteredPickerDialog<Content: View>: View {
                                     max(min(minimumContentHeight, availableContentHeight), availableContentHeight
                                         - verticalPadding * 2 - gapCount * spacing - outerMargin))
             ZStack {
-                Color.black.opacity(0.32).ignoresSafeArea()
+                SleepyScrim().ignoresSafeArea()
                     .contentShape(Rectangle()).onTapGesture(perform: onDismiss)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: spacing) {
@@ -69,9 +69,7 @@ struct CenteredPickerDialog<Content: View>: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, verticalPadding)
                 .frame(width: min(360, max(0, geometry.size.width - 48)), alignment: .leading)
-                .background(colors.surfaceContainerHigh)
-                .cornerRadius(28)
-                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+                .sleepyDialogCard(colors)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("centered_picker_dialog")
                 .accessibilityAction(.escape, onDismiss)
@@ -289,5 +287,24 @@ private final class DialogPresenterController: UIViewController {
             self.retryScheduled = false
             self.reconcile()
         }
+    }
+}
+
+/// 居中对话框与弹层共用的遮罩: 取主题 scrim 色, 深色下加深以拉开层次。
+struct SleepyScrim: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        colors.scrim.opacity(colorScheme == .dark ? 0.5 : 0.32)
+    }
+}
+
+extension View {
+    /// 居中对话框卡片的统一底色、圆角与阴影。
+    func sleepyDialogCard(_ colors: WakeUpColorScheme) -> some View {
+        background(colors.surfaceContainerHigh)
+            .cornerRadius(SleepyShapes.extraLarge)
+            .shadow(color: colors.scrim.opacity(0.2), radius: 8, y: 4)
     }
 }
