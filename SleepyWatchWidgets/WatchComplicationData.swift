@@ -23,21 +23,35 @@ struct WatchNextClass {
 enum WatchComplicationData {
     /// 装载当前表 + 今天 + 下一节。任一环节缺失 → (table: nil, next: nil)。
     static func load(now: Date = Date()) -> (table: TimeTableEntity?, next: WatchNextClass?) {
+        let (table, items) = loadDay(now)
+        let next = WatchAgendaCore.nextClass(in: items, now: now)
+        return (table, next.map { snapshot($0, at: now) })
+    }
+
+    /// 今日剩余时间线: 现在与之后各开课时刻, 一次装载预先算好。
+    static func timeline(now: Date) -> [WatchComplicationEntry] {
+        let (_, items) = loadDay(now)
+        return WatchAgendaCore.nextClassTimeline(items: items, now: now).map { point in
+            WatchComplicationEntry(date: point.date, next: point.next.map { snapshot($0, at: point.date) })
+        }
+    }
+
+    private static func loadDay(_ date: Date) -> (table: TimeTableEntity?, items: [WatchAgendaCore.ClassItem]) {
         let repo = ScheduleRepository(AppDatabase.getShared())
         guard let table = WidgetTableResolver.resolveCurrentTable(repo) else {
-            return (nil, nil)
+            return (nil, [])
         }
         let courses = (try? repo.getCourses(table.id)) ?? []
         let period = table.periodTableId.flatMap { try? repo.getPeriodTable($0) }
-        let items = WatchAgendaCore.dayItems(table: table, courses: courses, date: now, period: period)
-        guard let next = WatchAgendaCore.nextClass(in: items, now: now) else {
-            return (table, nil)
-        }
-        return (table, WatchNextClass(
-            courseName: next.courseName,
-            room: next.room,
-            startLabel: next.startLabel,
-            minutesUntil: next.minutesUntil(from: now),
-            startDate: next.startDate))
+        return (table, WatchAgendaCore.dayItems(table: table, courses: courses, date: date, period: period))
+    }
+
+    private static func snapshot(_ item: WatchAgendaCore.ClassItem, at date: Date) -> WatchNextClass {
+        WatchNextClass(
+            courseName: item.courseName,
+            room: item.room,
+            startLabel: item.startLabel,
+            minutesUntil: item.minutesUntil(from: date),
+            startDate: item.startDate)
     }
 }

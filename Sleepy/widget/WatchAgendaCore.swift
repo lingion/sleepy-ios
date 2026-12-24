@@ -93,6 +93,16 @@ enum WatchAgendaCore {
         items.first { $0.startDate <= now && now < $0.endDate }
     }
 
+    /// 「下一节」时间线节点: 当前时刻一条, 之后每个开课时刻各一条, 各带该时刻的下一节。
+    /// items 须按开课时刻升序 (dayItems 的返回顺序)。
+    static func nextClassTimeline(items: [ClassItem], now: Date) -> [(date: Date, next: ClassItem?)] {
+        var dates = [now]
+        for item in items where item.startDate > (dates.last ?? now) {
+            dates.append(item.startDate)
+        }
+        return dates.map { ($0, nextClass(in: items, now: $0)) }
+    }
+
     // MARK: - 学期 / 周信息
 
     static func semesterStatus(table: TimeTableEntity, date: Date) -> DateUtils.SemesterStatus {

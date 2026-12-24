@@ -75,6 +75,21 @@ final class WatchAgendaCoreTests: XCTestCase {
         XCTAssertEqual(items[0].startLabel, "08:00–09:40")
     }
 
+    /// 表盘「下一节」时间线的每个开课时刻都要带上再下一节, 不能留空条目。
+    func testNextClassTimelineCarriesFollowingClassAtEachStart() {
+        let items = WatchAgendaCore.dayItems(table: table(), courses: [
+            course("C1", day: 4, startNode: 1),   // 08:00
+            course("C3", day: 4, startNode: 3)    // 10:00
+        ], date: d(2026, 11, 5, 7))
+        let timeline = WatchAgendaCore.nextClassTimeline(items: items, now: d(2026, 11, 5, 7))
+        XCTAssertEqual(timeline.map(\.date), [d(2026, 11, 5, 7), d(2026, 11, 5, 8), d(2026, 11, 5, 10)])
+        XCTAssertEqual(timeline.map { $0.next?.courseName }, ["C1", "C3", nil])
+
+        let midDay = WatchAgendaCore.nextClassTimeline(items: items, now: d(2026, 11, 5, 8, 30))
+        XCTAssertEqual(midDay.map(\.date), [d(2026, 11, 5, 8, 30), d(2026, 11, 5, 10)])
+        XCTAssertEqual(midDay.map { $0.next?.courseName }, ["C3", nil])
+    }
+
     func testDayItemsBeforeStartEmpty() {
         let t = table(startDate: "2026-12-01")   // 未开学
         XCTAssertEqual(WatchAgendaCore.dayItems(table: t, courses: [course("X", day: 4, startNode: 1)],
