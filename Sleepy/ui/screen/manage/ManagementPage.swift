@@ -101,6 +101,7 @@ struct ManagementPage: View {
 // ← ManageCard
 private struct ManageCard: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let id: String
     let icon: String
     let title: String
@@ -110,23 +111,17 @@ private struct ManageCard: View {
     var body: some View {
         Button(action: onClick) {
             HStack(spacing: 14) {
-                Group {
-                    if id == "manage_add_course" {
-                        AndroidMaterialIcon(name: .add, size: 22)
-                    } else if id == "manage_import" {
-                        AndroidSettingsIcon(name: .fileUpload, size: 22)
-                    } else if id == "manage_period_tables" {
-                        AndroidSettingsIcon(name: .schedule, size: 22)
-                    } else if id == "manage_export" {
-                        AndroidSettingsIcon(name: .share, size: 22)
-                    } else {
-                        Image(systemName: icon).font(.system(size: 22))
-                    }
+                // 图标盒与「我的」页设置行同款: 经典风格 36 点色块, 玻璃风格只画图标。
+                if uiStyle == .classic {
+                    cardIcon(size: 20)
+                        .foregroundColor(colors.onPrimaryContainer)
+                        .frame(width: 36, height: 36)
+                        .background(colors.primaryContainer)
+                        .cornerRadius(SleepyShapes.medium)
+                } else {
+                    cardIcon(size: 22)
+                        .foregroundColor(colors.primary)
                 }
-                    .foregroundColor(colors.onPrimaryContainer)
-                    .frame(width: 44, height: 44)
-                    .background(colors.primaryContainer)
-                    .cornerRadius(SleepyShapes.medium)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.system(size: 14, weight: .semibold))
@@ -136,6 +131,8 @@ private struct ManageCard: View {
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                AndroidMaterialIcon(name: .chevronRight, size: 20)
+                    .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
             }
             .padding(16)
         }
@@ -143,5 +140,20 @@ private struct ManageCard: View {
         .accessibilityIdentifier(id)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
+    }
+
+    @ViewBuilder
+    private func cardIcon(size: CGFloat) -> some View {
+        if id == "manage_add_course" {
+            AndroidMaterialIcon(name: .add, size: size)
+        } else if id == "manage_import" {
+            AndroidSettingsIcon(name: .fileUpload, size: size)
+        } else if id == "manage_period_tables" {
+            AndroidSettingsIcon(name: .schedule, size: size)
+        } else if id == "manage_export" {
+            AndroidSettingsIcon(name: .share, size: size)
+        } else {
+            Image(systemName: icon).font(.system(size: size))
+        }
     }
 }
