@@ -69,22 +69,27 @@ struct DiagDumpProgress: Equatable {
 /// 间距 1:1 原版本 JwImportActivity: 步骤文案→阶段文案 4pt、阶段文案→进度条 8pt、
 /// 进度条→百分比文案 4pt (VStack spacing 4 + ProgressView .padding(.top, 4)).
 struct DiagDumpProgressCard: View {
+    @Environment(\.localWakeUpColors) private var colors
     let progress: DiagDumpProgress
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("jw_diag_progress_step", progress.stepIndex, progress.totalCount))
-                .font(.footnote)
+                .font(.system(size: 12))
+                .foregroundColor(colors.onSurfaceVariant)
             Text(progress.stage.label)
-                .font(.subheadline)
+                .font(.system(size: 14))
+                .foregroundColor(colors.onSurface)
             ProgressView(value: Double(progress.percent), total: 100)
+                .tint(colors.primary)
                 .padding(.top, 4) // 4(VStack spacing)+4 = 8, 对齐原实现 Spacer(8.dp)
             Text(L10n.format("jw_diag_progress_percent", progress.percent))
-                .font(.footnote)
+                .font(.system(size: 12))
+                .foregroundColor(colors.onSurfaceVariant)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.4))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .background(colors.surfaceContainer)
+        .cornerRadius(SleepyShapes.medium)
     }
 }
