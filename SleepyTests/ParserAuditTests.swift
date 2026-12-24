@@ -486,6 +486,14 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(result.droppedLines.count, 1)
     }
 
+    func testPlainTextTabColumnsKeepEmptyTeacher() throws {
+        let text = "Data Structures\t\tA101\t1\t1-2\t1-16"
+        let course = try XCTUnwrap(ScheduleParser.parse(text, defaultTableId: 1).get().courses.first)
+        XCTAssertEqual(course.courseName, "Data Structures")
+        XCTAssertEqual(course.teacher, "")
+        XCTAssertEqual(course.room, "A101")
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {

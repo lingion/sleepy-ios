@@ -1255,7 +1255,16 @@ enum ScheduleParser {
                 .trimmingCharacters(in: .whitespaces)
 
             // 支持 tab / 多空格 / 全角逗号 — ← split(Regex("\\s+|，"))
-            let parts = splitByWhitespaceOrFullwidthComma(line)
+            var parts = splitByWhitespaceOrFullwidthComma(line)
+            // 制表符分列的行保留空列(教师或教室留空时后面的列不前移);
+            // 只有星期列和节次列落在应有位置时才采用, 否则仍按空白切分
+            let columns = line.split(separator: "\t", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            if columns.count >= 6, !columns[0].isEmpty,
+               Int(columns[3]) != nil || parseDay(columns[3]) != nil,
+               parseRange(columns[4]) != nil, parseRange(columns[5]) != nil {
+                parts = columns
+            }
             if parts.count < 6 {
                 if !line.isEmpty { dropped.append(String(line.prefix(40))) }
                 continue
