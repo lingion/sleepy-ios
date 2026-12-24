@@ -89,7 +89,7 @@ enum TodayDateNavStore {
         return "\(kind)#\(tableId)"
     }
 
-    static func navURL(delta: Int, widgetKey: String) -> URL {
+    static func navURL(delta: Int, widgetKey: String, shownDay: Int? = nil) -> URL {
         var comps = URLComponents()
         comps.scheme = "sleepy"
         comps.host = "today-nav"
@@ -97,6 +97,9 @@ enum TodayDateNavStore {
             URLQueryItem(name: "delta", value: String(delta)),
             URLQueryItem(name: "key", value: widgetKey),
         ]
+        if let shownDay {
+            comps.queryItems?.append(URLQueryItem(name: "base", value: String(shownDay)))
+        }
         return comps.url ?? URL(string: "sleepy://today-nav?delta=\(delta)")!
     }
 
@@ -111,11 +114,8 @@ enum TodayDateNavStore {
         let rawKey = comps.queryItems?.first(where: { $0.name == "key" })?.value?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let widgetKey = (rawKey?.isEmpty == false) ? rawKey! : "TodayWidgetRV"
-        if delta == 0 {
-            remove(widgetKey)
-        } else {
-            shift(widgetKey, now, delta)
-        }
+        let shownDay = comps.queryItems?.first(where: { $0.name == "base" })?.value.flatMap { Int($0) }
+        navigate(widgetKey, now, delta: delta, shownDay: shownDay)
         return widgetKey
     }
 
@@ -128,22 +128,43 @@ enum TodayDateNavStore {
         return civil.flatMap { CourseReminderCalendar(timeZone: .current).instant(on: $0, wallSeconds: 0) } ?? today
     }
 
-    private static func localEpochDay(_ date: Date) -> Int {
+    /// 设备时区民事日的天序号; 按钮用它记下「当前画面显示的是哪天」。
+    static func localEpochDay(_ date: Date) -> Int {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0)!
         return Int(floor((utc.date(from: components) ?? date).timeIntervalSince1970 / 86_400))
     }
 
-    /// true 表示用户曾经手动翻过日期；自动周末切换不得覆盖这类导航态。
-    static func hasNavigation(_ widgetId: String) -> Bool {
-        read(widgetId) != nil
+    /// true 表示用户今天手动翻过日期; 自动跳日不得覆盖这类导航态。跨天后的记录作废。
+    static func hasNavigation(_ widgetId: String, _ today: Date = Date()) -> Bool {
+        read(widgetId)?.anchorEpochDay == localEpochDay(today)
+    }
+
+    /// 按钮与深链共用: delta 为 0 表示显式回到今天, 否则从画面显示的日期起翻页。
+    static func navigate(_ widgetId: String, _ today: Date, delta: Int, shownDay: Int?) {
+        if delta == 0 {
+            selectToday(widgetId, today)
+        } else {
+            shift(widgetId, today, delta, shownDay: shownDay)
+        }
+    }
+
+    /// 记为「选中今天」而不是删除记录, 否则会再次自动跳到最近有课日。
+    static func selectToday(_ widgetId: String, _ today: Date) {
+        lock.lock(); defer { lock.unlock() }
+        let day = localEpochDay(today)
+        var raw = loadAll()
+        TodayDateNavCore.write(&raw, widgetId, .init(selectedEpochDay: day, anchorEpochDay: day))
+        saveAll(raw)
     }
 
     /// 把日期推进 ±deltaDays (锚点刷新为 today); 钳制在 Core.MAX_ABS_OFFSET_DAYS 内。
-    static func shift(_ widgetId: String, _ today: Date, _ deltaDays: Int) {
+    static func shift(_ widgetId: String, _ today: Date, _ deltaDays: Int, shownDay: Int? = nil) {
         lock.lock(); defer { lock.unlock() }
-        let entry = read(widgetId)
+        let entry = shownDay.map {
+            TodayDateNavCore.Entry(selectedEpochDay: $0, anchorEpochDay: localEpochDay(today))
+        } ?? read(widgetId)
         let newEntry = TodayDateNavCore.shift(entry, localEpochDay(today), deltaDays)
         var raw = loadAll()
         TodayDateNavCore.write(&raw, widgetId, newEntry)

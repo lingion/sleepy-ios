@@ -71,7 +71,7 @@ enum TodayWidgetLoader {
         let themeMode = prefs.getThemeMode()
         // 导航锚定日 (无导航态 → today)
         let effectiveNavKey = navKey ?? TodayDateNavStore.widgetKey(kind: kind, tableId: overrideTableId)
-        let manualNavigation = TodayDateNavStore.hasNavigation(effectiveNavKey)
+        let manualNavigation = TodayDateNavStore.hasNavigation(effectiveNavKey, today)
         let target = TodayDateNavStore.target(effectiveNavKey, today)
         let autoNearestBusyDay = !manualNavigation
         var fallback = WidgetData(date: target, courses: [], timeJson: TimeTableUtils.DEFAULT_TIME_JSON,

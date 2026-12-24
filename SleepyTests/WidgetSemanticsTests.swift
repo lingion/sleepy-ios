@@ -964,8 +964,8 @@ final class WidgetSemanticsTests: XCTestCase {
 
         let nextURL = TodayDateNavStore.navURL(delta: 1, widgetKey: baseKey)
         XCTAssertEqual(TodayDateNavStore.applyDeepLink(nextURL, now: today), baseKey)
-        XCTAssertTrue(TodayDateNavStore.hasNavigation(baseKey))
-        XCTAssertFalse(TodayDateNavStore.hasNavigation(secondaryKey))
+        XCTAssertTrue(TodayDateNavStore.hasNavigation(baseKey, today))
+        XCTAssertFalse(TodayDateNavStore.hasNavigation(secondaryKey, today))
         XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(baseKey, today)),
                        Calendar.epochDay(today) + 1)
 
@@ -978,9 +978,19 @@ final class WidgetSemanticsTests: XCTestCase {
 
         let resetURL = TodayDateNavStore.navURL(delta: 0, widgetKey: baseKey)
         XCTAssertEqual(TodayDateNavStore.applyDeepLink(resetURL, now: today), baseKey)
-        XCTAssertFalse(TodayDateNavStore.hasNavigation(baseKey))
-        XCTAssertTrue(TodayDateNavStore.hasNavigation(secondaryKey))
+        // 回到今天是一次显式选择, 当天不再自动跳日; 跨天后失效
+        XCTAssertTrue(TodayDateNavStore.hasNavigation(baseKey, today))
+        XCTAssertTrue(TodayDateNavStore.hasNavigation(secondaryKey, today))
+        XCTAssertFalse(TodayDateNavStore.hasNavigation(baseKey, today.addingTimeInterval(86_400)))
         XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(baseKey, today)),
                        Calendar.epochDay(today))
+
+        // 画面已自动跳到三天后时, 翻页从画面日期起算
+        let shown = today.addingTimeInterval(3 * 86_400)
+        let fromShown = TodayDateNavStore.navURL(delta: 1, widgetKey: baseKey,
+                                                 shownDay: TodayDateNavStore.localEpochDay(shown))
+        XCTAssertEqual(TodayDateNavStore.applyDeepLink(fromShown, now: today), baseKey)
+        XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(baseKey, today)),
+                       Calendar.epochDay(today) + 4)
     }
 }

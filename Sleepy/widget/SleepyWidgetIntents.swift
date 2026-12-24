@@ -68,24 +68,25 @@ struct TodayNavIntent: AppIntent {
     @Parameter(title: "Widget Key")
     var widgetKey: String
 
+    /// 点击时画面显示的日期(天序号); 自动跳日后翻页要从它起算。
+    @Parameter(title: "Shown Day")
+    var shownDay: Int?
+
     init() {
         self.delta = 0
         self.widgetKey = "TodayWidgetRV"
     }
 
-    init(delta: Int, widgetKey: String = "TodayWidgetRV") {
+    init(delta: Int, widgetKey: String = "TodayWidgetRV", shownDay: Int? = nil) {
         self.delta = delta
         self.widgetKey = widgetKey
+        self.shownDay = shownDay
     }
 
     func perform() async throws -> some IntentResult {
         let key = widgetKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let targetKey = key.isEmpty ? "TodayWidgetRV" : key
-        if delta == 0 {
-            TodayDateNavStore.remove(targetKey)
-        } else {
-            TodayDateNavStore.shift(targetKey, Date(), delta)
-        }
+        TodayDateNavStore.navigate(targetKey, Date(), delta: delta, shownDay: shownDay)
         WidgetCenter.shared.reloadTimelines(ofKind: "TodayWidgetRV")
         WidgetCenter.shared.reloadTimelines(ofKind: "LockScreenCourseWidget")
         return .result()
