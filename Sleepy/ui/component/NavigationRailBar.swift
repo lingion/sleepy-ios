@@ -5,7 +5,7 @@
 // ★ 2026-10-27 对齐 PR#114 master-detail 终态: rail 不再是 4 项平铺, 而是
 //   3 固定槽 [Today, Manage, Mine] —— 当前右半 tab 所在槽渲染「跑道胶囊」
 //   (CombinedRailItem: Schedule 图标 + 该 tab 图标上下排列, 中线
-//   发丝分隔, 56dp 宽 full-rounded primaryContainer 强高亮, 无文字标签,
+//   发丝分隔, 56dp 宽 full-rounded secondaryContainer 强高亮, 无文字标签,
 //   图标 22dp); 另两槽 = 普通图标+文字项(← PlainRailItem, 恒未选中态)。
 //   Schedule 无独立槽 = 左半课表永久固定(双栏语义), 胶囊即「课表+X」合项。
 //
@@ -16,7 +16,7 @@
 //
 // 视觉规格(对齐 原 tablet rail):
 //   - 宽 80pt(M3 默认 railWidth=80)
-//   - 胶囊 = 56×(28+28+分隔) full-rounded primaryContainer, 图标 22pt,
+//   - 胶囊 = 56×(28+28+分隔) full-rounded secondaryContainer, 图标 22pt,
 //     发丝横线 0.5pt 左右缩进 10
 //   - 普通项 = 图标(20) + 标签(12), 垂直堆叠, 项间距 8
 //   - badge = 图标右上 7pt primary 圆点(v1.0.60 badge 语义;
@@ -108,7 +108,7 @@ struct NavigationRailBar: View {
 // MARK: - 跑道胶囊(CombinedRailItem)
 
 /// Schedule + 当前 tab 图标上下组合, 无 label, 56pt 宽 full-rounded 胶囊;
-/// 选中整组强高亮(primaryContainer 底 + onPrimaryContainer 图标),
+/// 选中整组强高亮(secondaryContainer 底 + onSecondaryContainer 图标),
 /// 未选中透明底(语义: 胶囊只在当前槽出现, 恒 selected=true)。
 private struct CombinedRailItemView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -130,15 +130,15 @@ private struct CombinedRailItemView: View {
                                    activationID: item.id)
                         .frame(width: 28, height: 28)
                 }
-                .foregroundColor(item.selected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
+                .foregroundColor(item.selected ? colors.onSecondaryContainer : colors.onSurfaceVariant)
                 .frame(width: 56, height: 68)
                 .sleepyNativeGlassSelection(item.selected, cornerRadius: 28,
-                                           tint: colors.primaryContainer, namespace: selectionNamespace)
+                                           tint: colors.secondaryContainer, namespace: selectionNamespace)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .androidNavigationIconPress(id: item.id)
-            .tint(item.selected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
+            .tint(item.selected ? colors.onSecondaryContainer : colors.onSurfaceVariant)
             .frame(width: 56, height: 68)
             .accessibilityIdentifier("rail_schedule_\(item.id)")
             .accessibilityLabel("\(L10n.t("tab_schedule")), \(item.label)")
@@ -165,7 +165,7 @@ private struct CombinedRailItemView: View {
             .background(
                 // full-rounded 胶囊(RoundedCornerShape(percent = 50))
                 RoundedRectangle(cornerRadius: 28)
-                    .fill(item.selected ? colors.primaryContainer : Color.clear)
+                    .fill(item.selected ? colors.secondaryContainer : Color.clear)
                     .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastEffects, value: item.selected)
             )
             .contentShape(Rectangle())
@@ -189,7 +189,7 @@ private struct CombinedRailItemView: View {
                                activationID: item.id)
             }
         }
-            .foregroundColor(item.selected ? colors.onPrimaryContainer
+            .foregroundColor(item.selected ? colors.onSecondaryContainer
                                            : colors.onSurfaceVariant)
             .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastEffects, value: item.selected)
             .frame(width: 28, height: 28)
@@ -216,15 +216,15 @@ private struct RailItemView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
-                .foregroundColor(item.selected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
+                .foregroundColor(item.selected ? colors.onSecondaryContainer : colors.onSurfaceVariant)
                 .frame(width: 56, height: 54)
                 .sleepyNativeGlassSelection(item.selected, cornerRadius: 27,
-                                           tint: colors.primaryContainer, namespace: selectionNamespace)
+                                           tint: colors.secondaryContainer, namespace: selectionNamespace)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .androidNavigationIconPress(id: item.id)
-            .tint(item.selected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
+            .tint(item.selected ? colors.onSecondaryContainer : colors.onSurfaceVariant)
             .frame(width: 56, height: 54)
             .accessibilityIdentifier("rail_\(item.id)")
             .accessibilityLabel(item.label)
@@ -241,11 +241,11 @@ private struct RailItemView: View {
                     // 选中胶囊(← M3 indicator; master-detail 下普通项恒未选中,
                     // 保留形态与 pill/旧 rail 一致)
                     RoundedRectangle(cornerRadius: 16)
-                        .fill(item.selected ? colors.primaryContainer : Color.clear)
+                        .fill(item.selected ? colors.secondaryContainer : Color.clear)
                         .frame(width: 56, height: 32)
                     ZStack(alignment: .topTrailing) {
                         NavigationIcon(id: item.id, selected: item.selected, size: 20)
-                            .foregroundColor(item.selected ? colors.onPrimaryContainer
+                            .foregroundColor(item.selected ? colors.onSecondaryContainer
                                                            : colors.onSurfaceVariant)
                     }
                 }
