@@ -49,7 +49,7 @@ final class WatchStore: ObservableObject {
     }
 
     func tableForDisplay(_ table: TimeTableEntity, on date: Date, period: PeriodTableEntity?) -> TimeTableEntity {
-        let day = CourseReminderCalendar(timeZone: cal.timeZone).civilDay(containing: date) ?? date
+        let day = WatchAgendaCore.civilDay(for: date)
         return table.hydratedWith(period, forDateKey: HolidayTransferOps.dayKey(day))
     }
 
@@ -84,7 +84,7 @@ final class WatchStore: ObservableObject {
 
     func courses(on date: Date, table: TimeTableEntity, previewBeforeStart: Bool = false,
                  loadedCourses: [CourseEntity]? = nil) -> [CourseEntity] {
-        guard let day = CourseReminderCalendar(timeZone: cal.timeZone).civilDay(containing: date) else { return [] }
+        let day = WatchAgendaCore.civilDay(for: date)
         return WatchAgendaCore.coursesOnCivilDay(day, table: table, courses: loadedCourses ?? allCourses(table: table),
             transfers: HolidayTransferHelper.transfers(for: table.id), previewBeforeStart: previewBeforeStart)
     }
@@ -96,7 +96,7 @@ final class WatchStore: ObservableObject {
     /// (手表无网络不兜底 — 宁不灰不联网)。iOS 侧磁盘读取是 private, 手表走
     /// 公开 diskEntries 重建同等输入。
     func shouldGrey(_ date: Date, tableId: Int64) -> Bool {
-        let civil = CourseReminderCalendar(timeZone: cal.timeZone).civilDay(containing: date) ?? date
+        let civil = WatchAgendaCore.civilDay(for: date)
         let year = CourseOccurrences.calendar.component(.year, from: civil)
         let network = HolidayManager.diskEntries(year) ?? []
         let merged = HolidayRangeOps.mergeSegments(network, AppPrefs.shared.getHolidayRanges())
@@ -120,7 +120,7 @@ final class WatchStore: ObservableObject {
 
     /// The target is the day on which the makeup class is held.
     func isMakeupDay(_ date: Date, tableId: Int64) -> Bool {
-        guard let day = CourseReminderCalendar(timeZone: cal.timeZone).civilDay(containing: date) else { return false }
+        let day = WatchAgendaCore.civilDay(for: date)
         return HolidayTransferHelper.transfers(for: tableId).contains {
             HolidayTransferOps.dayKey($0.targetDate) == HolidayTransferOps.dayKey(day)
         }
@@ -139,7 +139,7 @@ final class WatchStore: ObservableObject {
 
     /// 磁盘镜像中该日条目 (nil=无); 只认「非补班=休 / 补班=班」两型, 与 iOS 同源
     private func holidayEntry(on date: Date) -> HolidayEntry? {
-        let civil = CourseReminderCalendar(timeZone: cal.timeZone).civilDay(containing: date) ?? date
+        let civil = WatchAgendaCore.civilDay(for: date)
         let days = CourseOccurrences.calendar
         let year = days.component(.year, from: civil)
         return HolidayManager.diskEntries(year)?
@@ -169,8 +169,6 @@ final class WatchStore: ObservableObject {
     var visibleDays: Set<Int> { AppPrefs.shared.getVisibleDays() }
     /// 无色模式 (镜像 course_colorless) — 色条降级 neutral
     var neutralColor: Bool { AppPrefs.shared.isCourseColorless() }
-
-    private let cal = Calendar(identifier: .gregorian)
 
     /// 手表周天序列 (周一..周日) — iOS 无周起始设置, 固定周一起=手机口径。
     /// 过滤 (visible_days + 周末) 由视图做, 顺序/日期锚定在此。

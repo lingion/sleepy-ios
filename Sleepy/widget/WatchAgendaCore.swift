@@ -63,6 +63,12 @@ enum WatchAgendaCore {
             .sorted { $0.startDate < $1.startDate }
     }
 
+    /// 手表视图传入的日期有两种: 设备时刻, 以及周视图分组、跳转目标日这类上海零点的民事日键。
+    /// 民事日键必须原样保留, 按设备时区再换算一次会在上海以西的时区退回前一天。
+    static func civilDay(for date: Date, deviceZone: TimeZone = NSTimeZone.default) -> Date {
+        DateUtils.civilDay(date, deviceZone: deviceZone)
+    }
+
     /// Keep fixed dates and holiday transfers consistent across the phone, Watch app and complications.
     static func coursesOnCivilDay(_ day: Date, table: TimeTableEntity, courses: [CourseEntity],
                                   transfers: [HolidayTransferEntry], previewBeforeStart: Bool = false) -> [CourseEntity] {

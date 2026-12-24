@@ -177,6 +177,25 @@ final class WatchAgendaCoreTests: XCTestCase {
             previewBeforeStart: true).map(\.courseName), ["First week class"])
     }
 
+    func testWeekDayKeysKeepTheirDateWestOfShanghai() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        let monday = try XCTUnwrap(CourseOccurrences.parseDate("2026-09-07"))
+        let row = course("Monday", day: 1, startNode: 1, step: 1)
+        for name in ["America/Los_Angeles", "Europe/London", "Asia/Tokyo"] {
+            let zone = try XCTUnwrap(TimeZone(identifier: name))
+            NSTimeZone.default = zone
+            let day = WatchAgendaCore.civilDay(for: monday, deviceZone: zone)
+            XCTAssertEqual(day, monday, name)
+            XCTAssertEqual(WatchAgendaCore.coursesOnCivilDay(day, table: table(), courses: [row],
+                transfers: []).map(\.courseName), ["Monday"], name)
+            // 设备时刻仍按设备时区的年月日取民事日
+            let evening = try XCTUnwrap(CourseReminderCalendar(timeZone: zone)
+                .instant(on: monday, wallSeconds: 23 * 3600))
+            XCTAssertEqual(WatchAgendaCore.civilDay(for: evening, deviceZone: zone), monday, name)
+        }
+    }
+
     // MARK: - currentClass / nextClass
 
     func testCurrentClassHalfOpenInterval() {
