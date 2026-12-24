@@ -289,6 +289,9 @@ enum SleepyTheme {
         static let tinted: Double = 0.12
         /** 未选中态强调减弱(按钮/文字提示) */
         static let inactive: Double = 0.6
+        /** 拖拽置灰 — 被拖起课程的原占位卡在拖拽期间的纯不透明度。
+         *  取 Material 3 disabled-content 档(同 原版本 Theme.kt Alpha.dragDim = 0.38)。 */
+        static let dragDim: Double = 0.38
     }
 }
 

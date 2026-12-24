@@ -210,7 +210,7 @@ private struct CourseDragSourceDim: ViewModifier {
 
     func body(content: Content) -> some View {
         content.opacity(drag.isDragging && drag.source?.course.id == course.id
-            && drag.source?.displayWeek == week ? 0.38 : 1)
+            && drag.source?.displayWeek == week ? SleepyTheme.Alpha.dragDim : 1)
     }
 }
 
