@@ -329,6 +329,11 @@ enum SleepyNativeFormat {
         return mondayOf(date)
     }
 
+    /// 单次日期: 只收有效的 `YYYY-MM-DD`, 保留原日期不归周一; 非法 → nil
+    static func parseExactDate(_ s: String) -> String? {
+        CourseOccurrences.parseDate(s) == nil ? nil : s
+    }
+
     private static func dateFrom(y: Int, mo: Int, d: Int) -> Date? {
         var comps = DateComponents()
         comps.year = y; comps.month = mo; comps.day = d
