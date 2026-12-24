@@ -176,7 +176,7 @@ final class WatchStore: ObservableObject {
     /// 过滤 (visible_days + 周末) 由视图做, 顺序/日期锚定在此。
     func weekDates(today: Date) -> [Date] {
         let monday = DateUtils.mondayOf(today)
-        return (0..<7).map { cal.date(byAdding: .day, value: $0, to: monday)! }
+        return (0..<7).map { DateUtils.civilCalendar.date(byAdding: .day, value: $0, to: monday)! }
     }
 
     // MARK: - 快照应用 (WatchSyncReceiver → 本方法)

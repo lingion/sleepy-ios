@@ -135,7 +135,7 @@ struct TodayView: View {
     @ViewBuilder
     private func headerRow(status: DateUtils.SemesterStatus, table: TimeTableEntity,
                            count: Int, scheme: WidgetScheme, today: Date) -> some View {
-        let comps = DateUtils.isoCalendar.dateComponents([.month, .day, .weekday], from: today)
+        let comps = DateUtils.civilCalendar.dateComponents([.month, .day, .weekday], from: DateUtils.civilDay(today))
         VStack(alignment: .leading, spacing: 0) {
             // ★ 日期行 = 全屏倒计时入口 (双击/单击进入沉浸式大字倒计时)
             NavigationLink {

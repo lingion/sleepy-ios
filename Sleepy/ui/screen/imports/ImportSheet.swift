@@ -2167,7 +2167,7 @@ extension ImportSheet {
     static func normalizeStartDate(_ startDate: String) -> String {
         guard let parsed = DateUtils.parseDate(startDate),
               DateUtils.fullDate(parsed) == startDate else { return startDate }
-        return DateUtils.fullDate(Calendar.isoMondayOfWeek(parsed))
+        return DateUtils.fullDate(DateUtils.mondayOf(parsed))
     }
 
     /// 被剔除课所在 day 的本地化名(dayNames: " / " join)

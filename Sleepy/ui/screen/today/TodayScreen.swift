@@ -301,7 +301,7 @@ private struct TodayHeader: View {
     var onShowNearestBusyDay: () -> Void = {}
 
     var body: some View {
-        let comps = DateUtils.isoCalendar.dateComponents([.month, .day, .weekday], from: date)
+        let comps = DateUtils.civilCalendar.dateComponents([.month, .day, .weekday], from: DateUtils.civilDay(date))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text(isNearestBusyDay
