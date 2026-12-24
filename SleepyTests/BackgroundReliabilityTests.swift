@@ -1,5 +1,5 @@
 // BackgroundReliabilityTests.swift — ← BackgroundReliabilityProbeTest.kt + BackgroundReliabilitySnapshotTest.kt
-// 覆盖: transport state 三分支短路 / factsSatisfied 组合 / probe 注入读取 / settings deep-link 返回语义
+// 覆盖: transport state 三分支短路 / factsSatisfied 组合 / probe 注入读取
 
 import XCTest
 @testable import Sleepy
@@ -66,14 +66,5 @@ final class BackgroundReliabilityTests: XCTestCase {
         )
         let unsupported = await probe.snapshot()
         XCTAssertFalse(unsupported.timeSensitiveSupported)
-    }
-
-    // MARK: - ← BatteryOptimizationIntentsTest: Boolean 返回语义(全败落空)
-
-    func testOpenSettingsReturnsTrueWhenOpenerInvoked() {
-        var opened: URL?
-        let ok = BatteryOptimizationIntents.openAppSettings(opener: { opened = $0 })
-        XCTAssertTrue(ok)
-        XCTAssertEqual(opened?.absoluteString, UIApplication.openSettingsURLString)
     }
 }
