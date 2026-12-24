@@ -135,9 +135,9 @@ struct WatchComplicationEntryView: View {
     var body: some View {
         Group {
             switch family {
-            case .accessoryCircular: WatchCircularView(next: entry.next)
+            case .accessoryCircular: WatchCircularView(next: entry.next, now: entry.date)
             case .accessoryInline:   WatchInlineView(next: entry.next)
-            case .accessoryCorner:   WatchCornerView(next: entry.next)
+            case .accessoryCorner:   WatchCornerView(next: entry.next, now: entry.date)
             default:                 WatchRectangularView(next: entry.next)
             }
         }

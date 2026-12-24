@@ -16,8 +16,7 @@ struct WatchNextClass {
     let courseName: String
     let room: String
     let startLabel: String   // slotLabel 同口径 (节次 or 时间)
-    let minutesUntil: Int    // 距开课分钟 (≥0)
-    let startDate: Date      // 开课绝对时刻 (Timeline 刷新锚点)
+    let startDate: Date      // 开课绝对时刻 (Timeline 刷新锚点与走字倒计时终点)
 }
 
 enum WatchComplicationData {
@@ -25,14 +24,14 @@ enum WatchComplicationData {
     static func load(now: Date = Date()) -> (table: TimeTableEntity?, next: WatchNextClass?) {
         let (table, items) = loadDay(now)
         let next = WatchAgendaCore.nextClass(in: items, now: now)
-        return (table, next.map { snapshot($0, at: now) })
+        return (table, next.map(snapshot))
     }
 
     /// 今日剩余时间线: 现在与之后各开课时刻, 一次装载预先算好。
     static func timeline(now: Date) -> [WatchComplicationEntry] {
         let (_, items) = loadDay(now)
         return WatchAgendaCore.nextClassTimeline(items: items, now: now).map { point in
-            WatchComplicationEntry(date: point.date, next: point.next.map { snapshot($0, at: point.date) })
+            WatchComplicationEntry(date: point.date, next: point.next.map(snapshot))
         }
     }
 
@@ -46,12 +45,11 @@ enum WatchComplicationData {
         return (table, WatchAgendaCore.dayItems(table: table, courses: courses, date: date, period: period))
     }
 
-    private static func snapshot(_ item: WatchAgendaCore.ClassItem, at date: Date) -> WatchNextClass {
+    private static func snapshot(_ item: WatchAgendaCore.ClassItem) -> WatchNextClass {
         WatchNextClass(
             courseName: item.courseName,
             room: item.room,
             startLabel: item.startLabel,
-            minutesUntil: item.minutesUntil(from: date),
             startDate: item.startDate)
     }
 }

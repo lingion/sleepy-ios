@@ -65,6 +65,32 @@ enum WatchTimelineSupport {
     }
 }
 
+/// 距开课剩余时间。系统计时文本在表盘上自动走字, 不依赖时间线条目刷新。
+struct WatchUntilStartText: View {
+    let start: Date
+    let now: Date
+    var body: some View {
+        Text(timerInterval: min(now, start)...start, countsDown: true)
+    }
+}
+
+/// circular 形态的「距下一节」: 走字时间 + 下一节标签 (与课堂内剩余时间区分)
+struct WatchUntilStartStack: View {
+    let start: Date
+    let now: Date
+    var body: some View {
+        VStack(spacing: 0) {
+            WatchUntilStartText(start: start, now: now)
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.6)
+                .widgetAccentable()
+            Text(L10n.t("watch_mark_next")).font(.system(size: 8))
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
 /// 共享进度环 (circular 形态: 「正在上的课」课堂进度 / 「第 N 周」学期进度)
 struct WatchProgressRing: View {
     let progress: Double

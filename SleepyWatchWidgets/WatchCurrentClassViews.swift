@@ -2,8 +2,8 @@
 //
 // 语义矩阵 (设计文档 §5):
 //   circular    = 进行中: 进度环 + 剩余倒计时 (系统 timer 文本, 表盘上自动走字)
-//               / 课间: 退化为「下一节」分钟数; 无课: —
-//   corner      = 剩余时间 / 下一节分钟数
+//               / 课间: 退化为距「下一节」走字倒计时; 无课: —
+//   corner      = 剩余时间 / 距下一节倒计时
 //   rectangular = 课名 / 教室 · 剩余 / 进度条; 课间退化同「下一节」三行
 //   inline      = 进行中 · 课名 / 下一节 · 课名 / 无课
 //
@@ -31,7 +31,7 @@ struct WatchCurrentClassEntryView: View {
     }
 }
 
-/// circular — 进行中: 进度环+倒计时; 课间: 下一节分钟数; 无课: —
+/// circular — 进行中: 进度环+倒计时; 课间: 距下一节倒计时; 无课: —
 private struct WatchCurrentCircular: View {
     let snap: WatchCurrentSnapshot
     let now: Date
@@ -44,12 +44,7 @@ private struct WatchCurrentCircular: View {
                     .minimumScaleFactor(0.6)
             } else if let n = snap.next {
                 WatchProgressRing(progress: 0)
-                VStack(spacing: 0) {
-                    Text("\(n.minutesUntil(from: now))")
-                        .font(.system(size: 20, weight: .bold).monospacedDigit())
-                        .widgetAccentable()
-                    Text(L10n.t("unit_minutes")).font(.system(size: 8))
-                }
+                WatchUntilStartStack(start: n.startDate, now: now)
             } else {
                 WatchProgressRing(progress: 0)
                 Text("—").font(.system(size: 20, weight: .bold))
@@ -59,7 +54,7 @@ private struct WatchCurrentCircular: View {
     }
 }
 
-/// corner — 剩余 / 距下一节分钟
+/// corner — 剩余 / 距下一节倒计时
 private struct WatchCurrentCorner: View {
     let snap: WatchCurrentSnapshot
     let now: Date
@@ -70,7 +65,7 @@ private struct WatchCurrentCorner: View {
                     .font(.system(size: 16, weight: .semibold).monospacedDigit())
                     .widgetAccentable()
             } else if let n = snap.next {
-                Text("\(n.minutesUntil(from: now))\(L10n.t("unit_minutes"))")
+                WatchUntilStartText(start: n.startDate, now: now)
                     .font(.system(size: 16).monospacedDigit())
                     .widgetAccentable()
             } else {
