@@ -99,6 +99,9 @@ enum ImportFormatKey: String, Identifiable, CaseIterable {
         }
     }
 
+    /// AI 提示词，显示与复制共用
+    static var aiPromptText: String { L10n.t("ai_prompt_text") }
+
     /// 什么时候用(← format_*_when)
     var whenText: String { L10n.format("format_\(l10nKey)_when") }
     /// 识别要求条目(← string-array format_*_spec, 扁平化为 _0.._n)
@@ -113,7 +116,9 @@ enum ImportFormatKey: String, Identifiable, CaseIterable {
     }
     /// 示例(← format_*_example)
     var exampleText: String {
-        Self.decodeAndroidResourceEscapes(L10n.format("format_\(l10nKey)_example"))
+        // plain 的资源已是最终文字, 再解码会破坏示例里的反斜杠
+        if self == .plain { return L10n.t("format_plain_example") }
+        return Self.decodeAndroidResourceEscapes(L10n.format("format_\(l10nKey)_example"))
     }
 
     /// Decode the migrated Android resource layer once. A doubled backslash
@@ -274,9 +279,7 @@ struct ImportSheet: View {
                 }
 
                 ImportMethodRow(id: "import_ai", icon: "sparkles", label: L10n.format("ai_prompt_title")) {
-                    UIPasteboard.general.string = L10n.format("ai_prompt_text")
-                        .replacingOccurrences(of: "\\n", with: "\n")
-                        .replacingOccurrences(of: "\\t", with: "\t")
+                    UIPasteboard.general.string = ImportFormatKey.aiPromptText
                     showSuccess(L10n.format("copied"))
                 }.disabled(!canImport)
 
@@ -1227,9 +1230,7 @@ private struct FormatDetailDialog: View {
                             Text(L10n.format("ai_prompt_hint"))
                                 .font(.system(size: 12))
                                 .foregroundColor(colors.onPrimaryContainer)
-                            Text(L10n.format("ai_prompt_text")
-                                    .replacingOccurrences(of: "\\n", with: "\n")
-                                    .replacingOccurrences(of: "\\t", with: "\t"))
+                            Text(ImportFormatKey.aiPromptText)
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundColor(colors.onPrimaryContainer)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1237,9 +1238,7 @@ private struct FormatDetailDialog: View {
                                 .background(colors.surfaceContainer)
                                 .cornerRadius(SleepyShapes.medium)
                             Button {
-                                UIPasteboard.general.string = L10n.format("ai_prompt_text")
-                                    .replacingOccurrences(of: "\\n", with: "\n")
-                                    .replacingOccurrences(of: "\\t", with: "\t")
+                                UIPasteboard.general.string = ImportFormatKey.aiPromptText
                                 copiedPrompt = true
                             } label: {
                                 HStack(spacing: 6) {
