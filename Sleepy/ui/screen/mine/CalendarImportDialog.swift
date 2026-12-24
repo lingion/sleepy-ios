@@ -37,12 +37,12 @@ struct CalendarImportDialog: View {
                 VStack(spacing: 10) {
                     if calendars.isEmpty {
                         Text(L10n.t("calendar_no_writable_calendar"))
-                            .font(.subheadline)
+                            .font(SleepyTypography.bodyMedium)
                             .foregroundColor(colors.onSurfaceVariant)
                             .padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(colors.surfaceContainer)
-                            .cornerRadius(12)
+                            .cornerRadius(SleepyShapes.medium)
                     } else {
                         Group {
                             targetPicker
@@ -145,7 +145,8 @@ struct CalendarImportDialog: View {
                         Text(calendars.first(where: { $0.id == selectedCalendarId })
                             .map { "\($0.displayName) · \($0.accountName)" }
                             ?? L10n.t("calendar_choose_target"))
-                            .foregroundColor(.primary)
+                            .font(SleepyTypography.bodyLarge)
+                            .foregroundColor(colors.onSurface)
                         Spacer()
                         Image(systemName: "chevron.down")
                             .font(.caption)
@@ -162,7 +163,8 @@ struct CalendarImportDialog: View {
     private var rangePicker: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.t("calendar_range_label"))
-                .font(.subheadline.weight(.semibold))
+                .font(SleepyTypography.labelLarge)
+                .foregroundColor(colors.onSurface)
             if style == .liquidGlass {
                 Picker(L10n.t("calendar_range_label"), selection: Binding(
                     get: { range }, set: selectRange
@@ -183,6 +185,7 @@ struct CalendarImportDialog: View {
                             MaterialSelectionIndicator(kind: .radio, selected: range == candidate)
                                 .frame(width: 48, height: 48)
                             Text(rangeLabel(candidate))
+                                .font(SleepyTypography.bodyLarge)
                                 .foregroundColor(colors.onSurface)
                             Spacer()
                         }
@@ -196,7 +199,7 @@ struct CalendarImportDialog: View {
         }
         .padding(12)
         .background(colors.surfaceContainer)
-        .cornerRadius(12)
+        .cornerRadius(SleepyShapes.medium)
     }
 
     private func selectRange(_ candidate: CalendarImportRange) {
@@ -223,7 +226,7 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
     }
 
     private var reminderToggle: some View {
@@ -236,13 +239,12 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
     }
 
     private var reminderField: some View {
         HStack {
-            TextField(L10n.t("calendar_minutes_before"), text: $reminderMinutes)
-                .keyboardType(.numberPad)
+            FieldTextField(text: $reminderMinutes, label: L10n.t("calendar_minutes_before"), keyboardType: .numberPad)
                 .onChange(of: reminderMinutes) { v in
                     let filtered = String(v.filter { $0.isNumber }.prefix(3))
                     if filtered != v { reminderMinutes = filtered }
@@ -250,12 +252,9 @@ struct CalendarImportDialog: View {
                     preview = nil
                 }
             Text(L10n.t("reminder_before_minutes_unit"))
+                .font(SleepyTypography.bodyMedium)
                 .foregroundColor(colors.onSurfaceVariant)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(colors.surfaceContainer)
-        .cornerRadius(10)
     }
 
     private var alarmToggle: some View {
@@ -268,19 +267,18 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
     }
 
     private var alarmScope: some View {
         Text(L10n.t("calendar_first_period_scope"))
-            .font(.caption)
+            .font(SleepyTypography.bodySmall)
             .foregroundColor(colors.onSurfaceVariant)
     }
 
     private var alarmField: some View {
         HStack {
-            TextField(L10n.t("calendar_alarm_minutes_before"), text: $alarmMinutes)
-                .keyboardType(.numberPad)
+            FieldTextField(text: $alarmMinutes, label: L10n.t("calendar_alarm_minutes_before"), keyboardType: .numberPad)
                 .onChange(of: alarmMinutes) { v in
                     let filtered = String(v.filter { $0.isNumber }.prefix(3))
                     if filtered != v { alarmMinutes = filtered }
@@ -288,17 +286,14 @@ struct CalendarImportDialog: View {
                     preview = nil
                 }
             Text(L10n.t("reminder_before_minutes_unit"))
+                .font(SleepyTypography.bodyMedium)
                 .foregroundColor(colors.onSurfaceVariant)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(colors.surfaceContainer)
-        .cornerRadius(10)
     }
 
     private var alarmDisclaimer: some View {
         Text(L10n.t("calendar_alarm_disclaimer"))
-            .font(.caption)
+            .font(SleepyTypography.bodySmall)
             .foregroundColor(colors.error)
     }
 
@@ -335,10 +330,11 @@ struct CalendarImportDialog: View {
             .disabled(p.rows.isEmpty || busy)
             VStack(alignment: .leading, spacing: 5) {
                 Text(L10n.format("calendar_preview_count", p.rows.count))
-                    .font(.subheadline.weight(.semibold))
+                    .font(SleepyTypography.labelLarge)
+                    .foregroundColor(colors.onSurface)
                 if p.skippedInvalidTime > 0 {
                     Text(L10n.format("calendar_invalid_skipped", p.skippedInvalidTime))
-                        .font(.caption)
+                        .font(SleepyTypography.bodySmall)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 // ← 原版本 p.rows.take(8).forEach 位置迭代。date 可重复(同日多课=常态),
@@ -346,15 +342,16 @@ struct CalendarImportDialog: View {
                 //   用 enumerated offset 作位置 id。
                 ForEach(Array(p.rows.prefix(8).enumerated()), id: \.offset) { _, row in
                     Text("\(Self.previewDateFormatter.string(from: row.date))  \(row.start)–\(row.end)  \(row.courseName)\(Self.marks(for: row))")
-                        .font(.caption)
+                        .font(SleepyTypography.bodySmall)
+                        .foregroundColor(colors.onSurface)
                 }
                 if p.rows.count > 8 {
                     Text(L10n.format("calendar_more_rows", p.rows.count - 8))
-                        .font(.caption)
+                        .font(SleepyTypography.bodySmall)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 Text(L10n.t("calendar_second_confirm_warning"))
-                    .font(.caption)
+                    .font(SleepyTypography.bodySmall)
                     .foregroundColor(colors.error)
                 if style == .liquidGlass {
                     confirmButton.sleepyPlatformButtonStyle(prominent: true)
@@ -365,7 +362,7 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
         }
     }
 
@@ -376,12 +373,12 @@ struct CalendarImportDialog: View {
                              outcome.inserted, outcome.updated, outcome.unchanged,
                              outcome.skippedEdited, outcome.skippedInvalidTime,
                              outcome.alarmFallback, outcome.errors))
-                .font(.caption)
+                .font(SleepyTypography.bodySmall)
                 .foregroundColor(colors.onSurfaceVariant)
         }
         if let dr = deleteResultText {
             Text(dr)
-                .font(.caption)
+                .font(SleepyTypography.bodySmall)
                 .foregroundColor(colors.onSurfaceVariant)
         }
     }
