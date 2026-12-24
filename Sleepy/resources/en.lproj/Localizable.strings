@@ -680,7 +680,7 @@
 "holiday_makeup_subtitle" = "Set per timetable. Unmapped make-up days keep their own schedule — nothing is guessed.";
 "holiday_makeup_title" = "Make-up day class source";
 "holiday_makeup_unset" = "None";
-"holiday_mapping_explanation" = "An unconfigured public holiday remains a legal holiday. Mappings are scoped to the current timetable, and make-up workdays come from the data. A mapping affects the course source and all four reminder paths: daily summary, before-class reminder, Fluid Cloud, and automatic DND. Ordinary users do not need a mapping unless their school has a special arrangement.";
+"holiday_mapping_explanation" = "An unconfigured public holiday remains a legal holiday. Mappings are scoped to the current timetable, and make-up workdays come from the data. A mapping affects the course source and all four reminder paths: daily summary, before-class reminder, Fluid Cloud, and “Mute app alerts in class”. Ordinary users do not need a mapping unless their school has a special arrangement.";
 "holiday_transfer_clear" = "Clear";
 "holiday_transfer_orphan_hint" = "The holiday day no longer exists (left over after a year switch or segment deletion). Clear manually.";
 "holiday_transfer_orphan_title" = "Expired mappings";
@@ -772,7 +772,7 @@
 "reminder_date_rules_makeup_workday" = "Makeup workday reminders";
 "reminder_date_rules_ordinary_weekend" = "Ordinary weekend reminders";
 "reminder_date_rules_public_holiday" = "Legal holiday reminders";
-"reminder_date_rules_subtitle" = "When off, every date still sends reminders. When on, configure date types separately. This affects daily summaries, before-class reminders, Fluid Cloud, and class DND.";
+"reminder_date_rules_subtitle" = "When off, every date still sends reminders. When on, configure date types separately. This affects daily summaries, before-class reminders, Fluid Cloud, and “Mute app alerts in class”.";
 "reminder_date_rules_title" = "Date-based reminders";
 "reminder_date_rules_transfer_holiday" = "Mapped holiday reminders";
 "reminder_preview_date" = "%@ (%@)";

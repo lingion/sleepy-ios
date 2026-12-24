@@ -680,7 +680,7 @@
 "holiday_makeup_subtitle" = "Se configura por horario. Los días de recuperación sin asignar conservan su propio horario; no se hacen suposiciones.";
 "holiday_makeup_title" = "Asignación de días de recuperación";
 "holiday_makeup_unset" = "Ninguno";
-"holiday_mapping_explanation" = "Un festivo oficial sin configurar sigue siendo festivo legal. Las asignaciones solo se aplican al horario actual y los días de recuperación proceden de los datos. Una asignación afecta al origen de los cursos y a las cuatro vías de recordatorio: resumen diario, aviso previo, Fluid Cloud y DND automático. Los usuarios normales no necesitan asignarla salvo que su centro tenga una disposición especial.";
+"holiday_mapping_explanation" = "Un festivo oficial sin configurar sigue siendo festivo legal. Las asignaciones solo se aplican al horario actual y los días de recuperación proceden de los datos. Una asignación afecta al origen de los cursos y a las cuatro vías de recordatorio: resumen diario, aviso previo, Fluid Cloud y “Silenciar avisos en clase”. Los usuarios normales no necesitan asignarla salvo que su centro tenga una disposición especial.";
 "holiday_transfer_clear" = "Borrar";
 "holiday_transfer_orphan_hint" = "El día festivo ya no existe (residuo tras cambiar de año o eliminar un tramo). Borra manualmente.";
 "holiday_transfer_orphan_title" = "Asignaciones caducadas";
@@ -772,7 +772,7 @@
 "reminder_date_rules_makeup_workday" = "Recordatorios de días de recuperación";
 "reminder_date_rules_ordinary_weekend" = "Recordatorios de fines de semana normales";
 "reminder_date_rules_public_holiday" = "Recordatorios de festivos oficiales";
-"reminder_date_rules_subtitle" = "Desactivado, todas las fechas siguen enviando recordatorios. Activado, puedes configurar cada tipo. Afecta resúmenes diarios, avisos antes de clase, Nube Fluida y No molestar en clase.";
+"reminder_date_rules_subtitle" = "Desactivado, todas las fechas siguen enviando recordatorios. Activado, puedes configurar cada tipo. Afecta resúmenes diarios, avisos antes de clase, Nube Fluida y “Silenciar avisos en clase”.";
 "reminder_date_rules_title" = "Recordatorios por fecha";
 "reminder_date_rules_transfer_holiday" = "Recordatorios de festivos asignados";
 "reminder_preview_date" = "%@ (%@)";

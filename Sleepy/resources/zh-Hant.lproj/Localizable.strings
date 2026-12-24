@@ -680,7 +680,7 @@
 "holiday_makeup_subtitle" = "每張課表個別設定。未設定的補班日照常顯示當天課表，不會替你猜測。";
 "holiday_makeup_title" = "補班日依哪天上課";
 "holiday_makeup_unset" = "無";
-"holiday_mapping_explanation" = "未設定的法定假日仍會按法定假日處理；對應只套用於目前課表，補班日以資料為準。對應會影響課程來源及四種提醒途徑（每日摘要、課前提醒、流體雲、自動勿擾）。一般使用者不需要設定，除非學校有特殊安排。";
+"holiday_mapping_explanation" = "未設定的法定假日仍會按法定假日處理；對應只套用於目前課表，補班日以資料為準。對應會影響課程來源及四種提醒途徑（每日摘要、課前提醒、流體雲、「上課時靜音本應用提醒」）。一般使用者不需要設定，除非學校有特殊安排。";
 "holiday_transfer_clear" = "清除";
 "holiday_transfer_orphan_hint" = "對應的放假日已不存在（改年份或刪除假期段後殘留），可手動清除。";
 "holiday_transfer_orphan_title" = "失效的對應";
@@ -772,7 +772,7 @@
 "reminder_date_rules_makeup_workday" = "補班日提醒";
 "reminder_date_rules_ordinary_weekend" = "一般週末提醒";
 "reminder_date_rules_public_holiday" = "法定假日提醒";
-"reminder_date_rules_subtitle" = "關閉時所有日期照常發送提醒；開啟後可分別設定日期類型，同時影響每日摘要、課前提醒、流體雲提醒與上課自動勿擾。";
+"reminder_date_rules_subtitle" = "關閉時所有日期照常發送提醒；開啟後可分別設定日期類型，同時影響每日摘要、課前提醒、流體雲提醒與「上課時靜音本應用提醒」。";
 "reminder_date_rules_title" = "依日期設定提醒";
 "reminder_date_rules_transfer_holiday" = "調休放假日提醒";
 "reminder_preview_date" = "%@（%@）";
