@@ -101,6 +101,24 @@ final class UndoRepositoryHistoryTests: XCTestCase {
         XCTAssertFalse(try repo.redoLastUndo())
     }
 
+    func testUndoAndRedoOfTableDeletionCarryHolidayTransfers() throws {
+        let id = try repo.insertTable(TimeTableEntity(name: "调休", startDate: "2026-09-07"))
+        let calendar = DateUtils.isoCalendar
+        let source = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 1)))
+        let target = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 10)))
+        AppPrefs.shared.setHolidayTransfers(id, [HolidayTransferEntry(sourceDate: source, targetDate: target, segmentId: "s")])
+        defer { AppPrefs.shared.clearHolidayTransfers(id) }
+        let saved = AppPrefs.shared.getHolidayTransfers(id)
+        try repo.deleteTable(id)
+        XCTAssertTrue(AppPrefs.shared.getHolidayTransfers(id).isEmpty)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(AppPrefs.shared.getHolidayTransfers(id), saved)
+        XCTAssertTrue(try repo.redoLastUndo())
+        XCTAssertTrue(AppPrefs.shared.getHolidayTransfers(id).isEmpty)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(AppPrefs.shared.getHolidayTransfers(id), saved)
+    }
+
     func testUndoApplyFailureRollsBackDatabaseAndKeepsBothHistoryStacks() throws {
         try seedThreeActions()
         XCTAssertTrue(try repo.restoreLastSnapshot())

@@ -10,6 +10,8 @@ struct UndoSnapshot {
     let tables: [TimeTableEntity]
     let courses: [CourseEntity]
     let defaultTableId: Int64?
+    /// 本步改动过的调休映射(存在偏好里); 恢复时写回, 空数组表示清除。
+    var holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
 }
 
 /// 每个写动作压入一个起点; 复合动作(含嵌套批次)只记录最外层批次的首拍。
@@ -77,7 +79,8 @@ final class UndoManager: ObservableObject {
         tables: [TimeTableEntity],
         courses: [CourseEntity],
         defaultTableId: Int64?,
-        periodTables: [PeriodTableEntity] = []
+        periodTables: [PeriodTableEntity] = [],
+        holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
     ) {
         lock.lock()
         guard !isRestoring, depthLimit != 0 else { lock.unlock(); return }
@@ -91,7 +94,8 @@ final class UndoManager: ObservableObject {
             batchCaptured = true
         }
         undoStack.append(UndoSnapshot(periodTables: periodTables, tables: tables,
-                                     courses: courses, defaultTableId: defaultTableId))
+                                     courses: courses, defaultTableId: defaultTableId,
+                                     holidayTransfers: holidayTransfers))
         Self.trim(&undoStack, to: depthLimit)
         lock.unlock()
         notifyChange()

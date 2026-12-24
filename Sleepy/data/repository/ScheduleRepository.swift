@@ -59,7 +59,8 @@ final class ScheduleRepository {
     /// 普通写入口：同一事务读取旧状态并写入，COMMIT 后才发布撤回快照。
     /// 闭包只使用传入的 Database / InDb 方法，不能重入 DAO 的队列包装。
     /// 批次仍由 UndoManager 保留首个成功写入前的快照；失败与 no-op 不占首拍。
-    private func writeWithUndo<T>(_ updates: (Database) throws -> T) throws -> T {
+    private func writeWithUndo<T>(holidayTransfers: [Int64: [HolidayTransferEntry]] = [:],
+                                  _ updates: (Database) throws -> T) throws -> T {
         try db.dbQueue.write { db in
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db),
@@ -70,7 +71,8 @@ final class ScheduleRepository {
             if try Int.fetchOne(db, sql: "SELECT total_changes()") != before {
                 db.afterNextTransaction { _ in
                     UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                        defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                        defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                        holidayTransfers: holidayTransfers)
                 }
             }
             return result
@@ -105,6 +107,19 @@ final class ScheduleRepository {
         }
     }
 
+    private func currentTransfers(matching snap: UndoSnapshot) -> [Int64: [HolidayTransferEntry]] {
+        Dictionary(uniqueKeysWithValues: snap.holidayTransfers.keys.map {
+            ($0, AppPrefs.shared.getHolidayTransfers($0))
+        })
+    }
+
+    private func restoreTransfers(_ snap: UndoSnapshot) {
+        for (id, transfers) in snap.holidayTransfers {
+            if transfers.isEmpty { AppPrefs.shared.clearHolidayTransfers(id) }
+            else { AppPrefs.shared.setHolidayTransfers(id, transfers) }
+        }
+    }
+
     /// 撤回最近一次改动: 事务内清三表→按外键顺序重插快照→恢复 default → 刷 widget/通知。
     /// 撤回前把"撤回前库态"落入 redo 槽(取消撤回用)。false = 无可撤回
     @discardableResult
@@ -112,8 +127,9 @@ final class ScheduleRepository {
         let history = UndoManager.shared
         guard history.hasSnapshot else { return false }
         // 当前态读取失败不动两栈。
-        let redoSnap = try snapshotCurrent()
+        var redoSnap = try snapshotCurrent()
         guard let undoSnap = history.poll() else { return false }
+        redoSnap.holidayTransfers = currentTransfers(matching: undoSnap)
         history.restoring = true
         defer { history.restoring = false }
         do {
@@ -123,6 +139,7 @@ final class ScheduleRepository {
             history.reinsertForRedoSymmetry(undoSnap)
             throw error
         }
+        restoreTransfers(undoSnap)
         history.recordRedo(redoSnap)
         onDataChanged()
         pruneDefaultTopPrefs()
@@ -134,8 +151,9 @@ final class ScheduleRepository {
     func redoLastUndo() throws -> Bool {
         let history = UndoManager.shared
         guard history.hasRedoSnapshot else { return false }
-        let undoSnap = try snapshotCurrent()
+        var undoSnap = try snapshotCurrent()
         guard let redoSnap = history.pollRedo() else { return false }
+        undoSnap.holidayTransfers = currentTransfers(matching: redoSnap)
         history.restoring = true
         defer { history.restoring = false }
         do {
@@ -144,6 +162,7 @@ final class ScheduleRepository {
             history.recordRedo(redoSnap)
             throw error
         }
+        restoreTransfers(redoSnap)
         history.reinsertForRedoSymmetry(undoSnap)
         onDataChanged()
         pruneDefaultTopPrefs()
@@ -658,7 +677,8 @@ final class ScheduleRepository {
         // ★ 删除前先取该表全部课程 id:外键 CASCADE 级联删课程,
         //   删完后这些 id 已不在库里,当天的课前闹钟会残留到点继续响。
         //   因此必须在删除前捕获 id 列表,删除后对这些"孤儿 id"显式取消通知。
-        let orphanCourseIds = try writeWithUndo { db in
+        let transfers = AppPrefs.shared.getHolidayTransfers(id)
+        let orphanCourseIds = try writeWithUndo(holidayTransfers: transfers.isEmpty ? [:] : [id: transfers]) { db in
             let ids = try Int64.fetchAll(db, sql: "SELECT id FROM courses WHERE tableId = ?", arguments: [id])
             let wasDefault = try TimeTableEntity.fetchOne(db, key: id)?.isDefault == true
             try TimeTableEntity.deleteOne(db, key: id)
