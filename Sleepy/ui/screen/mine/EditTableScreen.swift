@@ -347,25 +347,26 @@ struct EditTableScreen: View {
                                   initialTableId: table.id,
                                   refreshTransfer: { viewModel.refreshTransfer() })
         }
-        .alert(L10n.format("edit_table_delete_confirm"), isPresented: $showDeleteConfirm) {
-            Button(L10n.format("delete"), role: .destructive) {
-                showDeleteConfirm = false
-                viewModel.deleteTable(table.id)
-                onDeleted()
-            }
-            Button(L10n.format("cancel"), role: .cancel) {}
-        } message: {
-            // 防呆: 删表=连带删全部课程, 明示数量让用户知道要失去多少数据
-            Text(deleteCourseCount == 0
-                 ? L10n.format("edit_table_delete_msg", table.name)
-                 : L10n.format("edit_table_delete_msg_count", table.name, deleteCourseCount))
+        // 防呆: 删表=连带删全部课程, 明示数量让用户知道要失去多少数据
+        .sleepyConfirmDialog(isPresented: $showDeleteConfirm,
+                             title: L10n.format("edit_table_delete_confirm"),
+                             titleIdentifier: "confirm_delete_table",
+                             message: deleteCourseCount == 0
+                                 ? L10n.format("edit_table_delete_msg", table.name)
+                                 : L10n.format("edit_table_delete_msg_count", table.name, deleteCourseCount),
+                             confirmText: L10n.format("delete"),
+                             destructive: true) {
+            viewModel.deleteTable(table.id)
+            onDeleted()
         }
         // issue#40 §5.3: 换绑确认 — 换绑后本课表按新节次表解释节次时间, 自定义时间课程不受影响
-        .alert(L10n.format("period_table_bind_preview_title"), isPresented: $showRebindConfirm) {
-            Button(L10n.format("period_table_preview_confirm")) { confirmRebind(table: table) }
-            Button(L10n.format("cancel"), role: .cancel) { pendingRebind = nil }
-        } message: {
-            Text(L10n.format("period_table_bind_preview_body"))
+        .sleepyConfirmDialog(isPresented: $showRebindConfirm,
+                             title: L10n.format("period_table_bind_preview_title"),
+                             titleIdentifier: "confirm_rebind",
+                             message: L10n.format("period_table_bind_preview_body"),
+                             confirmText: L10n.format("period_table_preview_confirm"),
+                             onCancel: { pendingRebind = nil }) {
+            confirmRebind(table: table)
         }
         // 甲案 §4.1: 三选项 BottomSheet — onSelect 只登记策略不写库(§2.2 invariant ③);
         // 「取消」/点外部 = 撤销本次作息改动, 其他字段草稿保留(§2.2 invariant ⑥):

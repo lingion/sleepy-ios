@@ -203,19 +203,22 @@ struct CustomThemeEditorScreen: View {
             }
         }
         // ── 删除确认 ──
-        .alert(L10n.format("theme_editor_delete_confirm"), isPresented: $showDeleteConfirm) {
-            Button(L10n.format("delete"), role: .destructive) {
-                if let editing = editing { onDeleted(editing.id) }
-            }
-            Button(L10n.format("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("theme_editor_delete_confirm_body"))
+        .sleepyConfirmDialog(isPresented: $showDeleteConfirm,
+                             title: L10n.format("theme_editor_delete_confirm"),
+                             titleIdentifier: "confirm_theme_delete",
+                             message: L10n.format("theme_editor_delete_confirm_body"),
+                             confirmText: L10n.format("delete"),
+                             destructive: true) {
+            if let editing = editing { onDeleted(editing.id) }
         }
         // ── 未保存改动确认(返回拦截,见文件头 iOS 适配 ②)──
-        .alert(L10n.format("theme_editor_discard_confirm"), isPresented: $showDiscardConfirm) {
-            Button(L10n.format("theme_editor_discard"), role: .destructive) { onBack() }
-            Button(L10n.format("cancel"), role: .cancel) {}
-        }
+        .sleepyConfirmDialog(isPresented: $showDiscardConfirm,
+                             title: L10n.format("theme_editor_discard_confirm"),
+                             titleIdentifier: "confirm_theme_discard",
+                             message: nil,
+                             confirmText: L10n.format("theme_editor_discard"),
+                             destructive: true,
+                             onConfirm: onBack)
         .interactiveDismissDisabled(isDirty)
         .sleepyNavigationBackDisabled(isDirty)
     }

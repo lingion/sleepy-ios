@@ -528,13 +528,13 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         reveal(file)
         capture("secondary-backup-select-real-export")
         file.tap()
-        let mode = app.alerts["Import migration backup"].firstMatch
+        let mode = app.staticTexts["confirm_migration_import"].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: 10))
-        XCTAssertTrue(mode.buttons["Overwrite"].isEnabled)
-        XCTAssertTrue(mode.buttons["Merge"].isEnabled)
-        XCTAssertTrue(mode.staticTexts.matching(NSPredicate(
+        XCTAssertTrue(app.buttons["Overwrite"].isEnabled)
+        XCTAssertTrue(app.buttons["Merge"].isEnabled)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "label == %@", "Overwrite clears all local timetables and settings, then restores from the backup. Merge keeps local data and only appends backup content.")).firstMatch.exists)
-        let cancel = mode.buttons["Cancel"].firstMatch
+        let cancel = app.buttons["confirm_dialog_cancel"].firstMatch
         XCTAssertTrue(cancel.isHittable)
         capture("secondary-backup-restore-mode-confirmation")
         cancel.tap()

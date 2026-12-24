@@ -94,6 +94,66 @@ extension View {
     }
 }
 
+extension View {
+    /// 删除与确认类弹窗的统一入口: 居中对话框加共享按钮行。点遮罩等同取消。
+    func sleepyConfirmDialog(isPresented: Binding<Bool>,
+                             title: String,
+                             titleIdentifier: String,
+                             message: String?,
+                             confirmText: String,
+                             destructive: Bool = false,
+                             confirmEnabled: Bool = true,
+                             thirdText: String? = nil,
+                             thirdDestructive: Bool = false,
+                             onThird: @escaping () -> Void = {},
+                             onCancel: @escaping () -> Void = {},
+                             onConfirm: @escaping () -> Void) -> some View {
+        centeredDialog(isPresented: isPresented) {
+            let cancel: () -> Void = {
+                isPresented.wrappedValue = false
+                onCancel()
+            }
+            CenteredPickerDialog(title: title, titleIdentifier: titleIdentifier, onDismiss: cancel, footer: AnyView(
+                DialogActionButtons(
+                    confirmText: confirmText,
+                    onConfirm: {
+                        isPresented.wrappedValue = false
+                        onConfirm()
+                    },
+                    dismissText: L10n.t("cancel"),
+                    onDismiss: cancel,
+                    thirdText: thirdText,
+                    onThird: {
+                        isPresented.wrappedValue = false
+                        onThird()
+                    },
+                    destructive: destructive,
+                    thirdDestructive: thirdDestructive,
+                    confirmEnabled: confirmEnabled,
+                    confirmIdentifier: "confirm_dialog_confirm",
+                    dismissIdentifier: "confirm_dialog_cancel")
+            )) {
+                if let message {
+                    ConfirmDialogMessage(text: message)
+                }
+            }
+        }
+    }
+}
+
+private struct ConfirmDialogMessage: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(SleepyTypography.bodyMedium)
+            .foregroundColor(colors.onSurfaceVariant)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 private struct CenteredDialogModifier<Dialog: View>: ViewModifier {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style

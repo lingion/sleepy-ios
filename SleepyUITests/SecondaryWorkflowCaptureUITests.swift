@@ -509,9 +509,9 @@ final class SecondaryWorkflowCaptureUITests: XCTestCase {
         let saveTable = app.buttons["edit_table_save"].firstMatch
         reveal(saveTable)
         saveTable.tap()
-        let rebind = app.alerts["Confirm rebind"].firstMatch
+        let rebind = app.staticTexts["confirm_rebind"].firstMatch
         XCTAssertTrue(rebind.waitForExistence(timeout: 8))
-        let bind = rebind.buttons["Save"].firstMatch
+        let bind = app.buttons["confirm_dialog_confirm"].firstMatch
         reveal(bind)
         bind.tap()
         XCTAssertTrue(waitUntil { !rebind.exists && !saveTable.exists && edit.isHittable })

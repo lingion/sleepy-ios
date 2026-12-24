@@ -69,14 +69,14 @@ struct WebDAVBackupSection: View {
             case .backups: backupPicker
             }
         }
-        .alert(L10n.t("webdav_upload_confirm_title"), isPresented: $uploadConfirmation) {
-            Button(L10n.t("webdav_confirm_upload"), action: upload)
-            Button(L10n.t("cancel"), role: .cancel) {}
-        } message: {
-            if let config = connection?.config {
-                Text(L10n.format("webdav_upload_confirm_target", config.serverURL, config.directory))
-            }
-        }
+        .sleepyConfirmDialog(isPresented: $uploadConfirmation,
+                             title: L10n.t("webdav_upload_confirm_title"),
+                             titleIdentifier: "confirm_webdav_upload",
+                             message: connection.map {
+                                 L10n.format("webdav_upload_confirm_target", $0.config.serverURL, $0.config.directory)
+                             },
+                             confirmText: L10n.t("webdav_confirm_upload"),
+                             onConfirm: upload)
     }
 
     private func actionRow(_ title: String, id: String, action: @escaping () -> Void) -> some View {
@@ -144,12 +144,13 @@ struct WebDAVBackupSection: View {
             .navigationTitle(L10n.t("webdav_config_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { cancelToolbar }
-            .alert(L10n.t("webdav_forget_title"), isPresented: $forgetConfirmation) {
-                Button(L10n.t("webdav_forget_configuration"), role: .destructive, action: forget)
-                Button(L10n.t("cancel"), role: .cancel) {}
-            } message: {
-                Text(L10n.t("webdav_forget_warning"))
-            }
+            .sleepyConfirmDialog(isPresented: $forgetConfirmation,
+                                 title: L10n.t("webdav_forget_title"),
+                                 titleIdentifier: "confirm_webdav_forget",
+                                 message: L10n.t("webdav_forget_warning"),
+                                 confirmText: L10n.t("webdav_forget_configuration"),
+                                 destructive: true,
+                                 onConfirm: forget)
         }
         .navigationViewStyle(.stack)
         .interactiveDismissDisabled(busy)

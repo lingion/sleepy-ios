@@ -67,26 +67,47 @@ struct CalendarImportDialog: View {
         }
         .accessibilityIdentifier("calendar_import_dialog")
         .onAppear(perform: loadState)
-        .confirmationDialog(L10n.t("calendar_choose_target"), isPresented: $calendarMenu, titleVisibility: .visible) {
-            ForEach(calendars) { cal in
-                Button("\(cal.displayName) · \(cal.accountName)") {
-                    selectCalendar(cal.id)
+        .centeredDialog(isPresented: $calendarMenu) { targetCalendarDialog }
+        .sleepyConfirmDialog(isPresented: $showFinalConfirm,
+                             title: L10n.t("calendar_final_confirm_title"),
+                             titleIdentifier: "confirm_calendar_import",
+                             message: L10n.format("calendar_final_confirm_body", preview?.rows.count ?? 0),
+                             confirmText: L10n.t("calendar_final_import_action"),
+                             confirmEnabled: !busy,
+                             onConfirm: runImport)
+        .sleepyConfirmDialog(isPresented: $showDeleteConfirm,
+                             title: L10n.t("calendar_delete_confirm_title"),
+                             titleIdentifier: "confirm_calendar_delete",
+                             message: L10n.format("calendar_delete_confirm_body", managedCount),
+                             confirmText: L10n.t("calendar_delete_action"),
+                             destructive: true,
+                             confirmEnabled: !busy,
+                             onConfirm: runDelete)
+    }
+
+    private var targetCalendarDialog: some View {
+        CenteredPickerDialog(title: L10n.t("calendar_choose_target"),
+                             onDismiss: { calendarMenu = false }) {
+            VStack(spacing: 0) {
+                ForEach(calendars) { calendar in
+                    Button {
+                        selectCalendar(calendar.id)
+                        calendarMenu = false
+                    } label: {
+                        HStack(spacing: 0) {
+                            MaterialSelectionIndicator(kind: .radio, selected: selectedCalendarId == calendar.id)
+                                .frame(width: 48, height: 48)
+                            Text("\(calendar.displayName) · \(calendar.accountName)")
+                                .font(SleepyTypography.bodyLarge)
+                                .foregroundColor(colors.onSurface)
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SleepyButtonStyle())
+                    .accessibilityAddTraits(selectedCalendarId == calendar.id ? .isSelected : [])
                 }
             }
-        }
-        .alert(L10n.t("calendar_final_confirm_title"), isPresented: $showFinalConfirm) {
-            // ← 原版本 TextButton(enabled = !busy): iOS 15 alert 按钮无 disabled API,
-            //   busy 屏蔽下沉到动作本体 (runImport/runDelete 首行 guard !busy)。
-            Button(L10n.t("calendar_final_import_action")) { runImport() }
-            Button(L10n.t("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("calendar_final_confirm_body", preview?.rows.count ?? 0))
-        }
-        .alert(L10n.t("calendar_delete_confirm_title"), isPresented: $showDeleteConfirm) {
-            Button(L10n.t("calendar_delete_action"), role: .destructive) { runDelete() }
-            Button(L10n.t("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("calendar_delete_confirm_body", managedCount))
         }
     }
 
@@ -459,8 +480,7 @@ struct CalendarImportDialog: View {
     }
 
     private func runImport() {
-        // ← 原版本 TextButton(enabled = !busy): iOS 15 alert 按钮无法置灰,
-        //   busy 屏蔽落在动作入口 — busy 期间再次确认直接忽略。
+        // ← 原版本 TextButton(enabled = !busy): 确认键已置灰, 动作入口再挡一次。
         guard !busy else { return }
         busy = true
         let options = currentOptions()

@@ -186,19 +186,16 @@ struct GeneralSettingsScreen: View {
         .navigationBarHidden(true)
         .sleepySnackbar($migrationToast, identifier: "settings_migration_toast")
         // ← 原版本 AlertDialog(导入模式选择): 标题/正文/覆盖·合并/取消
-        .alert(L10n.format("settings_migration_import_dialog_title"),
-               isPresented: $showImportDialog) {
-            Button(L10n.format("settings_migration_import_overwrite")) {
-                runMigrationImport(.OVERWRITE)
-            }
-            Button(L10n.format("settings_migration_import_merge")) {
-                runMigrationImport(.MERGE)
-            }
-            Button(L10n.format("cancel"), role: .cancel) {
-                pendingImport = nil
-            }
-        } message: {
-            Text(L10n.format("settings_migration_import_dialog_text"))
+        .sleepyConfirmDialog(isPresented: $showImportDialog,
+                             title: L10n.format("settings_migration_import_dialog_title"),
+                             titleIdentifier: "confirm_migration_import",
+                             message: L10n.format("settings_migration_import_dialog_text"),
+                             confirmText: L10n.format("settings_migration_import_merge"),
+                             thirdText: L10n.format("settings_migration_import_overwrite"),
+                             thirdDestructive: true,
+                             onThird: { runMigrationImport(.OVERWRITE) },
+                             onCancel: { pendingImport = nil }) {
+            runMigrationImport(.MERGE)
         }
         // Host .fileExporter and .fileImporter on separate zero-hit views so iOS < 17
         // SwiftUI does not drop the second document presenter after exporting once.
