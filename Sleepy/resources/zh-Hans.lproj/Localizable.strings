@@ -1324,3 +1324,11 @@
 "widget_preview_sample_english" = "大学英语";
 "widget_preview_sample_math_room" = "主楼 201";
 "widget_preview_sample_english_room" = "外语楼 305";
+"school_location_city" = "当前城市：%1$@，共 %2$d 所学校";
+"jw_custom_school_name" = "自定义教务";
+"jw_school_match_count" = "匹配 %d";
+"jw_diag_no_capture" = "无抓取记录";
+"jw_diag_no_school" = "未选择学校";
+"jw_capture_context_changed" = "采集期间学期或页面已改变，请重新导入";
+"jw_capture_grid_not_loading" = "课表框架尚未开始加载（已重试 %d 次），请等页面完全显示课表后再点导入";
+"jw_capture_grid_empty" = "课表容器存在但内容未填充（已重试 %d 次），请等待页面完全加载后再点导入";

@@ -18,6 +18,30 @@ final class LocaleAndL10nTests: XCTestCase {
         super.tearDown()
     }
 
+    /// 审计回归: school_location_city 曾只在 en/es 的 stringsdict 里, zh-Hans/zh-Hant/ja 直接显示键名。
+    func testSchoolLocationCityResolvesInEveryLanguage() {
+        for lang in ["zh-CN", "zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            let text = L10n.plural("school_location_city", 3, "Harbin", 3)
+            XCTAssertFalse(text.contains("school_location_city"), "语言 \(lang): \(text)")
+            XCTAssertTrue(text.contains("Harbin"), "语言 \(lang): \(text)")
+            XCTAssertTrue(text.contains("3"), "语言 \(lang): \(text)")
+        }
+    }
+
+    /// 审计回归: 导入流程里原先写死的中文提示须在五种语言中都有词条。
+    func testImportHintKeysExistInEveryLanguage() {
+        let keys = ["jw_custom_school_name", "jw_school_match_count", "jw_diag_no_capture",
+                    "jw_diag_no_school", "jw_capture_context_changed",
+                    "jw_capture_grid_not_loading", "jw_capture_grid_empty"]
+        for lang in ["zh-CN", "zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            for key in keys {
+                XCTAssertNotEqual(L10n.t(key), key, "语言 \(lang)")
+            }
+        }
+    }
+
     func testApplyLanguagePostsDidChangeNotification() {
         let exp = expectation(forNotification: L10n.didChangeNotification, object: nil)
         LocaleHelper.applyLanguage("en")

@@ -1323,3 +1323,10 @@
 "widget_preview_sample_english" = "Inglés universitario";
 "widget_preview_sample_math_room" = "Edificio principal 201";
 "widget_preview_sample_english_room" = "Edificio de idiomas 305";
+"jw_custom_school_name" = "Portal personalizado";
+"jw_school_match_count" = "Coincidencias: %d";
+"jw_diag_no_capture" = "sin registro de captura";
+"jw_diag_no_school" = "ninguna escuela seleccionada";
+"jw_capture_context_changed" = "El periodo o la página cambió durante la captura. Vuelve a importar.";
+"jw_capture_grid_not_loading" = "El horario aún no ha empezado a cargarse (reintentos: %d). Espera a que se muestre por completo y toca importar.";
+"jw_capture_grid_empty" = "El horario sigue vacío (reintentos: %d). Espera a que la página termine de cargar y toca importar.";

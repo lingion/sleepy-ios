@@ -190,7 +190,7 @@ struct SchoolSelectScreen: View {
             normalizeUrl(query.trimmingCharacters(in: .whitespaces)),
             viewModel.schools,
             protocolType: urlProtocol,
-            customName: "自定义教务"
+            customName: L10n.t("jw_custom_school_name")
         )
     }
 
@@ -290,7 +290,7 @@ struct SchoolSelectScreen: View {
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text("匹配 \(filtered.count)")
+                    Text(L10n.format("jw_school_match_count", filtered.count))
                         .font(.system(size: 12))
                         .foregroundColor(colors.primary)
                 }

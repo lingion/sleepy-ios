@@ -213,7 +213,7 @@ struct JwImportDiagnosticsFlow {
                 school, result, inventoryJson, cookiesFull, storageJson,
                 linksJson, resourceReplayJson, networkReplayJson, networkLiveSnapshot)
         } else {
-            dumpResult = .fail(reason: "未选择学校")
+            dumpResult = .fail(reason: L10n.t("jw_diag_no_school"))
         }
         leaveStage()
         guard !Task.isCancelled else { return }

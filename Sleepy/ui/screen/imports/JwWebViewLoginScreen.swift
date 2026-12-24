@@ -796,7 +796,7 @@ struct JwWebViewLoginScreen: View {
                                 guard coordinator.currentURLString == liveURL,
                                       current.status == .ok || current.status == .emptySemester,
                                       JwThuCapturePayload.sameSemester(r.html, current.html) else {
-                                    showCaptureError(current, "采集期间学期或页面已改变，请重新导入"); return
+                                    showCaptureError(current, L10n.t("jw_capture_context_changed")); return
                                 }
                                 onHtmlCaptured(payload, school, [], "")
                             }
@@ -1230,9 +1230,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
                 if first.status == .sessionExpired {
                     hint = first.diagnosticHint
                 } else if first.html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    hint = "课表框架尚未开始加载(重试 \(retryCount) 次), 请等页面完全显示课表后再点导入"
+                    hint = L10n.format("jw_capture_grid_not_loading", retryCount)
                 } else {
-                    hint = "课表容器存在但内容未填充(重试 \(retryCount) 次), 请等待页面完全加载后再点导入"
+                    hint = L10n.format("jw_capture_grid_empty", retryCount)
                 }
                 onResult(FrameCaptureResult(
                     selectedFramePath: first.selectedFramePath,

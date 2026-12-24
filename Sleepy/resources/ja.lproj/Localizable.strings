@@ -1323,3 +1323,11 @@
 "widget_preview_sample_english" = "大学英語";
 "widget_preview_sample_math_room" = "本館 201";
 "widget_preview_sample_english_room" = "外国語棟 305";
+"school_location_city" = "現在の都市：%1$@（学校 %2$d 校）";
+"jw_custom_school_name" = "カスタム教務システム";
+"jw_school_match_count" = "一致 %d";
+"jw_diag_no_capture" = "取得記録がありません";
+"jw_diag_no_school" = "学校が選択されていません";
+"jw_capture_context_changed" = "取得中に学期またはページが変わりました。もう一度インポートしてください。";
+"jw_capture_grid_not_loading" = "時間割の読み込みが始まっていません（再試行 %d 回）。時間割がすべて表示されてからインポートしてください。";
+"jw_capture_grid_empty" = "時間割の枠はありますが内容がありません（再試行 %d 回）。ページの読み込み完了後にインポートしてください。";

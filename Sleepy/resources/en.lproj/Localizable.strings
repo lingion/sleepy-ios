@@ -1323,3 +1323,10 @@
 "widget_preview_sample_english" = "College English";
 "widget_preview_sample_math_room" = "Main Building 201";
 "widget_preview_sample_english_room" = "Language Building 305";
+"jw_custom_school_name" = "Custom portal";
+"jw_school_match_count" = "Matches: %d";
+"jw_diag_no_capture" = "no capture record";
+"jw_diag_no_school" = "no school selected";
+"jw_capture_context_changed" = "The term or page changed during capture. Please import again.";
+"jw_capture_grid_not_loading" = "The timetable has not started loading (retries: %d). Wait until it is fully shown, then tap import.";
+"jw_capture_grid_empty" = "The timetable area is still empty (retries: %d). Wait for the page to finish loading, then tap import.";

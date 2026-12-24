@@ -1323,3 +1323,11 @@
 "widget_preview_sample_english" = "大學英語";
 "widget_preview_sample_math_room" = "主樓 201";
 "widget_preview_sample_english_room" = "外語樓 305";
+"school_location_city" = "目前城市：%1$@，共 %2$d 所學校";
+"jw_custom_school_name" = "自訂教務";
+"jw_school_match_count" = "符合 %d";
+"jw_diag_no_capture" = "無擷取記錄";
+"jw_diag_no_school" = "未選擇學校";
+"jw_capture_context_changed" = "擷取期間學期或頁面已改變，請重新匯入";
+"jw_capture_grid_not_loading" = "課表框架尚未開始載入（已重試 %d 次），請等頁面完全顯示課表後再點匯入";
+"jw_capture_grid_empty" = "課表容器存在但內容尚未填入（已重試 %d 次），請等頁面完全載入後再點匯入";

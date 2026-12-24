@@ -1701,7 +1701,7 @@ struct JwImportFlow: View {
         let snapshot = lastDiagnosticSnapshot
         guard let result = snapshot?.result ?? lastCaptureResult else {
             // ← 原版本: statusMsg = jw_diag_export_failed("无抓取记录")
-            diagnosticExport.reject(L10n.format("jw_diag_export_failed", "无抓取记录"))
+            diagnosticExport.reject(L10n.format("jw_diag_export_failed", L10n.t("jw_diag_no_capture")))
             return
         }
         if let snapshot = snapshot {
@@ -1721,7 +1721,7 @@ struct JwImportFlow: View {
                             networkLiveJson: snapshot.networkLiveJson)
                     }.value
                 } else {
-                    dumpResult = .fail(reason: "未选择学校")
+                    dumpResult = .fail(reason: L10n.t("jw_diag_no_school"))
                 }
                 switch dumpResult {
                 case .ok(let zipName, let url):
@@ -1801,7 +1801,7 @@ struct JwImportFlow: View {
                         JwCaptureDump.share(url: url)
                     }
                 },
-                noCaptureMsg: "无抓取记录",
+                noCaptureMsg: L10n.t("jw_diag_no_capture"),
                 failFmt: { reason in L10n.format("jw_diag_export_failed", reason) },
                 savedFmt: { zipName in L10n.format("jw_diag_export_saved", zipName) })
         }
