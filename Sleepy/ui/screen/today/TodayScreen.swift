@@ -29,10 +29,21 @@ struct TodayDisplayContext {
     }
 }
 
+/// 「回到今天」只对当时的日期和最近有课日有效; 跨天或目标变化后自动失效。
+struct TodayOverrideKey: Equatable {
+    let civilDay: Date
+    let target: Date?
+}
+
 struct TodayScreen: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.localNavExtraBottomPadding) private var navExtra
     @Environment(\.localCoursePalette) private var palette
+    // ← TodayScreen.kt LaunchedEffect(viewModel){ refreshWeekDisplay() } +
+    //   DisposableEffect ON_RESUME { refreshWeekDisplay() }: 首次进页与每次回前台
+    //   都要重算"最近有课日"/当前周语境, 否则跨午夜或从后台恢复后横幅会用陈旧 now
+    //   算出的语境, 直到数据库课表/调休变更才被动刷新。
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var viewModel: ScheduleViewModel
     /// ★ 平板双栏右半紧凑变体(TodayScreen.kt CompactTodayPane, PR#114):
     ///   无页面背景(surfaceContainerLow 卡片透出)、水平 16/垂直 12 内衬、
@@ -44,7 +55,7 @@ struct TodayScreen: View {
     @State private var selectedCourse: CourseEntity? = nil
     @State private var selectedCourseDate: Date? = nil
     @State private var contentWidth: CGFloat = 360
-    @State private var showTodayOverride: Bool = false
+    @State private var todayOverrideKey: TodayOverrideKey? = nil
     @ScaledMetric(relativeTo: .body) private var todayTextSize: CGFloat = 16
 
     var body: some View {
@@ -57,6 +68,8 @@ struct TodayScreen: View {
                   DateUtils.isoCalendar.isDate(ctx.today, inSameDayAs: civil) else { return nil }
             return ctx.targetDate
         }()
+        let currentOverrideKey = TodayOverrideKey(civilDay: civil, target: nearestTarget)
+        let showTodayOverride = todayOverrideKey == currentOverrideKey
         let showingNearestBusyDay = nearestTarget != nil && !showTodayOverride
         let displayDate = showingNearestBusyDay ? (nearestTarget ?? civil) : civil
         let dateContext = TodayDisplayContext(state: state, today: displayDate, civilDate: displayDate)
@@ -92,8 +105,8 @@ struct TodayScreen: View {
                     semesterStatus: semesterStatus,
                     isNearestBusyDay: showingNearestBusyDay,
                     canJumpToNearestBusyDay: nearestTarget != nil && showTodayOverride,
-                    onBackToToday: { showTodayOverride = true },
-                    onShowNearestBusyDay: { showTodayOverride = false })
+                    onBackToToday: { todayOverrideKey = currentOverrideKey },
+                    onShowNearestBusyDay: { todayOverrideKey = nil })
 
                 if state.hasPeriodConflict {
                     PeriodConflictBanner(message: L10n.format("period_conflict_detected_banner", state.periodValidation.errorMessage))
@@ -168,6 +181,15 @@ struct TodayScreen: View {
                     selectedCourse = nil
                     viewModel.occurrenceSaved()
                 })
+        }
+        // ← LaunchedEffect(viewModel){ refreshWeekDisplay() }: 首次进页重算一次。
+        .onAppear {
+            viewModel.recalculateWeekDisplay()
+        }
+        // ← DisposableEffect ON_RESUME { refreshWeekDisplay() }: 回前台(含首次变为
+        //   active)重算, 覆盖"锁屏过夜/切后台跨周期后回到本页"场景, 与安卓同源行为。
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { viewModel.recalculateWeekDisplay() }
         }
     }
 }
@@ -292,10 +314,10 @@ private struct TodayHeader: View {
                     Button(action: onBackToToday) {
                         Text(L10n.t("today_back_to_today"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(colors.onSecondaryContainer)
+                            .foregroundColor(colors.onPrimaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(colors.secondaryContainer)
+                            .background(colors.primaryContainer)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(SleepyButtonStyle())
@@ -304,10 +326,10 @@ private struct TodayHeader: View {
                     Button(action: onShowNearestBusyDay) {
                         Text(L10n.t("schedule_nearest_busy_day"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(colors.onPrimaryContainer)
+                            .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(colors.primaryContainer)
+                            .background(colors.secondaryContainer)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(SleepyButtonStyle())

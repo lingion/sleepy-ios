@@ -237,6 +237,7 @@ struct WidgetEditAppearanceSection: View {
     @State private var previewToday: WidgetData? = nil
     @State private var previewTwoDay: TwoDayData? = nil
     @State private var previewWeek: WeekData? = nil
+    @State private var previewCardWidth: CGFloat = 0
 
     static func appliesTo(kind: String) -> Bool { WidgetAppearanceScope.appliesTo(kind: kind) }
 
@@ -495,17 +496,32 @@ struct WidgetEditAppearanceSection: View {
         "\(scope.kind)|\(scope.currentBinding ?? 0)|\(scope.useAlias)|\(AppPrefs.shared.getThemeKey())"
     }
 
-    @ViewBuilder
+    private var previewFamily: WidgetFamily {
+        WidgetAppearancePreviewLayout.family(kind: scope.kind, requested: scope.family)
+    }
+
     private var previewCard: some View {
-        ZStack {
+        let size = WidgetGalleryData.previewSize(of: previewFamily)
+        let scale = WidgetAppearancePreviewLayout.scale(contentWidth: size.width,
+                                                        cardWidth: previewCardWidth)
+        return ZStack {
             // ← 预览衬底 0xFF30362E (半透明/全透明外观下可辨)
             RoundedRectangle(cornerRadius: 16)
                 .fill(Color(.sRGB, red: 0x30 / 255.0, green: 0x36 / 255.0, blue: 0x2E / 255.0))
+            // 按该档位的真实尺寸排版再整体缩小, 大档内容不会被压扁或裁掉。
             previewFace
-                .padding(12)
+                .environment(\.sleepyWidgetGalleryFamily, previewFamily)
+                .frame(width: size.width, height: size.height)
+                .scaleEffect(scale)
+                .frame(width: size.width * scale, height: size.height * scale)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 160)
+        .frame(height: size.height * scale + WidgetAppearancePreviewLayout.inset * 2)
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { previewCardWidth = proxy.size.width }
+                .onChange(of: proxy.size.width) { previewCardWidth = $0 }
+        })
         .accessibilityIdentifier("widget_appearance_preview")
     }
 
@@ -514,14 +530,12 @@ struct WidgetEditAppearanceSection: View {
         if scope.kind == "TodayWidgetRV", let data = previewToday {
             TodayWidgetEntryView(entry: TodayWidgetEntry(date: data.date, data: data,
                                                          nowMin: WidgetWindows.nowMinutes(Date())))
-                .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
                 .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .allowsHitTesting(false)
         } else if scope.kind == "TwoDayWidgetRV", let data = previewTwoDay {
             TwoDayWidgetEntryView(entry: TwoDayWidgetEntry(date: Date(), data: data,
                                                            nowMin: WidgetWindows.nowMinutes(Date())))
-                .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
                 .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .allowsHitTesting(false)
@@ -538,13 +552,10 @@ struct WidgetEditAppearanceSection: View {
             switch scope.kind {
             case "WeekGridWidgetV19":
                 WeekGridWidgetEntryView(entry: WeekGridWidgetEntry(date: Date(), data: week))
-                    .environment(\.sleepyWidgetGalleryFamily, .systemLarge)
             case "WeekListWidgetRV":
                 WeekListWidgetEntryView(entry: WeekListWidgetEntry(date: Date(), data: week))
-                    .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
             default:
                 WeekViewWidgetEntryView(entry: WeekViewWidgetEntry(date: Date(), data: week))
-                    .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
             }
         }
         .environment(\.sleepyWidgetAppearanceOverride, liveAppearance)
@@ -560,6 +571,22 @@ struct WidgetEditAppearanceSection: View {
         } else if !wideGridPreview {
             previewWeek = await WidgetAppearancePreview.loadWeek(kind: scope.kind)
         }
+    }
+}
+
+/// 外观预览的档位与缩放换算。
+enum WidgetAppearancePreviewLayout {
+    static let inset: CGFloat = 12
+
+    static func family(kind: String, requested: WidgetFamily?) -> WidgetFamily {
+        requested ?? (kind == "WeekGridWidgetV19" ? .systemLarge : .systemMedium)
+    }
+
+    /// 只缩小不放大; 卡片宽度尚未测得时按原尺寸。
+    static func scale(contentWidth: CGFloat, cardWidth: CGFloat) -> CGFloat {
+        let available = cardWidth - inset * 2
+        guard contentWidth > 0, available > 0 else { return 1 }
+        return min(1, available / contentWidth)
     }
 }
 
