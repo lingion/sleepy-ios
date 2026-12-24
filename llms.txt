@@ -43,7 +43,7 @@
 - Import diagnostics: users can produce a capture dump of the school page to report an unsupported or broken adaptation.
 - Paste or file import with automatic format detection: Sleepy native format (`sleepy-v1` text and `.sleepy` files), WakeUp share text, WakeUp-compatible JSON, ICS calendar files, CSV, HTML tables and plain text.
 - WakeUp online share codes (口令) are resolved through the WakeUp sharing service and only read the shared data.
-- "Let AI convert a screenshot": copies a ready-made prompt so a user can ask an AI assistant to turn a timetable screenshot into an importable text format.
+- "Let AI convert your timetable": copies a ready-made prompt so a user can ask an AI assistant to turn a timetable in any form (image, PDF, HTML, CSV, ICS and so on) into an importable text format.
 - Files opened from other apps (Files, Mail, other timetable apps) are routed into the import preview. Import modes: replace the current table, import as a new table, or append courses, with a preview and course selection before confirming.
 
 ## Export and sharing

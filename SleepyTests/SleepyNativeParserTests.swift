@@ -181,10 +181,10 @@ final class SleepyNativeParserTests: XCTestCase {
     // ---- 界面文案: 提示词与示例按各语言实际复制的文字检查 ----
 
     private let copyByLanguage: [(lang: String, phrase: String)] = [
-        ("zh-CN", "任务：把接下来发给你的课表"),
-        ("zh-TW", "任務：把接下來傳給你的課表"),
+        ("zh-CN", "任务：把我发给你的课表"),
+        ("zh-TW", "任務：把我傳給你的課表"),
         ("en", "Task: convert the timetable"),
-        ("ja", "タスク：これから送る時間割"),
+        ("ja", "タスク：私が送る時間割"),
         ("es", "Tarea: convierte el horario")
     ]
 
@@ -199,6 +199,7 @@ final class SleepyNativeParserTests: XCTestCase {
             }
             XCTAssertTrue(prompt.contains("\\|"), lang)
             XCTAssertTrue(prompt.contains(phrase), lang)
+            for form in ["PDF", "HTML", "Excel", "CSV", "ICS"] { XCTAssertTrue(prompt.contains(form), "\(lang) \(form)") }
 
             guard let start = prompt.range(of: "#sleepy-v1", options: .backwards) else {
                 XCTFail("\(lang) 提示词缺少示例"); continue
