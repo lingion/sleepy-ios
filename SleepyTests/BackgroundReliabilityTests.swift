@@ -27,6 +27,15 @@ final class BackgroundReliabilityTests: XCTestCase {
         XCTAssertEqual(s.reminderTransportState(), .ready)
     }
 
+    func testUnsupportedTimeSensitiveDoesNotAskForAttention() {
+        let s = BackgroundReliabilitySnapshot(
+            notificationPermissionGranted: true, timeSensitiveAllowed: false,
+            lowPowerModeActive: false, timeSensitiveSupported: false)
+        XCTAssertFalse(s.needsPermissionAttention)
+        XCTAssertEqual(s.reminderTransportState(), .ready)
+        XCTAssertTrue(s.backgroundPermissionFactsSatisfied())
+    }
+
     // MARK: - ← BackgroundReliabilitySnapshotTest: 组合事实
 
     func testStandardNotificationAllowedFollowsPermissionOnly() {

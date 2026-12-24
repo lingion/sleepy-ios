@@ -99,7 +99,7 @@ struct ReminderScreen: View {
                     }
 
                     if let snapshot = reliabilitySnapshot,
-                       !snapshot.notificationPermissionGranted || !snapshot.timeSensitiveAllowed {
+                       snapshot.needsPermissionAttention {
                         Button {
                             withAnimation { proxy.scrollTo("reminder_permissions", anchor: .bottom) }
                         } label: {

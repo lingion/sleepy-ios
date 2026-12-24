@@ -46,10 +46,18 @@ struct BackgroundReliabilitySnapshot {
         self.timeSensitiveSupported = timeSensitiveSupported
     }
 
+    /// 系统或签名配置不支持时效性通知时, 用户无法开启该开关, 不算缺失。
+    var timeSensitiveSatisfied: Bool { !timeSensitiveSupported || timeSensitiveAllowed }
+
+    /// 提醒页顶部"权限需要处理"横幅的显示条件: 只计用户能处理的项。
+    var needsPermissionAttention: Bool {
+        !notificationPermissionGranted || !timeSensitiveSatisfied
+    }
+
     /// ← reminderTransportState(): 权限 > 精确通道, 短路判定
     func reminderTransportState() -> ReminderTransportState {
         if !notificationPermissionGranted { return .blockedNotificationPermission }
-        if !timeSensitiveAllowed { return .degradedInexactAlarm }
+        if !timeSensitiveSatisfied { return .degradedInexactAlarm }
         return .ready
     }
 
@@ -58,6 +66,6 @@ struct BackgroundReliabilitySnapshot {
 
     /// ← backgroundPermissionFactsSatisfied()
     func backgroundPermissionFactsSatisfied() -> Bool {
-        notificationPermissionGranted && timeSensitiveAllowed && !lowPowerModeActive
+        !needsPermissionAttention && !lowPowerModeActive
     }
 }
