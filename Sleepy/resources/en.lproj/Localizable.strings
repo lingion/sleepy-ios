@@ -85,6 +85,7 @@
 "import_confirm" = "Confirm Import";
 "import_all_conflict" = "All courses conflict — nothing to append";
 "import_conflict_skipped" = "These courses overlap existing ones and were not imported: %1$@";
+"import_conflict_line" = "• %1$@ ↔ %2$@ (%3$@ %4$@)";
 "import_content_empty" = "Content is empty";
 "read_failed" = "Read failed: %1$@";
 "import_file_too_large" = "The file is larger than %1$d MB and cannot be imported";

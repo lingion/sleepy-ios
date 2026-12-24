@@ -85,6 +85,7 @@
 "import_confirm" = "インポート";
 "import_all_conflict" = "すべて競合しています — 追加できる授業がありません";
 "import_conflict_skipped" = "次の授業は既存の授業と時間が重なるため、取り込みませんでした：%1$@";
+"import_conflict_line" = "• %1$@ ↔ %2$@（%3$@ %4$@）";
 "import_content_empty" = "内容が空です";
 "read_failed" = "読み取り失敗: %1$@";
 "import_file_too_large" = "ファイルが %1$d MB を超えているため取り込めません";

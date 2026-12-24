@@ -1365,7 +1365,8 @@ struct ImportPreviewDialog: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L10n.format("import_conflicts")).font(.system(size: 14, weight: .medium))
                             ForEach(preview.conflicts.prefix(3)) { conflict in
-                                Text("• \(conflict.incoming.courseName) ↔ \(conflict.existing.courseName)（\(DateUtils.localizedDay(conflict.incoming.day)) \(conflict.incoming.nodeString(isShort: true))）")
+                                Text(L10n.format("import_conflict_line", conflict.incoming.courseName, conflict.existing.courseName,
+                                                 DateUtils.localizedDay(conflict.incoming.day), conflict.incoming.nodeString(isShort: true)))
                                     .font(.system(size: 12))
                             }
                             if preview.conflicts.count > 3 {

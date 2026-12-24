@@ -1484,7 +1484,7 @@ struct JwImportFlow: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Group {
-                    Text("\(parsedCourses.count) \(L10n.format("import_courses"))")
+                    Text(L10n.format("export_course_count", parsedCourses.count))
                         .font(.system(size: 12))
                         .foregroundColor(colors.onSurfaceVariant)
                     JwParserWarningCard(warnings: parserWarnings)

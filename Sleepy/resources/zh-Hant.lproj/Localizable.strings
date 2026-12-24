@@ -85,6 +85,7 @@
 "import_confirm" = "確認匯入";
 "import_all_conflict" = "沒有可附加課程，全部與現有課表衝突";
 "import_conflict_skipped" = "以下課程與現有課程時間衝突，未匯入：%1$@";
+"import_conflict_line" = "• %1$@ ↔ %2$@（%3$@ %4$@）";
 "import_content_empty" = "內容為空";
 "read_failed" = "讀取失敗: %1$@";
 "import_file_too_large" = "檔案超過 %1$d MB，無法匯入";

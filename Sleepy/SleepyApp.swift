@@ -498,13 +498,12 @@ final class AppRootViewModel: ObservableObject {
     //   getAll() = observeAll() 的同步等价; 解码失败的行直接跳过(原 mapNotNull 同义)。
     func refreshDrafts() {
         let entities = (try? draftRepository.getAll()) ?? []
-        let importCoursesLabel = L10n.t("import_courses")
         importDrafts = entities.compactMap { entity in
             guard let snapshot = JwImportDraftCodec.fromJson(entity.payloadJson) else { return nil }
             return ImportDraftRowModel(
                 id: entity.id,
                 name: snapshot.tableName.isEmpty ? snapshot.school.name : snapshot.tableName,
-                details: "\(snapshot.courses.count) \(importCoursesLabel)")
+                details: L10n.format("export_course_count", snapshot.courses.count))
         }
     }
 
