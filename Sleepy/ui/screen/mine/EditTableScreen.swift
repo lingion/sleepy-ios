@@ -122,7 +122,8 @@ struct EditTableScreen: View {
             VStack(spacing: 0) {
                 SettingsTopBar(title: L10n.format("edit_table_title"), onBack: handleBack)
                 Text(L10n.format("edit_table_not_found"))
-                    .foregroundColor(colors.onBackground)
+                    .font(SleepyTypography.bodyLarge)
+                    .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

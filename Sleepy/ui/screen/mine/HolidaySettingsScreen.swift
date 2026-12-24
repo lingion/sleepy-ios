@@ -364,6 +364,7 @@ struct HolidaySettingsScreen: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(seg.name.isBlank ? segmentDateLabel(seg) : seg.name)
+                                .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
                             Text(segmentDateLabel(seg))
                                 .font(.system(size: 12))

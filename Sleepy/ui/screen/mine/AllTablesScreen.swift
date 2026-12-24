@@ -273,6 +273,7 @@ private struct CopyTableDialogContent: View {
                     .disabled(copying)
                 if !candidate.isEmpty && !valid {
                     Text(L10n.t("table_copy_duplicate"))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.error)
                         .accessibilityIdentifier("table_copy_name_error")
                 }

@@ -50,7 +50,8 @@ struct WidgetAddGuideSheet: View {
                     .padding(.bottom, 20)
 
                     Text(displayName)
-                        .font(.headline)
+                        .font(SettingsLayout.headingStyle)
+                        .foregroundColor(colors.onSurface)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                     WidgetGalleryPreview(card: card)
