@@ -212,112 +212,162 @@ struct JwWebViewLoginScreen: View {
 
     // MARK: - Sub-views (body split, see body)
 
-    /// Liquid Glass 模式右锚可折叠浮层顶栏（默认收起，点击展开弹性动画）
+    /// Liquid Glass 模式浮层顶栏: 返回固定在左上角, 只有右侧工具组可收起;
+    /// 页面域名展开时在工具行下方随校名显示, 收起时显示在展开键旁, 便于核对当前站点。
     private var glassFloatingTopBar: some View {
-        HStack(spacing: 8) {
-            Spacer()
-            if glassToolbarExpanded || editingUrl {
-                HStack(spacing: 4) {
-                    Button(action: {
-                        if editingUrl { editingUrl = false } else { backOrDismiss() }
-                    }) {
-                        AndroidSettingsIcon(name: .arrowBack, size: 22)
-                            .foregroundColor(colors.onBackground)
-                            .frame(width: 36, height: 36)
-                    }
-                    .sleepyPlatformButtonStyle(cornerRadius: 18, compact: true, shape: .circle)
-                    .accessibilityIdentifier("topbar_back")
-
-                    if editingUrl {
-                        TextField(L10n.format("jw_url_hint"), text: $urlDraft)
-                            .font(.system(size: 14))
-                            .foregroundColor(colors.onSurface)
-                            .submitLabel(.go)
-                            .onSubmit(submitUrl)
-                            .frame(minWidth: 120, maxWidth: 200)
-                            .accessibilityIdentifier("jw_url_input")
-                    } else {
-                        Text(school.name)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.onBackground)
-                            .lineLimit(1)
-                            .frame(maxWidth: 140, alignment: .leading)
-                    }
-
-                    if !locksImportEntry && school.type != JwProtocol.TYPE_SG_ASSET {
-                        Button(action: {
-                            if editingUrl {
-                                submitUrl()
-                            } else {
-                                urlDraft = currentUrl
-                                editingUrl = true
-                            }
-                        }) {
-                            Group {
-                                if editingUrl {
-                                    AndroidMaterialIcon(name: .check, size: 20)
-                                } else {
-                                    AndroidSettingsIcon(name: .edit, size: 20)
-                                }
-                            }
-                            .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
-                            .frame(width: 34, height: 34)
-                        }
-                        .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
-                        .disabled(webViewCoordinator == nil)
-                        .accessibilityIdentifier("jw_edit_url")
-                    }
-
-                    if !editingUrl {
-                        if sgAdapterChoices.count > 1 && !locksImportEntry {
-                            Button { showSgAdapterChoices = true } label: {
-                                AndroidSettingsIcon(name: .school, size: 20)
-                                    .foregroundColor(colors.onBackground)
-                                    .frame(width: 34, height: 34)
-                            }
-                            .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
-                            .disabled(webViewCoordinator == nil)
-                            .accessibilityIdentifier("jw_select_adapter")
-                        }
-                        Button(action: toggleDesktopUa) {
-                            AndroidSettingsIcon(name: desktopUa ? .phoneAndroid : .computer, size: 20)
-                                .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
-                                .frame(width: 34, height: 34)
-                        }
-                        .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
-                        .disabled(webViewCoordinator == nil)
-                        .accessibilityIdentifier("jw_toggle_ua")
-
-                        Button(action: { webViewCoordinator?.reload() }) {
-                            AndroidSettingsIcon(name: .refresh, size: 20)
-                                .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
-                                .frame(width: 34, height: 34)
-                        }
-                        .sleepyPlatformButtonStyle(cornerRadius: 17, compact: true, shape: .circle)
-                        .disabled(webViewCoordinator == nil)
-                        .accessibilityIdentifier("jw_refresh")
-                    }
+        let toolsShown = glassToolbarExpanded || editingUrl
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Button(action: {
+                    if editingUrl { editingUrl = false } else { backOrDismiss() }
+                }) {
+                    AndroidSettingsIcon(name: .arrowBack, size: 22)
+                        .foregroundColor(colors.onBackground)
+                        .frame(width: 44, height: 44)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .contentShape(Circle())
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.ultraThinMaterial, in: Capsule())
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
+                .accessibilityLabel(L10n.format("back"))
+                .accessibilityIdentifier("topbar_back")
+
+                Spacer(minLength: 0)
+
+                if toolsShown {
+                    glassTools
+                        .padding(.horizontal, 4)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                } else {
+                    Text(glassDomain)
+                        .font(.system(size: 12))
+                        .foregroundColor(colors.onBackground)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .accessibilityIdentifier("jw_glass_domain")
+                }
+
+                Button {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                        glassToolbarExpanded.toggle()
+                        if !glassToolbarExpanded { editingUrl = false }
+                    }
+                } label: {
+                    Image(systemName: glassToolbarExpanded ? "chevron.right" : "ellipsis")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(colors.onBackground)
+                        .frame(width: 44, height: 44)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
+                .accessibilityLabel(L10n.format(glassToolbarExpanded ? "collapse" : "expand"))
+                .accessibilityIdentifier("jw_glass_toolbar_toggle")
             }
 
-            Button {
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                    glassToolbarExpanded.toggle()
-                    if !glassToolbarExpanded { editingUrl = false }
-                }
-            } label: {
-                Image(systemName: glassToolbarExpanded ? "chevron.right" : "ellipsis")
-                    .font(.system(size: 16, weight: .semibold))
+            if toolsShown {
+                glassAddressCard
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private var glassDomain: String {
+        let address = currentUrl.isEmpty ? school.url : currentUrl
+        return URL(string: address)?.host ?? address
+    }
+
+    @ViewBuilder private var glassAddressCard: some View {
+        if editingUrl {
+            TextField(L10n.format("jw_url_hint"), text: $urlDraft)
+                .font(.system(size: 14))
+                .foregroundColor(colors.onSurface)
+                .submitLabel(.go)
+                .onSubmit(submitUrl)
+                .frame(minHeight: 32)
+                .accessibilityIdentifier("jw_url_input")
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(school.name)
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundColor(colors.onBackground)
-                    .frame(width: 40, height: 40)
-                    .background(.ultraThinMaterial, in: Circle())
+                    .lineLimit(1)
+                Text(glassDomain)
+                    .font(.system(size: 12))
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .accessibilityIdentifier("jw_glass_domain")
             }
-            .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
-            .accessibilityIdentifier("jw_glass_toolbar_toggle")
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var glassTools: some View {
+        HStack(spacing: 0) {
+            if !locksImportEntry && school.type != JwProtocol.TYPE_SG_ASSET {
+                Button(action: {
+                    if editingUrl {
+                        submitUrl()
+                    } else {
+                        urlDraft = currentUrl
+                        editingUrl = true
+                    }
+                }) {
+                    Group {
+                        if editingUrl {
+                            AndroidMaterialIcon(name: .check, size: 20)
+                        } else {
+                            AndroidSettingsIcon(name: .edit, size: 20)
+                        }
+                    }
+                    .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                    .frame(width: 44, height: 44)
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
+                .disabled(webViewCoordinator == nil)
+                .accessibilityLabel(L10n.format(editingUrl ? "jw_url_submit" : "jw_edit_url"))
+                .accessibilityIdentifier("jw_edit_url")
+            }
+
+            if !editingUrl {
+                if sgAdapterChoices.count > 1 && !locksImportEntry {
+                    Button { showSgAdapterChoices = true } label: {
+                        AndroidSettingsIcon(name: .school, size: 20)
+                            .foregroundColor(colors.onBackground)
+                            .frame(width: 44, height: 44)
+                    }
+                    .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
+                    .disabled(webViewCoordinator == nil)
+                    .accessibilityLabel(L10n.t("jw_sg_choose_adapter"))
+                    .accessibilityIdentifier("jw_select_adapter")
+                }
+                Button(action: toggleDesktopUa) {
+                    AndroidSettingsIcon(name: desktopUa ? .phoneAndroid : .computer, size: 20)
+                        .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                        .frame(width: 44, height: 44)
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
+                .disabled(webViewCoordinator == nil)
+                .accessibilityLabel(L10n.format(desktopUa ? "jw_toggle_mobile_ua" : "jw_toggle_desktop_ua"))
+                .accessibilityIdentifier("jw_toggle_ua")
+
+                Button(action: { webViewCoordinator?.reload() }) {
+                    AndroidSettingsIcon(name: .refresh, size: 20)
+                        .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                        .frame(width: 44, height: 44)
+                }
+                .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
+                .disabled(webViewCoordinator == nil)
+                .accessibilityLabel(L10n.format("jw_refresh"))
+                .accessibilityIdentifier("jw_refresh")
+            }
         }
     }
 
