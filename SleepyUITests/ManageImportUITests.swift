@@ -45,11 +45,11 @@ final class ManageImportUITests: XCTestCase {
         // (Add Timetable); 旧文案 "Import" 已不再渲染。
         XCTAssertTrue(app.staticTexts["Add Timetable"].firstMatch.waitForExistence(timeout: 3))
         // v1.0.63 卡组 = Add Timetable / Add Course / Bell Schedule Management /
-        // Export Current(2026-11-06 CI 实证: 旧 "New Schedule"/"Edit Current"
+        // Backup & Export(2026-11-06 CI 实证: 旧 "New Schedule"/"Edit Current"
         // 卡已由顶部摘要卡(manage_edit_current, 显示表名)取代, 断言跟进新结构)
         XCTAssertTrue(app.staticTexts["Add Course"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Bell Schedule Management"].firstMatch.exists)
-        XCTAssertTrue(app.staticTexts["Export Current"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Backup & Export"].firstMatch.exists)
         // 当前表摘要(种子表名固定中文「我的课表」, 与界面语言无关)
         XCTAssertTrue(app.staticTexts["我的课表"].waitForExistence(timeout: 3),
                       "管理页应显示当前表名")

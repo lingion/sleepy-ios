@@ -29,11 +29,11 @@
 "manage_import" = "Import";
 "manage_new_table" = "New Schedule";
 "manage_edit_current" = "Edit Current";
-"manage_export" = "Export Current";
-"manage_export_sub" = "Share the current timetable as file";
+"manage_export" = "Backup & Export";
+"manage_export_sub" = "Export timetables or bell schedules";
 "manage_manual_add" = "Add Course";
 "manage_manual_add_sub" = "Import courses or add them manually";
-"table_info" = "Start: %1$@  |  Week %2$d  |  %3$d courses";
+"table_info" = "Start: %1$@  |  Week %2$d  |  %3$d arrangements";
 "current_table_week" = "Current · Week %1$d";
 "table_start_date" = "Start: %1$@";
 "all_tables" = "All Schedules";
@@ -155,7 +155,7 @@
 "week_every" = "Every week";
 "week_odd" = "Odd weeks";
 "week_even" = "Even weeks";
-"week_custom" = "Custom weeks";
+"week_custom" = "By weeks";
 "slot_week_order" = "Slot %1$d start week must not be after end week";
 "slot_step_exceeds_max" = "Slot %1$d ends at period %2$d, but this timetable has only %3$d periods";
 "slot_step_clamped_hint" = "Period values are limited by this timetable's %1$d periods";
@@ -297,7 +297,7 @@
 "export_web_link_title" = "Share Web Preview Link";
 "export_web_link_subtitle" = "Create an encrypted link to preview this schedule in Sleepy Web";
 "export_start_date" = "Term starts %1$@";
-"export_title" = "Export Schedule";
+"export_title" = "Export Timetable/Bell Schedule";
 "export_xiaoai_title" = "XiaoAI Schedule";
 "export_xiaoai_subtitle" = "Prepare locally, then open XiaoAI to preview and import";
 "export_xiaoai_invalid" = "Unsupported schedule or invalid period times. Check weeks, dates and period settings.";
@@ -307,7 +307,7 @@
 "export_xiaoai_launched" = "Opened XiaoAI Schedule; confirm the import on the preview page";
 "import_new_table_hint" = "(will be created as a new schedule)";
 "jw_config_confirm" = "Confirm Import";
-"jw_config_title" = "Confirm Schedule Periods";
+"jw_config_title" = "Confirm Before Import";
 "jw_pending_grad" = "Graduate";
 "jw_pending_legacy" = "Legacy";
 "jw_pending_pending" = "Pending";

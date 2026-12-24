@@ -29,8 +29,8 @@
 "manage_import" = "インポート";
 "manage_new_table" = "新規作成";
 "manage_edit_current" = "編集";
-"manage_export" = "現在の時間割をエクスポート";
-"manage_export_sub" = "現在の時間割をファイルで共有";
+"manage_export" = "バックアップとエクスポート";
+"manage_export_sub" = "時間割・時程表をエクスポート";
 "manage_manual_add" = "授業を追加";
 "manage_manual_add_sub" = "時間割から取り込む・手動で授業を追加";
 "table_info" = "開始日: %1$@  |  第%2$d週  |  %3$dコマ";
@@ -154,7 +154,7 @@
 "week_every" = "毎週";
 "week_odd" = "奇数週";
 "week_even" = "偶数週";
-"week_custom" = "指定週";
+"week_custom" = "週指定";
 "slot_week_order" = "スロット %1$d の開始週は終了週を超えられません";
 "slot_step_exceeds_max" = "スロット %1$d は第%2$d時限までですが、この時間割は%3$d時限までです";
 "slot_step_clamped_hint" = "時限はこの時間割の%1$d時限以内に制限されます";
@@ -297,7 +297,7 @@
 "export_web_link_title" = "Webプレビューリンクを共有";
 "export_web_link_subtitle" = "暗号化リンクを作成し、Sleepy Webで時間割をすぐ表示";
 "export_start_date" = "学期開始 %1$@";
-"export_title" = "時間割をエクスポート";
+"export_title" = "時間割・時程表をエクスポート";
 "export_xiaoai_title" = "小愛課題表";
 "export_xiaoai_subtitle" = "端末で時間割を準備し、小愛アプリでプレビュー・取り込み";
 "export_xiaoai_invalid" = "非対応の時間割または無効な時限設定です。週・日付・時限を確認してください。";
@@ -307,7 +307,7 @@
 "export_xiaoai_launched" = "小愛課題表を開きました。プレビュー画面で取り込みを確認してください";
 "import_new_table_hint" = "（新しい時間割として作成されます）";
 "jw_config_confirm" = "インポートを確認";
-"jw_config_title" = "時間割の曜日・時限を確認";
+"jw_config_title" = "インポート前の確認";
 "jw_pending_grad" = "大学院";
 "jw_pending_legacy" = "旧版";
 "jw_pending_pending" = "未対応";

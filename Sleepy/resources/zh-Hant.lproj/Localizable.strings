@@ -29,11 +29,11 @@
 "manage_import" = "匯入課表";
 "manage_new_table" = "建立課表";
 "manage_edit_current" = "編輯目前課表";
-"manage_export" = "匯出目前課表";
-"manage_export_sub" = "以檔案分享目前課表";
+"manage_export" = "備份與匯出";
+"manage_export_sub" = "匯出課表/作息表";
 "manage_manual_add" = "新增課程";
 "manage_manual_add_sub" = "從課表匯入或手動新增課程";
-"table_info" = "開始日期: %1$@  |  第%2$d週  |  %3$d門課";
+"table_info" = "開始日期: %1$@  |  第%2$d週  |  %3$d個上課安排";
 "current_table_week" = "目前課表 · 第%1$d週";
 "table_start_date" = "開始日期: %1$@";
 "all_tables" = "所有課表";
@@ -154,7 +154,7 @@
 "week_every" = "每週";
 "week_odd" = "單週";
 "week_even" = "雙週";
-"week_custom" = "自訂週次";
+"week_custom" = "按週次";
 "slot_week_order" = "時段 %1$d 的開始週不能晚於結束週";
 "slot_step_exceeds_max" = "時段 %1$d 結束於第 %2$d 節，但目前課表只有 %3$d 節";
 "slot_step_clamped_hint" = "節次已限制在目前課表的 %1$d 節內";
@@ -297,7 +297,7 @@
 "export_web_link_title" = "分享網頁預覽連結";
 "export_web_link_subtitle" = "產生加密連結，開啟即可在 Sleepy Web 預覽課表";
 "export_start_date" = "開學 %1$@";
-"export_title" = "匯出課表";
+"export_title" = "匯出課表/作息表";
 "export_xiaoai_title" = "小愛課程表";
 "export_xiaoai_subtitle" = "在本機準備課表後交給小愛 App 預覽並匯入";
 "export_xiaoai_invalid" = "課表超出小愛支援範圍或時間表無效，請檢查週次、日期及節次設定";
@@ -307,7 +307,7 @@
 "export_xiaoai_launched" = "已跳轉小愛課程表，請在預覽頁確認匯入";
 "import_new_table_hint" = "（將作為新課表建立）";
 "jw_config_confirm" = "確認匯入";
-"jw_config_title" = "確認課表節次";
+"jw_config_title" = "匯入前確認";
 "jw_pending_grad" = "研究生";
 "jw_pending_legacy" = "舊版";
 "jw_pending_pending" = "待適配";

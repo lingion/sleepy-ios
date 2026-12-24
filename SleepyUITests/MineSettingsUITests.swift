@@ -971,7 +971,7 @@ final class MineSettingsUITests: XCTestCase {
         let export = app.descendants(matching: .any)["manage_export"].firstMatch
         XCTAssertTrue(export.waitForExistence(timeout: 5))
         export.tap()
-        XCTAssertTrue(app.staticTexts["Export Schedule"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Export Timetable/Bell Schedule"].waitForExistence(timeout: 5))
         // 3 个格式行(标题 L10n export_json/share/ics)
         let jsonRow = app.descendants(matching: .any).matching(
             NSPredicate(format: "label CONTAINS 'JSON'")).firstMatch

@@ -29,11 +29,11 @@
 "manage_import" = "Importar";
 "manage_new_table" = "Nuevo horario";
 "manage_edit_current" = "Editar actual";
-"manage_export" = "Exportar horario actual";
-"manage_export_sub" = "Comparte el horario actual como archivo";
+"manage_export" = "Copia de seguridad y exportación";
+"manage_export_sub" = "Exportar horarios o períodos";
 "manage_manual_add" = "Añadir curso";
 "manage_manual_add_sub" = "Importar cursos o añadirlos manualmente";
-"table_info" = "Inicio: %1$@  |  Semana %2$d  |  %3$d cursos";
+"table_info" = "Inicio: %1$@  |  Semana %2$d  |  %3$d clases";
 "current_table_week" = "Actual · Semana %1$d";
 "table_start_date" = "Inicio: %1$@";
 "all_tables" = "Todos los horarios";
@@ -154,7 +154,7 @@
 "week_every" = "Todas las semanas";
 "week_odd" = "Semanas impares";
 "week_even" = "Semanas pares";
-"week_custom" = "Semanas personalizadas";
+"week_custom" = "Por semanas";
 "slot_week_order" = "La semana inicial del horario %1$d no puede ser posterior a la final";
 "slot_step_exceeds_max" = "El horario %1$d termina en el período %2$d, pero esta tabla solo tiene %3$d períodos";
 "slot_step_clamped_hint" = "Los períodos están limitados a los %1$d períodos de esta tabla";
@@ -297,7 +297,7 @@
 "export_web_link_title" = "Compartir enlace web";
 "export_web_link_subtitle" = "Genera un enlace cifrado para ver el horario en Sleepy Web";
 "export_start_date" = "Inicio del semestre %1$@";
-"export_title" = "Exportar horario";
+"export_title" = "Exportar horario/períodos";
 "export_xiaoai_title" = "Horario XiaoAI";
 "export_xiaoai_subtitle" = "Prepara el horario localmente y abre XiaoAI para revisarlo e importarlo";
 "export_xiaoai_invalid" = "Horario no compatible o períodos no válidos. Revisa semanas, fechas y períodos.";
@@ -307,7 +307,7 @@
 "export_xiaoai_launched" = "Se abrió Horario XiaoAI; confirma la importación en la vista previa";
 "import_new_table_hint" = "(se creará como un horario nuevo)";
 "jw_config_confirm" = "Confirmar importación";
-"jw_config_title" = "Confirmar períodos del horario";
+"jw_config_title" = "Confirmar antes de importar";
 "jw_pending_grad" = "Posgrado";
 "jw_pending_legacy" = "Versión antigua";
 "jw_pending_pending" = "Pendiente";

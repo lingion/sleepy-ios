@@ -29,11 +29,11 @@
 "manage_import" = "导入课表";
 "manage_new_table" = "新建课表";
 "manage_edit_current" = "编辑当前课表";
-"manage_export" = "导出当前课表";
-"manage_export_sub" = "以文件分享当前课表";
+"manage_export" = "备份与导出";
+"manage_export_sub" = "导出课表/作息表";
 "manage_manual_add" = "添加课程";
 "manage_manual_add_sub" = "从课表导入或手动添加课程";
-"table_info" = "开始日期: %1$@  |  第%2$d周  |  %3$d门课";
+"table_info" = "开始日期: %1$@  |  第%2$d周  |  %3$d个上课安排";
 "current_table_week" = "当前课表 · 第%1$d周";
 "table_start_date" = "开始日期: %1$@";
 "all_tables" = "所有课表";
@@ -107,7 +107,7 @@
 "start_date_format" = "日期格式应为YYYY-MM-DD";
 "slot_time_required" = "第 %1$d 节时间不能为空";
 "slot_time_invalid" = "第 %1$d 节时间无效（开始须早于结束）";
-"jw_config_title" = "确认课表节次";
+"jw_config_title" = "导入前确认";
 "jw_config_confirm" = "确认导入";
 "expand" = "点击展开";
 "collapse" = "点击收起";
@@ -158,7 +158,7 @@
 "week_every" = "每周";
 "week_odd" = "单周";
 "week_even" = "双周";
-"week_custom" = "自定义周次";
+"week_custom" = "按周次";
 "slot_week_order" = "时段 %1$d 的开始周不能晚于结束周";
 "slot_step_exceeds_max" = "时段 %1$d 结束于第 %2$d 节，但当前课表只有 %3$d 节";
 "slot_step_clamped_hint" = "节次已限制在当前课表的 %1$d 节内";
@@ -172,7 +172,7 @@
 "mine_refresh_widgets" = "刷新所有小组件";
 "mine_refresh_widgets_done" = "已刷新全部小组件";
 "mine_export" = "导出课表";
-"export_title" = "导出课表";
+"export_title" = "导出课表/作息表";
 "export_no_table" = "暂无可导出的课表";
 "export_pick_table" = "选择要导出的课表";
 "export_current_table_badge" = "当前课表";
