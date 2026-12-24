@@ -394,7 +394,7 @@ struct AddCourseScreen: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(colors.onPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: style == .liquidGlass ? nil : 56)
+                    .frame(height: style == .liquidGlass ? nil : 48)
                     .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
                 }
                 .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
