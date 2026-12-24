@@ -330,6 +330,68 @@ final class JwWiseduParserTests: XCTestCase {
         // 模块键缺失仍走 firstNotNullOfOrNull 短路 → 空表 (Kotlin 不抛)
         XCTAssertEqual(0, try JwWiseduParser(#"{"datas":{}}"#).generateCourseList().count)
     }
+
+    // MARK: - 逐周教师（datas.timetables）
+
+    private func weeklyCell(_ week: Int, _ node: Int, _ teacher: String, _ clazz: String = "A1") -> String {
+        #"{"JXBID":"\#(clazz)","ZC":\#(week),"XQ":2,"JC":\#(node),"JSM":"\#(teacher)"}"#
+    }
+
+    /// 周二 3 至 4 节、第 6 周停课的一门课；cells 为 nil 时响应里没有 timetables。
+    private func weeklyTeacherSource(cells: [String]?, start: Int = 3, end: Int = 4) -> String {
+        let timetables = cells.map { #","timetables":[\#($0.joined(separator: ","))]"# } ?? ""
+        return #"{"code":"0","datas":{"xskcb":{"rows":[{"KCM":"测试课程","SKJS":"教师甲","SKZC":"111110111111","SKXQ":"2","KSJC":"\#(start)","JSJC":"\#(end)","JASMC":"逸01大","JXBID":"A1"}]}\#(timetables)}}"#
+    }
+
+    private func weeklyCourse(_ teacher: String, _ startWeek: Int, _ endWeek: Int,
+                              nodes: ClosedRange<Int> = 3...4) -> JwCourse {
+        JwCourse(name: "测试课程", room: "逸01大", teacher: teacher, day: 2,
+                 startNode: nodes.lowerBound, endNode: nodes.upperBound,
+                 startWeek: startWeek, endWeek: endWeek, type: 0)
+    }
+
+    func testSubstituteTeacherWeekIsSplitOut() throws {
+        let cells = (1...12).filter { $0 != 6 }.flatMap { week in
+            (3...4).map { weeklyCell(week, $0, week == 12 ? "教师乙" : "教师甲") }
+        }
+        // 顺序也是契约：先出现的教师在前，反复解析结果一致，与逐周数据的排列无关。
+        for source in [cells, cells.reversed()] {
+            for _ in 0..<20 {
+                XCTAssertEqual([weeklyCourse("教师甲", 1, 5), weeklyCourse("教师甲", 7, 11), weeklyCourse("教师乙", 12, 12)],
+                               try JwWiseduParser(weeklyTeacherSource(cells: source)).generateCourseList())
+            }
+        }
+    }
+
+    func testIncompleteOrUnrelatedWeeklyTeachersKeepOriginalTeacher() throws {
+        let cases: [(String, [String]?)] = [
+            ("没有逐周教师", nil),
+            ("别的教学班", [weeklyCell(12, 3, "教师乙", "B2"), weeklyCell(12, 4, "教师乙", "B2")]),
+            ("教师为空", [weeklyCell(12, 3, ""), weeklyCell(12, 4, "")]),
+            ("只有其中一节", [weeklyCell(12, 3, "教师乙")]),
+            ("两节教师不同", [weeklyCell(12, 3, "教师乙"), weeklyCell(12, 4, "教师丙")]),
+            ("同一格两个教师", [weeklyCell(12, 3, "教师乙"), weeklyCell(12, 3, "教师丙"), weeklyCell(12, 4, "教师乙")]),
+            ("两节都有同样两个教师", (3...4).flatMap { [weeklyCell(12, $0, "教师乙"), weeklyCell(12, $0, "教师丙")] }),
+            ("两节都有同样两个教师，顺序相反", (3...4).flatMap { [weeklyCell(12, $0, "教师丙"), weeklyCell(12, $0, "教师乙")] }),
+            ("周次不是数字", [#"{"JXBID":"A1","ZC":"十二","XQ":2,"JC":3,"JSM":"教师乙"}"#,
+                         #"{"JXBID":"A1","ZC":"十二","XQ":2,"JC":4,"JSM":"教师乙"}"#])
+        ]
+        for (name, cells) in cases {
+            XCTAssertEqual([weeklyCourse("教师甲", 1, 5), weeklyCourse("教师甲", 7, 12)],
+                           try JwWiseduParser(weeklyTeacherSource(cells: cells)).generateCourseList(), name)
+        }
+    }
+
+    /// 武汉理工的节次要换算（教务 8、9 节显示为 6、7 节），逐周教师按教务原始编号对应。
+    func testWeeklyTeachersUseRawPeriodNumbersForWhut() throws {
+        let raw = [weeklyCell(12, 8, "教师乙"), weeklyCell(12, 9, "教师乙")]
+        XCTAssertEqual([weeklyCourse("教师甲", 1, 5, nodes: 6...7), weeklyCourse("教师甲", 7, 11, nodes: 6...7),
+                        weeklyCourse("教师乙", 12, 12, nodes: 6...7)],
+                       try JwWhutParser(weeklyTeacherSource(cells: raw, start: 8, end: 9)).generateCourseList())
+        let mapped = [weeklyCell(12, 6, "教师乙"), weeklyCell(12, 7, "教师乙")]
+        XCTAssertEqual([weeklyCourse("教师甲", 1, 5, nodes: 6...7), weeklyCourse("教师甲", 7, 12, nodes: 6...7)],
+                       try JwWhutParser(weeklyTeacherSource(cells: mapped, start: 8, end: 9)).generateCourseList())
+    }
 }
 
 // MARK: - JwImportViewModel 静态纯函数(iOS 新增,等价 Kotlin 侧可单测部分)
