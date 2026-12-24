@@ -528,8 +528,9 @@ private struct HolidayCollapsibleGroup<Content: View>: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    AndroidSettingsIcon(name: .expandMore, size: 20)
                         .foregroundColor(colors.onSurfaceVariant)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
                 .frame(minHeight: 48)
                 .contentShape(Rectangle())
@@ -664,8 +665,7 @@ private struct HolidayTransferRow: View {
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(chipContentColor)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
+                    AndroidSettingsIcon(name: .expandMore, size: 18)
                         .foregroundColor(chipContentColor)
                 }
                 .padding(.horizontal, 14)

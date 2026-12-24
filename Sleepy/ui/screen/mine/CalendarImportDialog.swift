@@ -148,8 +148,7 @@ struct CalendarImportDialog: View {
                             .font(SleepyTypography.bodyLarge)
                             .foregroundColor(colors.onSurface)
                         Spacer()
-                        Image(systemName: "chevron.down")
-                            .font(.caption)
+                        AndroidSettingsIcon(name: .expandMore, size: 20)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     .contentShape(Rectangle())

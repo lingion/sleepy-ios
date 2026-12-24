@@ -35,8 +35,7 @@ struct WidgetAddGuideSheet: View {
                             withAnimation { copied = true }
                         } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: "doc.on.doc")
-                                    .font(.system(size: 16))
+                                AndroidSettingsIcon(name: .contentCopy, size: 20)
                                 Text(copied ? L10n.format("copied")
                                             : L10n.format("widget_guide_copy_name"))
                                     .font(.system(size: 14, weight: .medium))
