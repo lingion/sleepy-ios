@@ -77,6 +77,14 @@ enum JwImportInteraction {
     static func locksDismissal(activeImport: Bool, isApplying: Bool, reportVisible: Bool) -> Bool {
         activeImport || isApplying || reportVisible
     }
+
+    /// 落库成功后的下一步。跳过课程等提示必须先给用户看完, 再进报告弹窗或结束流程。
+    enum PostImportStep: Equatable { case showNotice, showReport, complete }
+
+    static func postImportStep(hasNotice: Bool, needsReport: Bool) -> PostImportStep {
+        if hasNotice { return .showNotice }
+        return needsReport ? .showReport : .complete
+    }
 }
 
 /// Surface existing parser diagnostics without changing the parsed course contract.
@@ -287,6 +295,8 @@ struct JwImportFlow: View {
     // ← reportDialogSchool: 未验证学校导入成功后的报告弹窗(2026-10-18 离线回路)
     //   ← 原 `var reportDialogSchool by remember { mutableStateOf<JwSchoolInfo?>(null) }`
     @State private var reportDialogSchool: JwSchoolInfo? = nil
+    // 导入已落库但有课程被跳过或超层时的提示, 关闭后才继续后续步骤。
+    @State private var importNotice: String? = nil
 
     private var requiresDraftExitConfirmation: Bool {
         incomingDraftId != nil
@@ -294,7 +304,7 @@ struct JwImportFlow: View {
 
     private var locksDismissal: Bool {
         JwImportInteraction.locksDismissal(activeImport: exitDraftState.activeImport,
-            isApplying: isApplying, reportVisible: reportDialogSchool != nil)
+            isApplying: isApplying, reportVisible: reportDialogSchool != nil || importNotice != nil)
     }
 
     // Each native page owns the shared dialogs so they remain above the visible
@@ -373,6 +383,10 @@ struct JwImportFlow: View {
                     onDismiss: { errorMsg = nil },
                     onExport: { exportDiagnosticDump(diagnosticEntry.school ?? parsedSchool ?? selectedSchool) })
                     .zIndex(3)
+            }
+            if let notice = importNotice {
+                ImportErrorDialog(message: notice, onDismiss: { closeImportNotice() })
+                    .zIndex(4)
             }
             // 状态提示(底部)
             if let msg = statusMsg ?? diagnosticExport.pageNotice(sectionVisible: diagnosticSectionVisible) {
@@ -507,7 +521,8 @@ struct JwImportFlow: View {
     /// 报错弹窗和导入报告会盖住确认页，抓取页、选课页和更新预览没有这个区域。
     private var diagnosticSectionVisible: Bool {
         if diagnosticCapture != nil { return true }
-        guard errorMsg == nil, reportDialogSchool == nil, hasDiagnosticCapture else { return false }
+        guard errorMsg == nil, reportDialogSchool == nil, importNotice == nil,
+              hasDiagnosticCapture else { return false }
         switch stage {
         case .selectSchool, .webViewLogin: return false
         case .preview:
@@ -529,6 +544,10 @@ struct JwImportFlow: View {
     }
 
     private func handleDismissAttempt() {
+        if importNotice != nil {
+            closeImportNotice()
+            return
+        }
         if reportDialogSchool != nil {
             closeReportDialog()
             return
@@ -576,7 +595,8 @@ struct JwImportFlow: View {
 
     private func nativeBackDisabled(for pageStage: JwStage) -> Bool {
         if isApplying || exitDraftState.confirmationVisible || catalogNotice != nil ||
-            reportDialogSchool != nil || errorMsg != nil || diagnosticCapture != nil {
+            reportDialogSchool != nil || importNotice != nil || errorMsg != nil ||
+            diagnosticCapture != nil {
             return true
         }
         if pageStage == .configureConfirm && configurationReturnsToPreview { return false }
@@ -856,11 +876,21 @@ struct JwImportFlow: View {
         exitDraftState.activeImport = false
         // 成就：导入成功
         AchievementTracker.shared.checkImportSuccess()
-        if let school, school.isUnverified {
-            reportDialogSchool = school
-        } else {
-            completeImport()
+        continueAfterImport(school, hasNotice: importNotice != nil)
+    }
+
+    private func continueAfterImport(_ school: JwSchoolInfo?, hasNotice: Bool) {
+        switch JwImportInteraction.postImportStep(hasNotice: hasNotice,
+                                                  needsReport: school?.isUnverified == true) {
+        case .showNotice: break
+        case .showReport: reportDialogSchool = school
+        case .complete: completeImport()
         }
+    }
+
+    private func closeImportNotice() {
+        importNotice = nil
+        continueAfterImport(selectedSchool ?? parsedSchool, hasNotice: false)
     }
 
     /// 只写剪贴板, 不拉起任何应用 — 与 launchQqGroupJoin 的剪贴板边界互斥。
@@ -1456,6 +1486,7 @@ struct JwImportFlow: View {
             multiLocationWarnings: preview.multiLocationWarnings,
             effectiveTimeJson: preview.effectiveTimeJson)
         var imported = false
+        var notes: [String] = []
         _ = ImportSheet.applyImportPreview(
             preview: adjusted,
             mode: mode,
@@ -1463,11 +1494,18 @@ struct JwImportFlow: View {
             confirmedTableName: configTableName,
             confirmedTimeJson: configTimeJson,
             onImported: { imported = true },
-            onError: { msg in errorMsg = msg },
+            onError: { notes.append($0) },
             bindPeriodTableId: (configBindPeriodTableId ?? 0) > 0 ? configBindPeriodTableId : nil)
         // A rejected append must keep the preview and its recoverable draft.
         // ← 原版本: `if (imported) finishOrReport(selectedSchool ?: parsedSchool)`
-        if imported { finishOrReport(selectedSchool ?? parsedSchool) }
+        // 同一回调既报失败也报成功后的提示, 按是否落库分别呈现。
+        let message = notes.isEmpty ? nil : notes.joined(separator: "\n")
+        if imported {
+            importNotice = message
+            finishOrReport(selectedSchool ?? parsedSchool)
+        } else if let message {
+            errorMsg = message
+        }
     }
 
     // MARK: - 配置确认 (← Stage.ConfigureConfirm AlertDialog)
