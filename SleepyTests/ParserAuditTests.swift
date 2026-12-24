@@ -438,6 +438,23 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(course.teacher, "张三")
     }
 
+    func testIcsUtcAndForeignZoneTimesConvertToShanghai() throws {
+        // 周一 00:00Z 是上海周一 08:00; 周日 23:30Z 是上海周一 07:30
+        func parse(_ start: String, _ end: String, _ rrule: String) throws -> CourseEntity {
+            let ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:课\nDTSTART\(start)\nDTEND\(end)\n" +
+                "RRULE:\(rrule)\nEND:VEVENT\nEND:VCALENDAR\n"
+            return try XCTUnwrap(ScheduleParser.parse(ics, defaultTableId: 1).get().courses.first)
+        }
+        let utc = try parse(":20260302T000000Z", ":20260302T014000Z", "FREQ=WEEKLY;COUNT=2")
+        XCTAssertEqual([utc.day, utc.startNode, utc.step], [1, 1, 2])
+        let crossDay = try parse(":20260301T235500Z", ":20260302T013500Z",
+                                 "FREQ=WEEKLY;UNTIL=20260315T235959Z")
+        XCTAssertEqual([crossDay.day, crossDay.startNode, crossDay.startWeek, crossDay.endWeek], [1, 1, 1, 3])
+        let tokyo = try parse(";TZID=Asia/Tokyo:20260302T090000", ";TZID=Asia/Tokyo:20260302T104000",
+                              "FREQ=WEEKLY;COUNT=1")
+        XCTAssertEqual(tokyo.startNode, 1)
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {

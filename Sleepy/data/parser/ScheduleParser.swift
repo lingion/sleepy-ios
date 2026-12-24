@@ -656,7 +656,7 @@ enum ScheduleParser {
         }
 
         // 换行统一为 LF 并整体反折行(RFC 5545 §3.1: 换行后接空格或制表符是续行)
-        let text = unfoldIcs(source)
+        let text = localizeIcsTimes(unfoldIcs(source))
         var events: [Event] = []
         let isNeuIcs = matches(try? NSRegularExpression(
             pattern: "^PRODID:.*NEU_Wisedu2Wakeup",
@@ -966,6 +966,64 @@ enum ScheduleParser {
             .replacingOccurrences(of: "\r", with: "\n", options: .literal)
             .replacingOccurrences(of: "\n ", with: "", options: .literal)
             .replacingOccurrences(of: "\n\t", with: "", options: .literal)
+    }
+
+    /// 带 Z 后缀或 TZID 的 DTSTART/DTEND 换算成课表所用的上海时间, 改写为浮动时间。
+    /// 浮动时间与无法识别的时区名保持原样。UNTIL 只跟随 DTSTART 的日期偏移,
+    /// 不单独换算(WakeUp 用次日零点的 UTC 写法表示当天, 单独换算会多算一周)。
+    private static func localizeIcsTimes(_ text: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss"
+        formatter.isLenient = false
+        let utc = TimeZone(identifier: "UTC")!
+
+        func localize(_ line: String) -> (line: String, dayShift: Int)? {
+            guard line.hasPrefix("DTSTART") || line.hasPrefix("DTEND"),
+                  let colon = line.lastIndex(of: ":") else { return nil }
+            let head = line[..<colon].components(separatedBy: ";")
+            var value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            var zone: TimeZone?
+            if value.hasSuffix("Z") {
+                zone = utc
+                value.removeLast()
+            } else if let param = head.dropFirst().first(where: { $0.hasPrefix("TZID=") }) {
+                let id = param.dropFirst("TZID=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"/"))
+                zone = TimeZone(identifier: id)
+            }
+            guard let zone = zone else { return nil }
+            formatter.timeZone = zone
+            guard let date = formatter.date(from: value) else { return nil }
+            formatter.timeZone = DateUtils.shanghaiTimeZone
+            let local = formatter.string(from: date)
+            let shift = icsDayShift(from: String(value.prefix(8)), to: String(local.prefix(8)))
+            return ("\(head[0]):\(local)", shift)
+        }
+
+        return text.components(separatedBy: "BEGIN:VEVENT").map { block in
+            var shift = 0
+            var lines = block.components(separatedBy: "\n").map { line -> String in
+                guard let result = localize(line) else { return line }
+                if line.hasPrefix("DTSTART") { shift = result.dayShift }
+                return result.line
+            }
+            if shift != 0 {
+                lines = lines.map { line in
+                    guard line.hasPrefix("RRULE"),
+                          let range = line.range(of: "UNTIL=\\d{8}", options: .regularExpression),
+                          let until = parseIcsDate(String(line[range].suffix(8))) else { return line }
+                    let moved = Calendar.isoString(Calendar.isoAddDays(until, shift))
+                        .replacingOccurrences(of: "-", with: "")
+                    return line.replacingCharacters(in: range, with: "UNTIL=\(moved)")
+                }
+            }
+            return lines.joined(separator: "\n")
+        }.joined(separator: "BEGIN:VEVENT")
+    }
+
+    private static func icsDayShift(from: String, to: String) -> Int {
+        guard let a = parseIcsDate(from), let b = parseIcsDate(to) else { return 0 }
+        return Calendar.isoDaysBetween(a, b)
     }
 
     /// RFC 5545 §3.3.11 TEXT 反转义, 单遍处理: \\ \, \; \n \N; 其他反斜杠原样保留
