@@ -304,7 +304,9 @@ struct SchoolSelectScreen: View {
                     let school = urlSelections[0]
                     UrlDirectRow(url: query.trimmingCharacters(in: .whitespaces),
                                  protocolType: urlProtocol,
-                                 matchedSchool: viewModel.schools.contains(school) ? school : nil) {
+                                 matchedSchool: viewModel.schools.contains(school) ? school : nil,
+                                 canDiagnose: school.canImport,
+                                 onDiagnoseSchool: { onDiagnoseSchool(school) }) {
                         onSchoolSelected(school)
                     }
                 } else {
@@ -673,6 +675,26 @@ private struct AlphabetIndexBar: View {
     }
 }
 
+/// ← 原版本 DiagnoseSchoolButton(Icons.Outlined.BugReport, 44dp 圆形点击区)
+private struct DiagnoseSchoolButton: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let name: String
+    let onClick: () -> Void
+
+    var body: some View {
+        Button(action: onClick) {
+            Image(systemName: "ladybug")
+                .font(.system(size: 18))
+                .foregroundColor(colors.onSurfaceVariant)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityLabel(L10n.format("jw_diag_school_action", name))
+        .accessibilityIdentifier("school_diagnose")
+    }
+}
+
 // ← SchoolRow
 private struct SchoolRow: View {
     @Environment(\.localWakeUpColors) private var colors
@@ -698,23 +720,9 @@ private struct SchoolRow: View {
             .buttonStyle(SleepyButtonStyle())
             // ← 原版本 diagnoseTrailing: 没有可用教务入口的学校无法抓取, 不提供排错按钮。
             if school.canImport {
-                diagnoseButton
+                DiagnoseSchoolButton(name: school.name, onClick: onDiagnoseSchool)
             }
         }
-    }
-
-    /// ← 原版本 DiagnoseSchoolButton(Icons.Outlined.BugReport, 44dp 圆形点击区)
-    private var diagnoseButton: some View {
-        Button(action: onDiagnoseSchool) {
-            Image(systemName: "ladybug")
-                .font(.system(size: 18))
-                .foregroundColor(colors.onSurfaceVariant)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(SleepyButtonStyle())
-        .accessibilityLabel(L10n.format("jw_diag_school_action", school.name))
-        .accessibilityIdentifier("school_diagnose")
     }
 
     private var rowContent: some View {
@@ -830,9 +838,20 @@ private struct UrlDirectRow: View {
     let protocolType: String?
     /// ← issue #25: 非 nil = 输入 URL 的注册域命中目录条目
     let matchedSchool: JwSchoolInfo?
+    let canDiagnose: Bool
+    let onDiagnoseSchool: () -> Void
     let onClick: () -> Void
 
     var body: some View {
+        HStack(spacing: 0) {
+            importButton
+            if canDiagnose {
+                DiagnoseSchoolButton(name: matchedSchool?.name ?? url, onClick: onDiagnoseSchool)
+            }
+        }
+    }
+
+    private var importButton: some View {
         Button(action: onClick) {
             HStack(spacing: 12) {
                 AndroidSettingsIcon(name: .link, size: 20)

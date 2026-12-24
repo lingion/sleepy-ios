@@ -183,7 +183,11 @@ struct JwWebViewLoginScreen: View {
             }
             Button(L10n.t("cancel"), role: .cancel) {}
         }
-        .onDisappear { thuCaptureToken = UUID(); webViewCoordinator?.cancelFetch() }
+        .onDisappear {
+            thuCaptureToken = UUID()
+            webViewCoordinator?.pageClosed = true
+            webViewCoordinator?.cancelFetch()
+        }
         .overlay(alignment: .bottom) {
             if let msg = snackMessage {
                 Text(msg)
@@ -667,6 +671,7 @@ struct JwWebViewLoginScreen: View {
             return
         }
         snackMessage = L10n.format("jw_fetching")
+        coordinator.pageClosed = false
         let pageCaptureToken = UUID()
         thuCaptureToken = pageCaptureToken
         let fetchURL = coordinator.currentURLString ?? ""
@@ -774,6 +779,8 @@ struct JwWebViewLoginScreen: View {
         // (还没跳到 xkgo 课表页) → WRONG_PAGE 且域为 sep.ucas.ac.cn 时 hint 换精确动线指引
         // (回调内重读 wv.url, 非派发时快照)。
         coordinator.captureWithRetry(retryCount: 0) { r in
+            // 重试期间已离开本页, 迟到的结果不再上抛; 页内跳转仍照常报告结果。
+            guard !coordinator.pageClosed else { return }
             let liveURL = coordinator.currentURLString ?? fetchURL
             let hint = JwCaptureGuidance.errorHint(for: r, schoolType: school.type, currentURL: liveURL)
             switch r.status {
@@ -1095,6 +1102,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         fetchTimeoutWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
+
+    /// 登录页已离开; 选帧重试不走抓取时限, 靠它丢弃迟到结果。
+    var pageClosed = false
 
     func cancelFetch() {
         fetchDeliveryEpoch = UUID()
@@ -1438,6 +1448,7 @@ struct JwWebView: UIViewRepresentable {
 enum WiseduFetchJs {
     static let js = """
     (function(){
+      var startedAt = Date.now();
       try {
         var pathOk = location.pathname.indexOf('/jwapp/') >= 0;
         if (!pathOk) {
@@ -1546,6 +1557,56 @@ enum WiseduFetchJs {
           });
         })
         .then(function(o){
+          // 节次时间：教务自己的节次表。逐周教师：网页课表逐周逐节给出实际上课教师，换教师的那几周只在这里。
+          // 两个接口都可有可无，拒绝访问或没有响应时照常导入；等待不超过脚本开始后 17 秒，
+          // 总时限（jwFetchTimeoutSeconds）是 20 秒，余下时间留给读取网页和回传结果。
+          function optionalRows(url, body, limit, pick) {
+            var request = fetch(url, {
+              method:'POST',
+              headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},
+              body:body,
+              credentials:'include'
+            }).then(function(response){ return response.ok ? response.json() : null; })
+              .then(function(d){ var rows = pick(d.datas); return Array.isArray(rows) ? rows : []; })
+              .catch(function(){ return []; });
+            var wait = Math.max(0, Math.min(limit, 17000 - (Date.now() - startedAt)));
+            var timeout = new Promise(function(resolve){ setTimeout(function(){ resolve([]); }, wait); });
+            return Promise.race([request, timeout]);
+          }
+          return Promise.all([
+            optionalRows('/jwapp/sys/wdkb/modules/jshkcb/jc.do', '', 4000, function(datas){ return datas.jc.rows; }),
+            optionalRows('/jwapp/sys/kcbcx/api/query/getMyTimetables.do', 'XNXQDM='+encodeURIComponent(o.xnxq), 8000, function(datas){ return datas.timetables; })
+          ]).then(function(extra){
+            var rows = extra[0], cells = extra[1];
+            if (cells.length) {
+              var payload = JSON.parse(o.txt);
+              payload.datas.timetables = cells.map(function(cell){
+                cell = cell || {};
+                return {JXBID:cell.JXBID, ZC:cell.ZC, XQ:cell.XQ, JC:cell.JC, JSM:cell.JSM};
+              });
+              o.txt = JSON.stringify(payload);
+            }
+            // 同一节出现两种时间说明有多套作息，无从判断该用哪一套，整份不用。
+            o.periods = [];
+            function clock(v) {
+              var m = String(v == null ? '' : v).trim().match(/^([01]?[0-9]|2[0-3]):([0-5][0-9])(:[0-5][0-9])?$/);
+              return m ? (m[1].length === 1 ? '0' : '') + m[1] + ':' + m[2] : '';
+            }
+            var byNode = {};
+            for (var i = 0; i < rows.length; i++) {
+              var row = rows[i] || {};
+              var node = /^[0-9]{1,2}$/.test(String(row.DM)) ? parseInt(row.DM, 10) : 0;
+              var start = clock(row.KSSJ), end = clock(row.JSSJ);
+              if (node < 1 || !start || !end || start >= end) continue;
+              var known = byNode[node];
+              if (known && (known.start !== start || known.end !== end)) return o;
+              byNode[node] = {node:node, start:start, end:end};
+            }
+            o.periods = Object.keys(byNode).map(function(k){ return byNode[k]; }).sort(function(a,b){ return a.node - b.node; });
+            return o;
+          });
+        })
+        .then(function(o){
           var periods = [];
           try {
             var nodes = document.querySelectorAll('[class*="jc"],[class*="jcdm"],[class*="jcbz"],[id*="node"],[id*="jc"]');
@@ -1572,6 +1633,8 @@ enum WiseduFetchJs {
             }
             periods.sort(function(a,b){ return a.node - b.node; });
           } catch(e) { periods = []; }
+          // 网页没有显示节次时间或只显示了一部分时，用教务节次表；数量相同以网页为准。
+          if (o.periods.length > periods.length) periods = o.periods;
           window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({
             ok:true,
             data:o.txt,

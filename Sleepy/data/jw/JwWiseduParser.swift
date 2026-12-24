@@ -17,6 +17,9 @@
 //   JSJC  结束节次    → endNode
 //   SKZC  周次 bitmap → startWeek/endWeek/type(SKZC 第 i 位(0-indexed)='1' 表示第 (i+1) 周上课)
 //
+// 某一周换了教师时 xskcb.do 仍写原教师, 实际教师在网页课表的 getMyTimetables.do 里逐周逐节给出;
+// 抓取脚本把它放进 datas.timetables (JXBID 教学班、ZC 周次、XQ 星期、JC 节次、JSM 教师), 这里按周替换教师。
+//
 // 一门课多时段 = 多行(按行展开);不连续周次 = 拆成多个连续段,每段一个 JwCourse。
 // 整体等差 step=2 的周次(如 11,13,15,17)压缩成单周/双周(type=1/2)。
 // (kotlinx-serialization 宽松 JSON → JSONSerialization,语义等价)
@@ -63,15 +66,13 @@ class JwWiseduParser: JwParser, JwParserConfidenceReporting {
         }
         let rows = module?["rows"] as? [[String: Any]] ?? []
 
+        let weeklyTeachers = readWeeklyTeachers(datas?["timetables"])
         var result: [JwCourse] = []
         for o in rows {
             // kotlinx `jsonPrimitive.contentOrNull`: JSON 数字 (NSNumber) 也取其字面文本
             // ("SKXQ": 1 → "1"), 与 JwChaoxingParser/JwQzAppParser 同款 NSNumber 容错读。
             // 只认 `as? String` 会令数字型 SKXQ/KSJC/JSJC 整行丢失 (v1.0.61 对齐修复)。
-            func str(_ k: String) -> String {
-                (((o[k] as? String) ?? (o[k] as? NSNumber)?.stringValue) ?? "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-            }
+            func str(_ k: String) -> String { text(o, k) }
             func int(_ k: String) -> Int? { Int(str(k)) }
 
             let name = str("KCM")
@@ -84,24 +85,78 @@ class JwWiseduParser: JwParser, JwParserConfidenceReporting {
             let endNode = int("JSJC").map { mapSection($0) } ?? startNode
             let skzc = str("SKZC")
 
-            for (sw, ew, type) in weekRuns(skzc) {
-                result.append(JwCourse(
-                    name: name,
-                    room: room,
-                    teacher: teacher,
-                    day: min(max(day, 1), 7),                    // ← coerceIn(1,7)
-                    startNode: max(startNode, 1),                // ← coerceAtLeast(1)
-                    endNode: max(endNode, startNode),            // ← coerceAtLeast(startNode)
-                    startWeek: sw,
-                    endWeek: ew,
-                    type: type
-                ))
+            // 逐周教师用教务原始节次编号, 与 KSJC、JSJC 相同, 不经过 mapSection。
+            let clazz = str("JXBID")
+            let rawEndNode = int("JSJC") ?? rawStartNode
+            // 数组按教师首次出现的周排序, 保证输出顺序确定。
+            var weeksByTeacher: [(teacher: String, weeks: [Int])] = []
+            for week in weekNumbers(skzc) {
+                func cellTeacher(_ node: Int) -> String? {
+                    weeklyTeachers[TeacherCell(clazz: clazz, week: week, day: day, node: node)]
+                }
+                var weekTeacher = teacher
+                if rawEndNode >= rawStartNode, let first = cellTeacher(rawStartNode),
+                   (rawStartNode...rawEndNode).allSatisfy({ cellTeacher($0) == first }) {
+                    weekTeacher = first
+                }
+                if let i = weeksByTeacher.firstIndex(where: { $0.teacher == weekTeacher }) {
+                    weeksByTeacher[i].weeks.append(week)
+                } else {
+                    weeksByTeacher.append((weekTeacher, [week]))
+                }
+            }
+
+            for group in weeksByTeacher {
+                for (sw, ew, type) in weekRuns(group.weeks) {
+                    result.append(JwCourse(
+                        name: name,
+                        room: room,
+                        teacher: group.teacher,
+                        day: min(max(day, 1), 7),                    // ← coerceIn(1,7)
+                        startNode: max(startNode, 1),                // ← coerceAtLeast(1)
+                        endNode: max(endNode, startNode),            // ← coerceAtLeast(startNode)
+                        startWeek: sw,
+                        endWeek: ew,
+                        type: type
+                    ))
+                }
             }
         }
         return result
     }
 
-    /// SKZC 周次 bitmap → 连续段列表 [(startWeek, endWeek, type)]。
+    private func text(_ o: [String: Any], _ k: String) -> String {
+        (((o[k] as? String) ?? (o[k] as? NSNumber)?.stringValue) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private struct TeacherCell: Hashable {
+        let clazz: String
+        let week: Int
+        let day: Int
+        let node: Int
+    }
+
+    /// 每个教学班每周每节的教师; 同一格出现两个不同教师时无从判断, 不收录。
+    private func readWeeklyTeachers(_ timetables: Any?) -> [TeacherCell: String] {
+        var teachers: [TeacherCell: Set<String>] = [:]
+        for case let o as [String: Any] in timetables as? [Any] ?? [] {
+            let clazz = text(o, "JXBID")
+            let teacher = text(o, "JSM")
+            guard !clazz.isEmpty, !teacher.isEmpty, let week = Int(text(o, "ZC")),
+                  let day = Int(text(o, "XQ")), let node = Int(text(o, "JC")) else { continue }
+            teachers[TeacherCell(clazz: clazz, week: week, day: day, node: node), default: []].insert(teacher)
+        }
+        return teachers.compactMapValues { $0.count == 1 ? $0.first : nil }
+    }
+
+    /// SKZC 第 i 位 (从 0 起) 为 '1' 表示第 i+1 周上课。
+    private func weekNumbers(_ skzc: String) -> [Int] {
+        // ← mapIndexedNotNull { i, c -> if (c == '1') i + 1 else null }
+        skzc.enumerated().compactMap { $0.element == "1" ? $0.offset + 1 : nil }
+    }
+
+    /// 升序周次 (来自 SKZC bitmap) → 连续段列表 [(startWeek, endWeek, type)]。
     /// type: 0=每周(连续段), 1=单周, 2=双周。
     ///
     /// - 单个连续段 → type=0。
@@ -109,9 +164,7 @@ class JwWiseduParser: JwParser, JwParserConfidenceReporting {
     /// - 其余(多段非等差)→ 拆成多个连续段,每段 type=0。
     ///
     /// 此逻辑已用哈工程真实数据校验:解析周次集合与教务 ZCMC 100% 一致、无损还原。
-    private func weekRuns(_ skzc: String) -> [(Int, Int, Int)] {
-        // ← mapIndexedNotNull { i, c -> if (c == '1') i + 1 else null }
-        let weeks = skzc.enumerated().compactMap { $0.element == "1" ? $0.offset + 1 : nil }
+    private func weekRuns(_ weeks: [Int]) -> [(Int, Int, Int)] {
         if weeks.isEmpty { return [] }
 
         // 拆连续段
