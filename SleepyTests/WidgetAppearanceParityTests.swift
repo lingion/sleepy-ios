@@ -282,6 +282,20 @@ final class WidgetAppearanceParityTests: XCTestCase {
         XCTAssertEqual(applied.onSurface, expectedInk)
     }
 
+    func testColumnContainersFollowCustomBackgroundAndOpacity() {
+        // 周列表/周视图的列底色必须与自定义底色、不透明度一致, 否则派生出的浅色文字落在浅色卡上
+        let custom = baseScheme().applyingAppearance(
+            WidgetAppearance(opacity: 100, backgroundColorHex: "#141619"))
+        let column = WidgetAppearanceCore.color(WidgetAppearanceCore.argb(
+            WidgetAppearanceCore.blendRgb(from: 0xFF14_1619, to: 0xFFFF_FFFF, ratio: 0.08)))
+        XCTAssertEqual(custom.surfaceContainer, column.opacity(1))
+        XCTAssertNotEqual(custom.primaryContainer, baseScheme().primaryContainer)
+
+        let half = baseScheme().applyingAppearance(WidgetAppearance(opacity: 50))
+        XCTAssertEqual(half.surfaceContainer, baseScheme().surfaceContainer.opacity(128.0 / 255))
+        XCTAssertEqual(half.primaryContainer, baseScheme().primaryContainer.opacity(128.0 / 255))
+    }
+
     func testMarkerFlagFlowsIntoScheme() {
         let applied = baseScheme().applyingAppearance(WidgetAppearance(courseColorMarker: true))
         XCTAssertTrue(applied.courseColorMarker)

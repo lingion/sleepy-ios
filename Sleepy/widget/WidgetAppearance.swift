@@ -265,11 +265,11 @@ extension WidgetScheme {
             let ink = WidgetAppearanceCore.color(0xFFFF_F8EB)
             return WidgetScheme(
                 bg: bg.opacity(0), surface: surface,
-                primary: ink, primaryContainer: primaryContainer,
+                primary: ink, primaryContainer: primaryContainer.opacity(0),
                 secondaryContainer: secondaryContainer,
-                onPrimaryContainer: onPrimaryContainer,
+                onPrimaryContainer: ink,
                 onSurface: ink, onSurfaceVariant: ink,
-                surfaceContainer: surfaceContainer,
+                surfaceContainer: surfaceContainer.opacity(0),
                 surfaceContainerLow: surfaceContainerLow,
                 surfaceContainerLowest: surfaceContainerLowest,
                 surfaceVariant: .clear,
@@ -283,11 +283,11 @@ extension WidgetScheme {
             // ← 无自定义底色: 主题底色 × alpha, surfaceVariant 同 alpha, 课程卡底随 alpha
             return WidgetScheme(
                 bg: bg.opacity(alphaFraction), surface: surface,
-                primary: primary, primaryContainer: primaryContainer,
+                primary: primary, primaryContainer: primaryContainer.opacity(alphaFraction),
                 secondaryContainer: secondaryContainer,
                 onPrimaryContainer: onPrimaryContainer,
                 onSurface: onSurface, onSurfaceVariant: onSurfaceVariant,
-                surfaceContainer: surfaceContainer,
+                surfaceContainer: surfaceContainer.opacity(alphaFraction),
                 surfaceContainerLow: surfaceContainerLow,
                 surfaceContainerLowest: surfaceContainerLowest,
                 surfaceVariant: surfaceVariant.opacity(alphaFraction),
@@ -310,11 +310,11 @@ extension WidgetScheme {
         return WidgetScheme(
             bg: WidgetAppearanceCore.color(customRgb).opacity(alphaFraction),
             surface: surface,
-            primary: accent, primaryContainer: primaryContainer,
+            primary: accent, primaryContainer: blend(customDark ? 0.20 : 0.14).opacity(alphaFraction),
             secondaryContainer: secondaryContainer,
             onPrimaryContainer: ink,
             onSurface: ink, onSurfaceVariant: inkVariant,
-            surfaceContainer: surfaceContainer,
+            surfaceContainer: blend(customDark ? 0.08 : 0.05).opacity(alphaFraction),
             surfaceContainerLow: surfaceContainerLow,
             surfaceContainerLowest: surfaceContainerLowest,
             surfaceVariant: btnBg.opacity(alphaFraction),
