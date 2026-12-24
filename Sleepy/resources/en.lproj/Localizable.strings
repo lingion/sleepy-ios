@@ -326,7 +326,7 @@
 "reminder_before_minutes_unit" = "minutes";
 "reminder_daily_preview" = "Example: Today the 15th, you have 3 classes. First class Advanced Math at 08:00 in Building A101";
 "reminder_daily_sub" = "Push a daily course summary at a specified time";
-"reminder_daily_time_label" = "Reminder Time";
+"reminder_daily_time_label" = "Today summary time";
 "reminder_daily_title" = "Daily Reminder";
 "reminder_fluid_title" = "Fluid Cloud / Super Island";
 "reminder_mode_banner" = "Banner";

@@ -289,7 +289,7 @@
 "reminder_master_sub" = "允许 Sleepy 发送课程通知";
 "reminder_daily_title" = "每日提醒";
 "reminder_daily_sub" = "每天在指定时间推送今日课程摘要";
-"reminder_daily_time_label" = "提醒时间";
+"reminder_daily_time_label" = "今日摘要时间";
 "reminder_daily_preview" = "示例：今日 15 号 您有 3 节课 第一节课 高等数学 于 08:00 在 教学楼A101 上课";
 "reminder_before_class_title" = "每节课前提醒";
 "reminder_before_class_sub" = "在每节课开始前提醒下节课信息";

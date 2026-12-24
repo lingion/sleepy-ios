@@ -326,7 +326,7 @@
 "reminder_before_minutes_unit" = "分";
 "reminder_daily_preview" = "例：今日 15 日、授業は 3 コマ。最初の授業 高等数学 08:00 @ 教学棟A101";
 "reminder_daily_sub" = "指定した時刻に毎日の授業サマリーを通知";
-"reminder_daily_time_label" = "リマインダー時刻";
+"reminder_daily_time_label" = "今日のサマリー時刻";
 "reminder_daily_title" = "毎日リマインダー";
 "reminder_fluid_title" = "Fluid Cloud / Super Island";
 "reminder_mode_banner" = "バナー";
