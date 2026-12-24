@@ -243,20 +243,33 @@ struct SleepyButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     var dragSource = false
+    /// 只扩大点击热区、不改布局: 视觉尺寸小于 44 点的按钮按边向外扩。
+    var hitOutsets = EdgeInsets()
 
     func makeBody(configuration: Configuration) -> some View {
         #if os(iOS) && !WIDGET_EXT && !WATCH_APP
         let motion = SleepyMotionPolicy(reduceMotion: reduceMotion)
         configuration.label
-            .contentShape(Rectangle())
+            .contentShape(SleepyHitShape(outsets: hitOutsets))
             .scaleEffect(motion.pressScale(pressed: configuration.isPressed, enabled: isEnabled, dragSource: dragSource))
             .opacity(configuration.isPressed && isEnabled && !dragSource ? 0.7 : 1.0)
             .animation(motion.fastEffects, value: configuration.isPressed)
         #else
         configuration.label
-            .contentShape(Rectangle())
+            .contentShape(SleepyHitShape(outsets: hitOutsets))
             .opacity(configuration.isPressed && isEnabled && !dragSource ? 0.7 : 1.0)
         #endif
+    }
+}
+
+/// 比视图边界向外扩 outsets 的矩形, 仅用于命中测试。
+struct SleepyHitShape: Shape {
+    var outsets = EdgeInsets()
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - outsets.leading, y: rect.minY - outsets.top,
+                    width: rect.width + outsets.leading + outsets.trailing,
+                    height: rect.height + outsets.top + outsets.bottom))
     }
 }
 

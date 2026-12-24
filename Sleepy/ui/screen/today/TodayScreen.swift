@@ -320,7 +320,8 @@ private struct TodayHeader: View {
                             .background(colors.primaryContainer)
                             .clipShape(Capsule())
                     }
-                    .buttonStyle(SleepyButtonStyle())
+                    // 胶囊约 21 点高, 上下各扩 12 点热区。
+                    .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0)))
                     .accessibilityIdentifier("today_back_to_today_button")
                 } else if canJumpToNearestBusyDay {
                     Button(action: onShowNearestBusyDay) {
@@ -332,7 +333,8 @@ private struct TodayHeader: View {
                             .background(colors.secondaryContainer)
                             .clipShape(Capsule())
                     }
-                    .buttonStyle(SleepyButtonStyle())
+                    // 胶囊约 21 点高, 上下各扩 12 点热区。
+                    .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0)))
                     .accessibilityIdentifier("today_jump_nearest_busy_day_button")
                 }
             }

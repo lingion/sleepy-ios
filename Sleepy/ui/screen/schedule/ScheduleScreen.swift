@@ -384,7 +384,9 @@ private struct UndoRedoCapsule: View {
     }
 
     private func buttons(halfSize: CGFloat) -> some View {
-        HStack(spacing: 0) {
+        // 热区补到 44 点高; 水平方向只向胶囊外侧扩, 避免两半互相抢占。
+        let outset = max((44 - halfSize) / 2, 0)
+        return HStack(spacing: 0) {
             // 左半: 撤回 — 无可撤回时半透明禁用(占位保形, 双侧共存才像一体胶囊)
             Button(action: onUndo) {
                 AndroidMaterialIcon(name: .undo, size: 20 * scale)
@@ -392,7 +394,7 @@ private struct UndoRedoCapsule: View {
                     .frame(width: halfSize, height: halfSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(SleepyButtonStyle())
+            .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: outset, leading: outset, bottom: outset, trailing: 0)))
             .frame(width: style == .classic ? halfSize : nil, height: style == .classic ? halfSize : nil)
             .disabled(!showUndo)
             .accessibilityLabel(L10n.format("schedule_undo"))
@@ -414,7 +416,7 @@ private struct UndoRedoCapsule: View {
                     .frame(width: halfSize, height: halfSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(SleepyButtonStyle())
+            .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: outset, leading: 0, bottom: outset, trailing: outset)))
             .frame(width: style == .classic ? halfSize : nil, height: style == .classic ? halfSize : nil)
             .disabled(!showRedo)
             .accessibilityLabel(L10n.format("schedule_redo"))
