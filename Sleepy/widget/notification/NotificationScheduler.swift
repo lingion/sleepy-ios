@@ -37,11 +37,6 @@ private actor NotificationScheduleGate {
 final class NotificationScheduler {
     static let shared = NotificationScheduler()
 
-    // ← companion object 常量
-    static let CHANNEL_DAILY = "sleepy_daily"
-    static let CHANNEL_BEFORE_CLASS = "sleepy_before_class"
-    static let CHANNEL_FLUID = "sleepy_fluid_v2"
-
     // Notification identifiers(= 原 request codes 语义:按 id 撤销)
     static let NOTIFY_DAILY = "sleepy_daily_1001"
     static let NOTIFY_TOMORROW_DAILY = "sleepy_daily_1002"

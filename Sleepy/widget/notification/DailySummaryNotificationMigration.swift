@@ -18,7 +18,7 @@ struct DailySummaryNotificationIdentity: Equatable {
 }
 
 /// ← legacyDailySummaryNotifications: 频道所有权是必需的 — 旧 id 可能与无关课程
-/// 通知撞号 (原 channel == CHANNEL_DAILY 判定的 iOS 前缀等价物)。
+/// 通知撞号 (原每日摘要通知渠道判定的 iOS 前缀等价物)。
 /// 不做任何数字段位假设(负数/超大号一律按前缀归属处理)。
 func legacyDailySummaryNotifications(
     _ notifications: [DailySummaryNotificationIdentity]

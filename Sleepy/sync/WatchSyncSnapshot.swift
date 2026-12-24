@@ -44,7 +44,7 @@ enum WatchSyncSnapshot {
         // 显示口径以镜像值生效; 键名/缺省语义与 AppPrefs 逐一对齐) =====
         var classDndEnabled: Bool = false
         // fluid 仅镜像开关供设置页只读展示 — iOS 无 NotificationChannelFluid 运行时
-        // 载体 ( CHANNEL_FLUID 仅 id 常量), fields/primary 无消费者, 不镜像。
+        // 载体 (没有对应的通知实现), fields/primary 无消费者, 不镜像。
         var beforeClassFluidEnabled: Bool = false
         var language: String = "zh"
         // 课表显示 (手表语义映射, 见各视图): timeMode←display_mode; listAlias←
