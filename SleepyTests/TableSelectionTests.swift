@@ -142,6 +142,17 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertEqual(try repo.getReminderTables().filter(\.reminderEnabled).map(\.id), [b])
     }
 
+    func testDeletingTheSelectedDefaultTableHandsOverDefaultAndSelection() async throws {
+        let (repo, a, b) = try makeRepo()
+        AppPrefs.shared.setCurrentTableId(a)
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        vm.deleteTable(a)
+        await wait(vm) { $0.tables.count == 1 && $0.selectedTableId == b }
+        XCTAssertEqual(try repo.getDefaultTable()?.id, b)
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), b)
+    }
+
     func testWidgetFollowsTheSelectedTableBeforeDefaultAndCourseCount() throws {
         let (repo, a, b) = try makeRepo()
         _ = try repo.insertCourse(CourseEntity(groupId: "g", tableId: a, courseName: "课", day: 1,

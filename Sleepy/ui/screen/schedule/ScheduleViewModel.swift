@@ -483,8 +483,13 @@ final class ScheduleViewModel: ObservableObject {
     func deleteTable(_ id: Int64) {
         editStates.removeValue(forKey: id)
         Task {
+            let selectedId = self.state.selectedTableId
             try? repo.deleteTable(id)
             self.manualSelectDone = false
+            // 删的是当前课表时落定新的默认表并写回选中记录
+            if selectedId == id, let def = try? repo.getDefaultTable(), def.id != id {
+                self.selectTable(def.id)
+            }
             // 成就：首次删除课表
             AchievementTracker.shared.checkDeleteOnce()
         }

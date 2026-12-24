@@ -660,7 +660,15 @@ final class ScheduleRepository {
         //   因此必须在删除前捕获 id 列表,删除后对这些"孤儿 id"显式取消通知。
         let orphanCourseIds = try writeWithUndo { db in
             let ids = try Int64.fetchAll(db, sql: "SELECT id FROM courses WHERE tableId = ?", arguments: [id])
+            let wasDefault = try TimeTableEntity.fetchOne(db, key: id)?.isDefault == true
             try TimeTableEntity.deleteOne(db, key: id)
+            // 删的是默认表: 交给剩余课程最多的一张, 应用与小组件的回退结果一致。
+            if wasDefault, let next = try Int64.fetchOne(db, sql: """
+                SELECT t.id FROM time_tables t
+                ORDER BY (SELECT COUNT(*) FROM courses c WHERE c.tableId = t.id) DESC, t.id LIMIT 1
+                """) {
+                try tableDao.setDefaultInDb(db, next)
+            }
             return ids
         }
         // issue#44: 同步清该表调休映射(UserDefaults 孤儿 key 防残留)
