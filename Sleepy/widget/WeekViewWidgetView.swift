@@ -222,6 +222,7 @@ private struct WeekViewDayColumn: View {
         // 灰显作用域 ← renderWeekViewRegular L1169-1186: 标题 + chip (bg/文字) alpha 153;
         // 课名文字不灰 (L1208-1211 无 applyAlpha), 页脚不灰 (L1238-1243)
         let greyAlpha: Double = day.isGrey ? 153.0 / 255.0 : 1.0
+        let strikethrough = day.isGrey && AppPrefs.shared.getHolidayStyle() == "strikethrough"
 
         return VStack(alignment: .center, spacing: 0) {
             // 星期标题
@@ -255,6 +256,7 @@ private struct WeekViewDayColumn: View {
                         // today → onPrimaryContainer@0.82alpha, 其他 → onSurfaceVariant
                         Text(CourseDisplayUtil.displayName(course, useAlias))
                             .font(.system(size: 9))
+                            .strikethrough(strikethrough, color: nil)
                             .foregroundColor(isToday
                                 ? s.onPrimaryContainer.opacity(0.82)
                                 : s.onSurfaceVariant)
