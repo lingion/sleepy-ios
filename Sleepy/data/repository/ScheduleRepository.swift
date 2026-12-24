@@ -107,7 +107,16 @@ final class ScheduleRepository {
             try db.execute(sql: "DELETE FROM time_tables")
             try db.execute(sql: "DELETE FROM period_tables")
             for t in snap.periodTables { var t = t; try t.insert(db, onConflict: .replace) }
-            for t in snap.tables { var t = t; try t.insert(db, onConflict: .replace) }
+            // 提醒开关不属于撤回内容, 仍存在的课表保留当前值。
+            let currentById = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+            for t in snap.tables {
+                var t = t
+                if let now = currentById[t.id] {
+                    t.reminderEnabled = now.reminderEnabled
+                    t.reminderOverride = now.reminderOverride
+                }
+                try t.insert(db, onConflict: .replace)
+            }
             for c in snap.courses { var c = c; try c.insert(db, onConflict: .replace) }
             if let defId = defaultId {
                 try db.execute(sql: "UPDATE time_tables SET isDefault = (id = ?)", arguments: [defId])
@@ -322,7 +331,8 @@ final class ScheduleRepository {
     #if !WIDGET_EXT && !WATCH_APP
     /// The first manual toggle freezes the complete effective selection atomically.
     func setTableReminderEnabled(id: Int64, enabled: Bool) throws {
-        let changed = try writeWithUndo { db -> Bool in
+        // 提醒开关属于设置项, 不进撤回栈, 也不清重做记录。
+        let changed = try db.dbQueue.write { db -> Bool in
             let tables = try TimeTableEntity.fetchAll(db)
             let resolved = resolveReminderTableScope(tables: tables, selectedTableId: AppPrefs.shared.getCurrentTableId())
             guard let current = resolved.first(where: { $0.id == id }), current.reminderEnabled != enabled else { return false }

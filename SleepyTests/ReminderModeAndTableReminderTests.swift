@@ -87,7 +87,7 @@ final class TableReminderEnabledRepoTests: XCTestCase {
         return (ScheduleRepository(appdb), appdb)
     }
 
-    func testFlipPersistsAndCapturesUndoAndFiresHook() throws {
+    func testFlipPersistsWithoutUndoAndFiresHook() throws {
         let (repo, appdb) = try makeRepo()
         var fired = 0
         repo.onDataChangedHook = { fired += 1 }
@@ -99,7 +99,7 @@ final class TableReminderEnabledRepoTests: XCTestCase {
 
         try repo.setTableReminderEnabled(id: id, enabled: false)
         XCTAssertFalse(try appdb.timeTableDao.getById(id)!.reminderEnabled)
-        XCTAssertTrue(UndoManager.shared.hasSnapshot, "真变化必须抓 undo (撤回按钮亮)")
+        XCTAssertFalse(UndoManager.shared.hasSnapshot, "提醒开关不进撤回栈")
         XCTAssertEqual(1, fired, "有变化才 onDataChanged (widget 刷新 + 通知重排)")
     }
 
@@ -115,6 +115,19 @@ final class TableReminderEnabledRepoTests: XCTestCase {
         XCTAssertTrue(try appdb.timeTableDao.getById(id)!.reminderEnabled)
         XCTAssertFalse(UndoManager.shared.hasSnapshot, "同值 no-op 不得抓 undo (原 return@withTransaction false)")
         XCTAssertEqual(0, fired, "同值 no-op 不得触发 onDataChanged")
+    }
+
+    func testUndoingAnEarlierEditKeepsTheReminderSwitch() throws {
+        let (repo, appdb) = try makeRepo()
+        let id = try repo.insertTable(TimeTableEntity(name: "T3", startDate: "2026-09-01"))
+        UndoManager.shared.clear()
+        var edited = try XCTUnwrap(repo.getTable(id))
+        edited.name = "T3 改名"
+        try repo.updateTable(edited)
+        try repo.setTableReminderEnabled(id: id, enabled: false)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(try appdb.timeTableDao.getById(id)?.name, "T3")
+        XCTAssertEqual(try appdb.timeTableDao.getById(id)?.reminderEnabled, false)
     }
 
     func testMissingTableIsNoOp() throws {
