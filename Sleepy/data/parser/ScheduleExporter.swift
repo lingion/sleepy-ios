@@ -163,7 +163,7 @@ enum ScheduleExporter {
         lines.append("PRODID:-//Sleepy//课程表//ZH")
         lines.append("CALSCALE:GREGORIAN")
         lines.append("METHOD:PUBLISH")
-        lines.append("X-WR-CALNAME:\(table.name)")
+        lines.append("X-WR-CALNAME:\(escapeIcs(table.name))")
 
         // 学期起始日规范化为周一(应用约定 day=1 对应周一;导入数据可能非周一,直接 plusDays(day-1) 会整体偏移)
         var cal = Calendar(identifier: .gregorian)
@@ -322,6 +322,8 @@ enum ScheduleExporter {
             lines.append("DESCRIPTION:第\(c.startNode) - \(c.startNode + c.step - 1)节" +
                 "\\n\(isNotBlank(c.room) ? escapeIcs(c.room) : "")" +
                 "\\n\(isNotBlank(c.teacher) ? escapeIcs(c.teacher) : "")" + ownTimeLine)
+            // 备注走自定义属性, 其他日历忽略, 本应用再导入时还原
+            if isNotBlank(c.note) { lines.append("X-SLEEPY-NOTE:\(escapeIcs(c.note))") }
             lines.append("END:VEVENT")
         }
         lines.append("END:VCALENDAR")

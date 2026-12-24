@@ -455,6 +455,17 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(tokyo.startNode, 1)
     }
 
+    func testIcsRoundTripKeepsTableNameAndNote() throws {
+        let table = TimeTableEntity(name: "大三,下", startDate: "2026-02-23", id: 1)
+        let course = CourseEntity(groupId: "", tableId: 1, courseName: "高数", teacher: "张三", room: "A101",
+                                  note: "带计算器; 第一行\n第二行", day: 1, startNode: 1, step: 2,
+                                  startWeek: 3, endWeek: 8, type: 0, color: "#FF6750A4", id: 0)
+        let parsed = try ScheduleParser.parse(ScheduleExporter.exportIcs(table, [course]), defaultTableId: 1).get()
+        XCTAssertEqual(parsed.tableName, "大三,下")
+        XCTAssertEqual(parsed.courses.map(\.note), ["带计算器; 第一行\n第二行"])
+        XCTAssertEqual(parsed.courses.map(\.startWeek), [3])
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {

@@ -650,7 +650,7 @@ enum ScheduleParser {
     private static func parseIcs(_ source: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
         struct Event {
             let name: String, day: Int, startNode: Int, step: Int
-            let teacher: String, room: String
+            let teacher: String, room: String, note: String
             let firstDate: Date, lastDate: Date, interval: Int
             let ownStart: String, ownEnd: String
         }
@@ -754,38 +754,45 @@ enum ScheduleParser {
             let ownStart = ownTimeMatch.flatMap { group($0, ownTimeLine, 1) } ?? ""
             let ownEnd = ownTimeMatch.flatMap { group($0, ownTimeLine, 2) } ?? ""
 
+            let note = unescapeIcs(extractIcsField(block, "X-SLEEPY-NOTE") ?? "")
+
             events.append(Event(name: summary, day: day, startNode: startNode, step: step,
-                                teacher: teacher, room: room,
+                                teacher: teacher, room: room, note: note,
                                 firstDate: dtstart, lastDate: lastOccurrence, interval: interval,
                                 ownStart: ownStart, ownEnd: ownEnd))
         }
 
+        let header = text.components(separatedBy: "BEGIN:VEVENT").first ?? ""
+        let calendarName = unescapeIcs(extractIcsField(header, "X-WR-CALNAME") ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let tableName = calendarName.isEmpty ? "导入的 ICS 课表" : calendarName
+
         if events.isEmpty {
-            return ParseResult(tableName: "导入的 ICS 课表", startDate: todayString(), courses: [])
+            return ParseResult(tableName: tableName, startDate: todayString(), courses: [])
         }
 
         // 锚点 → 周数编号基准。本应用导出的日历头带学期第一周周一, 用它保住周号与单双周;
         // 没有该字段或它晚于最早事件时, 退回最早 DTSTART 所在周的周一。
         var anchor = Calendar.isoMondayOfWeek(events.map { $0.firstDate }.min()!)
-        let header = text.components(separatedBy: "BEGIN:VEVENT").first ?? ""
         if let raw = extractIcsField(header, "X-SLEEPY-STARTDATE"),
            let declared = parseIcsDate(String(raw.prefix(8))),
            Calendar.isoMondayOfWeek(declared) <= anchor {
             anchor = Calendar.isoMondayOfWeek(declared)
         }
 
-        // 按 (课名,星期,节次,教师) 聚合各周区间 — room 不进键:
+        // 按 (课名,星期,节次,教师,备注) 聚合各周区间 — room 不进键:
         // WakeUp 会把"每周换教室的同一门课"拆成多条 VEVENT,若 room 进键会把同一时段拆成
         // 两组各自"同奇偶间距2"的散周 → 被误判成两个假单双周(实证: 24sp 管理心理学)。
         // room 变化交给散周 room-run 合并处理。
-        struct SlotKey: Hashable { let name: String, day: Int, node: Int, step: Int, teacher: String }
+        struct SlotKey: Hashable { let name: String, day: Int, node: Int, step: Int, teacher: String, note: String }
         var groups: [SlotKey: [(Int, Int, String, Int)]] = [:]   // (startW, endW, room, interval)
         var groupOrder: [SlotKey] = []
         // issue#55: 同组事件来自同一课程实体, ownTime 时间恒一致 — 取首个非空即可
         var groupOwnTime: [SlotKey: (String, String)] = [:]
         func weekOf(_ d: Date) -> Int { Calendar.isoDaysBetween(anchor, d) / 7 + 1 }
         for e in events {
-            let key = SlotKey(name: e.name, day: e.day, node: e.startNode, step: e.step, teacher: e.teacher)
+            let key = SlotKey(name: e.name, day: e.day, node: e.startNode, step: e.step,
+                              teacher: e.teacher, note: e.note)
             if groups[key] == nil { groupOrder.append(key) }
             groups[key, default: []].append((weekOf(e.firstDate), weekOf(e.lastDate), e.room, e.interval))
             if !e.ownStart.isEmpty && !e.ownEnd.isEmpty && groupOwnTime[key] == nil {
@@ -798,7 +805,7 @@ enum ScheduleParser {
             let own = groupOwnTime[key]
             courses.append(CourseEntity(
                 groupId: "", tableId: defaultTableId,
-                courseName: key.name, teacher: key.teacher, room: room, note: "",
+                courseName: key.name, teacher: key.teacher, room: room, note: key.note,
                 day: key.day, startNode: key.node, step: key.step,
                 startWeek: startWeek, endWeek: endWeek, type: type,
                 color: defaultColor,
@@ -873,7 +880,7 @@ enum ScheduleParser {
         // NEU: 整表由块模型重建(与事件写入顺序无关); 非 NEU: 逐事件收割结果。
         let timeMap = isNeuIcs ? buildNeuTimetable(neuBlocks) : nodeTimes
         return lossless(
-            "导入的 ICS 课表",
+            tableName,
             Calendar.isoString(anchor),
             courses,
             buildTimeJson(timeMap),
