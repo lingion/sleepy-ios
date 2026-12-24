@@ -399,7 +399,7 @@ enum SleepyNativeFormat {
     }
 
     private static let WEEK_SPEC_RE = try! NSRegularExpression(
-        pattern: "^([0-9]+)(?:([-~–—〜至])([0-9]+))?(单|双|定|散|奇|偶|o|odd|e|even)?$")
+        pattern: "^([0-9]+)(?:([-~–—〜至])([0-9]+))?(单|單|双|雙|定|散|奇|偶|o|odd|e|even)?$")
 
     static func parseWeekSpec(_ s: String) -> WeekSpec? {
         let t = trimJava(s)
@@ -420,8 +420,8 @@ enum SleepyNativeFormat {
         switch suffix {
         case "", "null":
             type = hasEnd ? 0 : 3  // 裸单数字=只上这周; 区间无后缀=每周
-        case "单", "奇", "o", "odd": type = 1
-        case "双", "偶", "e", "even": type = 2
+        case "单", "單", "奇", "o", "odd": type = 1
+        case "双", "雙", "偶", "e", "even": type = 2
         case "定", "散": type = 3
         default: return nil
         }
