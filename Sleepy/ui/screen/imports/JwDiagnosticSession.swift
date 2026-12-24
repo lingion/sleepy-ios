@@ -52,7 +52,8 @@ final class JwDiagnosticSession {
     private var consoles: [ConsoleLog] = []
     private var downloads: [DownloadLog] = []
     private var jsNetwork: [String] = []
-    private let startTimeMs: Int64 = JwDiagnosticSession.monotonicMs()
+    private var startTimeMs: Int64 = JwDiagnosticSession.monotonicMs()
+    private var startedAt = Date()
     private var sessionId: String = JwDiagnosticSession.makeSessionId()
     private let lock = NSLock()
 
@@ -78,6 +79,8 @@ final class JwDiagnosticSession {
         downloads.removeAll()
         jsNetwork.removeAll()
         sessionId = JwDiagnosticSession.makeSessionId()
+        startTimeMs = JwDiagnosticSession.monotonicMs()
+        startedAt = Date()
     }
 
     func currentSessionId() -> String {
@@ -191,6 +194,7 @@ final class JwDiagnosticSession {
     func exportNetlog() -> String {
         lock.lock(); defer { lock.unlock() }
         var sb = "# Session: \(sessionId)\n"
+        sb += "# Started: \(ISO8601DateFormatter().string(from: startedAt))\n"
         sb += "# Total: \(requests.count) requests\n"
         sb += "# Format: +offsetMs METHOD status mime [MAIN|sub] [REDIRECT] url\n\n"
         for r in requests.reversed() {
@@ -212,6 +216,7 @@ final class JwDiagnosticSession {
     func exportConsole() -> String {
         lock.lock(); defer { lock.unlock() }
         var sb = "# Session: \(sessionId)\n"
+        sb += "# Started: \(ISO8601DateFormatter().string(from: startedAt))\n"
         sb += "# Total: \(consoles.count) console messages\n"
         sb += "# Format: +offsetMs LEVEL sourceId:line:col  message\n\n"
         for c in consoles.reversed() {

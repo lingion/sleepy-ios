@@ -90,6 +90,19 @@ final class AlignmentV1069Tests: XCTestCase {
         XCTAssertTrue(all.contains("week=1"))
     }
 
+    // 每次重置会话后, 偏移毫秒从本次会话开始计。
+    func testDiagnosticSessionResetRestartsTimeOffsets() throws {
+        let session = JwDiagnosticSession.shared
+        session.resetSession()
+        Thread.sleep(forTimeInterval: 0.5)
+        session.resetSession()
+        defer { session.resetSession() }
+        session.recordConsole(level: "log", message: "first", sourceId: nil)
+        let line = try XCTUnwrap(session.exportConsole().split(separator: "\n").first { $0.hasPrefix("+") })
+        let offset = try XCTUnwrap(Int(line.dropFirst().prefix(while: \.isNumber)))
+        XCTAssertLessThan(offset, 400)
+    }
+
     // 导出新包时清掉上一次留下的压缩包。
     func testJwCaptureDumpExportRemovesEarlierPackages() throws {
         let school = JwSchoolInfo(sortKey: "T", name: "测试")
