@@ -74,7 +74,7 @@ struct CourseOccurrenceEditor: View {
                 actionMenu
             }
         }
-        .background(colors.surface.ignoresSafeArea())
+        .background((editing ? colors.background : colors.surface).ignoresSafeArea())
         .accentColor(colors.primary)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("occurrence_editor")
@@ -128,13 +128,21 @@ struct CourseOccurrenceEditor: View {
     private var occurrenceHeading: some View {
         Group {
             Text(occurrence.course.courseName).font(.system(size: 22))
+                .foregroundColor(colors.onSurface)
             Text("\(HolidayTransferOps.dayKey(occurrence.displayDate)) · \(occurrence.course.nodeString())")
                 .font(.system(size: 16))
+                .foregroundColor(colors.onSurfaceVariant)
         }
     }
 
     private var editForm: some View {
-        NavigationView {
+        VStack(spacing: 0) {
+            SettingsTopBar(title: L10n.format("occurrence_title"), leadingStyle: .close,
+                           backIdentifier: "occurrence_cancel", onBack: {
+                lastFocusedKey = nil
+                rotationWindowUntil = .distantPast
+                onDismiss()
+            })
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -185,7 +193,7 @@ struct CourseOccurrenceEditor: View {
                     .contentShape(Rectangle())
                 }
                 .foregroundColor(colors.onSurface)
-                .background(colors.surface.ignoresSafeArea())
+                .background(colors.background.ignoresSafeArea())
                 .background(GeometryReader { geometry in
                     Color.clear
                         .onAppear { containerWidth = geometry.size.width }
@@ -226,21 +234,8 @@ struct CourseOccurrenceEditor: View {
                     await revealFocusedTime(using: proxy)
                 }
                 .disabled(busy)
-                .navigationTitle(L10n.format("occurrence_title"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.format("cancel")) {
-                            lastFocusedKey = nil
-                            rotationWindowUntil = .distantPast
-                            onDismiss()
-                        }
-                        .accessibilityIdentifier("occurrence_cancel")
-                    }
-                }
             }
         }
-        .navigationViewStyle(.stack)
     }
     private func markRotationWindow() {
         rotationWindowUntil = Date().addingTimeInterval(0.9)
@@ -368,7 +363,7 @@ struct CourseOccurrenceEditor: View {
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(colors.outline, lineWidth: 1))
             .overlay(alignment: .topLeading) {
                 Text(L10n.format(key)).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
-                    .padding(.horizontal, 4).background(colors.surface).padding(.leading, 12).offset(y: -7).accessibilityHidden(true)
+                    .padding(.horizontal, 4).background(colors.background).padding(.leading, 12).offset(y: -7).accessibilityHidden(true)
             }
             .focused($focusedTime, equals: key)
             .accessibilityLabel(L10n.format(key)).accessibilityIdentifier(key).id(key)
@@ -551,7 +546,7 @@ private struct OccurrenceNodeInput: View {
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(colors.outline, lineWidth: 1))
         .overlay(alignment: .topLeading) {
             Text(label).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
-                .padding(.horizontal, 4).background(colors.surface).padding(.leading, 12).offset(y: -7)
+                .padding(.horizontal, 4).background(colors.background).padding(.leading, 12).offset(y: -7)
                 .accessibilityHidden(true)
         }
         .accessibilityLabel(label).accessibilityIdentifier(identifier)
@@ -606,6 +601,7 @@ private struct OccurrenceCheckboxStyle: ToggleStyle {
 
 /// 供详情页接入的完整入口；先按 id 取原行，拒绝使用网格投影副本进行写入。
 struct CourseOccurrenceActions: View {
+    @Environment(\.localWakeUpColors) private var colors
     let courseId: Int64
     let displayDate: Date
     let table: TimeTableEntity
@@ -629,7 +625,7 @@ struct CourseOccurrenceActions: View {
                 } catch { self.error = error.localizedDescription }
             }
             .accessibilityIdentifier("course_occurrence_actions")
-            if let error { Text(error).foregroundColor(.red) }
+            if let error { Text(error).foregroundColor(colors.error) }
         }
         .sheet(item: $target) { item in
             CourseOccurrenceEditor(occurrence: item.occurrence, table: item.table, repository: repository,

@@ -303,7 +303,7 @@ extension AllTablesScreen {
 struct SettingsTopBar<Trailing: View>: View {
     enum LeadingStyle {
         case back      // Push navigation: chevron.left, id: "topbar_back", label: "back"
-        case close     // Modal presentation: xmark.circle.fill, id: "topbar_close", label: "action_close"
+        case close     // Modal presentation: xmark.circle.fill, id: "topbar_close"(可用 backIdentifier 覆盖), label: "action_close"
     }
 
     @Environment(\.localWakeUpColors) private var colors
@@ -373,7 +373,7 @@ struct SettingsTopBar<Trailing: View>: View {
             }
             .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
             .frame(width: 48, height: 48)
-            .accessibilityIdentifier(leadingStyle == .close ? "topbar_close" : backIdentifier)
+            .accessibilityIdentifier(leadingStyle == .close && backIdentifier == "topbar_back" ? "topbar_close" : backIdentifier)
             .accessibilityLabel(L10n.format(leadingStyle == .close ? "action_close" : "back"))
             .padding(.leading, 4)   // ← TopAppBarHorizontalPadding 4dp
             Text(title)
