@@ -204,4 +204,126 @@ final class JwImportLifecycleTests: XCTestCase {
         XCTAssertFalse(lifecycle.accepts(old, didFinishFlow: false))
         XCTAssertTrue(lifecycle.shouldDeleteLateSave("old-save", retainedDraftId: "current-save"))
     }
+
+    // MARK: - 排查包导出
+
+    private final class ExportCalls {
+        var replayed = 0, packed = 0, shared = 0, statuses = 0
+    }
+
+    private let zipping = DiagDumpProgress(stage: .zipAssembly, stepsDone: 7)
+
+    func testExportAndImportConfirmationExcludeEachOther() {
+        var export = JwDiagnosticExport()
+        XCTAssertTrue(export.canExport(isApplying: false))
+        XCTAssertFalse(export.canExport(isApplying: true), "开始导入后不能导出")
+        XCTAssertTrue(export.canConfirmImport(isApplying: false))
+        XCTAssertFalse(export.canConfirmImport(isApplying: true))
+
+        let token = export.begin(zipping)
+        XCTAssertFalse(export.canExport(isApplying: false), "同一时间只打一个包")
+        XCTAssertFalse(export.canConfirmImport(isApplying: false), "打包期间不能确认导入")
+
+        XCTAssertTrue(export.finish(token, status: "已保存"))
+        XCTAssertTrue(export.canConfirmImport(isApplying: false))
+        XCTAssertEqual(export.status, "已保存")
+        XCTAssertNil(export.progress)
+        XCTAssertTrue(export.accepts(token), "打包成功后仍可打开分享面板")
+    }
+
+    func testLeavingDropsProgressResultAndShareOfUnfinishedExport() {
+        var export = JwDiagnosticExport()
+        let token = export.begin(zipping)
+        export.cancel()
+        XCTAssertNil(export.progress)
+        export.update(token, DiagDumpProgress(stage: .saveShare, stepsDone: 9))
+        XCTAssertNil(export.progress, "迟到的进度不能重新占住界面")
+        XCTAssertFalse(export.finish(token, status: "已保存"))
+        XCTAssertNil(export.status)
+        XCTAssertFalse(export.accepts(token), "迟到的分享面板不能弹出")
+        XCTAssertTrue(export.canExport(isApplying: false))
+    }
+
+    func testNewExportClearsOldResultAndIgnoresTheOldRun() {
+        var export = JwDiagnosticExport()
+        let old = export.begin(zipping)
+        export.finish(old, status: "旧结果")
+        let current = export.begin(zipping)
+        XCTAssertNil(export.status)
+        XCTAssertFalse(export.finish(old, status: "旧结果"))
+        XCTAssertEqual(export.progress, zipping)
+        export.update(current, DiagDumpProgress(stage: .saveShare, stepsDone: 9))
+        XCTAssertEqual(export.progress?.stage, .saveShare)
+        export.finish(current, status: "新结果")
+        export.update(current, zipping)
+        XCTAssertNil(export.progress, "结束后排队的进度不再采用")
+        export.clearStatus()
+        XCTAssertNil(export.status)
+    }
+
+    func testRejectedExportStillReportsItsReason() {
+        var export = JwDiagnosticExport()
+        export.reject("没有抓取记录")
+        XCTAssertEqual(export.status, "没有抓取记录")
+        XCTAssertNil(export.progress)
+    }
+
+    func testExportStaysVisibleAfterItsDialogIsClosed() {
+        var export = JwDiagnosticExport()
+        XCTAssertNil(export.pageNotice(sectionVisible: false))
+
+        // 弹窗关闭时还在打包，页面上没有排查包区域，由底部提示接着显示。
+        let token = export.begin(zipping)
+        XCTAssertEqual(export.pageNotice(sectionVisible: false),
+                       L10n.format("jw_diag_progress_step", 8, 9) + " " + DumpStage.zipAssembly.label)
+        export.finish(token, status: "打包失败")
+        XCTAssertEqual(export.pageNotice(sectionVisible: false), "打包失败")
+    }
+
+    func testVisibleDiagnosticSectionReplacesThePageNotice() {
+        var export = JwDiagnosticExport()
+        let token = export.begin(zipping)
+        XCTAssertNil(export.pageNotice(sectionVisible: true))
+        export.finish(token, status: "打包失败")
+        XCTAssertNil(export.pageNotice(sectionVisible: true))
+    }
+
+    func testCancelledExportNeitherReplaysNorPacksNorShares() async {
+        let school = diagnosticSchool("Supported")
+        let result = FrameCaptureResult(selectedFramePath: ["(top)"], html: "<html/>", matchedAnchors: [], status: .ok)
+        let calls = ExportCalls()
+        let task = Task {
+            var flow = JwImportDiagnosticsFlow(onProgress: { _ in }, onStatus: { _ in calls.statuses += 1 })
+            await flow.run(
+                school: school, lastCaptureResult: result,
+                evalJs: { _ in withUnsafeCurrentTask { $0?.cancel() }; return nil },
+                replayEval: { _, _ in calls.replayed += 1; return nil },
+                fetchCookies: { nil },
+                dumpExport: { _, _, _, _, _, _, _, _, _ in calls.packed += 1; return .fail(reason: "不应执行") },
+                share: { _, _ in calls.shared += 1 },
+                noCaptureMsg: "", failFmt: { $0 }, savedFmt: { $0 })
+        }
+        await task.value
+        XCTAssertEqual([calls.replayed, calls.packed, calls.shared, calls.statuses], [0, 0, 0, 0])
+    }
+
+    func testExportCancelledWhilePackingDoesNotShare() async {
+        let school = diagnosticSchool("Supported")
+        let result = FrameCaptureResult(selectedFramePath: ["(top)"], html: "<html/>", matchedAnchors: [], status: .ok)
+        let calls = ExportCalls()
+        let task = Task {
+            var flow = JwImportDiagnosticsFlow(onProgress: { _ in }, onStatus: { _ in calls.statuses += 1 })
+            await flow.run(
+                school: school, lastCaptureResult: result,
+                evalJs: { _ in nil }, replayEval: { _, _ in nil }, fetchCookies: { nil },
+                dumpExport: { _, _, _, _, _, _, _, _, _ in
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return .ok(zipName: "a.zip", url: URL(fileURLWithPath: "/dev/null"))
+                },
+                share: { _, _ in calls.shared += 1 },
+                noCaptureMsg: "", failFmt: { $0 }, savedFmt: { $0 })
+        }
+        await task.value
+        XCTAssertEqual([calls.shared, calls.statuses], [0, 0])
+    }
 }

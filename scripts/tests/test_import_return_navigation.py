@@ -119,6 +119,66 @@ assert(reduceExitDraftState(progress.state, .choose(.deleteDraft)).outcome == .d
         result = subprocess.run(["swift", "-"], input="\n".join(parts), text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_every_importable_school_row_has_its_own_diagnose_button(self):
+        text = source("ui/screen/imports/SchoolSelectScreen.swift")
+        self.assertEqual(text.count("onDiagnoseSchool: { onDiagnoseSchool("), text.count("SchoolRow(school:") + 1,
+                         "列表各行和网址直达行都要接上排错")
+        for row in ("private struct SchoolRow", "private struct UrlDirectRow"):
+            body = declaration(text, row)
+            self.assertIn("if canDiagnose {" if "Url" in row else "if school.canImport {", body)
+            self.assertIn("DiagnoseSchoolButton(", body)
+        button = declaration(text, "private struct DiagnoseSchoolButton")
+        self.assertIn('.accessibilityIdentifier("school_diagnose")', button)
+
+    def test_confirmation_pages_export_without_importing(self):
+        flow = source("ui/screen/imports/JwImportFlow.swift")
+        sheet = source("ui/screen/imports/ImportSheet.swift")
+        section = declaration(flow, "struct JwConfirmDiagnostics")
+        self.assertIn("@State private var expanded = false", section)
+        self.assertIn(".disabled(!enabled || exporting)", section)
+        self.assertIn('"\\(idPrefix)_status"', section)
+        for page in (declaration(flow, "private var configureConfirmSheet"),
+                     declaration(flow, "struct JwImportPreviewDialog"),
+                     declaration(sheet, "struct ImportPreviewDialog")):
+            self.assertIn("JwConfirmDiagnostics(", page)
+        for action in ("applySelectedCourses", "onPreviewApply", "confirmAndImport", "applyCourseUpdate"):
+            self.assertIn("diagnosticExport.canConfirmImport(isApplying: isApplying)",
+                          declaration(flow, "private func " + action))
+        self.assertIn("diagnosticExport.canExport(isApplying: isApplying)",
+                      declaration(flow, "private func exportDiagnosticDump"))
+
+    def test_export_result_is_visible_after_closing_its_dialog(self):
+        flow = source("ui/screen/imports/JwImportFlow.swift")
+        self.assertIn("statusMsg ?? diagnosticExport.pageNotice(sectionVisible: diagnosticSectionVisible)",
+                      declaration(flow, "private var flowOverlays"))
+        visible = declaration(flow, "private var diagnosticSectionVisible")
+        self.assertIn("case .selectSchool, .webViewLogin: return false", visible)
+        for condition in ("diagnosticCapture != nil", "errorMsg == nil", "reportDialogSchool == nil",
+                          "hasDiagnosticCapture", "!updateExistingCourses", "courseSelectionConfirmed"):
+            self.assertIn(condition, visible)
+        # 旧的全局提示不能盖住这次导出的进度和结果。
+        self.assertIn("statusMsg = nil", declaration(flow, "private func exportDiagnosticDump").split("let snapshot")[0])
+        # 从报错弹窗开始的导出，回到确认页时区域还是收起的，进度和结果也要看得到。
+        section = declaration(flow, "struct JwConfirmDiagnostics")
+        expanded = declaration(section, "if expanded")
+        self.assertIn('"\\(idPrefix)_export"', expanded)
+        self.assertNotIn("ProgressView()", expanded)
+        self.assertNotIn("_status", expanded)
+
+    def test_leaving_cancels_diagnostic_export(self):
+        flow = source("ui/screen/imports/JwImportFlow.swift")
+        self.assertEqual(declaration(flow, "private func handleBackFromWebView").count("cancelDiagnosticExport()"), 2)
+        for place in ("private func finishFlow", ".onDisappear"):
+            self.assertIn("cancelDiagnosticExport()", declaration(flow, place))
+        cancel = declaration(flow, "private func cancelDiagnosticExport")
+        self.assertIn("diagnosticExportTask?.cancel()", cancel)
+        self.assertIn("diagnosticExport.cancel()", cancel)
+
+    def test_fetched_timetable_keeps_a_capture_for_the_confirmation_page(self):
+        flow = source("ui/screen/imports/JwImportFlow.swift")
+        # 接口抓取不经过选帧回调，也要留下抓取记录，否则确认页没有可导出的内容。
+        self.assertIn("retainCapture(", declaration(flow, "private func onHtmlCaptured"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

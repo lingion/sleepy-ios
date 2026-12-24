@@ -238,7 +238,10 @@ struct JwImportFlow: View {
     @State private var lastCaptureResult: FrameCaptureResult? = nil
     @State private var lastDiagnosticSnapshot: JwDiagnosticSnapshot? = nil
     @State private var webViewForDump: WebViewCoordinator? = nil
-    @State private var dumpProgress: DiagDumpProgress? = nil
+    // 当前抓取是否已由选帧回调留存；接口抓取不经过该回调。
+    @State private var frameCaptureRetained = false
+    @State private var diagnosticExport = JwDiagnosticExport()
+    @State private var diagnosticExportTask: Task<Void, Never>? = nil
     // 解析后的课程暂存 + 配置确认状态
     @State private var parsedCourses: [JwCourse] = []
     @State private var parserWarnings: [String] = []
@@ -332,10 +335,13 @@ struct JwImportFlow: View {
             if let capture = diagnosticCapture {
                 JwDiagnosticResultDialog(
                     capture: capture,
-                    exporting: dumpProgress != nil,
-                    status: statusMsg,
+                    exporting: diagnosticExport.isExporting,
+                    status: diagnosticExport.status,
                     onExport: { exportDiagnosticDump(capture.school) },
-                    onClose: { diagnosticCapture = nil })
+                    onClose: {
+                        diagnosticCapture = nil
+                        diagnosticExport.clearStatus()
+                    })
                     .transition(.opacity)
                     .zIndex(3)
             }
@@ -346,11 +352,11 @@ struct JwImportFlow: View {
                 JwImportReportDialog(
                     school: school,
                     courseCount: parsedCourses.count,
-                    dumpProgress: dumpProgress,
+                    dumpProgress: diagnosticExport.progress,
                     onDismiss: { closeReportDialog() },
                     onCopyReport: { copyTextToClipboard(currentReportText()) },
                     onJoinQq: { launchQqGroupJoin() },
-                    onExportDiagnostics: (lastDiagnosticSnapshot != nil || lastCaptureResult != nil)
+                    onExportDiagnostics: hasDiagnosticCapture
                         ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
                         : nil)
                     .transition(.opacity)
@@ -363,13 +369,13 @@ struct JwImportFlow: View {
             if let msg = errorMsg {
                 JwErrorDialog(
                     message: msg,
-                    dumpProgress: dumpProgress,
+                    dumpProgress: diagnosticExport.progress,
                     onDismiss: { errorMsg = nil },
                     onExport: { exportDiagnosticDump(diagnosticEntry.school ?? parsedSchool ?? selectedSchool) })
                     .zIndex(3)
             }
             // 状态提示(底部)
-            if let msg = statusMsg {
+            if let msg = statusMsg ?? diagnosticExport.pageNotice(sectionVisible: diagnosticSectionVisible) {
                 VStack {
                     Spacer()
                     Text(msg)
@@ -433,6 +439,7 @@ struct JwImportFlow: View {
             // Invalidate its pending work even when the host removes the sheet directly.
             guard !didFinishFlow else { return }
             didFinishFlow = true
+            cancelDiagnosticExport()
             parseLifecycle.invalidate()
             previewGeneration = UUID()
         }
@@ -483,6 +490,31 @@ struct JwImportFlow: View {
         lastDiagnosticSnapshot = nil
     }
 
+    /// 当前能否看到会显示导出进度和结果的区域：排错结果弹窗，或确认页的排查包区域。
+    /// 报错弹窗和导入报告会盖住确认页，抓取页、选课页和更新预览没有这个区域。
+    private var diagnosticSectionVisible: Bool {
+        if diagnosticCapture != nil { return true }
+        guard errorMsg == nil, reportDialogSchool == nil, hasDiagnosticCapture else { return false }
+        switch stage {
+        case .selectSchool, .webViewLogin: return false
+        case .preview:
+            return !updateExistingCourses && importPreview != nil
+                && (targetTableId == nil || courseSelectionConfirmed)
+        case .configureConfirm: return true
+        }
+    }
+
+    private var hasDiagnosticCapture: Bool {
+        lastDiagnosticSnapshot != nil || lastCaptureResult != nil
+    }
+
+    /// 离开页面后, 未完成的导出不再占用进度, 也不弹出结果或分享面板。
+    private func cancelDiagnosticExport() {
+        diagnosticExportTask?.cancel()
+        diagnosticExportTask = nil
+        diagnosticExport.cancel()
+    }
+
     private func handleDismissAttempt() {
         if reportDialogSchool != nil {
             closeReportDialog()
@@ -499,6 +531,7 @@ struct JwImportFlow: View {
         if diagnosticEntry.isActive {
             // 排错结果不属于待导入内容, 返回选校页即丢弃。
             parseLifecycle.invalidate()
+            cancelDiagnosticExport()
             statusMsg = nil
             diagnosticEntry.reset()
             clearCapturedDiagnostics()
@@ -507,6 +540,7 @@ struct JwImportFlow: View {
             requestExit()
         } else {
             parseLifecycle.invalidate()
+            cancelDiagnosticExport()
             statusMsg = nil
             exitDraftState.activeImport = false
             navigateToStage(.selectSchool)
@@ -610,17 +644,19 @@ struct JwImportFlow: View {
                     onWebViewReady: {
                         webViewForDump = $0
                         lastDiagnosticSnapshot = nil
+                        frameCaptureRetained = false
                     },
                     onCaptureError: { result, hint in
                         handleCaptureError(result, hint)
                     },
                     onCaptureSnapshotResult: { result in
-                        lastCaptureResult = result
                         // 排错路径在解析前统一留存快照, 覆盖不经过本回调的接口抓取协议。
-                        guard !diagnosticOnly else { return }
-                        Task { @MainActor in
-                            lastDiagnosticSnapshot = await captureSuccessfulDiagnosticSnapshot(result)
+                        guard !diagnosticOnly else {
+                            lastCaptureResult = result
+                            return
                         }
+                        frameCaptureRetained = true
+                        retainCapture(result)
                     }, selectedSgAdapterId: diagnosticOnly ? "" : selectedSgAdapterId,
                     onSgAdapterSelected: { adapterId in
                         guard !diagnosticOnly else { return }
@@ -663,7 +699,8 @@ struct JwImportFlow: View {
                     if targetTableId != nil {
                         if courseSelectionConfirmed {
                             ImportPreviewDialog(preview: preview, courseDecision: true,
-                                onExportDiagnostics: (lastDiagnosticSnapshot != nil || lastCaptureResult != nil)
+                                diagnosticExport: diagnosticExport,
+                                onExportDiagnostics: hasDiagnosticCapture
                                     ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
                                     : nil,
                                 onCourseApply: { decision in applySelectedCourses(preview, decision: decision) },
@@ -682,7 +719,8 @@ struct JwImportFlow: View {
                     } else {
                         JwImportPreviewDialog(preview: preview,
                                               isApplying: isApplying,
-                                              onExportDiagnostics: (lastDiagnosticSnapshot != nil || lastCaptureResult != nil)
+                                              diagnosticExport: diagnosticExport,
+                                              onExportDiagnostics: hasDiagnosticCapture
                                                   ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
                                                   : nil,
                                               onDismiss: { requestExit() },
@@ -720,6 +758,7 @@ struct JwImportFlow: View {
     private func finishFlow(keepingDraft: Bool = false) {
         guard !didFinishFlow else { return }
         didFinishFlow = true
+        cancelDiagnosticExport()
         parseLifecycle.invalidate(keepingDraft: keepingDraft)
         previewGeneration = UUID()
         SchoolSelectStateStore.shared.resetForNewEntry()
@@ -934,6 +973,10 @@ struct JwImportFlow: View {
 
     /// ← onCaptureError: FrameCaptureStatus 六态映射; 保留 FrameCaptureResult 给导出按钮。
     private func handleCaptureError(_ result: FrameCaptureResult, _ hint: String) {
+        // 离开抓取页后才到的失败不再弹出。
+        guard !didFinishFlow, stage == .webViewLogin else { return }
+        frameCaptureRetained = false
+        diagnosticExport.clearStatus()
         switch result.status {
         case .crossDomainIframeBlocked:
             errorMsg = L10n.format("jw_err_cross_domain_iframe", hint)
@@ -959,10 +1002,31 @@ struct JwImportFlow: View {
                                 _ periods: [(Int, String, String)],
                                 _ termStartDate: String,
                                 diagnosticOnly: Bool) {
+        let alreadyRetained = frameCaptureRetained
+        frameCaptureRetained = false
+        // 离开抓取页后才到的结果直接丢弃。
+        guard !didFinishFlow, stage == .webViewLogin else { return }
+        diagnosticExport.clearStatus()
+        if !diagnosticOnly && !alreadyRetained {
+            retainCapture(FrameCaptureResult(selectedFramePath: ["(top)"], html: html,
+                                             matchedAnchors: [], status: .ok))
+        }
         statusMsg = L10n.format("import_parsing")
         // UCAS 详情补全要发原生 HTTP, 必须离开主线程; 回来后仍回主线程改 @State
         Task { @MainActor in
             await parseAndAdvance(html, sch, periods, termStartDate, diagnosticOnly: diagnosticOnly)
+        }
+    }
+
+    /// 留存本次抓取供确认页和报错弹窗导出; 网页快照随后补上, 换页或重新抓取后的旧快照丢弃。
+    private func retainCapture(_ result: FrameCaptureResult) {
+        lastCaptureResult = result
+        lastDiagnosticSnapshot = nil
+        let source = webViewForDump
+        Task { @MainActor in
+            let snapshot = await captureSuccessfulDiagnosticSnapshot(result)
+            guard !didFinishFlow, webViewForDump === source, lastCaptureResult?.html == result.html else { return }
+            lastDiagnosticSnapshot = snapshot
         }
     }
 
@@ -972,8 +1036,8 @@ struct JwImportFlow: View {
                                  diagnosticOnly: Bool,
                                  keepsDiagnosticSnapshot: Bool = false) async {
         guard !didFinishFlow else { return }
-        // 抓取回调排队期间已离开排错页, 结果直接丢弃。
-        if diagnosticOnly && !diagnosticEntry.isActive { return }
+        // 抓取回调排队期间已离开抓取页, 结果直接丢弃。
+        guard stage == .webViewLogin, !diagnosticOnly || diagnosticEntry.isActive else { return }
         capturedLocally = false
         if updateExistingCourses {
             guard let target = authorizedUpdate, targetTableId == target.id,
@@ -1006,7 +1070,11 @@ struct JwImportFlow: View {
         var htmlForParse: String
         if effectiveType == JwProtocol.TYPE_UCAS {
             do { htmlForParse = try await UcasDetailFetch.enrich(html) }
-            catch { errorMsg = error.localizedDescription; statusMsg = nil; return }
+            catch {
+                guard parseLifecycle.accepts(epoch, didFinishFlow: didFinishFlow) else { return }
+                errorMsg = error.localizedDescription; statusMsg = nil; return
+            }
+            guard parseLifecycle.accepts(epoch, didFinishFlow: didFinishFlow) else { return }
         } else {
             htmlForParse = html
         }
@@ -1201,7 +1269,8 @@ struct JwImportFlow: View {
     }
 
     private func applySelectedCourses(_ displayed: ImportPreview, decision: CourseImportDecision) {
-        guard !isApplying, let preview = importPreview, preview.id == displayed.id,
+        guard diagnosticExport.canConfirmImport(isApplying: isApplying),
+              let preview = importPreview, preview.id == displayed.id,
               targetTableId == preview.targetTableId else { return }
         isApplying = true
         let saved = ImportSheet.applyCourseImport(preview: preview, decision: decision,
@@ -1252,7 +1321,8 @@ struct JwImportFlow: View {
                         Text("− \(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
                     }
                     JwApplyButton(title: L10n.t("jw_update_apply"), danger: false,
-                                  enabled: !isApplying && JwCourseUpdateCommit.hasChanges(diff)) { applyCourseUpdate(diff) }
+                                  enabled: diagnosticExport.canConfirmImport(isApplying: isApplying)
+                                    && JwCourseUpdateCommit.hasChanges(diff)) { applyCourseUpdate(diff) }
                     Button(L10n.t("cancel")) { requestExit() }
                         .sleepyPlatformButtonStyle(cornerRadius: 20)
                         .disabled(isApplying)
@@ -1262,7 +1332,8 @@ struct JwImportFlow: View {
     }
 
     private func applyCourseUpdate(_ diff: CourseUpdateDiff) {
-        guard !isApplying, JwCourseUpdateCommit.hasChanges(diff), let tableId = targetTableId,
+        guard diagnosticExport.canConfirmImport(isApplying: isApplying),
+              JwCourseUpdateCommit.hasChanges(diff), let tableId = targetTableId,
               let repository = updateRepository, let update = authorizedUpdate, update.id == tableId else { return }
         isApplying = true
         let expected = updateExpectedCourses
@@ -1288,7 +1359,8 @@ struct JwImportFlow: View {
     // MARK: - 预览五模式路由 (← ImportPreviewDialog onApply)
 
     private func onPreviewApply(_ mode: ImportApplyMode) {
-        if isApplying { return }   // ← 原 onApply 首行 isApplying 防重复提交
+        // ← 原 onApply 首行 isApplying 防重复提交
+        guard diagnosticExport.canConfirmImport(isApplying: isApplying) else { return }
         guard configComboScheduleJson.isEmpty || mode == .importAsNew else {
             errorMsg = ImportedDatedPeriodError.requiresNewTimetable.localizedDescription
             return
@@ -1436,6 +1508,14 @@ struct JwImportFlow: View {
                                    selectedPeriodTableId: configBindPeriodTableId,
                                    onSelectPeriodTable: { configBindPeriodTableId = $0 },
                                    nestedInFixedScroll: true)
+                    // 新建课表走本页而不是导入预览; 课程解析有误时, 这里是导入前唯一能导出排查包的地方。
+                    if hasDiagnosticCapture {
+                        JwConfirmDiagnostics(idPrefix: "jw_config_diagnostics",
+                                             exporting: diagnosticExport.isExporting,
+                                             enabled: !isApplying,
+                                             status: diagnosticExport.status,
+                                             onExport: { exportDiagnosticDump(parsedSchool ?? selectedSchool) })
+                    }
                 }
 
                 SleepyNativeGlassGroup(spacing: 8) {
@@ -1458,7 +1538,8 @@ struct JwImportFlow: View {
                         .frame(height: style == .liquidGlass ? nil : 40)
                         .sleepyPlatformButtonStyle(cornerRadius: 20)
                         .frame(minHeight: style == .liquidGlass ? 44 : nil)
-                        .disabled(isApplying)
+                        .disabled(!diagnosticExport.canConfirmImport(isApplying: isApplying))
+                        .accessibilityIdentifier("jw_config_confirm")
                     }
                 }
                 .buttonStyle(SleepyButtonStyle())
@@ -1498,7 +1579,7 @@ struct JwImportFlow: View {
 
     // ← confirmButton 校验链 + 落库
     private func confirmAndImport() {
-        guard !isApplying else { return }
+        guard diagnosticExport.canConfirmImport(isApplying: isApplying) else { return }
         if !configComboScheduleJson.isEmpty,
            pendingMode != .importAsNew || configBindPeriodTableId != -1 || targetTableId != nil || updateExistingCourses {
             confirmError = ImportedDatedPeriodError.requiresNewTimetable.localizedDescription
@@ -1615,16 +1696,17 @@ struct JwImportFlow: View {
     // MARK: - 排查全量包导出 (← exportDiagnosticDump / JwImportDiagnosticsFlow.run)
 
     private func exportDiagnosticDump(_ school: JwSchoolInfo?) {
-        if dumpProgress != nil { return }
+        guard diagnosticExport.canExport(isApplying: isApplying) else { return }
+        statusMsg = nil
         let snapshot = lastDiagnosticSnapshot
         guard let result = snapshot?.result ?? lastCaptureResult else {
             // ← 原版本: statusMsg = jw_diag_export_failed("无抓取记录")
-            statusMsg = L10n.format("jw_diag_export_failed", "无抓取记录")
+            diagnosticExport.reject(L10n.format("jw_diag_export_failed", "无抓取记录"))
             return
         }
         if let snapshot = snapshot {
-            dumpProgress = DiagDumpProgress(stage: .zipAssembly, stepsDone: 7)
-            Task { @MainActor in
+            let token = diagnosticExport.begin(DiagDumpProgress(stage: .zipAssembly, stepsDone: 7))
+            diagnosticExportTask = Task { @MainActor in
                 let dumpResult: JwCaptureDump.DumpResult
                 if let school = school {
                     dumpResult = await Task.detached(priority: .userInitiated) {
@@ -1643,28 +1725,25 @@ struct JwImportFlow: View {
                 }
                 switch dumpResult {
                 case .ok(let zipName, let url):
-                    dumpProgress = nil
-                    statusMsg = L10n.format("jw_diag_export_saved", zipName)
+                    guard diagnosticExport.finish(token, status: L10n.format("jw_diag_export_saved", zipName)) else { return }
                     JwCaptureDump.share(url: url)
                 case .fail(let reason):
-                    dumpProgress = nil
-                    statusMsg = L10n.format("jw_diag_export_failed", reason)
+                    diagnosticExport.finish(token, status: L10n.format("jw_diag_export_failed", reason))
                 }
             }
             return
         }
-        dumpProgress = nil
+        let token = diagnosticExport.begin(DiagDumpProgress(stage: .domInventory, stepsDone: 0))
         let coordinator = webViewForDump
-        Task { @MainActor in
+        diagnosticExportTask = Task { @MainActor in
             // 管线编排器每次导出新建实例(stepsDone 承载于实例, ← 原版本 闭包局部 var)
             var flow = JwImportDiagnosticsFlow(
                 onProgress: { progress in
-                    Task { @MainActor in dumpProgress = progress }
+                    Task { @MainActor in diagnosticExport.update(token, progress) }
                 },
                 onStatus: { msg in
                     Task { @MainActor in
-                        statusMsg = msg
-                        dumpProgress = nil   // ← 原 终态(成功/失败)均清进度卡
+                        diagnosticExport.finish(token, status: msg)   // ← 原 终态(成功/失败)均清进度卡
                     }
                 })
             await flow.run(
@@ -1717,7 +1796,10 @@ struct JwImportFlow: View {
                     }.value
                 },
                 share: { _, url in
-                    Task { @MainActor in JwCaptureDump.share(url: url) }
+                    Task { @MainActor in
+                        guard diagnosticExport.accepts(token) else { return }
+                        JwCaptureDump.share(url: url)
+                    }
                 },
                 noCaptureMsg: "无抓取记录",
                 failFmt: { reason in L10n.format("jw_diag_export_failed", reason) },
@@ -1927,6 +2009,51 @@ struct JwDiagnosticResultDialog: View {
     }
 }
 
+/// 确认页的排查包入口, 默认收起。← JwConfirmDiagnostics.kt
+/// 页面底部的提示会被确认弹窗挡住, 所以导出结果留在本区域内显示。
+struct JwConfirmDiagnostics: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let idPrefix: String
+    let exporting: Bool
+    let enabled: Bool
+    let status: String?
+    let onExport: () -> Void
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Button(action: { expanded.toggle() }) {
+                label(expanded ? "collapse" : "jw_diag_success_expand")
+            }
+            .accessibilityIdentifier("\(idPrefix)_toggle")
+            if expanded {
+                Button(action: onExport) {
+                    label("jw_diag_export_btn")
+                }
+                .disabled(!enabled || exporting)
+                .accessibilityIdentifier("\(idPrefix)_export")
+            }
+            // 导出可能从报错弹窗开始，区域收起时也要显示进度和结果。
+            if exporting { ProgressView().frame(maxWidth: .infinity) }
+            if let status {
+                Text(status)
+                    .font(.system(size: 12))
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("\(idPrefix)_status")
+            }
+        }
+    }
+
+    private func label(_ key: String) -> some View {
+        Text(L10n.t(key))
+            .font(.system(size: 14, weight: .medium))
+            .foregroundColor(colors.primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+    }
+}
+
 // MARK: - 预览弹窗 (← ImportPreviewDialog + isApplying)
 
 private struct JwParserWarningCard: View {
@@ -1958,11 +2085,12 @@ struct JwImportPreviewDialog: View {
     @Environment(\.sleepyUIStyle) private var style
     let preview: ImportPreview
     let isApplying: Bool
+    var diagnosticExport = JwDiagnosticExport()
     var onExportDiagnostics: (() -> Void)? = nil
     let onDismiss: () -> Void
     let onApply: (ImportApplyMode) -> Void
-    @State private var diagnosticsExpanded = false
 
+    private var canApply: Bool { diagnosticExport.canConfirmImport(isApplying: isApplying) }
     private var targetIsCurrent: Bool { preview.targetTableId != 0 }
 
     var body: some View {
@@ -2069,56 +2197,40 @@ struct JwImportPreviewDialog: View {
                             .cornerRadius(SleepyShapes.large)
                         }
                         if let exportDiagnostics = onExportDiagnostics {
-                            VStack(spacing: 4) {
-                                Button(action: { diagnosticsExpanded.toggle() }) {
-                                    Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(colors.primary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 6)
-                                }
-                                .accessibilityIdentifier("import_preview_diagnostics_toggle")
-                                if diagnosticsExpanded {
-                                    Button(action: exportDiagnostics) {
-                                        Text(L10n.t("jw_diag_export_btn"))
-                                            .font(.system(size: 14, weight: .medium))
-                                            .foregroundColor(colors.primary)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 6)
-                                    }
-                                    .disabled(isApplying)
-                                    .accessibilityIdentifier("import_preview_diagnostics_export")
-                                }
-                            }
+                            JwConfirmDiagnostics(idPrefix: "import_preview_diagnostics",
+                                                 exporting: diagnosticExport.isExporting,
+                                                 enabled: !isApplying,
+                                                 status: diagnosticExport.status,
+                                                 onExport: exportDiagnostics)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 320)
-                // ← confirmButton Column(spacedBy 8), 全部 enabled = !isApplying
+                // ← confirmButton Column(spacedBy 8), 导入中或打包排查包时全部不可点
                 SleepyNativeGlassGroup(spacing: 8) {
                     VStack(spacing: 8) {
                     if !targetIsCurrent {
                         // 没有任何课表时只允许「作为新课表导入」
                         JwApplyButton(title: L10n.format("import_as_new"), danger: false,
-                                      enabled: !isApplying) { onApply(.importAsNew) }
+                                      enabled: canApply) { onApply(.importAsNew) }
                     } else {
                         HStack(spacing: 8) {
                             JwApplyButton(title: L10n.format("import_append_only"), danger: false,
-                                          enabled: !isApplying) { onApply(.appendNonConflict) }
+                                          enabled: canApply) { onApply(.appendNonConflict) }
                             JwApplyButton(title: L10n.format("import_as_new"), danger: false,
-                                          enabled: !isApplying) { onApply(.importAsNew) }
+                                          enabled: canApply) { onApply(.importAsNew) }
                         }
                         HStack(spacing: 8) {
                             // 追加冲突课表 — 危险动作(同格多层), errorContainer 色块底
                             JwApplyButton(title: L10n.format("import_append_conflict"), danger: true,
-                                          enabled: !isApplying) { onApply(.appendAll) }
+                                          enabled: canApply) { onApply(.appendAll) }
                             JwApplyButton(title: L10n.format("import_append_as_new"), danger: false,
-                                          enabled: !isApplying) { onApply(.appendAsNew) }
+                                          enabled: canApply) { onApply(.appendAsNew) }
                         }
                         // 覆盖课表为危险动作: errorContainer 色块底 + onErrorContainer 文字
                         JwApplyButton(title: L10n.format("import_overwrite"), danger: true,
-                                      enabled: !isApplying) { onApply(.replaceCurrent) }
+                                      enabled: canApply) { onApply(.replaceCurrent) }
                     }
                     // ← 原版本 TextButton: 纯文字 40dp, onSurfaceVariant
                     Button(action: onDismiss) {

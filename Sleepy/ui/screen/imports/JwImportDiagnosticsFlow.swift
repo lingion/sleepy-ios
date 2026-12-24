@@ -51,6 +51,57 @@ struct JwDiagnosticCapture {
 
 import Foundation
 
+/// 当前排查包导出的进度与结果。离开页面后迟到的进度、结果和分享都不再采用。
+struct JwDiagnosticExport {
+    private(set) var progress: DiagDumpProgress? = nil
+    private(set) var status: String? = nil
+    private var token = UUID()
+
+    var isExporting: Bool { progress != nil }
+
+    /// 开始导入后不能导出，同一时间也只打一个包。
+    func canExport(isApplying: Bool) -> Bool { !isApplying && !isExporting }
+
+    /// 导入成功会关闭页面，正在打包的排查包就无法分享，所以打包期间不能确认导入。
+    func canConfirmImport(isApplying: Bool) -> Bool { !isApplying && !isExporting }
+
+    func accepts(_ captured: UUID) -> Bool { captured == token }
+
+    /// 页面底部提示的内容：当前页面看不到排查包区域时，由它接着显示进度和结果。
+    func pageNotice(sectionVisible: Bool) -> String? {
+        if sectionVisible { return nil }
+        return status ?? progress.map {
+            L10n.format("jw_diag_progress_step", $0.stepIndex, $0.totalCount) + " " + $0.stage.label
+        }
+    }
+
+    mutating func begin(_ initial: DiagDumpProgress) -> UUID {
+        token = UUID()
+        progress = initial
+        status = nil
+        return token
+    }
+
+    mutating func update(_ captured: UUID, _ next: DiagDumpProgress) {
+        guard accepts(captured), isExporting else { return }
+        progress = next
+    }
+
+    @discardableResult
+    mutating func finish(_ captured: UUID, status message: String) -> Bool {
+        guard accepts(captured), isExporting else { return false }
+        progress = nil
+        status = message
+        return true
+    }
+
+    mutating func reject(_ message: String) { status = message }
+
+    mutating func clearStatus() { status = nil }
+
+    mutating func cancel() { self = JwDiagnosticExport() }
+}
+
 /// 诊断导出管线编排器 — 每次导出建一个实例(承载 stepsDone 状态)。
 /// (原版本 版是闭包局部 var stepsDone + 嵌套 fun; Swift 拆成可测 struct)
 struct JwImportDiagnosticsFlow {
@@ -134,11 +185,14 @@ struct JwImportDiagnosticsFlow {
         entering(.networkSnapshot)
         let networkLiveSnapshot = await evalJs(DiagNetworkSnapshotJs.js)
         leaveStage()
+        // 页面已离开时不再向网页发请求，也不打包和分享。
+        guard !Task.isCancelled else { return }
 
         entering(.networkReplay)
         // 网络重放经一次性桥(__sleepyDiagBridge)回传, 30s 上限
         let networkReplayJson = await replayEval("__networkReplay__", 30)
         leaveStage()
+        guard !Task.isCancelled else { return }
 
         entering(.resourceReplay)
         // evaluateJavaScript 不等待 Promise; 资源重取通过一次性 JS bridge 回传。
@@ -150,6 +204,7 @@ struct JwImportDiagnosticsFlow {
         // Cookie 全量值 — WKHTTPCookieStore(async API), 与 JS 段同段完成
         let cookiesFull = await fetchCookies()
         leaveStage()
+        guard !Task.isCancelled else { return }
 
         entering(.zipAssembly)
         var dumpResult: JwCaptureDump.DumpResult
@@ -161,6 +216,7 @@ struct JwImportDiagnosticsFlow {
             dumpResult = .fail(reason: "未选择学校")
         }
         leaveStage()
+        guard !Task.isCancelled else { return }
 
         switch dumpResult {
         case .ok(let zipName, let url):

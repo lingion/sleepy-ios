@@ -183,7 +183,11 @@ struct JwWebViewLoginScreen: View {
             }
             Button(L10n.t("cancel"), role: .cancel) {}
         }
-        .onDisappear { thuCaptureToken = UUID(); webViewCoordinator?.cancelFetch() }
+        .onDisappear {
+            thuCaptureToken = UUID()
+            webViewCoordinator?.pageClosed = true
+            webViewCoordinator?.cancelFetch()
+        }
         .overlay(alignment: .bottom) {
             if let msg = snackMessage {
                 Text(msg)
@@ -667,6 +671,7 @@ struct JwWebViewLoginScreen: View {
             return
         }
         snackMessage = L10n.format("jw_fetching")
+        coordinator.pageClosed = false
         let pageCaptureToken = UUID()
         thuCaptureToken = pageCaptureToken
         let fetchURL = coordinator.currentURLString ?? ""
@@ -774,6 +779,8 @@ struct JwWebViewLoginScreen: View {
         // (还没跳到 xkgo 课表页) → WRONG_PAGE 且域为 sep.ucas.ac.cn 时 hint 换精确动线指引
         // (回调内重读 wv.url, 非派发时快照)。
         coordinator.captureWithRetry(retryCount: 0) { r in
+            // 重试期间已离开本页, 迟到的结果不再上抛; 页内跳转仍照常报告结果。
+            guard !coordinator.pageClosed else { return }
             let liveURL = coordinator.currentURLString ?? fetchURL
             let hint = JwCaptureGuidance.errorHint(for: r, schoolType: school.type, currentURL: liveURL)
             switch r.status {
@@ -1095,6 +1102,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         fetchTimeoutWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
+
+    /// 登录页已离开; 选帧重试不走抓取时限, 靠它丢弃迟到结果。
+    var pageClosed = false
 
     func cancelFetch() {
         fetchDeliveryEpoch = UUID()
