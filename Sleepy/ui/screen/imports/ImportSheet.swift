@@ -85,6 +85,30 @@ enum PendingImportText {
     }
 }
 
+/// 导入链路的报错弹窗: 标题与确认键沿用 jw_error_dialog_title / jw_err_dismiss。
+struct ImportErrorDialog: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        CenteredPickerDialog(title: L10n.format("jw_error_dialog_title"), maxContentHeight: 320,
+                             onDismiss: onDismiss,
+                             footer: AnyView(DialogActionButtons(
+                                 confirmText: L10n.format("jw_err_dismiss"),
+                                 onConfirm: onDismiss,
+                                 confirmIdentifier: "import_error_dismiss"))) {
+            Text(message)
+                .font(.system(size: 14))
+                .foregroundColor(colors.error)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("import_error_message")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("import_error_dialog")
+    }
+}
+
 /// 格式详情弹窗键(ImportFormat, sheet(item:) 驱动)
 enum ImportFormatKey: String, Identifiable, CaseIterable {
     case wakeupShare, wakeupJson, ics, csv, html, plain
@@ -405,16 +429,12 @@ struct ImportSheet: View {
                 errorMsg = L10n.format("read_failed", e.localizedDescription)
             }
         }
-        // 错误反馈通道(AlertDialog 统一弹窗, 2026-09-18 用户: 报错必须
-        // 统一弹窗不再是 Snackbar 一闪即逝): 标题 jw_error_dialog_title「导入遇到问题」+
-        // 单按钮 jw_err_dismiss「知道了」+ 错误文本可滚动(heightIn max 320dp)
-        .alert(L10n.format("jw_error_dialog_title"), isPresented: Binding(
+        // 错误反馈通道: 与应用内其余弹窗同款的居中弹窗, 只关窗不退页。
+        .centeredDialog(isPresented: Binding(
             get: { errorMsg != nil && previewSession.preview == nil && !showExistingTables },
             set: { if !$0 { errorMsg = nil } }
         )) {
-            Button(L10n.format("jw_err_dismiss"), role: .cancel) {}
-        } message: {
-            Text(errorMsg ?? "")
+            ImportErrorDialog(message: errorMsg ?? "", onDismiss: { errorMsg = nil })
         }
         .centeredDialog(isPresented: $showExistingTables) {
             existingTablesDialog
@@ -545,13 +565,11 @@ struct ImportSheet: View {
             }
             }
             .id(box.id)
-            .alert(L10n.format("jw_error_dialog_title"), isPresented: Binding(
+            .centeredDialog(isPresented: Binding(
                 get: { errorMsg != nil },
                 set: { if !$0 { errorMsg = nil } }
             )) {
-                Button(L10n.format("jw_err_dismiss"), role: .cancel) {}
-            } message: {
-                Text(errorMsg ?? "")
+                ImportErrorDialog(message: errorMsg ?? "", onDismiss: { errorMsg = nil })
             }
             }
         }

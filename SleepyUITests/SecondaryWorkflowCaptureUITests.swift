@@ -677,10 +677,10 @@ final class SecondaryWorkflowCaptureUITests: XCTestCase {
         tapBack()
         let draft = "   "
         openTextSource(entryID: "manage_import", text: draft)
-        let error = app.alerts["Import Problem"].firstMatch
+        let error = app.descendants(matching: .any)["import_error_dialog"].firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 8))
-        XCTAssertTrue(error.staticTexts["Content is empty"].exists)
-        let dismiss = error.buttons["Dismiss"].firstMatch
+        XCTAssertTrue(app.staticTexts["Content is empty"].exists)
+        let dismiss = app.buttons["import_error_dismiss"].firstMatch
         reveal(dismiss)
         capture("workflow-whitespace-text-global-error")
         dismiss.tap()

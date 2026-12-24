@@ -84,7 +84,7 @@ struct WakeUpShareImportSheet: View {
                         .accessibilityIdentifier("wakeup_share_input")
                     if let error = model.errorMessage {
                         Text(error)
-                            .foregroundColor(colors.onSurface)
+                            .foregroundColor(colors.error)
                             .accessibilityIdentifier("wakeup_share_error")
                     }
                     if model.isLoading {
