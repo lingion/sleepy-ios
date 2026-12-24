@@ -382,7 +382,8 @@ enum JwCaptureDump {
         var headers = StringBuilder()
         var urls: [String] = []   // 保序去重
         var seenUrls = Set<String>()
-        for (i, rowAny) in rows.enumerated() {
+        // 以下所有网络记录文件都只读脱敏后的行。
+        for (i, rowAny) in redactedRows.enumerated() {
             // 对齐 原版本 rows.optJSONObject(i) ?: continue — 编号仍用原始数组下标 i。
             guard let row = rowAny as? [String: Any] else { continue }
             let method = (row["method"] as? String) ?? "GET"
@@ -420,11 +421,11 @@ enum JwCaptureDump {
         try writeText(archive: archive, manifest: &manifest, name: "6-logs/network-live.json",
                       content: rowsJson, description: "机器可读运行时网络记录")
         try writeText(archive: archive, manifest: &manifest, name: "6-logs/all-urls.txt",
-                      content: urls.joined(separator: "\n"),
+                      content: redactDiagnosticText(urls.joined(separator: "\n")),
                       description: "运行时发现的 URL")
         if !headers.isEmpty {
             try writeText(archive: archive, manifest: &manifest, name: "6-logs/response-headers.txt",
-                          content: headers.toString(), description: "运行时响应头汇总")
+                          content: redactDiagnosticText(headers.toString()), description: "运行时响应头汇总")
         }
 
         // WebView 下载元数据
@@ -442,7 +443,7 @@ enum JwCaptureDump {
             manifest.append((path, "真实下载文件字节(前 2MB)"))
         }
 
-        if let har = buildHar(rows: rows) {
+        if let har = buildHar(rows: redactedRows) {
             try writeText(archive: archive, manifest: &manifest, name: "6-logs/capture.har",
                           content: har, description: "HAR 1.2 网络回放文件")
         }
@@ -696,7 +697,12 @@ enum JwCaptureDump {
             return redactUrl((value as? String) ?? String(describing: value))
         }
         if normalized == "requestbody" || normalized == "responsebody" {
-            return redactEmbeddedText((value as? String) ?? String(describing: value))
+            // 正文是页面内容, 不套用按整行删除的请求头规则。
+            return redactInlineSecrets(redactEmbeddedText((value as? String) ?? String(describing: value)))
+        }
+        if normalized == "requestheaders" || normalized == "responseheaders",
+           let headers = value as? [String: Any] {
+            return redactHeaders(headers)
         }
         if let dict = value as? [String: Any] {
             var out: [String: Any] = [:]
@@ -709,6 +715,17 @@ enum JwCaptureDump {
             return arr.map { redactJsonValue(key: nil, value: $0) }
         }
         return value
+    }
+
+    /// 请求头与响应头: 认证类整值替换, 其余值(如跳转地址)按文本规则处理, 口径同 netlog.txt。
+    private static func redactHeaders(_ headers: [String: Any]) -> [String: Any] {
+        var out: [String: Any] = [:]
+        for (name, value) in headers {
+            let sensitive = name.range(of: "cookie|authorization|token|csrf|xsrf|secret|credential|api-?key",
+                                       options: [.regularExpression, .caseInsensitive]) != nil
+            out[name] = sensitive ? redactedValue : redactDiagnosticText(String(describing: value))
+        }
+        return out
     }
 
     private static func redactEmbeddedText(_ value: String) -> String {
@@ -730,19 +747,25 @@ enum JwCaptureDump {
 
     private static func redactUrl(_ url: String) -> String {
         if url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return url }
-        return url.replacingOccurrences(
+        let query = url.replacingOccurrences(
             of: #"(?i)([?&](?:token|ticket|sid|session|authorization|password|secret|code)=)[^&#]*"#,
             with: "$1<redacted>",
             options: .regularExpression
         )
+        return redactDiagnosticText(query)
     }
 
     /// 纯文本日志的脱敏: 认证类请求头与响应头整行值、地址与表单里的凭据参数、
     /// JSON 片段里的凭据字段、Bearer 令牌。
     static func redactDiagnosticText(_ text: String) -> String {
+        redactInlineSecrets(text.replacingOccurrences(
+            of: #"(?im)^([ \t]*[<>][ \t]*[^:\n]*(?:cookie|authorization|token|csrf|xsrf|secret|credential|api-?key)[^:\n]*:)[^\n]*"#,
+            with: "$1 <redacted>",
+            options: .regularExpression))
+    }
+
+    private static func redactInlineSecrets(_ text: String) -> String {
         let rules: [(String, String)] = [
-            (#"(?im)^([ \t]*[<>][ \t]*[^:\n]*(?:cookie|authorization|token|csrf|xsrf|secret|credential|api-?key)[^:\n]*:)[^\n]*"#,
-             "$1 <redacted>"),
             (#"(?i)([?&;#](?:access_token|refresh_token|id_token|token|ticket|sid|session|sessionid|jsessionid|jwt|authorization|password|passwd|secret|code)=)[^&#;\s"'<>\\]+"#,
              "$1<redacted>"),
             (#"(?i)\b((?:jsessionid|sessionid|access_token|refresh_token|token|ticket|password|passwd)=)[^&#;\s"'<>\\]+"#,

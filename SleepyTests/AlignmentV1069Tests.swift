@@ -90,6 +90,31 @@ final class AlignmentV1069Tests: XCTestCase {
         XCTAssertTrue(all.contains("week=1"))
     }
 
+    // 运行时网络记录派生的每个文件都不带凭据值。
+    func testJwCaptureDumpRedactsEveryNetworkLiveFile() throws {
+        let data = try JwCaptureDump.buildZip(
+            school: JwSchoolInfo(sortKey: "T", name: "测试"),
+            result: FrameCaptureResult(selectedFramePath: nil, html: "", matchedAnchors: [], status: .ok),
+            domInventoryJson: nil, cookiesFull: nil, storageJson: nil,
+            linksJson: nil, resourceReplayJson: nil,
+            networkLiveJson: #"{"live":[{"method":"GET","url":"https://jw.edu.cn/sso?ticket=ST-777&access_token=at-222&week=1","requestHeaders":{"Authorization":"Basic aGVsbG8="},"responseHeaders":{"Set-Cookie":"JSESSIONID=cookie-888","X-Auth-Token":"hdr-333","Location":"https://jw.edu.cn/home?ticket=ST-444"},"responseBody":"<a href='/kb?ticket=ST-555'>kb</a>"}]}"#)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("redact-live-\(UUID().uuidString).zip")
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let archive = try XCTUnwrap(Archive(url: url, accessMode: .read))
+        let names = ["4-net-live/manifest.json", "4-net-live/1.body", "6-logs/network-live.json",
+                     "6-logs/all-urls.txt", "6-logs/response-headers.txt", "6-logs/capture.har"]
+        for name in names {
+            let entry = try XCTUnwrap(archive[name], name)
+            var content = Data()
+            _ = try archive.extract(entry) { content.append($0) }
+            let text = String(decoding: content, as: UTF8.self)
+            for secret in ["ST-777", "at-222", "aGVsbG8=", "cookie-888", "hdr-333", "ST-444", "ST-555"] {
+                XCTAssertFalse(text.contains(secret), "\(name): \(secret)")
+            }
+        }
+    }
+
     // 每次重置会话后, 偏移毫秒从本次会话开始计。
     func testDiagnosticSessionResetRestartsTimeOffsets() throws {
         let session = JwDiagnosticSession.shared
