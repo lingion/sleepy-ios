@@ -29,6 +29,12 @@ struct TodayDisplayContext {
     }
 }
 
+/// 「回到今天」只对当时的日期和最近有课日有效; 跨天或目标变化后自动失效。
+struct TodayOverrideKey: Equatable {
+    let civilDay: Date
+    let target: Date?
+}
+
 struct TodayScreen: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.localNavExtraBottomPadding) private var navExtra
@@ -49,7 +55,7 @@ struct TodayScreen: View {
     @State private var selectedCourse: CourseEntity? = nil
     @State private var selectedCourseDate: Date? = nil
     @State private var contentWidth: CGFloat = 360
-    @State private var showTodayOverride: Bool = false
+    @State private var todayOverrideKey: TodayOverrideKey? = nil
     @ScaledMetric(relativeTo: .body) private var todayTextSize: CGFloat = 16
 
     var body: some View {
@@ -62,6 +68,8 @@ struct TodayScreen: View {
                   DateUtils.isoCalendar.isDate(ctx.today, inSameDayAs: civil) else { return nil }
             return ctx.targetDate
         }()
+        let currentOverrideKey = TodayOverrideKey(civilDay: civil, target: nearestTarget)
+        let showTodayOverride = todayOverrideKey == currentOverrideKey
         let showingNearestBusyDay = nearestTarget != nil && !showTodayOverride
         let displayDate = showingNearestBusyDay ? (nearestTarget ?? civil) : civil
         let dateContext = TodayDisplayContext(state: state, today: displayDate, civilDate: displayDate)
@@ -97,8 +105,8 @@ struct TodayScreen: View {
                     semesterStatus: semesterStatus,
                     isNearestBusyDay: showingNearestBusyDay,
                     canJumpToNearestBusyDay: nearestTarget != nil && showTodayOverride,
-                    onBackToToday: { showTodayOverride = true },
-                    onShowNearestBusyDay: { showTodayOverride = false })
+                    onBackToToday: { todayOverrideKey = currentOverrideKey },
+                    onShowNearestBusyDay: { todayOverrideKey = nil })
 
                 if state.hasPeriodConflict {
                     PeriodConflictBanner(message: L10n.format("period_conflict_detected_banner", state.periodValidation.errorMessage))
