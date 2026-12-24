@@ -457,6 +457,7 @@ final class AppPrefs {
     }
 
     private static let widgetPreferenceKeys: Set<String> = [
+        KEY_CURRENT_TABLE_ID,
         KEY_WIDGET_COLORLESS, KEY_WIDGET_SEPARATOR, KEY_WIDGET_USE_ALIAS,
         KEY_THEME, KEY_THEME_MODE, KEY_DARK, KEY_LANG, KEY_DISPLAY_MODE,
         KEY_SHOW_DATE, KEY_VISIBLE_DAYS, KEY_VERT_PUNCT_REPLACE,
@@ -1293,11 +1294,11 @@ final class AppPrefs {
     }
 
     func setCurrentTableId(_ tableId: Int64) {
-        sp().set(tableId, forKey: Self.KEY_CURRENT_TABLE_ID)
+        setPreference(tableId, forKey: Self.KEY_CURRENT_TABLE_ID)
     }
 
     func clearCurrentTableId() {
-        sp().removeObject(forKey: Self.KEY_CURRENT_TABLE_ID)
+        setPreference(nil, forKey: Self.KEY_CURRENT_TABLE_ID)
     }
 
     /// 双指行高缩放确认值 — default 1.0 ← getGridRowScale(原版本 读侧不钳制, iOS 一致)

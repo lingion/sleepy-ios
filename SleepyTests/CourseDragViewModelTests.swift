@@ -19,6 +19,7 @@ final class CourseDragViewModelTests: XCTestCase {
         var vm: ScheduleViewModel!
         var writes = 0
         private var savedTransfers: [Int64: [HolidayTransferEntry]] = [:]
+        private let selection = SavedTableSelection()
 
         init() throws {
             db = try AppDatabase.inMemory()
@@ -41,6 +42,7 @@ final class CourseDragViewModelTests: XCTestCase {
         func close() {
             vm = nil
             repo.onDataChangedHook = nil
+            selection.restore()
             for (id, transfers) in savedTransfers {
                 AppPrefs.shared.setHolidayTransfers(id, transfers)
             }

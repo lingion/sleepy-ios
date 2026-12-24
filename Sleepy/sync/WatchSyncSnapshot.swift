@@ -82,6 +82,8 @@ enum WatchSyncSnapshot {
         var courseColorSeedHue: Float = -1
         // 可选以兼容尚未携带此字段的 iPhone; 缺失在使用侧按 false 处理。
         var timeStripTomorrow: Bool? = nil
+        // iPhone 首页选中的课表; 旧 iPhone 不带此字段, 手表回退默认表。
+        var selectedTableId: Int64? = nil
     }
 
     struct Body: Codable {
@@ -158,7 +160,8 @@ enum WatchSyncSnapshot {
             eveningStart: prefs.getGridEveningStart(),
             courseColorMode: prefs.getCourseColorMode(),
             courseColorSeedHue: prefs.getCourseColorSeedHue(),
-            timeStripTomorrow: prefs.isWatchTimeStripTomorrow())
+            timeStripTomorrow: prefs.isWatchTimeStripTomorrow(),
+            selectedTableId: prefs.getCurrentTableId())
         // course_colors 表仅派生档有值; CLASSIC 档恒空(渲染零变化)。
         let mode = prefs.getCourseColorMode()
         if mode != AppPrefs.COURSE_COLOR_MODE_CLASSIC {
@@ -228,6 +231,11 @@ enum WatchSyncSnapshot {
         WatchTimeStripPreferencesStore.shared.apply(snapshot)
         let prefs = AppPrefs.shared
         prefs.setWatchTimeStripTomorrow(snapshot.timeStripTomorrow ?? false)
+        if let selectedTableId = snapshot.selectedTableId {
+            prefs.setCurrentTableId(selectedTableId)
+        } else {
+            prefs.clearCurrentTableId()
+        }
         prefs.setReminderEnabled(snapshot.reminderMaster)
         prefs.setDailyReminderEnabled(snapshot.dailyEnabled)
         prefs.setDailyReminderTime(snapshot.dailyTime)

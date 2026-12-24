@@ -249,7 +249,8 @@ final class ScheduleViewModel: ObservableObject {
                 guard let self = self else { return }
                 if tables.isEmpty {
                     // 没有课表就老实空着,不强行造占位表
-                    AppPrefs.shared.clearCurrentTableId()
+                    // 观察出错时上面的 catch 也给空数组, 库里确实没有表才清掉选中记录。
+                    if (try? self.repo.tableCount()) == 0 { AppPrefs.shared.clearCurrentTableId() }
                     self.coursesCancellable?.cancel()
                     self.coursesCancellable = nil
                     var next = self.state

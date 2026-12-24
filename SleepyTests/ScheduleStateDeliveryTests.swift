@@ -4,6 +4,18 @@ import Combine
 
 @MainActor
 final class ScheduleStateDeliveryTests: XCTestCase {
+    private var selection: SavedTableSelection!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        selection = SavedTableSelection()
+    }
+
+    override func tearDown() async throws {
+        selection.restore()
+        try await super.tearDown()
+    }
+
     private func wait(_ viewModel: ScheduleViewModel, _ condition: @escaping (ScheduleState) -> Bool) async {
         let ready = expectation(description: "Schedule state reflects the committed input")
         let observation = viewModel.$state.filter(condition).prefix(1).sink { _ in ready.fulfill() }
