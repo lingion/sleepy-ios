@@ -414,7 +414,7 @@ struct ImportSheet: View {
                 do {
                     let secured = url.startAccessingSecurityScopedResource()
                     defer { if secured { url.stopAccessingSecurityScopedResource() } }
-                    let text = try String(contentsOf: url, encoding: .utf8)
+                    let text = try ImportTextFile.read(url)
                     // 不要在这里 onDismiss() —— preview state 随 sheet 销毁, dialog 永远不弹
                     if WakeUpShareClient.looksLikeShareCode(text) {
                         presentWakeUpShare(text)

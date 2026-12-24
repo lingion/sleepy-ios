@@ -541,6 +541,7 @@ struct AppRoot: View {
     @SleepyNavigationState private var showImportSheet = false
     @State private var importTargetTableId: Int64? = nil
     @State private var importInitialText: String?
+    @State private var externalImportError: String?
     @State private var jwImportActive = false
     // 直接/外部草稿入口独立呈现，不伪造导入方式页作为返回目标。
     @State private var jwReturn = JwImportReturnState(origin: .direct)
@@ -553,6 +554,13 @@ struct AppRoot: View {
         // The native navigation host retains the tab root and each pushed page.
         mainContent
         .background(WindowGeometryProbe(onChange: { root.updateWindowSize($0) }))
+        // 挂在主题 modifier 内侧, 弹窗才能拿到当前配色与界面风格。
+        .centeredDialog(isPresented: Binding(
+            get: { externalImportError != nil },
+            set: { if !$0 { externalImportError = nil } }
+        )) {
+            ImportErrorDialog(message: externalImportError ?? "", onDismiss: { externalImportError = nil })
+        }
         // ← Activity.recreate(): 语言切换 → L10n.didChange → languageReload+1 → 全树重建
         .id(root.languageReload)
         .modifier(SleepyThemeProvider(darkTheme: isDark, themeKey: themeKey,
@@ -582,6 +590,7 @@ struct AppRoot: View {
             // ← 原版本 observeAll() 常驻订阅的等价: 进入即读一次草稿列表
             root.refreshDrafts()
             requestPendingExternalImport()
+            drainExternalImportFailure()
             presentRequestedDraft()
             presentRequestedImport()
             // 冷启兜底: onAppear 时窗口已就位, 重判一次(inset 判定不再可能 nil)
@@ -615,6 +624,10 @@ struct AppRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: PendingImportText.changedNotification)
             .receive(on: RunLoop.main)) { _ in
             requestPendingExternalImport()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ImportReceiverActivity.failureNotification)
+            .receive(on: RunLoop.main)) { _ in
+            drainExternalImportFailure()
         }
         .onChange(of: root.importRequested) { requested in
             if requested { presentRequestedImport() }
@@ -694,6 +707,10 @@ struct AppRoot: View {
             .interactiveDismissDisabled(jwActiveImport)
             .sheetDragIndicator(.visible)
         }
+    }
+
+    private func drainExternalImportFailure() {
+        if let message = ImportReceiverActivity.takeFailure() { externalImportError = message }
     }
 
     private func requestPendingExternalImport() {

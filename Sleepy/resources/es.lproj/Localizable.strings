@@ -87,6 +87,8 @@
 "import_conflict_skipped" = "Estos cursos se solapan con los existentes y no se importaron: %1$@";
 "import_content_empty" = "El contenido está vacío";
 "read_failed" = "Error de lectura: %1$@";
+"import_file_too_large" = "El archivo supera los %1$d MB y no se puede importar";
+"import_file_encoding" = "Codificación de archivo no reconocida. Usa UTF-8, UTF-16 o GBK";
 "format_wakeup_share" = "Texto compartido de WakeUp";
 "format_wakeup_desc" = "Comienza con 【来自WakeUp课程表】";
 "format_wakeup_json" = "WakeUp JSON";

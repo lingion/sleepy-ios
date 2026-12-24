@@ -87,6 +87,8 @@
 "import_conflict_skipped" = "次の授業は既存の授業と時間が重なるため、取り込みませんでした：%1$@";
 "import_content_empty" = "内容が空です";
 "read_failed" = "読み取り失敗: %1$@";
+"import_file_too_large" = "ファイルが %1$d MB を超えているため取り込めません";
+"import_file_encoding" = "ファイルの文字コードを認識できません。UTF-8、UTF-16、GBK を使用してください";
 "format_wakeup_share" = "WakeUp 共有テキスト";
 "format_wakeup_desc" = "【来自WakeUp课程表】で始まる";
 "format_wakeup_json" = "WakeUp JSON";

@@ -87,6 +87,8 @@
 "import_conflict_skipped" = "以下課程與現有課程時間衝突，未匯入：%1$@";
 "import_content_empty" = "內容為空";
 "read_failed" = "讀取失敗: %1$@";
+"import_file_too_large" = "檔案超過 %1$d MB，無法匯入";
+"import_file_encoding" = "無法識別檔案編碼，請使用 UTF-8、UTF-16 或 GBK";
 "format_wakeup_share" = "WakeUp 分享文字";
 "format_wakeup_desc" = "【來自WakeUp課程表】開頭";
 "format_wakeup_json" = "WakeUp JSON";
