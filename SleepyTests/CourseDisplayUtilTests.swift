@@ -13,6 +13,19 @@ final class CourseDisplayUtilTests: XCTestCase {
                      color: "#FF6750A4", alias: alias)
     }
 
+    /// 周网格卡片读屏值必须带星期、节次、时间和教室
+    @MainActor
+    func testGridCardAccessibilityScheduleCarriesDayPeriodTimeAndRoom() {
+        var c = course(name: "高等数学")
+        c.day = 3
+        c.startNode = 1
+        c.room = "A101"
+        let json = #"[{"node":1,"start":"08:00","end":"08:45"},{"node":2,"start":"08:50","end":"09:35"}]"#
+        let value = CourseOverlayCard.accessibilitySchedule(course: c, timeJson: json)
+        XCTAssertEqual(value, [DateUtils.localizedDay(3), c.nodeString(), "08:00-09:35", "A101"]
+            .joined(separator: ", "))
+    }
+
     func testSwitchOffReturnsOriginalName() {
         let c = course(name: "高等数学", alias: "高数")
         XCTAssertEqual("高等数学", CourseDisplayUtil.displayName(c, false))
