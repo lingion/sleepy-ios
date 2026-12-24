@@ -200,14 +200,16 @@ struct PeriodConflictBanner: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            AndroidSettingsIcon(name: .notifications, size: 20)
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 16))
+                .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
             Text(message).font(SleepyTypography.bodySmall)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundColor(colors.onErrorContainer)
         .padding(12)
-        .background(colors.errorContainer.opacity(0.4))
+        .background(colors.errorContainer)
         .cornerRadius(SleepyShapes.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("period_conflict_banner")

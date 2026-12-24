@@ -298,6 +298,8 @@ enum SleepyTheme {
         static let highContent: Double = 0.8
         /** 微弱边界(divider/卡片描边) */
         static let hairline: Double = 0.3
+        /** 课表网格分隔线(outlineVariant), 比 hairline 略实 */
+        static let gridLine: Double = 0.42
         /** 着色背景(选中态底色/色块背景) */
         static let tinted: Double = 0.12
         /** 未选中态强调减弱(按钮/文字提示) */

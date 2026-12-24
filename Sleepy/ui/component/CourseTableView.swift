@@ -764,7 +764,7 @@ struct CardsGridView: View {
                         if showSeparators {
                             // ← drawBehind: outlineVariant α0.42, stroke 0.7; 长课间带断开竖线
                             Canvas { ctx, size in
-                                let lineColor = colors.outlineVariant.opacity(0.42)
+                                let lineColor = colors.outlineVariant.opacity(SleepyTheme.Alpha.gridLine)
                                 let stroke: CGFloat = 0.7
                                 let firstColumn = timeW + gapW / 2
                                 var breakBands: [GridSeparatorGeometry.Span] = []
