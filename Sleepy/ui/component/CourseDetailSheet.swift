@@ -227,7 +227,7 @@ private struct TimeChip: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
+            .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
             .foregroundColor(colors.onSecondaryContainer)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -241,17 +241,18 @@ private struct DetailRow: View {
     @Environment(\.localWakeUpColors) private var colors
     let key: String
     let value: String
+    @ScaledMetric(relativeTo: .body) private var keyWidth: CGFloat = 54
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text(key)
-                .font(.system(size: 14))
+                .sleepyScaledFont(14, relativeTo: .body)
                 .foregroundColor(colors.onSurfaceVariant)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(width: 54, alignment: .leading)
+                .frame(width: keyWidth, alignment: .leading)
             Text(value)
-                .font(.system(size: 14))
+                .sleepyScaledFont(14, relativeTo: .body)
                 .foregroundColor(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

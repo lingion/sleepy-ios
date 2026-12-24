@@ -309,13 +309,13 @@ private struct TodayHeader: View {
                 Text(isNearestBusyDay
                      ? L10n.format("today_nearest_busy_day_banner", comps.month ?? 1, comps.day ?? 1)
                      : L10n.format("today_today"))
-                    .font(.system(size: 12, weight: .medium))
+                    .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
                     .foregroundColor(isNearestBusyDay ? colors.primary : colors.onSurfaceVariant)
                 Spacer()
                 if isNearestBusyDay {
                     Button(action: onBackToToday) {
                         Text(L10n.t("today_back_to_today"))
-                            .font(.system(size: 11, weight: .medium))
+                            .sleepyScaledFont(11, weight: .medium, relativeTo: .caption)
                             .foregroundColor(colors.onPrimaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -328,7 +328,7 @@ private struct TodayHeader: View {
                 } else if canJumpToNearestBusyDay {
                     Button(action: onShowNearestBusyDay) {
                         Text(L10n.t("schedule_nearest_busy_day"))
-                            .font(.system(size: 11, weight: .medium))
+                            .sleepyScaledFont(11, weight: .medium, relativeTo: .caption)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -343,11 +343,11 @@ private struct TodayHeader: View {
             Spacer().frame(height: 6)
             HStack(alignment: .bottom, spacing: 8) {
                 Text(L10n.format("date_long_format", comps.month ?? 1, comps.day ?? 1))
-                    .font(.system(size: 28))
+                    .sleepyScaledFont(28, relativeTo: .title)
                     .foregroundColor(colors.onSurface)
                 // ISO weekday (周一=1)
                 Text(DateUtils.localizedDay(((comps.weekday ?? 2) + 5) % 7 + 1))
-                    .font(.system(size: 16, weight: .medium))
+                    .sleepyScaledFont(16, weight: .medium, relativeTo: .body)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.bottom, 4)
             }
@@ -385,7 +385,7 @@ private struct Stat: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 12, weight: .medium))
+            .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
             .foregroundColor(fg)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)

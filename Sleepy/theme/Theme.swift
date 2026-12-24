@@ -223,6 +223,28 @@ enum SleepyTypography {
     static let labelSmall = Font.system(size: 11, weight: .medium)
 }
 
+/// 指定基准字号并跟随系统大字号缩放。
+private struct SleepyScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight))
+    }
+}
+
+extension View {
+    func sleepyScaledFont(_ size: CGFloat, weight: Font.Weight = .regular,
+                          relativeTo style: Font.TextStyle = .body) -> some View {
+        modifier(SleepyScaledFont(size: size, weight: weight, relativeTo: style))
+    }
+}
+
 // MARK: - Material You 形状系统 ← SleepyShapes(4 / 8 / segment 12 / card 16 / sheet 28; 胶囊形用 Capsule)
 
 enum SleepyShapes {

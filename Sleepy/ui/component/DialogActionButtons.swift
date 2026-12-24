@@ -259,11 +259,11 @@ struct SleepyStateCard<Actions: View>: View {
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.system(size: 16, weight: .medium))
+                .sleepyScaledFont(16, weight: .medium, relativeTo: .body)
                 .foregroundColor(colors.onSurface)
             if let message {
                 Text(message)
-                    .font(.system(size: 14))
+                    .sleepyScaledFont(14, relativeTo: .body)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             actions()
