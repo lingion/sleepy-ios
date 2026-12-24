@@ -8,6 +8,7 @@ struct WebDAVBackupSection: View {
     }
 
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     @Binding var busy: Bool
     let localBusy: Bool
     let makeArchive: @Sendable () throws -> Data
@@ -96,105 +97,157 @@ struct WebDAVBackupSection: View {
     }
 
     private var setupSheet: some View {
-        NavigationView {
-            Form {
-                Section {
-                    TextField(L10n.t("webdav_server_url"), text: $draft.serverURL)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("backup_webdav_server")
-                    TextField(L10n.t("webdav_directory"), text: $draft.directory)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("backup_webdav_directory")
-                    // ← Android WebDavBackupControls.kt TextField(webdav_directory) supportingText:
-                    //   目录字段下的行内提示, 说明相对路径语义; iOS Form 无逐字段 supportingText,
-                    //   用普通 caption Text 贴在字段下方等价呈现。
-                    Text(L10n.t("webdav_directory_hint"))
-                        .font(.caption)
-                        .foregroundColor(colors.onSurfaceVariant)
-                    TextField(L10n.t("webdav_username"), text: $draft.username)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("backup_webdav_username")
-                    SecureField(L10n.t("webdav_password"), text: $password)
-                        .textContentType(.password)
-                        .accessibilityIdentifier("backup_webdav_password")
-                } footer: {
-                    let canReuse = !WebDAVConnection.draft(config: draft, enteredPassword: "", saved: connection).password.isEmpty
-                    Text(L10n.t(canReuse ? "webdav_password_keep_hint" : "webdav_password_optional_hint"))
-                }
-                .disabled(busy)
-                Section {
-                    Button(L10n.t("webdav_test_and_save"), action: testAndSave)
-                        .disabled(unavailable)
-                        .accessibilityIdentifier("backup_webdav_test")
-                    if busy { ProgressView(L10n.t("webdav_testing")) }
-                    if let error = sheetError { Text(error).foregroundColor(colors.error) }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n.t("webdav_directory_create_notice"))
-                        Text(L10n.t("webdav_privacy_notice"))
-                    }
-                }
-                if connection != nil {
-                    Button(L10n.t("webdav_forget_configuration"), role: .destructive) { forgetConfirmation = true }
-                        .disabled(unavailable)
+        sheetScaffold(title: L10n.t("webdav_config_title")) {
+            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+                FieldTextField(text: $draft.serverURL, label: L10n.t("webdav_server_url"),
+                               keyboardType: .URL, identifier: "backup_webdav_server")
+                FieldTextField(text: $draft.directory, label: L10n.t("webdav_directory"),
+                               identifier: "backup_webdav_directory")
+                // ← Android TextField(webdav_directory) supportingText: 目录字段下的行内提示
+                Text(L10n.t("webdav_directory_hint"))
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+                FieldTextField(text: $draft.username, label: L10n.t("webdav_username"),
+                               identifier: "backup_webdav_username")
+                SecureField(L10n.t("webdav_password"), text: $password)
+                    .textContentType(.password)
+                    .font(.system(size: 16))
+                    .foregroundColor(colors.onSurface)
+                    .padding(.horizontal, SettingsLayout.cardInset)
+                    .frame(minHeight: 56)
+                    .background(colors.surfaceContainerLowest)
+                    .cornerRadius(SleepyTheme.fieldShape)
+                    .accessibilityIdentifier("backup_webdav_password")
+                let canReuse = !WebDAVConnection.draft(config: draft, enteredPassword: "", saved: connection).password.isEmpty
+                Text(L10n.t(canReuse ? "webdav_password_keep_hint" : "webdav_password_optional_hint"))
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .padding(SettingsLayout.cardInset)
+            .background(colors.surfaceContainer)
+            .cornerRadius(SleepyShapes.large)
+            .disabled(busy)
+
+            sheetButton("webdav_test_and_save", id: "backup_webdav_test",
+                        fill: colors.primary, content: colors.onPrimary, action: testAndSave)
+            if busy { SleepyLoadingIndicator(label: L10n.t("webdav_testing")) }
+            if let error = sheetError {
+                Text(error)
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.error)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.t("webdav_directory_create_notice"))
+                Text(L10n.t("webdav_privacy_notice"))
+            }
+            .font(SettingsLayout.descriptionStyle)
+            .foregroundColor(colors.onSurfaceVariant)
+            if connection != nil {
+                sheetButton("webdav_forget_configuration", id: "backup_webdav_forget",
+                            fill: colors.errorContainer, content: colors.onErrorContainer) {
+                    forgetConfirmation = true
                 }
             }
-            .navigationTitle(L10n.t("webdav_config_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { cancelToolbar }
-            .sleepyConfirmDialog(isPresented: $forgetConfirmation,
-                                 title: L10n.t("webdav_forget_title"),
-                                 titleIdentifier: "confirm_webdav_forget",
-                                 message: L10n.t("webdav_forget_warning"),
-                                 confirmText: L10n.t("webdav_forget_configuration"),
-                                 destructive: true,
-                                 onConfirm: forget)
         }
-        .navigationViewStyle(.stack)
-        .interactiveDismissDisabled(busy)
+        .sleepyConfirmDialog(isPresented: $forgetConfirmation,
+                             title: L10n.t("webdav_forget_title"),
+                             titleIdentifier: "confirm_webdav_forget",
+                             message: L10n.t("webdav_forget_warning"),
+                             confirmText: L10n.t("webdav_forget_configuration"),
+                             destructive: true,
+                             onConfirm: forget)
     }
 
     private var backupPicker: some View {
-        NavigationView {
-            List {
-                if busy { ProgressView(L10n.t("webdav_working")) }
-                if let error = sheetError { Text(error).foregroundColor(colors.error) }
-                if backups.isEmpty {
-                    Text(L10n.t("webdav_remote_empty")).foregroundColor(.secondary)
-                }
-                ForEach(backups) { backup in
-                    Button { download(backup) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(backup.fileName).foregroundColor(.primary)
-                            Text(L10n.format("webdav_remote_file_detail",
-                                backup.modifiedAt?.formatted(date: .abbreviated, time: .shortened)
-                                    ?? L10n.t("webdav_date_unknown"),
-                                ByteCountFormatter.string(fromByteCount: backup.sizeBytes, countStyle: .file)))
-                                .font(.footnote).foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }
-                    .disabled(unavailable)
-                    .accessibilityIdentifier("backup_webdav_remote_file")
-                }
+        sheetScaffold(title: L10n.t("webdav_remote_title")) {
+            if busy { SleepyLoadingIndicator(label: L10n.t("webdav_working")) }
+            if let error = sheetError {
+                Text(error)
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.error)
             }
-            .navigationTitle(L10n.t("webdav_remote_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { cancelToolbar }
+            if backups.isEmpty {
+                Text(L10n.t("webdav_remote_empty"))
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(backups) { backup in
+                        if backup.id != backups.first?.id { SettingsRowDivider() }
+                        backupFileRow(backup)
+                    }
+                }
+                .background(colors.surfaceContainer)
+                .cornerRadius(SleepyShapes.large)
+            }
         }
-        .navigationViewStyle(.stack)
+    }
+
+    private func backupFileRow(_ backup: WebDAVRemoteBackup) -> some View {
+        Button { download(backup) } label: {
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                Text(backup.fileName)
+                    .font(SettingsLayout.itemStyle)
+                    .foregroundColor(colors.onSurface)
+                Text(L10n.format("webdav_remote_file_detail",
+                    backup.modifiedAt?.formatted(date: .abbreviated, time: .shortened)
+                        ?? L10n.t("webdav_date_unknown"),
+                    ByteCountFormatter.string(fromByteCount: backup.sizeBytes, countStyle: .file)))
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: SettingsLayout.minRowHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .disabled(unavailable)
+        .accessibilityIdentifier("backup_webdav_remote_file")
+    }
+
+    private func sheetScaffold<Content: View>(title: String,
+                                              @ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            SettingsTopBar(title: title, leadingStyle: .close,
+                           titleIdentifier: "backup_webdav_sheet_title",
+                           backIdentifier: "backup_webdav_cancel", onBack: cancelSheet)
+            ScrollView {
+                VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(SettingsLayout.cardInset)
+            }
+        }
+        .background(colors.background.ignoresSafeArea())
         .interactiveDismissDisabled(busy)
     }
 
-    private var cancelToolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button(L10n.t("cancel")) {
-                operation?.cancel()
-                preparedRestore = nil
-                sheet = nil
-            }
-            .accessibilityIdentifier("backup_webdav_cancel")
+    private func sheetButton(_ title: String, id: String, fill: Color, content: Color,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(L10n.t(title))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(content)
+                .frame(maxWidth: .infinity)
+                .frame(height: uiStyle == .liquidGlass ? nil : 48)
+                .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: fill, prominent: true)
         }
+        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .tint(fill)
+        .disabled(unavailable)
+        .accessibilityIdentifier(id)
+    }
+
+    private func cancelSheet() {
+        operation?.cancel()
+        preparedRestore = nil
+        sheet = nil
     }
 
     private func openSetup() {
