@@ -235,6 +235,7 @@ let sleepySettingsExpand = Animation.spring(response: 0.31, dampingFraction: 1.0
 struct SettingsCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var uiStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let expanded: Bool
     let onToggle: () -> Void
@@ -295,7 +296,7 @@ struct SettingsCard<Content: View>: View {
         .cornerRadius(SleepyShapes.large)
         // 高度展开 + 箭头旋转 + 内容淡入统一由 expanded 变化驱动(= 原实现
         // AnimatedVisibility/animateFloatAsState 的「谁切都动画」), 不依赖调用方包 withAnimation
-        .animation(sleepySettingsExpand, value: expanded)
+        .animation(reduceMotion ? nil : sleepySettingsExpand, value: expanded)
     }
 }
 

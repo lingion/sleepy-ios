@@ -18,6 +18,7 @@ import SwiftUI
 import Combine
 
 struct TableReminderCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     let masterEnabled: Bool
     var onError: ((String) -> Void)? = nil
@@ -31,7 +32,7 @@ struct TableReminderCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(sleepySettingsExpand) {
+                withAnimation(reduceMotion ? nil : sleepySettingsExpand) {
                     expanded.toggle()
                 }
             } label: {
@@ -67,7 +68,7 @@ struct TableReminderCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
-        .animation(sleepySettingsExpand, value: expanded)
+        .animation(reduceMotion ? nil : sleepySettingsExpand, value: expanded)
         .onAppear {
             tablesCancellable = repo.observeAllTables()
                 .catch { _ in Just<[TimeTableEntity]>([]) }

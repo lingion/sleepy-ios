@@ -25,6 +25,7 @@ private let MIN_YEAR = 2005
 private let MAX_YEAR = 2049
 
 struct HolidaySettingsScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
     let onDismiss: () -> Void
@@ -52,8 +53,10 @@ struct HolidaySettingsScreen: View {
     @State private var topScrolled = false
 
     private func toggleGroup(_ key: String) {
-        if expandedGroups.contains(key) { expandedGroups.remove(key) }
-        else { expandedGroups.insert(key) }
+        withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) {
+            if expandedGroups.contains(key) { expandedGroups.remove(key) }
+            else { expandedGroups.insert(key) }
+        }
     }
 
     private func reload() { overrides = prefs.getHolidayRanges() }

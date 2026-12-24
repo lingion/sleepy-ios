@@ -6,6 +6,7 @@
 import SwiftUI
 
 struct EditTableScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
     @ObservedObject var viewModel: ScheduleViewModel
@@ -188,7 +189,7 @@ struct EditTableScreen: View {
                     // 节次时间表(可折叠)
                     VStack(spacing: 0) {
                         Button {
-                            withAnimation { timeSlotsExpanded.toggle() }
+                            withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial) { timeSlotsExpanded.toggle() }
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {   // ← 原 Column 默认无间距
