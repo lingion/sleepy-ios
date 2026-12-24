@@ -375,18 +375,10 @@ struct ImportSheet: View {
         }
         // ← 原版本 SnackbarHost + LaunchedEffect(importJustApplied):
         //   导入成功提示(不再跳编辑课表页), 底部胶囊浮层, 复用 JwImportFlow statusMsg 同款
-        .overlay(alignment: .bottom) {
-            if let msg = successMsg {
-                // UI 测试态延到 6s(← ExportScreen/MineScreen 同款): 串行套件
-                // 下确认 sheet dismiss + 快照延迟会错过较短的存活窗口。
-                SleepySnackbar(message: msg,
-                               duration: ProcessInfo.processInfo.arguments
-                                   .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4) { successMsg = nil }
-                    .padding(.bottom, 16)
-                    .transition(.opacity)
-                    .accessibilityIdentifier("import_success_snackbar")
-            }
-        }
+        // UI 测试态延到 6s(← ExportScreen/MineScreen 同款): 串行套件
+        // 下确认 sheet dismiss + 快照延迟会错过较短的存活窗口。
+        .sleepySnackbar($successMsg, identifier: "import_success_snackbar",
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4)
         // The window queues later deliveries until this presentation dismisses,
         // preserving the current input, preview, target and any nested JW flow.
         .onAppear { consumePendingImportText() }

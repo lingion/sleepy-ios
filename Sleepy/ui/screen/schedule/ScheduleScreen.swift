@@ -283,26 +283,8 @@ struct ScheduleScreen: View {
             }
         }
         // ← 原版本 Toast schedule_undo_none / schedule_redo_none(同一浮层位, 文案随触发源变)
-        .overlay(alignment: .bottom) {
-            if let toastMessage {
-                Text(toastMessage)
-                    .font(.system(size: 14, weight: .medium)) // ← 原 Snackbar bodyMedium 14
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHigh)
-                    .cornerRadius(SleepyShapes.large)
-                    .padding(.bottom, 24)
-                    .transition(.opacity)
-                    // 原生并发取消语义: id 变化自动取消旧计时,连发不误杀(← asyncAfter)。
-                    // id=toastToken(单调递增)而非文案: 连点撤回两次同款文案也要重起计时
-                    .task(id: toastToken) {
-                        try? await Task.sleep(nanoseconds: 1_800_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { self.toastMessage = nil }
-                    }
-            }
-        }
+        // restartToken 单调递增: 连点撤回两次同款文案也要重起计时
+        .sleepySnackbar($toastMessage, identifier: "schedule_snackbar", restartToken: toastToken)
         // ← 原版本 remember(state.selectedTableId) { AppPrefs.getGridRowScale }:
         // 切表回到持久确认值(会话未落盘捏合不跨表携带)
         .onChange(of: state.selectedTableId) { _ in

@@ -194,6 +194,12 @@ struct SleepySnackbar: View {
             .padding(.vertical, 10)
             .background(colors.surfaceContainerHighest)
             .cornerRadius(SleepyShapes.small)
+            // 提示条是纯视觉浮层, 读屏需要单独播报; 稍等片刻避免被刚点击按钮的朗读打断。
+            .task(id: message) {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard !Task.isCancelled else { return }
+                UIAccessibility.post(notification: .announcement, argument: message)
+            }
             .task(id: message) {
                 guard let duration else { return }
                 try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
@@ -207,13 +213,29 @@ extension View {
     /// 页面底部提示条的统一挂载: 位置、转场与停留时长一致。restartToken 变化时重新计时(同文案重复提示)。
     func sleepySnackbar(_ message: Binding<String?>, identifier: String, restartToken: Int = 0,
                         duration: Double = 4, bottomPadding: CGFloat = 16) -> some View {
-        overlay(alignment: .bottom) {
-            if let msg = message.wrappedValue {
-                SleepySnackbar(message: msg, duration: duration) { message.wrappedValue = nil }
+        modifier(SleepySnackbarOverlay(message: message, identifier: identifier, restartToken: restartToken,
+                                       duration: duration, bottomPadding: bottomPadding))
+    }
+}
+
+private struct SleepySnackbarOverlay: ViewModifier {
+    @Binding var message: String?
+    let identifier: String
+    let restartToken: Int
+    let duration: Double
+    let bottomPadding: CGFloat
+
+    /// 一级页要让开悬浮底栏; 下级页该值为 0。
+    @Environment(\.localNavExtraBottomPadding) private var navExtra
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if let msg = message {
+                SleepySnackbar(message: msg, duration: duration) { message = nil }
                     .accessibilityIdentifier(identifier)
                     .id(restartToken)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, bottomPadding)
+                    .padding(.bottom, bottomPadding + navExtra)
                     .transition(.opacity)
             }
         }

@@ -176,12 +176,8 @@ struct JwWebViewLoginScreen: View {
             webViewCoordinator?.pageClosed = true
             webViewCoordinator?.cancelFetch()
         }
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                SleepySnackbar(message: msg) { snackMessage = nil }
-                    .padding(.bottom, 80)
-            }
-        }
+        // 80 是为了让开底部抓取按钮栏。
+        .sleepySnackbar($snackMessage, identifier: "jw_web_snackbar", bottomPadding: 80)
     }
 
 

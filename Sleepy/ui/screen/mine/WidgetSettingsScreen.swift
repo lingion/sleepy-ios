@@ -130,8 +130,7 @@ struct WidgetSettingsScreen: View {
         .background(colors.background)
         .navigationBarHidden(true)
         .sleepySnackbar($snackMessage, identifier: "widget_settings_snackbar",
-                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4,
-                        bottomPadding: DockSpec.capsuleHeight + DockSpec.bottomFloat + 12)
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4)
         // ← 首次进入取已放置实例(等价 原版本 首帧 collect)
         .task { reloadPlaced() }
         .onChange(of: scenePhase) { phase in
