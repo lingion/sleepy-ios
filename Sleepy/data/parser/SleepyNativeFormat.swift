@@ -359,7 +359,7 @@ enum SleepyNativeFormat {
     static func parseNodeSpan(_ s: String) -> (Int, Int)? {
         let t = trimJava(s)
         if t.isEmpty { return nil }
-        let parts = t.components(separatedBy: "-")
+        let parts = t.components(separatedBy: CharacterSet(charactersIn: "-–"))
         switch parts.count {
         case 1: return kotlinInt(parts[0]).map { ($0, $0) }
         case 2:
