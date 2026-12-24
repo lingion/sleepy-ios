@@ -82,7 +82,7 @@ enum TwoDayWidgetDataLoader {
         }
         let status = source.semesterStatus(onDisplayDate: dates.first ?? today, usesTransfer: true)
         // ← 原版本 L210-219: 取课 source.coursesOn(date) (调休按日期反向查, 学期外
-        // 由 coursesForDate 内部清空; 审计 [A]-2 修复 — 旧 effectiveDayOfWeek 正向
+        // 由 coursesForDate 内部清空; 审计 [A]-2 修复 — 旧正向
         // 映射周次不随 source 日反解、补班日取错课), dayOfWeek 取自然星期。
         var days: [DayData] = []
         for date in dates {

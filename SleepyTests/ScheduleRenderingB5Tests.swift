@@ -149,7 +149,7 @@ final class ScheduleRenderingB5Tests: XCTestCase {
         let unmapped = DateUtils.dateOfWeek(startDate: start, week: 10, dayOfWeek: 3)!
         XCTAssertEqual(st.courseDayFor(unmapped), 3)
 
-        // 空映射 → 恒自然星期(与旧 effectiveDayOfWeek 兜底一致)
+        // 空映射 → 恒自然星期
         st.transfers = []
         XCTAssertEqual(st.courseDayFor(target), 7)
     }

@@ -77,11 +77,6 @@ struct ScheduleState {
         return list.map { $0.normalizeNode(timeJson: tj) }
     }
 
-    /// issue#44: 给定日期实际应"按星期几取课"; 命中映射=targetDate 星期, 未命中=自然星期
-    func transferDayFor(_ date: Date) -> Int {
-        HolidayTransferOps.effectiveDayOfWeek(date, transfers)
-    }
-
     /// v1.0.62 B5b: 给定日期实际取课日 — 补班日=sourceDate, 放假日=nil(无课), 未命中=原日期
     /// ← 原版本 ScheduleState.courseDateFor → HolidayTransferOps.courseDateForDate
     func courseDateFor(_ date: Date) -> Date? {
