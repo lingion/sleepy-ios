@@ -97,7 +97,7 @@ struct CourseSelectionSheet: View {
     private var selectionHeading: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.format("select_courses_title"))
-                .font(.system(size: 22))
+                .font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onBackground)
                 .accessibilityAddTraits(.isHeader)
             Text(L10n.format("select_courses_count", selected.count, groups.count))

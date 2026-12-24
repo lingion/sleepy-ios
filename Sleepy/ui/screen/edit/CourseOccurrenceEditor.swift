@@ -274,7 +274,7 @@ struct CourseOccurrenceEditor: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.format("occurrence_date"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundColor(colors.onSurfaceVariant)
                 Button {
                     pickerDate = date
                     showDatePicker = true
@@ -321,6 +321,9 @@ struct CourseOccurrenceEditor: View {
     private var datePickerSheet: some View {
         ScrollView {
             VStack(spacing: 12) {
+                Text(L10n.format("select_date"))
+                    .font(SleepyTypography.titleLarge)
+                    .foregroundColor(colors.onSurface)
                 DatePicker(L10n.format("occurrence_date"), selection: $pickerDate,
                            in: datePickerBounds, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden()
@@ -335,7 +338,7 @@ struct CourseOccurrenceEditor: View {
                     confirmEnabled: isSelectableOccurrenceDate(pickerDate),
                     confirmIdentifier: "date_picker_confirm", dismissIdentifier: "date_picker_cancel")
             }.padding(20)
-        }.background(colors.surface).sheetDetents([.large])
+        }.tint(colors.primary).background(colors.surface.ignoresSafeArea()).sheetDetents([.large])
     }
     private var datePickerBounds: ClosedRange<Date> {
         let original = CourseOccurrences.calendar.startOfDay(for: occurrence.displayDate)
