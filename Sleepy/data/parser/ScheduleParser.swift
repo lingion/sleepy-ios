@@ -363,8 +363,8 @@ enum ScheduleParser {
 
     // MARK: - v7.10.16k 无损收尾 + tableInfo 收割
 
-    /// 单日节次与周次上限
-    static let maxNodeCount = 60
+    /// 单日节次与周次上限; 节次上限与 WakeUpShareProtocol 的合法范围一致
+    static let maxNodeCount = 10_000
     private static let maxWeekNumber = 300
 
     /// 起止两端都在上限内(在做减法和展开循环之前检查)
@@ -417,7 +417,9 @@ enum ScheduleParser {
     private static func harvestTimeFromTableInfo(_ root: [String: Any], _ tableName: String)
         -> (timeJson: String, nodesPerDay: Int, periodTable: ParsedPeriodTable?) {
         guard let tableInfo = root["tableInfo"] as? [String: Any] else { return ("", 0, nil) }
-        let declared = min(intOrNull(tableInfo["nodesPerDay"]) ?? 0, maxNodeCount)
+        // 超出上限的声明不可信, 按未声明处理, 由作息行和课程决定节次数
+        let rawDeclared = intOrNull(tableInfo["nodesPerDay"]) ?? 0
+        let declared = rawDeclared <= maxNodeCount ? rawDeclared : 0
         // Sleepy 自家格式: time 字段就是 timeJson
         if let time = (tableInfo["time"] as? String).map(normalizeFullWidth), !time.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let nodes = TimeTableUtils.parseNodes(time)

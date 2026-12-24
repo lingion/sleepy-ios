@@ -511,7 +511,7 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(plain.droppedLines.count, 1)
 
         let native = try ScheduleParser.parse("#sleepy-v1\nC高数|1|1-1000000000", defaultTableId: 1).get()
-        XCTAssertEqual(native.nodesPerDay, 60)
+        XCTAssertEqual(native.nodesPerDay, ScheduleParser.maxNodeCount)
     }
 
     // MARK: - 全角归一不改课程文字
