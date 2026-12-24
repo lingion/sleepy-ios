@@ -48,8 +48,9 @@ struct CourseDao {
             INSERT OR REPLACE INTO courses
             (id, groupId, tableId, courseName, teacher, room, note, alias, day, startNode,
              step, startWeek, endWeek, type, color, colorMode, ownTime,
-             isIrregularNode, isIrregularTime, startTime, endTime, credit, level)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             isIrregularNode, isIrregularTime, startTime, endTime, credit, level,
+             fixedDate, selectedWeeks)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             arguments: [
                 course.id, course.groupId, course.tableId, course.courseName,
@@ -57,7 +58,8 @@ struct CourseDao {
                 course.startNode, course.step, course.startWeek, course.endWeek,
                 course.type, course.color, course.colorMode, course.ownTime,
                 course.isIrregularNode, course.isIrregularTime,
-                course.startTime, course.endTime, course.credit, course.level
+                course.startTime, course.endTime, course.credit, course.level,
+                course.fixedDate, course.selectedWeeks
             ]
         )
     }

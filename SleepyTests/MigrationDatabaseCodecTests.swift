@@ -216,4 +216,29 @@ final class MigrationDatabaseCodecTests: XCTestCase {
         XCTAssertEqual(back.courses, [course])
         XCTAssertEqual(back.importDrafts, [draft])
     }
+
+    /// 覆盖导入按原 ID 手写 SQL 落库, 列清单漏写会让字段静默回到默认值。
+    func testOverwriteImportKeepsEveryCourseField() throws {
+        let db = try AppDatabase.inMemory()
+        let table = TimeTableEntity(name: "2026 春", startDate: "2026-02-23", id: 20)
+        let course = CourseEntity(
+            groupId: "g", tableId: 20, courseName: "实验", teacher: "李", room: "A101",
+            note: "n", day: 5, startNode: 7, step: 2, startWeek: 3, endWeek: 11, type: 3,
+            color: "#123456", colorMode: 2, isIrregularNode: true, isIrregularTime: true,
+            ownTime: true, startTime: "16:00", endTime: "17:40", alias: "a", credit: 3.0,
+            level: 1, id: 30, fixedDate: "2026-03-14", selectedWeeks: "3,4,7,11"
+        )
+        let snap = MigrationDatabaseCodec.DatabaseSnapshot(
+            timeTables: [MigrationDatabaseCodec.toRow(table)],
+            courses: [MigrationDatabaseCodec.toRow(course)]
+        )
+
+        try MigrationDatabaseCodec.applyOverwrite(
+            snap, courseDao: db.courseDao, timeTableDao: db.timeTableDao,
+            periodTableDao: db.periodTableDao, importDraftDao: db.importDraftDao,
+            dbQueue: db.dbQueue
+        )
+
+        XCTAssertEqual(try db.courseDao.getAllCourses(), [course])
+    }
 }
