@@ -60,6 +60,26 @@ public struct SleepyClassActivityAttributes: ActivityAttributes {
 
         var usesFixedCourseTimes: Bool { phase == "scheduled" || phase == "course" }
 
+        /// phase 里的 scheduled/course 只用于通知去重, 是否已开课要按渲染时刻判断。
+        func isUpcoming(at now: Date) -> Bool {
+            if phase == "upcoming" { return true }
+            guard usesFixedCourseTimes, let entry = entries.first else { return false }
+            return now < entry.start
+        }
+
+        /// 固定时间的状态以下课时间为准: 系统的过期标记可能只是开课时刻的重绘信号。
+        func isExpired(at now: Date, systemStale: Bool) -> Bool {
+            guard let entry = entries.first else { return true }
+            if usesFixedCourseTimes { return now >= entry.end }
+            return systemStale || now >= (phase == "upcoming" ? entry.start : entry.end)
+        }
+
+        /// 开课前把过期时间设在开课时刻, 让系统在那一刻重绘; 之后设在下课时刻。
+        func systemStaleDate(at now: Date) -> Date? {
+            guard let entry = entries.first else { return nil }
+            return now < entry.start ? entry.start : entry.end
+        }
+
         // Combined attributes and state must fit ActivityKit's 4 KB limit, including local requests.
         private static func bounded(_ value: String) -> String {
             var result = ""
