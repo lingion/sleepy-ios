@@ -124,7 +124,7 @@ struct GeneralSettingsScreen: View {
             let secured = url.startAccessingSecurityScopedResource()
             defer { if secured { url.stopAccessingSecurityScopedResource() } }
             do {
-                let prepared = try MigrationPreparedArchive.decode(Data(contentsOf: url))
+                let prepared = try MigrationPreparedArchive.decodeLocal(fileAt: url)
                 await MainActor.run {
                     migrationBusy = false
                     stageRestore(prepared)

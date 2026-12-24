@@ -199,6 +199,16 @@ struct MigrationPreparedArchive {
                     database: database, preferences: preferences)
     }
 
+    /// 本地选取的备份文件与远端备份使用同一套上限; 超大文件在读入内存前拒绝。
+    static func decodeLocal(fileAt url: URL,
+                            limits: MigrationPackageCodec.ReadLimits = .remoteBackup) throws -> Self {
+        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > limits.maximumExpandedBytes {
+            throw MigrationPackageCodec.ReadLimitError.expandedBytes
+        }
+        return try decode(Data(contentsOf: url), limits: limits)
+    }
+
     static func decodeRemote(_ bytes: Data) throws -> Self {
         let prepared = try decode(bytes, limits: .remoteBackup)
         // A server archive cannot use a file name as an arbitrary UserDefaults domain.

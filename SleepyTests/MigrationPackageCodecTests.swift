@@ -107,6 +107,27 @@ final class MigrationPackageCodecTests: XCTestCase {
         XCTAssertEqual(archive.preferences[.PREFERENCES]?.files.keys.sorted(), ["sleepy_prefs"])
     }
 
+    func testLocalPreflightAppliesBackupReadLimits() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sleepy-local-limit-\(UUID().uuidString).sleepybackup")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        try MigrationPackageCodec.write(modules: [.DATABASE: "{}", .PREFERENCES: "{}"], createdAt: 1).write(to: url)
+        XCTAssertEqual(try MigrationPreparedArchive.decodeLocal(fileAt: url).modules, [.DATABASE, .PREFERENCES])
+        XCTAssertThrowsError(try MigrationPreparedArchive.decodeLocal(
+            fileAt: url, limits: .init(maximumExpandedBytes: 10_000, maximumEntries: 2))) { error in
+            XCTAssertEqual(error as? MigrationPackageCodec.ReadLimitError, .entries)
+        }
+
+        // 稀疏文件: 体积超过默认上限, 应在读入前被拒绝。
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(MigrationPackageCodec.ReadLimits.remoteBackup.maximumExpandedBytes) + 1)
+        try handle.close()
+        XCTAssertThrowsError(try MigrationPreparedArchive.decodeLocal(fileAt: url)) { error in
+            XCTAssertEqual(error as? MigrationPackageCodec.ReadLimitError, .expandedBytes)
+        }
+    }
+
     // MARK: - helpers
 
     /// 与 原版本 unknownModulePackage() 等价: manifest(modules=["future_settings"])
