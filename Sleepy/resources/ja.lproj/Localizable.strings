@@ -276,6 +276,7 @@
 "about_feedback_email" = "メール";
 "about_feedback_email_subject" = "[Sleepy フィードバック]";
 "about_feedback_email_body" = "問題やアイデアを説明してください：\n\n— 環境 —\n（任意）\n";
+"about_feedback_issue_body" = "問題やアイデアを説明してください：";
 "about_feedback_no_mail_app" = "メールアプリが見つかりません。GitHub Issue を使用してください。";
 "about_title" = "について";
 "about_version_detail" = "バージョン %1$@（ビルド %2$d）";

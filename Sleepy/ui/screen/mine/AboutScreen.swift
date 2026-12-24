@@ -328,7 +328,7 @@ struct AboutScreen: View {
     private func openGitHubFeedback() {
         openURL(FeedbackComposer.githubIssueUrl(
             title: "[Sleepy] ",
-            body: "请描述你遇到的问题或建议：",
+            body: L10n.format("about_feedback_issue_body"),
             diag: diagnostic(),
             template: "bug_report.yml"))
     }
