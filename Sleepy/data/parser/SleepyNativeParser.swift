@@ -299,7 +299,7 @@ enum SleepyNativeParser {
         let nodeNo = javaInt(cols.indices.contains(0) ? cols[0] : nil)
         let start = cols.indices.contains(1) ? SleepyNativeFormat.parseClock(cols[1]) : nil
         let end = cols.indices.contains(2) ? SleepyNativeFormat.parseClock(cols[2]) : nil
-        let ok = nodeNo != nil && nodeNo! > 0 && start != nil && end != nil &&
+        let ok = nodeNo != nil && nodeNo! > 0 && nodeNo! <= ScheduleParser.maxNodeCount && start != nil && end != nil &&
             (start!.h * 60 + start!.min) < (end!.h * 60 + end!.min)
         if !ok {
             dropped.append(shorten(line))
@@ -339,7 +339,7 @@ enum SleepyNativeParser {
             warnings.append("时间节次表区块无法解析，已退回课程表内作息")
             return
         }
-        into.append(PeriodHeaderInfo(name: name, sourceId: id!, nodesPerDay: npd ?? 12))
+        into.append(PeriodHeaderInfo(name: name, sourceId: id!, nodesPerDay: min(max(npd ?? 12, 1), ScheduleParser.maxNodeCount)))
     }
 
     /// Pn 节次行: 同 N 行文法(node|start|end)
@@ -351,7 +351,7 @@ enum SleepyNativeParser {
         let nodeNo = javaInt(cols.indices.contains(0) ? cols[0] : nil)
         let start = cols.indices.contains(1) ? SleepyNativeFormat.parseClock(cols[1]) : nil
         let end = cols.indices.contains(2) ? SleepyNativeFormat.parseClock(cols[2]) : nil
-        let ok = nodeNo != nil && nodeNo! > 0 && start != nil && end != nil &&
+        let ok = nodeNo != nil && nodeNo! > 0 && nodeNo! <= ScheduleParser.maxNodeCount && start != nil && end != nil &&
             (start!.h * 60 + start!.min) < (end!.h * 60 + end!.min)
         if !ok {
             dropped.append(shorten("Pn" + body))
@@ -413,6 +413,12 @@ enum SleepyNativeParser {
         }
         if nodeEnd < nodeStart { swap(&nodeStart, &nodeEnd); markClamped(line, &dropped) }
         if nodeStart < 1 { nodeStart = 1; markClamped(line, &dropped) }
+        if nodeEnd > ScheduleParser.maxNodeCount {
+            nodeEnd = ScheduleParser.maxNodeCount
+            nodeStart = min(nodeStart, nodeEnd)
+            markClamped(line, &dropped)
+        }
+        nodeEnd = max(nodeEnd, nodeStart)
         let step = nodeEnd - nodeStart + 1
 
         // weekSpec(4列)

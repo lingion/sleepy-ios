@@ -494,6 +494,26 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(course.room, "A101")
     }
 
+    // MARK: - 节次上限
+
+    func testHugeNodeNumbersAreRejectedOrClamped() throws {
+        let json = #"{"courses":[{"courseName":"正常","day":1,"startNode":1,"step":2},"# +
+            #"{"courseName":"越界","day":1,"startNode":1000000000,"step":2}],"# +
+            #""tableInfo":{"nodesPerDay":1000000000}}"#
+        let parsed = try ScheduleParser.parse(json, defaultTableId: 1).get()
+        XCTAssertEqual(parsed.courses.map(\.courseName), ["正常"])
+        XCTAssertEqual(parsed.nodesPerDay, 2)
+        XCTAssertEqual(parsed.droppedLines.count, 1)
+
+        let text = "高数 张三 A101 1 1-1000000000 1-16\n英语 李四 B202 2 1-2 1-16"
+        let plain = try ScheduleParser.parse(text, defaultTableId: 1).get()
+        XCTAssertEqual(plain.courses.map(\.courseName), ["英语"])
+        XCTAssertEqual(plain.droppedLines.count, 1)
+
+        let native = try ScheduleParser.parse("#sleepy-v1\nC高数|1|1-1000000000", defaultTableId: 1).get()
+        XCTAssertEqual(native.nodesPerDay, 60)
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {

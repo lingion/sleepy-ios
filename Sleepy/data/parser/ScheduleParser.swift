@@ -358,6 +358,15 @@ enum ScheduleParser {
 
     // MARK: - v7.10.16k 无损收尾 + tableInfo 收割
 
+    /// 单日节次与周次上限
+    static let maxNodeCount = 60
+    private static let maxWeekNumber = 300
+
+    /// 起止两端都在上限内(在做减法和展开循环之前检查)
+    private static func isNodeInRange(_ start: Int, _ end: Int) -> Bool {
+        (0...maxNodeCount).contains(start) && (0...maxNodeCount).contains(end)
+    }
+
     /// v7.10.16k 无损收尾 — 全格式路径统一: 节次数 = max(作息声明, 课程到达)。
     /// 用户 2026-09-03 实测 WakeUp 分享(补实验, startNode=11 step=3 → 13 节)
     /// 没带 tableInfo → 旧代码报 0 → 落库被老表钳成 10 = 丢节次。
@@ -367,9 +376,26 @@ enum ScheduleParser {
                                  // v1.0.56 T10: 混合导入自动建作息表 — 非 nil 时 ParseResult 携带独立作息表,
                                  // 落库端(ImportAsNew)自动建同名作息表并绑定
                                  _ periodTable: ParsedPeriodTable? = nil) -> ParseResult {
-        let courseReach = courses.map { $0.startNode + $0.step - 1 }.max() ?? 0
-        var result = ParseResult(tableName: tableName, startDate: startDate, courses: courses,
-                                 timeJson: timeJson, nodesPerDay: max(declaredNodes, courseReach))
+        // 节次、星期、周次来自外部文件, 越界值在这里挡住, 下游会按最大节次逐行生成作息
+        var kept: [CourseEntity] = []
+        var rejected: [String] = []
+        for var course in courses {
+            // 先分别限定起点和节数再相加, 避免整数溢出
+            guard (0...maxNodeCount).contains(course.startNode), (0...maxNodeCount).contains(course.step),
+                  course.startNode + max(course.step, 1) - 1 <= maxNodeCount,
+                  (0...7).contains(course.day) else {
+                rejected.append(String("节次或星期超出范围：\(course.courseName)".prefix(40)))
+                continue
+            }
+            course.startWeek = min(max(course.startWeek, 0), maxWeekNumber)
+            course.endWeek = min(max(course.endWeek, 0), maxWeekNumber)
+            kept.append(course)
+        }
+        let courseReach = kept.map { $0.startNode + $0.step - 1 }.max() ?? 0
+        var result = ParseResult(tableName: tableName, startDate: startDate, courses: kept,
+                                 timeJson: timeJson,
+                                 nodesPerDay: max(min(declaredNodes, maxNodeCount), courseReach))
+        result.droppedLines = rejected
         result.periodTable = periodTable
         return result
     }
@@ -386,11 +412,11 @@ enum ScheduleParser {
     private static func harvestTimeFromTableInfo(_ root: [String: Any], _ tableName: String)
         -> (timeJson: String, nodesPerDay: Int, periodTable: ParsedPeriodTable?) {
         guard let tableInfo = root["tableInfo"] as? [String: Any] else { return ("", 0, nil) }
-        let declared = intOrNull(tableInfo["nodesPerDay"]) ?? 0
+        let declared = min(intOrNull(tableInfo["nodesPerDay"]) ?? 0, maxNodeCount)
         // Sleepy 自家格式: time 字段就是 timeJson
         if let time = tableInfo["time"] as? String, !time.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let nodes = TimeTableUtils.parseNodes(time)
-            if let last = nodes.last {
+            if let last = nodes.last, nodes.allSatisfy({ $0.node <= maxNodeCount }) {
                 let nodesPerDay = max(last.node, declared)
                 return (time, nodesPerDay,
                         ParsedPeriodTable(sourceId: 0, name: tableName, nodesPerDay: nodesPerDay, timeJson: time))
@@ -402,7 +428,7 @@ enum ScheduleParser {
         for el in timeList {
             guard let nodeVal = el["node"], nodeVal is NSNumber || nodeVal is String else { continue }
             let node = intOrZero(nodeVal)
-            guard node >= 1,
+            guard node >= 1, node <= maxNodeCount,
                   let st = contentOrNull(el["startTime"]).flatMap(parseHmLenient),
                   let et = contentOrNull(el["endTime"]).flatMap(parseHmLenient),
                   st < et else { continue }
@@ -658,6 +684,7 @@ enum ScheduleParser {
         // 换行统一为 LF 并整体反折行(RFC 5545 §3.1: 换行后接空格或制表符是续行)
         let text = localizeIcsTimes(unfoldIcs(source))
         var events: [Event] = []
+        var dropped: [String] = []
         let isNeuIcs = matches(try? NSRegularExpression(
             pattern: "^PRODID:.*NEU_Wisedu2Wakeup",
             options: [.caseInsensitive, .anchorsMatchLines]), text)
@@ -725,6 +752,10 @@ enum ScheduleParser {
             let neuSpan = (explicitNode == nil && isNeuIcs) ? neuSpanFor(neuBlocks, block) : nil
             let timeSpan = (explicitNode == nil && !isNeuIcs) ? extractIcsTime(block) : nil
             guard let (startNode, step) = explicitNode ?? neuSpan ?? timeSpan else { continue }
+            guard startNode <= maxNodeCount, step <= maxNodeCount, startNode + step - 1 <= maxNodeCount else {
+                dropped.append(String("节次超出范围：\(summary)".prefix(40)))
+                continue
+            }
 
             // 作息收割: NEU 走块模型整表重建(buildNeuTimetable), 不逐事件合并;
             // 非 NEU (如 WakeUp 导出带 DESCRIPTION 第X-Y节) 保留逐事件收割。
@@ -768,7 +799,9 @@ enum ScheduleParser {
         let tableName = calendarName.isEmpty ? "导入的 ICS 课表" : calendarName
 
         if events.isEmpty {
-            return ParseResult(tableName: tableName, startDate: todayString(), courses: [])
+            var empty = ParseResult(tableName: tableName, startDate: todayString(), courses: [])
+            empty.droppedLines = dropped
+            return empty
         }
 
         // 锚点 → 周数编号基准。本应用导出的日历头带学期第一周周一, 用它保住周号与单双周;
@@ -879,13 +912,15 @@ enum ScheduleParser {
 
         // NEU: 整表由块模型重建(与事件写入顺序无关); 非 NEU: 逐事件收割结果。
         let timeMap = isNeuIcs ? buildNeuTimetable(neuBlocks) : nodeTimes
-        return lossless(
+        var result = lossless(
             tableName,
             Calendar.isoString(anchor),
             courses,
             buildTimeJson(timeMap),
             timeMap.isEmpty ? 0 : (timeMap.keys.max() ?? 0)
         )
+        result.droppedLines += dropped
+        return result
     }
 
     /// Math.round(double).toInt() 等价 — 半数向上(与 Java 一致, 非 Swift 默认 toNearestOrEven)
@@ -1221,7 +1256,8 @@ enum ScheduleParser {
             let endNode = Int(group(tt, trimmed, 2) ?? "") ?? startNode
             let st = clockGroup(tt, trimmed, 3, 4)
             let et = clockGroup(tt, trimmed, 5, 6)
-            if let sn = startNode, let en = endNode, en >= sn, let st = st, let et = et, st < et {
+            if let sn = startNode, let en = endNode, en >= sn, isNodeInRange(sn, en),
+               let st = st, let et = et, st < et {
                 for node in sn...en { nodeTimes[node] = (st, et) }
             } else {
                 timeBlockDropped.append(String(trimmed.prefix(40)))
@@ -1238,7 +1274,8 @@ enum ScheduleParser {
                 let endNode = Int(group(tt, raw, 2) ?? "") ?? startNode
                 let st = clockGroup(tt, raw, 3, 4)
                 let et = clockGroup(tt, raw, 5, 6)
-                if endNode >= startNode, let st = st, let et = et, st < et {
+                if endNode >= startNode, isNodeInRange(startNode, endNode),
+                   let st = st, let et = et, st < et {
                     for node in startNode...endNode { nodeTimes[node] = (st, et) }
                 }
                 continue
@@ -1280,6 +1317,9 @@ enum ScheduleParser {
             }
             // 节次列是 start-end 格式 (e.g. "1-2"), 转为 (startNode, step=end-start+1); 反写自动排序
             guard let (nodeStart, nodeEnd) = parseRange(parts[4]).map(sortRange) else {
+                dropped.append(String(line.prefix(40))); continue
+            }
+            guard isNodeInRange(nodeStart, nodeEnd) else {
                 dropped.append(String(line.prefix(40))); continue
             }
             let step = max(nodeEnd - nodeStart + 1, 1)
@@ -1334,7 +1374,7 @@ enum ScheduleParser {
             buildTimeJson(nodeTimes),
             nodeTimes.isEmpty ? 0 : (nodeTimes.keys.max() ?? 0)
         )
-        result.droppedLines = dropped + timeBlockDropped
+        result.droppedLines += dropped + timeBlockDropped
         return result
     }
 
@@ -1481,6 +1521,7 @@ enum ScheduleParser {
                 nodePair = p
             }
             let (nodeStart, nodeEnd) = nodePair!
+            guard isNodeInRange(nodeStart, nodeEnd) else { dropped.append(rowSample); continue }
             let step = max(nodeEnd - nodeStart + 1, 1)
 
             // 时间列收割: 该行带真实起止钟点 → 记录首末节的边界作息(中间节交给恰好落界的行补)
@@ -1816,6 +1857,7 @@ enum ScheduleParser {
                 nodePair = p
             }
             let (nodeStart, nodeEnd) = nodePair!
+            guard isNodeInRange(nodeStart, nodeEnd) else { skip(); continue }
             let step = max(nodeEnd - nodeStart + 1, 1)
             let weekRanges = parseWeekRanges(cell(weekIdx))
             if weekRanges.isEmpty { skip(); continue }
