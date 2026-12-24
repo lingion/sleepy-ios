@@ -356,3 +356,41 @@ private struct TimePickerDialog: View {
         .sheetDetents([.height(400), .large])
     }
 }
+
+/// 滚轮底部弹层外壳: 标题、滚轮、取消与确认按钮行, 主题底色和高度档位一致。
+struct WheelPickerSheet<Wheel: View>: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let title: String
+    let confirmText: String
+    let dismissText: String
+    var confirmIdentifier: String? = nil
+    var dismissIdentifier: String? = nil
+    let onConfirm: () -> Void
+    let onDismiss: () -> Void
+    @ViewBuilder let wheel: () -> Wheel
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                Text(title)
+                    .font(SleepyTypography.titleLarge)
+                    .foregroundColor(colors.onSurface)
+                    .padding()
+                wheel()
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .fixedSize(horizontal: false, vertical: true)
+                DialogActionButtons(confirmText: confirmText,
+                                    onConfirm: onConfirm,
+                                    dismissText: dismissText,
+                                    onDismiss: onDismiss,
+                                    confirmIdentifier: confirmIdentifier,
+                                    dismissIdentifier: dismissIdentifier)
+                    .padding()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(colors.surface.ignoresSafeArea())
+        .sheetDetents([.height(400), .large])
+    }
+}

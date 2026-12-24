@@ -612,7 +612,6 @@ private struct HolidayOrphanCard: View {
  * ← HolidayTransferRow
  */
 private struct HolidayTransferRow: View {
-    @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
     let date: Date
     let targetDate: Date?
@@ -691,59 +690,18 @@ private struct HolidayTransferRow: View {
     }
 
     private var makeupDatePicker: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                DatePicker(
-                    "",
-                    selection: $pickedOther,
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .fixedSize(horizontal: false, vertical: true)
+        WheelPickerSheet(title: L10n.format("holiday_makeup_title"),
+                         confirmText: L10n.format("ok"),
+                         dismissText: L10n.format("cancel"),
+                         confirmIdentifier: "holiday_date_confirm",
+                         onConfirm: {
+                             showDatePicker = false
+                             onPick(pickedOther)
+                         },
+                         onDismiss: { showDatePicker = false }) {
+            DatePicker("", selection: $pickedOther, displayedComponents: .date)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                HStack(spacing: 8) {
-                    Button {
-                        showDatePicker = false
-                    } label: {
-                        Text(L10n.format("cancel"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.onSecondaryContainer)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: uiStyle == .liquidGlass ? nil : 40)
-                            .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.secondaryContainer, prominent: true)
-                            .contentShape(Rectangle())
-                    }
-                    .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-                    .frame(maxWidth: .infinity, minHeight: uiStyle == .liquidGlass ? 44 : 40)
-                    .tint(colors.secondaryContainer)
-                    Button {
-                        showDatePicker = false
-                        onPick(pickedOther)
-                    } label: {
-                        Text(L10n.format("ok"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.onPrimary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: uiStyle == .liquidGlass ? nil : 40)
-                            .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.primary, prominent: true)
-                            .contentShape(Rectangle())
-                    }
-                    .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-                    .frame(maxWidth: .infinity, minHeight: uiStyle == .liquidGlass ? 44 : 40)
-                    .tint(colors.primary)
-                    .accessibilityIdentifier("holiday_date_confirm")
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
-            }
         }
-        .frame(maxWidth: .infinity)
-        .background(colors.surface)
-        .cornerRadius(SleepyShapes.large)
-        // iOS 15 无自定义 sheet detent, .large 全高 = 系统滚轮弹窗原生形态(兼容层同 GeneralSettingsScreen 用法)
-        .sheetDetents([.large])
     }
 }
 
@@ -870,6 +828,7 @@ private struct HolidayRangeEditDialog: View {
                         DatePicker("", selection: $startDate, displayedComponents: .date)
                             .labelsHidden()
                             .datePickerStyle(.compact)
+                            .tint(colors.primary)
                     }
                     HStack {
                         Text(L10n.format("holiday_name_label_end"))
@@ -879,6 +838,7 @@ private struct HolidayRangeEditDialog: View {
                         DatePicker("", selection: $endDate, displayedComponents: .date)
                             .labelsHidden()
                             .datePickerStyle(.compact)
+                            .tint(colors.primary)
                     }
                 }
                 .padding(.vertical, 4)
