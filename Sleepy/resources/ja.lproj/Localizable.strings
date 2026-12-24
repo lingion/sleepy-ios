@@ -1331,3 +1331,6 @@
 "jw_capture_context_changed" = "取得中に学期またはページが変わりました。もう一度インポートしてください。";
 "jw_capture_grid_not_loading" = "時間割の読み込みが始まっていません（再試行 %d 回）。時間割がすべて表示されてからインポートしてください。";
 "jw_capture_grid_empty" = "時間割の枠はありますが内容がありません（再試行 %d 回）。ページの読み込み完了後にインポートしてください。";
+"jw_update_group_added" = "追加";
+"jw_update_group_changed" = "変更";
+"jw_update_group_removed" = "削除";

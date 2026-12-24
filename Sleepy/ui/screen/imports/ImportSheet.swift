@@ -1275,6 +1275,8 @@ struct ImportPreviewDialog: View {
     var diagnosticExport = JwDiagnosticExport()
     var onExportDiagnostics: (() -> Void)? = nil
     var onCourseApply: (CourseImportDecision) -> Void = { _ in }
+    /// 教务导入的解析警告需要全量显示并用错误色强调。
+    var prominentParserWarnings = false
     @State private var decision = CourseImportDecision()
     var showConfirm: Bool = false
     var onConfirmDismiss: () -> Void = {}
@@ -1292,6 +1294,9 @@ struct ImportPreviewDialog: View {
                                      onDismiss: { if !isApplying { onDismiss() } },
                                      footer: AnyView(previewActions.disabled(isApplying))) {
                 VStack(alignment: .leading, spacing: 14) {
+                    if prominentParserWarnings {
+                        JwParserWarningCard(warnings: preview.parseResult.warnings)
+                    }
                     Text(preview.targetTableId == 0
                          ? L10n.format("import_new_table_hint")
                          : L10n.format("import_target_table", preview.targetTableName))
@@ -1359,7 +1364,7 @@ struct ImportPreviewDialog: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12).background(colors.errorContainer).cornerRadius(SleepyShapes.large)
                     }
-                    if !preview.parseResult.warnings.isEmpty {
+                    if !prominentParserWarnings && !preview.parseResult.warnings.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L10n.format("import_warnings_title")).font(.system(size: 14, weight: .medium))
                             ForEach(preview.parseResult.warnings.prefix(4), id: \.self) { Text("• \($0)").font(.system(size: 12)) }
@@ -1412,6 +1417,7 @@ struct ImportPreviewDialog: View {
                     .disabled(diagnosticExport.isExporting)
                 }
             } else {
+                VStack(spacing: 12) {
         HStack(spacing: 8) {
             if preview.targetTableId == 0 {
                 PrimaryDialogButton(L10n.format("import_as_new"), identifier: "import_mode_as_new") {
@@ -1462,6 +1468,8 @@ struct ImportPreviewDialog: View {
             .tint(colors.errorContainer)
             .accessibilityIdentifier("import_mode_overwrite")
         }
+                }
+                .disabled(diagnosticExport.isExporting)
                 cancelButton
             }
             }

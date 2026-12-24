@@ -1331,3 +1331,6 @@
 "jw_capture_context_changed" = "擷取期間學期或頁面已改變，請重新匯入";
 "jw_capture_grid_not_loading" = "課表框架尚未開始載入（已重試 %d 次），請等頁面完全顯示課表後再點匯入";
 "jw_capture_grid_empty" = "課表容器存在但內容尚未填入（已重試 %d 次），請等頁面完全載入後再點匯入";
+"jw_update_group_added" = "新增課程";
+"jw_update_group_changed" = "修改課程";
+"jw_update_group_removed" = "移除課程";

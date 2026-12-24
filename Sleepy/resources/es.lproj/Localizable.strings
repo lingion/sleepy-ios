@@ -1330,3 +1330,6 @@
 "jw_capture_context_changed" = "El periodo o la página cambió durante la captura. Vuelve a importar.";
 "jw_capture_grid_not_loading" = "El horario aún no ha empezado a cargarse (reintentos: %d). Espera a que se muestre por completo y toca importar.";
 "jw_capture_grid_empty" = "El horario sigue vacío (reintentos: %d). Espera a que la página termine de cargar y toca importar.";
+"jw_update_group_added" = "Añadidos";
+"jw_update_group_changed" = "Modificados";
+"jw_update_group_removed" = "Eliminados";

@@ -1330,3 +1330,6 @@
 "jw_capture_context_changed" = "The term or page changed during capture. Please import again.";
 "jw_capture_grid_not_loading" = "The timetable has not started loading (retries: %d). Wait until it is fully shown, then tap import.";
 "jw_capture_grid_empty" = "The timetable area is still empty (retries: %d). Wait for the page to finish loading, then tap import.";
+"jw_update_group_added" = "Added";
+"jw_update_group_changed" = "Changed";
+"jw_update_group_removed" = "Removed";
