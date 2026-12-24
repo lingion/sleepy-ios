@@ -46,6 +46,11 @@ struct BackgroundReliabilitySnapshot {
         self.timeSensitiveSupported = timeSensitiveSupported
     }
 
+    /// 提醒页低电量模式行的文案键。
+    var lowPowerModeStatusKey: String {
+        lowPowerModeActive ? "reminder_low_power_on" : "reminder_low_power_off"
+    }
+
     /// 系统或签名配置不支持时效性通知时, 用户无法开启该开关, 不算缺失。
     var timeSensitiveSatisfied: Bool { !timeSensitiveSupported || timeSensitiveAllowed }
 

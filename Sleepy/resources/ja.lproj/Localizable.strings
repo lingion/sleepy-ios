@@ -778,7 +778,8 @@
 "reminder_preview_teacher" = "、担当：%@";
 "reminder_preview_today_date" = "今日 %@（%@）";
 "reminder_preview_tomorrow_date" = "明日 %@（%@）";
-"reminder_reliability_battery" = "バッテリー最適化：%@";
+"reminder_low_power_on" = "低電力モード：オン。バックグラウンド更新と通知が遅れることがあります";
+"reminder_low_power_off" = "低電力モード：オフ";
 "reminder_reliability_degraded" = "制限あり";
 "reminder_reliability_exact_alarm" = "正確なアラーム：%@";
 "reminder_reliability_missing" = "未設定";

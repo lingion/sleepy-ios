@@ -778,7 +778,8 @@
 "reminder_preview_teacher" = ", Teacher: %@";
 "reminder_preview_today_date" = "Today, %@ (%@)";
 "reminder_preview_tomorrow_date" = "Tomorrow, %@ (%@)";
-"reminder_reliability_battery" = "Battery optimization: %@";
+"reminder_low_power_on" = "Low Power Mode: on. Background refresh and reminders may be delayed";
+"reminder_low_power_off" = "Low Power Mode: off";
 "reminder_reliability_degraded" = "degraded";
 "reminder_reliability_exact_alarm" = "Exact alarms: %@";
 "reminder_reliability_missing" = "not enabled";

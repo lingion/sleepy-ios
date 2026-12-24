@@ -36,6 +36,15 @@ final class BackgroundReliabilityTests: XCTestCase {
         XCTAssertTrue(s.backgroundPermissionFactsSatisfied())
     }
 
+    func testLowPowerModeRowDescribesLowPowerState() {
+        let on = BackgroundReliabilitySnapshot(
+            notificationPermissionGranted: true, timeSensitiveAllowed: true, lowPowerModeActive: true)
+        let off = BackgroundReliabilitySnapshot(
+            notificationPermissionGranted: true, timeSensitiveAllowed: true, lowPowerModeActive: false)
+        XCTAssertEqual(on.lowPowerModeStatusKey, "reminder_low_power_on")
+        XCTAssertEqual(off.lowPowerModeStatusKey, "reminder_low_power_off")
+    }
+
     // MARK: - ← BackgroundReliabilitySnapshotTest: 组合事实
 
     func testStandardNotificationAllowedFollowsPermissionOnly() {

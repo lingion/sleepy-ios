@@ -779,7 +779,8 @@
 "reminder_preview_teacher" = "，老师：%@";
 "reminder_preview_today_date" = "今日 %@（%@）";
 "reminder_preview_tomorrow_date" = "明日 %@（%@）";
-"reminder_reliability_battery" = "电池优化：%@";
+"reminder_low_power_on" = "低电量模式：已开启，后台刷新与提醒可能延迟";
+"reminder_low_power_off" = "低电量模式：未开启";
 "reminder_reliability_degraded" = "降级运行";
 "reminder_reliability_exact_alarm" = "精确提醒：%@";
 "reminder_reliability_missing" = "未满足";

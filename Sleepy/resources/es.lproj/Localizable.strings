@@ -778,7 +778,8 @@
 "reminder_preview_teacher" = ", Profesor: %@";
 "reminder_preview_today_date" = "Hoy %@ (%@)";
 "reminder_preview_tomorrow_date" = "Mañana %@ (%@)";
-"reminder_reliability_battery" = "Optimización de batería: %@";
+"reminder_low_power_on" = "Modo de bajo consumo: activado. La actualización en segundo plano y los recordatorios pueden retrasarse";
+"reminder_low_power_off" = "Modo de bajo consumo: desactivado";
 "reminder_reliability_degraded" = "degradado";
 "reminder_reliability_exact_alarm" = "Alarmas exactas: %@";
 "reminder_reliability_missing" = "no habilitado";

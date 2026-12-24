@@ -519,21 +519,11 @@ struct ReminderScreen: View {
                         }
                         .accessibilityIdentifier("reminder_reliability_exact_alarm")
                 }
-                // 电池优化 ← snapshot.lowPowerModeActive(取反语义: 原版本 白名单 ≙ iOS 低电量未开)
-                Text(L10n.format("reminder_reliability_battery",
-                                 snapshot.lowPowerModeActive
-                                     ? L10n.format("reminder_reliability_missing")
-                                     : L10n.format("reminder_reliability_ready")))
+                // 低电量模式是系统级开关, 应用设置页里改不了, 只展示状态不做跳转
+                Text(L10n.format(snapshot.lowPowerModeStatusKey))
                     .font(.system(size: 12))
                     .foregroundColor(snapshot.lowPowerModeActive ? colors.primary : colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if snapshot.lowPowerModeActive,
-                           let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    }
                     .accessibilityIdentifier("reminder_reliability_battery")
                 // widgetBound/liveCardState/promotedOngoingAllowed: no-analog 行不渲染
             }
