@@ -174,6 +174,10 @@ final class SleepyNativeFormatTests: XCTestCase {
         XCTAssertEqual(3, span("3-4")?.0); XCTAssertEqual(4, span("3-4")?.1)
         XCTAssertNil(SleepyNativeFormat.parseNodeSpan("abc"))
         XCTAssertNil(SleepyNativeFormat.parseNodeSpan("1-2-3"))
+        XCTAssertEqual(5, span("5–6")?.0); XCTAssertEqual(6, span("5–6")?.1)
+        XCTAssertNil(span("1–2-3"))
+        XCTAssertNil(span("5,6"))
+        XCTAssertNil(span("3x"))
     }
 
     func testParseWeekSpecFiveShapes() {
@@ -191,6 +195,8 @@ final class SleepyNativeFormatTests: XCTestCase {
         SpecAssert(w("2-16even"), start: 2, end: 16, type: 2)
         SpecAssert(w("2-16e"), start: 2, end: 16, type: 2)
         SpecAssert(w("3-4散"), start: 3, end: 4, type: 3)
+        SpecAssert(w("1-15單"), start: 1, end: 15, type: 1)
+        SpecAssert(w("2-16雙"), start: 2, end: 16, type: 2)
         // 单数字无后缀 = 只上这周 (type 3)
         SpecAssert(w("8"), start: 8, end: 8, type: 3)
         // 未知后缀 → nil(形状非法, 交给调用方上报)

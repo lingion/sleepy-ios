@@ -52,6 +52,26 @@ final class FixedDateImportExportTests: XCTestCase {
         XCTAssertEqual(parsed.courses.first?.alias, "")
     }
 
+    func testNativeFixedDateKeepsOriginalWeekday() throws {
+        var wednesday = course("2026-03-04")
+        wednesday.day = 3
+        let text = SleepyNativeExporter.exportFile(tableName: table.name, startDate: "2026-03-02", maxWeek: table.maxWeek,
+            nodesPerDay: table.nodesPerDay, timeJson: table.timeJson, courses: [wednesday])
+        let result = try ScheduleParser.parse(text, defaultTableId: 1).get()
+        XCTAssertEqual(result.courses.first?.fixedDate, "2026-03-04")
+        XCTAssertEqual(result.courses.first?.day, 3)
+        XCTAssertTrue(result.droppedLines.isEmpty)
+    }
+
+    func testNativeFixedDateRejectsAnythingButStrictIsoDate() throws {
+        for bad in ["2026-02-30", "2026-3-4", "2026/03/04", "20260304", "2026-13-01"] {
+            let result = try ScheduleParser.parse("#sleepy-v1\nC数学|3|1-2|1-2||||||||\(bad)", defaultTableId: 1).get()
+            XCTAssertEqual(result.courses.count, 1, bad)
+            XCTAssertNil(result.courses.first?.fixedDate, bad)
+            XCTAssertEqual(result.droppedLines.count, 1, bad)
+        }
+    }
+
     func testOldNativeTenAndElevenColumnsRemainRecurring() throws {
         for suffix in ["", "|别名"] {
             let text = "#sleepy-v1\nC数学|1|1-2|1-2||||||\(suffix)"

@@ -116,7 +116,8 @@ enum ScheduleParser {
                 throw ParseError("文件由新版 Sleepy 导出(v\(SleepyNativeFormat.detectVersion(trimmed))),请升级 Sleepy 后导入")
             }
             if SleepyNativeFormat.detectVersion(trimmed) == 1 {
-                var result = try SleepyNativeParser.parse(trimmed, defaultTableId: defaultTableId, defaultColor: defaultColor)
+                var result = try SleepyNativeParser.parse(trimmed, defaultTableId: defaultTableId, defaultColor: defaultColor,
+                                                          original: extractMarkedBody(raw))
                 if let fields = originalNativeSources(raw) {
                     result.importSourceJson = fields["source"] ?? ""
                     result.jwSchoolSourceJson = fields["jw"] ?? ""
@@ -1046,7 +1047,7 @@ enum ScheduleParser {
     /// 一行一课,字段间用制表符或全角逗号分隔。
     ///
     /// 时间表(2026-08-26): 课前可混排节次时间行 — "时间表 1 08:00 09:35" / "第1节 08:00-09:35",
-    /// 截图带时间的场景 AI 直接照抄, 导入即拥有真实作息。课程行不含冒号, 无冲突。
+    /// 课表带时间的场景 AI 直接照抄, 导入即拥有真实作息。课程行不含冒号, 无冲突。
     ///
     /// 防呆(AI 输出不可信, 2026-08-26):
     ///  - Markdown 表格行(| a | b |)和 |---| 分隔行先剥管道再解析

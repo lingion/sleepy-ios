@@ -1,5 +1,5 @@
 // SleepyNativeFormat.swift — ← data/parser/SleepyNativeFormat.kt (逐行翻译, GPL-3.0)
-// Sleepy iOS — sleepy-v1 原生格式 纯函数层(规范: sleepy-v1-终稿规范.md §2/§3/§5/§6.1)。
+// Sleepy iOS — sleepy-v1 原生格式 纯函数层(规范: lingion/sleepy 仓库 docs/sleepy-v1.md)。
 //
 // 行式竖线分列: magic 行 `#sleepy-v1` + T(表) / N(作息) / Nd(预设) / C(课程, 恒10列, 可选第11列=课程别名 issue#26) / z(校验) 行。
 // 本 enum 只放无状态的常量与纯函数; 解析见 SleepyNativeParser, 导出见 SleepyNativeExporter。
@@ -329,6 +329,11 @@ enum SleepyNativeFormat {
         return mondayOf(date)
     }
 
+    /// 单次日期: 只收有效的 `YYYY-MM-DD`, 保留原日期不归周一; 非法 → nil
+    static func parseExactDate(_ s: String) -> String? {
+        CourseOccurrences.parseDate(s) == nil ? nil : s
+    }
+
     private static func dateFrom(y: Int, mo: Int, d: Int) -> Date? {
         var comps = DateComponents()
         comps.year = y; comps.month = mo; comps.day = d
@@ -359,7 +364,7 @@ enum SleepyNativeFormat {
     static func parseNodeSpan(_ s: String) -> (Int, Int)? {
         let t = trimJava(s)
         if t.isEmpty { return nil }
-        let parts = t.components(separatedBy: "-")
+        let parts = t.components(separatedBy: CharacterSet(charactersIn: "-–"))
         switch parts.count {
         case 1: return kotlinInt(parts[0]).map { ($0, $0) }
         case 2:
@@ -399,7 +404,7 @@ enum SleepyNativeFormat {
     }
 
     private static let WEEK_SPEC_RE = try! NSRegularExpression(
-        pattern: "^([0-9]+)(?:([-~–—〜至])([0-9]+))?(单|双|定|散|奇|偶|o|odd|e|even)?$")
+        pattern: "^([0-9]+)(?:([-~–—〜至])([0-9]+))?(单|單|双|雙|定|散|奇|偶|o|odd|e|even)?$")
 
     static func parseWeekSpec(_ s: String) -> WeekSpec? {
         let t = trimJava(s)
@@ -420,8 +425,8 @@ enum SleepyNativeFormat {
         switch suffix {
         case "", "null":
             type = hasEnd ? 0 : 3  // 裸单数字=只上这周; 区间无后缀=每周
-        case "单", "奇", "o", "odd": type = 1
-        case "双", "偶", "e", "even": type = 2
+        case "单", "單", "奇", "o", "odd": type = 1
+        case "双", "雙", "偶", "e", "even": type = 2
         case "定", "散": type = 3
         default: return nil
         }

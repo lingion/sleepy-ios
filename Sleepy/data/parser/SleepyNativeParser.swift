@@ -11,8 +11,11 @@ import CryptoKit
 
 enum SleepyNativeParser {
 
-    /// 两遍解析: 先扫 T 行(表级), 再解析其余行
-    static func parse(_ trimmed: String, defaultTableId: Int64, defaultColor: String) throws -> ScheduleParser.ParseResult {
+    private static let CODE_FENCE_RE = "^`{3,}[ \\t]*[A-Za-z0-9_+#.-]*$"
+
+    /// 两遍解析: 先扫 T 行(表级), 再解析其余行。original 是全角转半角之前的同一段文字, 只用于校验行。
+    static func parse(_ trimmed: String, defaultTableId: Int64, defaultColor: String,
+                      original: String? = nil) throws -> ScheduleParser.ParseResult {
         let lines = SleepyNativeFormat.linesJava(trimmed)
         var dropped: [String] = []
         var warnings: [String] = []
@@ -113,6 +116,8 @@ enum SleepyNativeParser {
                 secondTableHeader = true
                 continue
             }
+            // AI 常把结果包进代码围栏, 围栏行不算无法识别
+            if line.hasPrefix("```"), line.range(of: CODE_FENCE_RE, options: .regularExpression) != nil { continue }
             if seenExactLines.contains(line) { dropped.append(shorten(line)); continue }  // 字节级重复(§7.9)
             let prefix = String(line.prefix(1)).uppercased()
 
@@ -149,7 +154,7 @@ enum SleepyNativeParser {
                 seenCourseLines = true
                 seenExactLines.insert(line)
                 parseCourseLine(line, defaultTableId: defaultTableId, defaultColor: defaultColor,
-                                tableName: tableName, &courses, &dropped, &tokenByIndex)
+                                tableName: tableName, &courses, &dropped, &warnings, &tokenByIndex)
             default:
                 // 未知行类型(v2 信号)或无前缀垃圾 → dropped(诚实上报)
                 dropped.append(shorten(line))
@@ -202,10 +207,16 @@ enum SleepyNativeParser {
                     let algo = parts[0]
                     let expected = parts[1]
                     if algo == "crc32" {
-                        // 校验范围 = magic 行(含)至 z 行(不含)的全部字节
+                        // 校验范围 = magic 行(含)至 z 行(不含)的原文, 归一化后的文字会让含全角字符的文件误报
                         let zIdx = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == chk }
                         if let zi = zIdx, zi > bodyStart - 1 {
-                            let bodyToChk = lines.prefix(zi).joined(separator: "\n")
+                            // 从标识行对齐, 原文与归一后的首部空白裁剪结果可能不同
+                            let source = original.map(SleepyNativeFormat.linesJava) ?? lines
+                            let magicIdx = source.firstIndex {
+                                isMagicLine(ScheduleParser.normalizeFullWidth($0).trimmingCharacters(in: .whitespaces))
+                            } ?? 0
+                            let bodyToChk = source.dropFirst(magicIdx).prefix(zi - bodyStart + 1).joined(separator: "\n")
+                                .replacingOccurrences(of: "^\u{FEFF}", with: "", options: .regularExpression)
                             let actual = SleepyNativeFormat.crc32(bodyToChk.data(using: .utf8) ?? Data())
                             if actual.lowercased() != expected.lowercased() {
                                 warnings.append("完整性校验不符，文件可能被截断或修改")
@@ -357,7 +368,8 @@ enum SleepyNativeParser {
     /// C 行 (§3.1, 恒 10 列 + issue#26 可选第 11 列=课程别名)
     private static func parseCourseLine(_ line: String, defaultTableId: Int64, defaultColor: String,
                                         tableName: String, _ courses: inout [CourseEntity],
-                                        _ dropped: inout [String], _ tokenByIndex: inout [Int: String]) {
+                                        _ dropped: inout [String], _ warnings: inout [String],
+                                        _ tokenByIndex: inout [Int: String]) {
         var cols = splitRespectingEscape(String(line.dropFirst()))
         // 全角｜次级分隔符: 仅当半角切分列数 < 10 且全角重切恰好补齐到规范列数(10 或 11=带别名)时(§7.6)
         if cols.count < 10 && cols.allSatisfy({ !$0.contains("|") }) {
@@ -461,7 +473,7 @@ enum SleepyNativeParser {
         // issue#26: 可选第 11 列 = 课程别名。缺列/空值 → ""(向后兼容既有 v1 文件)
         let alias = cols.count >= 11 ? text(10) : ""
         let rawFixedDate = cols.count >= 12 ? text(11) : ""
-        let fixedDate = rawFixedDate.isEmpty ? nil : SleepyNativeFormat.parseDate(rawFixedDate)
+        let fixedDate = rawFixedDate.isEmpty ? nil : SleepyNativeFormat.parseExactDate(rawFixedDate)
         if !rawFixedDate.isEmpty && fixedDate == nil { markClamped(line, &dropped) }
 
         courses.append(CourseEntity(
@@ -484,6 +496,13 @@ enum SleepyNativeParser {
             alias: alias, fixedDate: fixedDate,
             selectedWeeks: encodeSelectedWeeks(weekParsed.selected ?? [])))
         tokenByIndex[courses.count - 1] = token
+
+        switch (dayRaw.isEmpty, spanRaw.isEmpty) {
+        case (true, true): warnings.append("课程「\(name)」没有写星期和节次，已放到周一第 1 节，请核对")
+        case (true, false): warnings.append("课程「\(name)」没有写星期，已放到周一，请核对")
+        case (false, true): warnings.append("课程「\(name)」没有写节次，已放到第 1 节，请核对")
+        case (false, false): break
+        }
     }
 
     // MARK: - 工具
