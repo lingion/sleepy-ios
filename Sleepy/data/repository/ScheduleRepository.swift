@@ -1297,9 +1297,23 @@ final class ScheduleRepository {
             if maxWeek > 0 { table.maxWeek = maxWeek }
             if let periodId = table.periodTableId {
                 guard var period = try PeriodTableEntity.fetchOne(db, key: periodId) else { throw ImportMutationError.periodMissing }
+                let previous = period
                 period.timeJson = timeJson
                 if nodesPerDay > 0 { period.nodesPerDay = nodesPerDay }
-                try period.update(db)
+                let sharers = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM time_tables WHERE periodTableId = ? AND id != ?",
+                                               arguments: [periodId, tableId]) ?? 0
+                if sharers == 0 {
+                    try period.update(db)
+                } else if period != previous {
+                    // 作息表被其他课表共用: 另建一张给本课表, 原表一字不改。
+                    period.id = 0
+                    period.name = TimeTableUtils.suggestUniqueName(previous.name,
+                        courseTableNames: try TimeTableEntity.fetchAll(db).map(\.name),
+                        periodTableNames: try PeriodTableEntity.fetchAll(db).map(\.name), defaultName: previous.name)
+                    period.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
+                    period.updatedAt = period.createdAt
+                    table.periodTableId = try periodTableDao.insertInDb(db, period)
+                }
             } else {
                 table.timeJson = timeJson
                 if nodesPerDay > 0 { table.nodesPerDay = nodesPerDay }
