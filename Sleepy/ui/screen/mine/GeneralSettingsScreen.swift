@@ -640,7 +640,7 @@ private struct MigrationSection: View {
                     backupRow(title: L10n.format("settings_backup_create"),
                               subtitle: L10n.format("settings_migration_export_sub"),
                               identifier: "settings_migration_export_row", action: onExport)
-                    SubDivider()
+                    SettingsRowDivider()
                     backupRow(title: L10n.format("settings_backup_restore"),
                               subtitle: L10n.format("settings_migration_import_sub"),
                               identifier: "settings_migration_import_row", action: onImport)
@@ -714,16 +714,6 @@ private struct ExportedBackupFile: FileDocument {
 //   已按同一理由删除(AppPrefs.swift:700-703 注)。默认值契约由
 //   SleepyTests/VersionAndUpdateTests.swift 锁住。行为等价: 原 shim 与正式 getter 读写
 //   同一 UserDefaults suite(AppPrefs.shared.sharedBackedStore == 其默认 sp())。
-
-// 分隔线(卡内细线 / 组间粗线 — ← HorizontalDivider outlineVariant@hairline)
-private struct SubDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
-    }
-}
 
 // (#531 对齐清理: MajorDivider 全仓零引用死代码已删; vertPunct 死状态已随
 //  LabSection 迁移清除 — 开关正式归属 WidgetSettingsScreen, 偏好键保留。)

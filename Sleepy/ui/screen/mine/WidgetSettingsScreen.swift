@@ -79,10 +79,10 @@ struct WidgetSettingsScreen: View {
                             refreshWidgets()
                         }
                         // ← 安卓: classic HorizontalDivider, glasmio 走 SettingToggleRow
-                        //   自带顶分隔线(SettingsCard 内容 grouped 环境)。显式 SubDivider
+                        //   自带顶分隔线(SettingsCard 内容 grouped 环境)。显式分隔线
                         //   只保留 classic, 防玻璃态双线。
                         if style == .classic {
-                            SubDivider()
+                            SettingsRowDivider()
                         }
                         SettingToggleRow(label: L10n.format("settings_widget_separator"),
                                          subtitle: L10n.format("settings_widget_separator_sub"),
@@ -245,15 +245,5 @@ struct WidgetSettingsScreen: View {
         .frame(maxWidth: .infinity, minHeight: 48)
         .tint(colors.secondaryContainer)
         .accessibilityIdentifier("widget_settings_refresh")
-    }
-}
-
-// ← HorizontalDivider(hairline) — 卡内开关行分隔(GeneralSettingsScreen 同款私有件)
-private struct SubDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
     }
 }

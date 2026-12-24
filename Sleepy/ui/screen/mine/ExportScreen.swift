@@ -93,7 +93,7 @@ struct ExportScreen: View {
                                                ext: "sleepy", mime: "text/plain",
                                                content: SleepyNativeExporter.exportPeriodTableShareText(pt))
                                 }
-                                RowDivider()
+                                SettingsRowDivider()
                                 ExportItem(icon: "curlybraces",
                                            title: L10n.format("period_table_share_json_title"),
                                            subtitle: L10n.format("period_table_share_json_sub"),
@@ -133,7 +133,7 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format("export_failed")
                                         }
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "star",
                                                title: L10n.format("settings_export_native_file_title"),
                                                subtitle: L10n.format("settings_export_native_file_sub"),
@@ -155,7 +155,7 @@ struct ExportScreen: View {
                                                        }, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson))
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "square.and.arrow.up",
                                                title: L10n.format("export_share_title"),
                                                subtitle: L10n.format("export_share_subtitle"),
@@ -175,7 +175,7 @@ struct ExportScreen: View {
                                                     subject: effective.name, url: nil)
                                         snackMessage = L10n.format("export_copied_hint")
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "curlybraces",
                                                title: L10n.format("export_json_title"),
                                                subtitle: L10n.format("export_json_subtitle"),
@@ -197,7 +197,7 @@ struct ExportScreen: View {
                                                id: "export_calendar_import_row") {
                                         openCalendarImport(tableId: table.id)
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "calendar",
                                                title: L10n.format("export_ics_title"),
                                                subtitle: L10n.format("export_ics_subtitle"),
@@ -215,7 +215,7 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format("export_failed")
                                         }
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "sparkles",
                                                title: L10n.format("export_xiaoai_title"),
                                                subtitle: L10n.format("export_xiaoai_subtitle"),
@@ -430,9 +430,7 @@ private struct ExportTablePickerSheet: View {
                     }
                     // ---- 横向分隔线(仅存在作息表时) ----
                     if !periodTables.isEmpty {
-                        Rectangle()
-                            .fill(colors.outlineVariant)
-                            .frame(height: 0.5) // ← 原 HorizontalDivider thickness 0.5dp
+                        SettingsRowDivider(inset: 0)
                             .padding(.vertical, 8)
                     }
                     // ---- 下半: 全部作息表 ----
@@ -577,15 +575,5 @@ private struct OptionalIdentifier: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-private struct RowDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 0.5)
-            .padding(.horizontal, 16)
     }
 }

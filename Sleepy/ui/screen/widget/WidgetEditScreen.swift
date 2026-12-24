@@ -268,10 +268,10 @@ struct WidgetEditAppearanceSection: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     opacityControl
-                    Divider().padding(.horizontal, 16)
+                    SettingsRowDivider()
                     backgroundColorControl
                     if standardPreview {
-                        Divider().padding(.horizontal, 16)
+                        SettingsRowDivider()
                         toggleRow(label: L10n.format("widget_course_color_marker"),
                                   isOn: scope.appearance.courseColorMarker,
                                   identifier: "widget_course_marker") { checked in
@@ -279,7 +279,7 @@ struct WidgetEditAppearanceSection: View {
                             next.courseColorMarker = checked
                             scope.onAppearanceChange(next)
                         }
-                        Divider().padding(.horizontal, 16)
+                        SettingsRowDivider()
                         toggleRow(label: L10n.format("widget_show_remaining_course_capsule"),
                                   isOn: scope.appearance.showRemainingCourseCapsule,
                                   identifier: "widget_capsule") { checked in
@@ -288,7 +288,7 @@ struct WidgetEditAppearanceSection: View {
                             scope.onAppearanceChange(next)
                         }
                     }
-                    Divider().padding(.horizontal, 16)
+                    SettingsRowDivider()
                     Button {
                         // ← 重置按钮: write 默认值 (色板全局共享, 不随单 kind 重置清空)
                         liveOpacity = 100

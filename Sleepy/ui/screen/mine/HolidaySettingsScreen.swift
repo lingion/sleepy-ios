@@ -743,9 +743,7 @@ private struct HolidayRemovedCard: View {
                 .padding(.vertical, 6)
                 // ← 原版本 HorizontalDivider: outlineVariant @ hairline
                 if index != segments.count - 1 {
-                    Rectangle()
-                        .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                        .frame(height: 1)
+                    SettingsRowDivider(inset: 0)
                 }
             }
         }

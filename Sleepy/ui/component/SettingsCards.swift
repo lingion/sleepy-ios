@@ -24,12 +24,14 @@ enum SettingsLayout {
 /// 设置卡片内的行分隔线。outlineVariant 不再叠透明度, 叠 hairline 后在卡片底色上几乎不可见。
 struct SettingsRowDivider: View {
     @Environment(\.localWakeUpColors) private var colors
+    /// 已带内边距的卡片传 0, 避免重复缩进。
+    var inset: CGFloat = SettingsLayout.dividerInset
 
     var body: some View {
         Rectangle()
             .fill(colors.outlineVariant)
             .frame(height: 1)
-            .padding(.horizontal, SettingsLayout.dividerInset)
+            .padding(.horizontal, inset)
     }
 }
 

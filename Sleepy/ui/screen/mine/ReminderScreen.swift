@@ -93,7 +93,7 @@ struct ReminderScreen: View {
                         // denied 引导: iOS 弹窗一次性, 再调 requestAuthorization
                         // 静默 false 不弹框 → 只能提示手动去系统设置开启通知。
                         if notifDenied {
-                            SubDivider()
+                            SettingsRowDivider(inset: 0)
                             NotifDeniedRow(onOpenSettings: { openNotificationSettings() })
                         }
                     }
@@ -231,7 +231,7 @@ struct ReminderScreen: View {
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    SubDivider()
+                    SettingsRowDivider(inset: 0)
                     Text(L10n.format("reminder_date_rules_advanced_subtitle"))
                         .font(.system(size: 12))
                         .foregroundColor(colors.onSurfaceVariant)
@@ -306,7 +306,7 @@ struct ReminderScreen: View {
                 ReminderRescheduler.shared.request()
             }
             if dailyEnabled {
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_daily_today_toggle_title"),
                                   subtitle: L10n.format("reminder_daily_today_toggle_sub"),
                                   checked: $todayEnabled) {
@@ -327,7 +327,7 @@ struct ReminderScreen: View {
                     .padding(.bottom, 8)
                     .padding(.trailing, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_tomorrow_toggle_title"),
                                   subtitle: L10n.format("reminder_tomorrow_toggle_sub"),
                                   checked: $tomorrowEnabled) {
@@ -386,7 +386,7 @@ struct ReminderScreen: View {
                 ReminderRescheduler.shared.request()
             }
             if beforeClassEnabled {
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 // Free-input minutes field(★ debounce 500ms 持久化 — onChange 中经 debounce Task)
                 HStack {
                     Text(L10n.format("reminder_before_minutes_label"))
@@ -420,13 +420,13 @@ struct ReminderScreen: View {
                     .cornerRadius(SleepyTheme.fieldShape)
                 }
                 .padding(.vertical, 8)
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 Text(beforeClassPreviewText)
                     .font(.system(size: 12))
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_mode_banner"),
                                   subtitle: L10n.format("reminder_mode_banner_sub"),
                                   identifier: "reminder_notification_toggle",
@@ -436,7 +436,7 @@ struct ReminderScreen: View {
                     ReminderRescheduler.shared.request()
                 }
                 if #available(iOS 16.1, *) {
-                    SubDivider()
+                    SettingsRowDivider(inset: 0)
                     ReminderToggleRow(title: L10n.t("live_activity_title"),
                                       subtitle: L10n.t("live_activity_summary"),
                                       identifier: "reminder_live_activity_toggle",
@@ -1209,15 +1209,5 @@ private struct ReminderCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
-    }
-}
-
-// ← SubDivider
-private struct SubDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outline.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
     }
 }
