@@ -288,7 +288,7 @@
 "export_no_table" = "エクスポート可能な時間割がありません";
 "export_pick_table" = "エクスポートする時間割を選択";
 "export_current_table_badge" = "現在の時間割";
-"export_saved_to" = "Download/Sleepy/%1$@ に保存しました";
+"export_saved_to" = "%1$@ を作成しました";
 "export_share_subtitle" = "短いテキスト形式、チャットアプリに貼り付け可能";
 "export_share_title" = "テキストを共有";
 "export_web_link_title" = "Webプレビューリンクを共有";
@@ -698,7 +698,7 @@
 "jw_diag_result_course" = "%1$@\n%2$@ %3$d-%4$d 限、第 %5$@ 週\n教員：%6$@\n教室：%7$@";
 "jw_diag_result_missing" = "未提供";
 "jw_diag_export_failed" = "パッケージの生成に失敗: %@";
-"jw_diag_export_saved" = "Download/Sleepy/教务日志/%@ に保存しました";
+"jw_diag_export_saved" = "診断パッケージ %@ を作成しました。共有シートから保存または送信してください。";
 "jw_diag_exporting" = "診断パッケージを生成中…";
 "jw_diag_progress_percent" = "%lld%%";
 "jw_diag_progress_step" = "ステップ %lld / %lld";
@@ -708,7 +708,7 @@
 "jw_diag_stage_network_replay" = "通信をリプレイ中（≤30秒）…";
 "jw_diag_stage_network_snapshot" = "通信スナップショットを取得中…";
 "jw_diag_stage_resource_replay" = "リソースを再取得中（≤16秒）…";
-"jw_diag_stage_save_share" = "保存して共有シートを開く…";
+"jw_diag_stage_save_share" = "共有シートを開いています…";
 "jw_diag_stage_storage" = "Web Storage を取得中…";
 "jw_diag_stage_zip" = "診断パッケージを生成中…";
 "jw_edit_url" = "URLを編集";

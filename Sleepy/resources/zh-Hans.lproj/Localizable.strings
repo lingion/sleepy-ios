@@ -189,7 +189,7 @@
 "export_xiaoai_launched" = "已跳转小爱课程表，请在预览页确认导入";
 "export_ics_title" = "ICS 日历";
 "export_ics_subtitle" = "标准 iCalendar 格式，可导入系统日历 / Google / Apple Calendar";
-"export_saved_to" = "已保存到 Download/Sleepy/%1$@";
+"export_saved_to" = "已生成 %1$@";
 "export_copied_hint" = "已调起分享面板";
 "export_failed" = "导出失败，请重试";
 "mine_stat_tables" = "课表数";
@@ -699,7 +699,7 @@
 "jw_diag_result_course" = "%1$@\n%2$@ 第 %3$d-%4$d 节，第 %5$@ 周\n教师：%6$@\n教室：%7$@";
 "jw_diag_result_missing" = "未提供";
 "jw_diag_export_failed" = "排查包生成失败：%@";
-"jw_diag_export_saved" = "排查包已存到 Download/Sleepy/教务日志/%@";
+"jw_diag_export_saved" = "排查包已生成：%@，请在分享面板中保存或发送";
 "jw_diag_exporting" = "正在生成排查包…";
 "jw_diag_progress_percent" = "%lld%%";
 "jw_diag_progress_step" = "步骤 %lld / %lld";
@@ -709,7 +709,7 @@
 "jw_diag_stage_network_replay" = "网络请求重放（≤30s）…";
 "jw_diag_stage_network_snapshot" = "抓取运行时网络请求快照…";
 "jw_diag_stage_resource_replay" = "同源资源重取（≤16s）…";
-"jw_diag_stage_save_share" = "存到下载目录并打开分享面板…";
+"jw_diag_stage_save_share" = "正在打开分享面板…";
 "jw_diag_stage_storage" = "抓取 Web Storage 全键值…";
 "jw_diag_stage_zip" = "打包排查全量包…";
 "jw_edit_url" = "编辑当前网址";

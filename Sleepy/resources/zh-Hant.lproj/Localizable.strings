@@ -288,7 +288,7 @@
 "export_no_table" = "暫無可匯出的課表";
 "export_pick_table" = "選擇要匯出的課表";
 "export_current_table_badge" = "當前課表";
-"export_saved_to" = "已儲存到 Download/Sleepy/%1$@";
+"export_saved_to" = "已產生 %1$@";
 "export_share_subtitle" = "短文字格式，可貼上到任何聊天工具";
 "export_share_title" = "分享文字";
 "export_web_link_title" = "分享網頁預覽連結";
@@ -698,7 +698,7 @@
 "jw_diag_result_course" = "%1$@\n%2$@ 第 %3$d-%4$d 節，第 %5$@ 週\n教師：%6$@\n教室：%7$@";
 "jw_diag_result_missing" = "未提供";
 "jw_diag_export_failed" = "排查包產生失敗：%@";
-"jw_diag_export_saved" = "排查包已存到 Download/Sleepy/教务日志/%@";
+"jw_diag_export_saved" = "排查包已產生：%@，請在分享面板中儲存或傳送";
 "jw_diag_exporting" = "正在產生排查包…";
 "jw_diag_progress_percent" = "%lld%%";
 "jw_diag_progress_step" = "步驟 %lld / %lld";
@@ -708,7 +708,7 @@
 "jw_diag_stage_network_replay" = "網路請求重放（≤30 秒）…";
 "jw_diag_stage_network_snapshot" = "擷取執行時網路請求快照…";
 "jw_diag_stage_resource_replay" = "同源資源重取（≤16 秒）…";
-"jw_diag_stage_save_share" = "存到下載目錄並開啟分享面板…";
+"jw_diag_stage_save_share" = "正在開啟分享面板…";
 "jw_diag_stage_storage" = "擷取 Web Storage 全鍵值…";
 "jw_diag_stage_zip" = "打包排查全量包…";
 "jw_edit_url" = "編輯當前網址";

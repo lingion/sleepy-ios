@@ -288,7 +288,7 @@
 "export_no_table" = "No hay horario disponible para exportar";
 "export_pick_table" = "Elige un horario para exportar";
 "export_current_table_badge" = "Horario actual";
-"export_saved_to" = "Guardado en Download/Sleepy/%1$@";
+"export_saved_to" = "Creado %1$@";
 "export_share_subtitle" = "Formato de texto corto, pegable en cualquier app de chat";
 "export_share_title" = "Compartir como texto";
 "export_web_link_title" = "Compartir enlace web";
@@ -698,7 +698,7 @@
 "jw_diag_result_course" = "%1$@\n%2$@, clases %3$d-%4$d, semanas %5$@\nProfesor: %6$@\nAula: %7$@";
 "jw_diag_result_missing" = "No proporcionado";
 "jw_diag_export_failed" = "Error al generar el paquete: %@";
-"jw_diag_export_saved" = "Guardado en Download/Sleepy/教务日志/%@";
+"jw_diag_export_saved" = "Paquete de diagnóstico creado: %@. Guárdalo o envíalo desde el panel para compartir.";
 "jw_diag_exporting" = "Generando paquete de diagnóstico…";
 "jw_diag_progress_percent" = "%lld%%";
 "jw_diag_progress_step" = "Paso %lld / %lld";
@@ -708,7 +708,7 @@
 "jw_diag_stage_network_replay" = "Reproduciendo solicitudes (≤30 s)…";
 "jw_diag_stage_network_snapshot" = "Capturando red en tiempo real…";
 "jw_diag_stage_resource_replay" = "Recuperando recursos (≤16 s)…";
-"jw_diag_stage_save_share" = "Guardando y abriendo para compartir…";
+"jw_diag_stage_save_share" = "Abriendo el panel para compartir…";
 "jw_diag_stage_storage" = "Capturando Web Storage…";
 "jw_diag_stage_zip" = "Empaquetando archivo de diagnóstico…";
 "jw_edit_url" = "Editar la URL actual";

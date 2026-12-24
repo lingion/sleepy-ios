@@ -42,6 +42,19 @@ final class LocaleAndL10nTests: XCTestCase {
         }
     }
 
+    /// 审计回归: 导出物写在临时目录后走分享面板, 文案不得声称已存到 Download 目录。
+    func testExportMessagesDoNotClaimDownloadDirectory() {
+        for lang in ["zh-CN", "zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            for key in ["jw_diag_export_saved", "export_saved_to"] {
+                let text = L10n.format(key, "a.zip")
+                XCTAssertFalse(text.contains("Download"), "语言 \(lang): \(text)")
+                XCTAssertTrue(text.contains("a.zip"), "语言 \(lang): \(text)")
+            }
+            XCTAssertFalse(L10n.t("jw_diag_stage_save_share").contains("Download"), "语言 \(lang)")
+        }
+    }
+
     func testApplyLanguagePostsDidChangeNotification() {
         let exp = expectation(forNotification: L10n.didChangeNotification, object: nil)
         LocaleHelper.applyLanguage("en")
