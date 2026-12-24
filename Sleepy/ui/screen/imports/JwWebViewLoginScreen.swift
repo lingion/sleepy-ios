@@ -190,21 +190,8 @@ struct JwWebViewLoginScreen: View {
         }
         .overlay(alignment: .bottom) {
             if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
+                SleepySnackbar(message: msg) { snackMessage = nil }
                     .padding(.bottom, 80)
-                    .task(id: msg) {
-                        // ← M3 SnackbarDuration.Short ≈ 4s (原版本 默认系统时长);
-                        //   旧自造 2.5s 漂移修正 (F083 UI 细节项)
-                        try? await Task.sleep(nanoseconds: 4_000_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
             }
         }
     }

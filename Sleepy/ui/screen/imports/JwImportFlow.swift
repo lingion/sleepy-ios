@@ -378,13 +378,12 @@ struct JwImportFlow: View {
             if let msg = statusMsg ?? diagnosticExport.pageNotice(sectionVisible: diagnosticSectionVisible) {
                 VStack {
                     Spacer()
-                    Text(msg)
-                        .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                        .foregroundColor(colors.onSurface)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(colors.surfaceContainerHighest)
-                        .cornerRadius(8)
+                    // 解析进行中和打包进行中的进度提示要一直保留, 结果类提示定时消失。
+                    SleepySnackbar(message: msg,
+                                   duration: msg == L10n.format("import_parsing") || diagnosticExport.isExporting
+                                       ? nil : 4) {
+                        if statusMsg == msg { statusMsg = nil } else { diagnosticExport.clearStatus() }
+                    }
                         .padding(.bottom, 16)
                 }
                 .zIndex(1)

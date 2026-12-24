@@ -177,3 +177,28 @@ private struct OptionalBlockButtonId: ViewModifier {
         }
     }
 }
+
+/// 底部提示条: 停留时长和圆角全应用一致。duration 传 nil 表示进度类提示, 不自动消失。
+struct SleepySnackbar: View {
+    let message: String
+    var duration: Double? = 4
+    var onExpire: () -> Void = {}
+
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 14))
+            .foregroundColor(colors.onSurface)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(colors.surfaceContainerHighest)
+            .cornerRadius(SleepyShapes.small)
+            .task(id: message) {
+                guard let duration else { return }
+                try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                withAnimation { onExpire() }
+            }
+    }
+}

@@ -367,25 +367,13 @@ struct ImportSheet: View {
         //   导入成功提示(不再跳编辑课表页), 底部胶囊浮层, 复用 JwImportFlow statusMsg 同款
         .overlay(alignment: .bottom) {
             if let msg = successMsg {
-                Text(msg)
-                    .font(.system(size: 14))   // ← 原 Snackbar bodyMedium 14
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
+                // UI 测试态延到 6s(← ExportScreen/MineScreen 同款): 串行套件
+                // 下确认 sheet dismiss + 快照延迟会错过较短的存活窗口。
+                SleepySnackbar(message: msg,
+                               duration: ProcessInfo.processInfo.arguments
+                                   .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4) { successMsg = nil }
                     .padding(.bottom, 16)
                     .transition(.opacity)
-                    .onAppear {
-                        // UI 测试态延到 6s(← ExportScreen/MineScreen 同款): 串行套件
-                        // 下确认 sheet dismiss + 快照延迟会错过 2.5s 存活窗口
-                        // (2026-10-24 串行 run: tap 确认→首查 snackbar 间隔 3.6s)。
-                        let life: Double = ProcessInfo.processInfo.arguments
-                            .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 2.5
-                        DispatchQueue.main.asyncAfter(deadline: .now() + life) {
-                            if successMsg == msg { withAnimation { successMsg = nil } }
-                        }
-                    }
                     .accessibilityIdentifier("import_success_snackbar")
             }
         }
