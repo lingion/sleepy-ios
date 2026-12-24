@@ -315,12 +315,13 @@ enum ScheduleExporter {
             // v7.10.16k 无损闭环: DESCRIPTION 写"第X-Y节"(字面 \n 转义换行, 与 WakeUp 格式一致:
             // 第X - Y节\n教室\n教师)。旧版只写"老师：X", 导入端读不到节次,
             // 只能按钟点估算 → 11-13节被估成第1节。
-            // issue#55: ownTime 卡再追加 "\nHH:mm-HH:mm" 行(导入端 descLines[3] 恢复 ownTime)。
+            // 教室与教师行即使为空也占位, 按行读取的导入端不会把教师读成教室。
+            // issue#55: ownTime 卡再追加 "\nHH:mm-HH:mm" 行(导入端按末行恢复 ownTime)。
             let ownTimeLine = (usesOwnTime && isNotBlank(c.startTime) && isNotBlank(c.endTime))
                 ? "\\n\(c.startTime)-\(c.endTime)" : ""
             lines.append("DESCRIPTION:第\(c.startNode) - \(c.startNode + c.step - 1)节" +
-                (isNotBlank(c.room) ? "\\n\(escapeIcs(c.room))" : "") +
-                (isNotBlank(c.teacher) ? "\\n\(escapeIcs(c.teacher))" : "") + ownTimeLine)
+                "\\n\(isNotBlank(c.room) ? escapeIcs(c.room) : "")" +
+                "\\n\(isNotBlank(c.teacher) ? escapeIcs(c.teacher) : "")" + ownTimeLine)
             lines.append("END:VEVENT")
         }
         lines.append("END:VCALENDAR")
@@ -328,7 +329,9 @@ enum ScheduleExporter {
     }
 
     private static func escapeIcs(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\")
+        s.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: ",", with: "\\,")
             .replacingOccurrences(of: ";", with: "\\;")
             .replacingOccurrences(of: "\n", with: "\\n")

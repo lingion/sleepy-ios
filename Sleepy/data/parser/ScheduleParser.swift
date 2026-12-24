@@ -68,9 +68,9 @@ enum ScheduleParser {
     private static let timeTableRe: NSRegularExpression? = try? NSRegularExpression(
         pattern: "^\\s*(?:时间表|节次|第)?\\s*(\\d{1,2})(?:\\s*[-–]\\s*(\\d{1,2}))?\\s*节?\\s*[\\s:：]*\\s*(\\d{1,2}):(\\d{2})\\s*[-–~～至\\s]+\\s*(\\d{1,2}):(\\d{2})\\s*$")
 
-    /// 自定义时间行(ICS DESCRIPTION 第 4 行) — "20:50-22:00"
+    /// 自定义时间行(ICS DESCRIPTION 末行) — "20:50-22:00"
     private static let ownTimeLineRe: NSRegularExpression? = try? NSRegularExpression(
-        pattern: "(\\d{1,2}:\\d{2})-(\\d{1,2}:\\d{2})")
+        pattern: "^(\\d{1,2}:\\d{2})-(\\d{1,2}:\\d{2})$")
 
     // MARK: - 正则小工具(NSString 域, 避免 String/NSRange 混用)
 
@@ -647,7 +647,7 @@ enum ScheduleParser {
     /// - 同(课名,星期,节次,教师)的多个 VEVENT 按周序列合并:
     ///   连续拼合→type=0; 全同奇偶且间距2→单/双周; 否则(散周)保持独立行
     /// - 全校作息收割: 节次 → (start,end), 跨 lunch 的多节块只锚定两端
-    private static func parseIcs(_ text: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
+    private static func parseIcs(_ source: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
         struct Event {
             let name: String, day: Int, startNode: Int, step: Int
             let teacher: String, room: String
@@ -655,6 +655,8 @@ enum ScheduleParser {
             let ownStart: String, ownEnd: String
         }
 
+        // 换行统一为 LF 并整体反折行(RFC 5545 §3.1: 换行后接空格或制表符是续行)
+        let text = unfoldIcs(source)
         var events: [Event] = []
         let isNeuIcs = matches(try? NSRegularExpression(
             pattern: "^PRODID:.*NEU_Wisedu2Wakeup",
@@ -672,36 +674,50 @@ enum ScheduleParser {
             let endIdx = raw.range(of: "END:VEVENT")?.lowerBound ?? raw.endIndex
             let block = String(raw[raw.startIndex..<endIdx])
 
-            guard let summary = extractIcsField(block, "SUMMARY") else { continue }
-            let location = extractIcsField(block, "LOCATION") ?? ""
-            let description = extractIcsField(block, "DESCRIPTION") ?? ""
-            let descLines = description.components(separatedBy: "\\n")
+            guard let summary = extractIcsField(block, "SUMMARY").map(unescapeIcs) else { continue }
+            let location = unescapeIcs(extractIcsField(block, "LOCATION") ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let description = unescapeIcs(extractIcsField(block, "DESCRIPTION") ?? "")
+            let descLines = description.components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
 
-            // WakeUp: DESCRIPTION="第X - Y节\n教室\n教师", LOCATION="教室 教师" / Sleepy: DESCRIPTION="老师：X"
-            let teacher: String
-            if descLines.count >= 3 {
-                teacher = descLines[2].trimmingCharacters(in: .whitespaces)
-            } else if description.hasPrefix("老师：") {
-                teacher = String(description.dropFirst("老师：".count)).trimmingCharacters(in: .whitespaces)
-            } else if description.hasPrefix("老师:") {
-                teacher = String(description.dropFirst("老师:".count)).trimmingCharacters(in: .whitespaces)
-            } else {
-                teacher = ""
+            // WakeUp 与 Sleepy: DESCRIPTION="第X - Y节\n教室\n教师[\nHH:mm-HH:mm]"; 旧 Sleepy: "老师：X"
+            let nodeFirst = extractIcsNode(descLines.first ?? "") != nil
+            var fields = Array(descLines.dropFirst())
+            // issue#55: ownTime 时间行固定在末行, 不按下标取 — 旧版导出会省略空教室/空教师行
+            var ownTimeLine = ""
+            if nodeFirst, let last = fields.last, matches(ownTimeLineRe, last) {
+                ownTimeLine = fields.removeLast()
             }
-            let room: String
-            if descLines.count >= 2, !isBlank(descLines[1]) {
-                room = descLines[1].trimmingCharacters(in: .whitespaces)
-            } else if !location.isEmpty && !teacher.isEmpty && location.hasSuffix(teacher) {
-                room = String(location.dropLast(teacher.count)).trimmingCharacters(in: .whitespaces)
-            } else {
-                room = location
-            }
+            let ownTimeMatch = match(ownTimeLineRe, ownTimeLine)
 
-            // issue#55: Sleepy 自家 ICS 在 DESCRIPTION 末尾追加 "\nHH:mm-HH:mm" 时间行
-            // (exportIcs ownTimeLine)。读到 → 恢复 ownTime; WakeUp 原生无此行不受影响。
-            // 布局: [0]=第X-Y节 [1]=教室 [2]=教师 [3]=HH:mm-HH:mm(ownTime 时)
-            let ownTimeLine = descLines.count > 3 ? descLines[3].trimmingCharacters(in: .whitespaces) : ""
-            let ownTimeMatch = ownTimeLine.isEmpty ? nil : match(ownTimeLineRe, ownTimeLine)
+            var teacher = ""
+            var room = ""
+            if nodeFirst && fields.count == 1 {
+                // 旧版导出只剩一行时靠 LOCATION 判断它是教室还是教师
+                let line = fields[0]
+                if !location.isEmpty && (location == line || location.hasPrefix(line + " ")) {
+                    room = line
+                } else {
+                    teacher = line
+                }
+            } else {
+                if fields.count >= 2 {
+                    teacher = fields[1]
+                } else if description.hasPrefix("老师：") {
+                    teacher = String(description.dropFirst("老师：".count)).trimmingCharacters(in: .whitespaces)
+                } else if description.hasPrefix("老师:") {
+                    teacher = String(description.dropFirst("老师:".count)).trimmingCharacters(in: .whitespaces)
+                }
+                room = fields.first ?? ""
+            }
+            if room.isEmpty {
+                if !location.isEmpty && !teacher.isEmpty && location.hasSuffix(teacher) {
+                    room = String(location.dropLast(teacher.count)).trimmingCharacters(in: .whitespaces)
+                } else {
+                    room = location
+                }
+            }
 
             guard let day = extractIcsDayOfWeek(block) else { continue }
             guard let dtstart = extractIcsDate(block) else { continue }
@@ -944,15 +960,44 @@ enum ScheduleParser {
         return (a, b - a + 1)
     }
 
+    /// 换行归一为 LF, 再去掉所有折行(换行 + 一个空格或制表符)
+    private static func unfoldIcs(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n", options: .literal)
+            .replacingOccurrences(of: "\r", with: "\n", options: .literal)
+            .replacingOccurrences(of: "\n ", with: "", options: .literal)
+            .replacingOccurrences(of: "\n\t", with: "", options: .literal)
+    }
+
+    /// RFC 5545 §3.3.11 TEXT 反转义, 单遍处理: \\ \, \; \n \N; 其他反斜杠原样保留
+    private static func unescapeIcs(_ value: String) -> String {
+        var out = ""
+        var escaped = false
+        for ch in value {
+            if escaped {
+                escaped = false
+                switch ch {
+                case "n", "N": out.append("\n")
+                case "\\", ",", ";": out.append(ch)
+                default: out.append("\\"); out.append(ch)
+                }
+            } else if ch == "\\" {
+                escaped = true
+            } else {
+                out.append(ch)
+            }
+        }
+        if escaped { out.append("\\") }
+        return out
+    }
+
     private static func extractIcsField(_ block: String, _ name: String) -> String? {
-        // ICS 字段可能折行 (下一行以空格开头) — (?m)^NAME(?:;[^:]*)?:(.*(?:\n .*)*)
-        let pattern = "(?m)^\(name)(?:;[^:]*)?:(.*(?:\\n .*)*)"
+        // 调用方传入的文本已反折行
+        let pattern = "(?m)^\(name)(?:;[^:]*)?:(.*)"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let ns = block as NSString
         guard let m = regex.firstMatch(in: block, range: NSRange(location: 0, length: ns.length)),
               m.numberOfRanges > 1, let r = Range(m.range(at: 1), in: block) else { return nil }
         return block[r]
-            .replacingOccurrences(of: "\n ", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

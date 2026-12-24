@@ -400,6 +400,44 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(r.startDate, "2026-02-23")
     }
 
+    // MARK: - ICS 描述行、转义与折行
+
+    func testIcsRoundTripKeepsTeacherWhenRoomIsEmpty() throws {
+        let table = TimeTableEntity(name: "t", startDate: "2026-02-23", id: 1)
+        let course = CourseEntity(groupId: "", tableId: 1, courseName: "晚课", teacher: "张三", room: "",
+                                  day: 1, startNode: 11, step: 2, startWeek: 1, endWeek: 8, type: 0,
+                                  color: "#FF6750A4", ownTime: true, startTime: "20:50", endTime: "22:00", id: 0)
+        let parsed = try ScheduleParser.parse(ScheduleExporter.exportIcs(table, [course]), defaultTableId: 1).get()
+        XCTAssertEqual(parsed.courses.map(\.teacher), ["张三"])
+        XCTAssertEqual(parsed.courses.map(\.room), [""])
+        XCTAssertEqual(parsed.courses.map(\.startTime), ["20:50"])
+        XCTAssertEqual(parsed.courses.map(\.endTime), ["22:00"])
+    }
+
+    func testIcsFromOlderExportWithoutRoomLineKeepsTeacherAndOwnTime() throws {
+        let ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:晚课\nDTSTART:20260302T205000\nDTEND:20260302T220000\n" +
+            "DESCRIPTION:第11 - 12节\\n张三\\n20:50-22:00\nEND:VEVENT\nEND:VCALENDAR\n"
+        let course = try XCTUnwrap(ScheduleParser.parse(ics, defaultTableId: 1).get().courses.first)
+        XCTAssertEqual(course.teacher, "张三")
+        XCTAssertEqual(course.room, "")
+        XCTAssertEqual(course.startTime, "20:50")
+    }
+
+    func testIcsUnescapesTextAndUnfoldsCrlfTabContinuation() throws {
+        let ics = [
+            "BEGIN:VCALENDAR", "BEGIN:VEVENT",
+            "SUMMARY:很长的课", "\t程名称",
+            "DTSTART:20260302T080000", "DTEND:20260302T094000",
+            "LOCATION:A楼\\,101",
+            "DESCRIPTION:第1 - 2节\\nA楼\\,101\\n张", " 三",
+            "END:VEVENT", "END:VCALENDAR",
+        ].joined(separator: "\r\n")
+        let course = try XCTUnwrap(ScheduleParser.parse(ics, defaultTableId: 1).get().courses.first)
+        XCTAssertEqual(course.courseName, "很长的课程名称")
+        XCTAssertEqual(course.room, "A楼,101")
+        XCTAssertEqual(course.teacher, "张三")
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {
