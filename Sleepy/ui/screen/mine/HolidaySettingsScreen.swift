@@ -6,7 +6,6 @@
 // 网络段+用户覆盖段合并逻辑在 HolidayRangeOps(纯函数, ← HolidayRange.kt)。
 
 import SwiftUI
-import WidgetKit
 
 private enum HolidayUiState {
     case loading
@@ -79,13 +78,9 @@ struct HolidaySettingsScreen: View {
         prefs.updateHolidayTransfer(id, sourceDate: sourceDate, targetDate: targetDate, segmentId: segmentId)
         transfers = prefs.getHolidayTransfers(id)
         // Only the foreground timetable refresh is scoped to its current table.
-        // Widgets and reminders may use another table selected in this page.
+        // Widgets, watch and reminders follow the holiday change notification.
         if id == tableId {
             refreshTransfer?()
-        }
-        Task.detached(priority: .background) {
-            WidgetCenter.shared.reloadAllTimelines()
-            ReminderRescheduler.shared.request()
         }
     }
 
@@ -95,7 +90,6 @@ struct HolidaySettingsScreen: View {
         next.append(range)
         prefs.setHolidayRanges(next)
         reload()
-        ReminderRescheduler.shared.request()
     }
 
     /**
@@ -115,14 +109,12 @@ struct HolidaySettingsScreen: View {
         }
         prefs.setHolidayRanges(next)
         reload()
-        ReminderRescheduler.shared.request()
     }
 
     /// 恢复默认: 移除该 id 的覆盖(含 REMOVED 型), 网络段随之回来 ← restoreRange
     private func restoreRange(_ range: HolidayRange) {
         prefs.setHolidayRanges(overrides.filter { $0.id != range.id })
         reload()
-        ReminderRescheduler.shared.request()
     }
 
     private func load(_ targetYear: Int, force: Bool = false) {
@@ -143,7 +135,7 @@ struct HolidaySettingsScreen: View {
                 } else {
                     state = .loaded(entries)
                 }
-                if force { ReminderRescheduler.shared.request() }
+                if force { prefs.notifyHolidayDataChanged() }
             }
         }
     }

@@ -10,6 +10,7 @@
 //
 // applicationContext = "最近意图" 语义, 系统自行送达/重试, 无需 transferFile 队列。
 
+import WidgetKit
 import Foundation
 import WatchConnectivity
 
@@ -134,5 +135,27 @@ final class WatchSyncCoordinator: NSObject, WCSessionDelegate {
     /// 守卫在 syncNow 内)。
     public func sessionWatchStateDidChange(_ session: WCSession) {
         syncNow()
+    }
+}
+
+/// 节假日数据变化后统一刷新依赖它的外部界面: 桌面小组件、手表快照、提醒排期。
+final class HolidayChangeRefresher {
+    private let center: NotificationCenter
+    private var token: NSObjectProtocol?
+
+    init(center: NotificationCenter = .default,
+         reloadWidgets: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() },
+         syncWatch: @escaping () -> Void = { WatchSyncCoordinator.shared.scheduleSync() },
+         rescheduleReminders: @escaping () -> Void = { ReminderRescheduler.shared.request() }) {
+        self.center = center
+        token = center.addObserver(forName: AppPrefs.holidayDataDidChange, object: nil, queue: nil) { _ in
+            reloadWidgets()
+            syncWatch()
+            rescheduleReminders()
+        }
+    }
+
+    deinit {
+        if let token { center.removeObserver(token) }
     }
 }

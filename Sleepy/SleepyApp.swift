@@ -41,6 +41,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     let repository: ScheduleRepository
     let notificationScheduler: NotificationScheduler
     let rootViewModel: AppRootViewModel
+    // 节假日开关、区间、调休映射变化 → 刷小组件、手表快照与提醒
+    private let holidayChangeRefresher = HolidayChangeRefresher()
 
     override init() {
         database = AppDatabase.getShared()

@@ -482,6 +482,18 @@ final class AppPrefs {
         if Self.isWidgetPreference(key) { widgetSharedDefaults?.set(value, forKey: key) }
     }
 
+    /// 节假日开关、区间、调休映射或年度数据变化; 主 App 据此刷新小组件、手表与提醒。
+    static let holidayDataDidChange = Notification.Name("sleepy.holiday.dataDidChange")
+
+    func notifyHolidayDataChanged() {
+        NotificationCenter.default.post(name: Self.holidayDataDidChange, object: self)
+    }
+
+    private func setHolidayPreference(_ value: Any?, forKey key: String) {
+        setPreference(value, forKey: key)
+        notifyHolidayDataChanged()
+    }
+
     /// Only the application publishes. An extension never overwrites valid shared
     /// settings with defaults from its separate standard domain. Missing App Group
     /// access retains the previous process-local fallback.
@@ -1000,13 +1012,13 @@ final class AppPrefs {
     func isHolidayGreyHoliday() -> Bool {
         sp().object(forKey: Self.KEY_HOLIDAY_GREY_HOLIDAY) as? Bool ?? true
     }
-    func setHolidayGreyHoliday(_ v: Bool) { setPreference(v, forKey: Self.KEY_HOLIDAY_GREY_HOLIDAY) }
+    func setHolidayGreyHoliday(_ v: Bool) { setHolidayPreference(v, forKey: Self.KEY_HOLIDAY_GREY_HOLIDAY) }
 
     /// 周末灰显开关 — 默认 true ← isHolidayGreyWeekend
     func isHolidayGreyWeekend() -> Bool {
         sp().object(forKey: Self.KEY_HOLIDAY_GREY_WEEKEND) as? Bool ?? true
     }
-    func setHolidayGreyWeekend(_ v: Bool) { setPreference(v, forKey: Self.KEY_HOLIDAY_GREY_WEEKEND) }
+    func setHolidayGreyWeekend(_ v: Bool) { setHolidayPreference(v, forKey: Self.KEY_HOLIDAY_GREY_WEEKEND) }
 
     /// 灰显样式 — 默认 "grey" ← getHolidayStyle/setHolidayStyle
     func getHolidayStyle() -> String {
@@ -1014,14 +1026,14 @@ final class AppPrefs {
     }
     func setHolidayStyle(_ style: String) {
         precondition(style == "grey" || style == "strikethrough")
-        setPreference(style, forKey: Self.KEY_HOLIDAY_STYLE)
+        setHolidayPreference(style, forKey: Self.KEY_HOLIDAY_STYLE)
     }
 
     /// 忽略补班日 — 默认 true ← isHolidayIgnoreWorkday
     func isHolidayIgnoreWorkday() -> Bool {
         sp().object(forKey: Self.KEY_HOLIDAY_IGNORE_WORKDAY) as? Bool ?? true
     }
-    func setHolidayIgnoreWorkday(_ v: Bool) { setPreference(v, forKey: Self.KEY_HOLIDAY_IGNORE_WORKDAY) }
+    func setHolidayIgnoreWorkday(_ v: Bool) { setHolidayPreference(v, forKey: Self.KEY_HOLIDAY_IGNORE_WORKDAY) }
 
     /// 用户范围化覆盖段: 编辑/新增/删除节日段 ← getHolidayRanges/setHolidayRanges
     func getHolidayRanges() -> [HolidayRange] {
@@ -1039,7 +1051,7 @@ final class AppPrefs {
         return decoded
     }
     func setHolidayRanges(_ ranges: [HolidayRange]) {
-        setPreference(HolidayRangeOps.encodeOverrides(ranges), forKey: Self.KEY_HOLIDAY_OVERRIDES)
+        setHolidayPreference(HolidayRangeOps.encodeOverrides(ranges), forKey: Self.KEY_HOLIDAY_OVERRIDES)
     }
 
     // ===== 节假日提醒规则开关 (v1.0.60 对齐) =====
@@ -1138,7 +1150,7 @@ final class AppPrefs {
     }
 
     func setHolidayTransfers(_ tableId: Int64, _ transfers: [HolidayTransferEntry]) {
-        setPreference(HolidayTransferOps.encodeTransfers(transfers), forKey: Self.transferKey(tableId))
+        setHolidayPreference(HolidayTransferOps.encodeTransfers(transfers), forKey: Self.transferKey(tableId))
     }
 
     /// 设/改某放假日的映射; targetDate = nil → 清除该放假日(回到自然星期)。

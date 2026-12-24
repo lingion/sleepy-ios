@@ -395,3 +395,31 @@ final class HolidayManagerTests: XCTestCase {
         HolidayManager.dateFormat.string(from: date)
     }
 }
+
+/// 审计回归: 节假日设置变化后, 小组件、手表快照和提醒都要刷新。
+final class HolidayChangeRefreshTests: XCTestCase {
+    func testEveryHolidayWriteRefreshesWidgetsWatchAndReminders() {
+        let prefs = AppPrefs.shared
+        let originalRanges = prefs.getHolidayRanges()
+        let tableId = Int64.random(in: 1_000_000_000...2_000_000_000)
+        var widgets = 0, watch = 0, reminders = 0
+        let refresher = HolidayChangeRefresher(
+            reloadWidgets: { widgets += 1 },
+            syncWatch: { watch += 1 },
+            rescheduleReminders: { reminders += 1 })
+
+        let writes: [() -> Void] = [
+            { prefs.setHolidayGreyHoliday(prefs.isHolidayGreyHoliday()) },
+            { prefs.setHolidayGreyWeekend(prefs.isHolidayGreyWeekend()) },
+            { prefs.setHolidayIgnoreWorkday(prefs.isHolidayIgnoreWorkday()) },
+            { prefs.setHolidayStyle(prefs.getHolidayStyle()) },
+            { prefs.setHolidayRanges(originalRanges) },
+            { prefs.setHolidayTransfers(tableId, []) },
+        ]
+        for (index, write) in writes.enumerated() {
+            write()
+            XCTAssertEqual([widgets, watch, reminders], Array(repeating: index + 1, count: 3), "第 \(index) 项写入")
+        }
+        withExtendedLifetime(refresher) {}
+    }
+}
