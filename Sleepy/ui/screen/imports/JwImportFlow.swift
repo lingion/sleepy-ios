@@ -154,6 +154,32 @@ struct JwImportEntryRoute {
     }
 }
 
+/// 排错入口的选校状态。整个排错抓取期间(含结果弹窗关闭后)保持选中,
+/// 只有返回选校页或改走正常导入才清空, 否则抓取页会失去学校而退回选校页。
+struct JwDiagnosticEntry {
+    private(set) var school: JwSchoolInfo?
+    /// 当前告知弹窗由排错入口触发; 取消后必须清掉, 避免影响下一次正常选校。
+    private(set) var awaitsCatalogNotice = false
+
+    var isActive: Bool { school != nil }
+
+    mutating func request(_ school: JwSchoolInfo) -> JwImportEntryRoute {
+        open(school, JwImportEntryRoute(school: school))
+    }
+
+    mutating func acceptCatalogNotice(_ school: JwSchoolInfo) -> JwImportEntryRoute {
+        open(school, JwImportEntryRoute(school: school, acceptedCatalogNotice: true))
+    }
+
+    mutating func reset() { self = JwDiagnosticEntry() }
+
+    private mutating func open(_ school: JwSchoolInfo, _ route: JwImportEntryRoute) -> JwImportEntryRoute {
+        self.school = route.stage == .webViewLogin ? school : nil
+        awaitsCatalogNotice = route.catalogNotice != nil
+        return route
+    }
+}
+
 // 与 原版本 Regex("""^...$""").matches 同语义的整串匹配。
 private func jwMatchesFull(_ regex: NSRegularExpression, _ s: String) -> Bool {
     let range = NSRange(s.startIndex..., in: s)
@@ -225,7 +251,7 @@ struct JwImportFlow: View {
     @State private var importSourceJson = ""
     @State private var capturedSourceTimeJson = ""
     @State private var datedCourseOrigin = ""
-    @State private var pendingDatedCapture: (html: String, school: JwSchoolInfo, periods: [(Int, String, String)], start: String)?
+    @State private var pendingDatedCapture: (html: String, school: JwSchoolInfo, periods: [(Int, String, String)], start: String, diagnosticOnly: Bool)?
     @State private var showDatedCalendar = false
     @State private var datedFirstWeek = ""
     @State private var datedCalendarError: String?
@@ -250,13 +276,8 @@ struct JwImportFlow: View {
     // ← catalogNotice: 选校准入确认(未验证/待适配条目点进前的告知弹窗)
     //   ← 原 `var catalogNotice by remember { mutableStateOf<JwSchoolInfo?>(null) }`
     @State private var catalogNotice: JwSchoolInfo? = nil
-    // 待处理的 catalogNotice 是否来自排错入口(而非正常导入选校); 接受后分流到
-    // diagnosticSchool 而非 selectedSchool。← 原 `catalogNoticeForDiagnostics`
-    @State private var catalogNoticeForDiagnostics = false
-    // ← diagnosticSchool: 排错测试入口选中的学校(非 nil 时复用同一 WebViewLogin
-    //   页做一次性抓取+解析, 不写草稿/不进预览/不落库)。← 原
-    //   `var diagnosticSchool by remember { mutableStateOf<JwSchoolInfo?>(null) }`
-    @State private var diagnosticSchool: JwSchoolInfo? = nil
+    // 排错测试入口: 复用同一 WebViewLogin 页做抓取和解析, 不写草稿/不进预览/不落库。
+    @State private var diagnosticEntry = JwDiagnosticEntry()
     // ← diagnosticCapture: 排错测试解析完成后展示的一次性结果(JwDiagnosticResultDialog)。
     //   ← 原 `var diagnosticCapture by remember { mutableStateOf<JwDiagnosticCapture?>(null) }`
     @State private var diagnosticCapture: JwDiagnosticCapture? = nil
@@ -292,14 +313,13 @@ struct JwImportFlow: View {
             if let school = catalogNotice {
                 JwCatalogNoticeDialog(
                     school: school,
-                    onDismiss: { catalogNotice = nil },
+                    onDismiss: {
+                        catalogNotice = nil
+                        if diagnosticEntry.awaitsCatalogNotice { diagnosticEntry.reset() }
+                    },
                     onConfirm: {
-                        if catalogNoticeForDiagnostics {
-                            catalogNoticeForDiagnostics = false
-                            catalogNotice = nil
-                            diagnosticSchool = school
-                            exitDraftState.activeImport = requiresDraftExitConfirmation
-                            navigateToStage(.webViewLogin)
+                        if diagnosticEntry.awaitsCatalogNotice {
+                            openDiagnosticRoute(diagnosticEntry.acceptCatalogNotice(school))
                         } else {
                             openSelectedSchool(school, acceptedCatalogNotice: true)
                         }
@@ -345,7 +365,7 @@ struct JwImportFlow: View {
                     message: msg,
                     dumpProgress: dumpProgress,
                     onDismiss: { errorMsg = nil },
-                    onExport: { exportDiagnosticDump(parsedSchool ?? selectedSchool) })
+                    onExport: { exportDiagnosticDump(diagnosticEntry.school ?? parsedSchool ?? selectedSchool) })
                     .zIndex(3)
             }
             // 状态提示(底部)
@@ -434,10 +454,10 @@ struct JwImportFlow: View {
     }
 
     private func openSelectedSchool(_ school: JwSchoolInfo, acceptedCatalogNotice: Bool = false) {
+        diagnosticEntry.reset()
         let route = JwImportEntryRoute(school: school, acceptedCatalogNotice: acceptedCatalogNotice)
         catalogNotice = route.catalogNotice
         guard route.stage == .webViewLogin else { return }
-        diagnosticSchool = nil
         selectedSchool = school
         exitDraftState.activeImport = requiresDraftExitConfirmation
         navigateToStage(route.stage)
@@ -446,15 +466,21 @@ struct JwImportFlow: View {
     /// ← SchoolSelectScreen.onDiagnoseSchool: 排错测试入口, 不写 selectedSchool,
     /// 未验证/待适配学校先走同一个 catalogNotice 告知弹窗(标记来源为排错)。
     private func openDiagnosticSchool(_ school: JwSchoolInfo) {
-        if school.canImport && !school.isUnverified {
-            catalogNoticeForDiagnostics = false
-            diagnosticSchool = school
-            exitDraftState.activeImport = requiresDraftExitConfirmation
-            navigateToStage(.webViewLogin)
-        } else {
-            catalogNoticeForDiagnostics = true
-            catalogNotice = school
-        }
+        openDiagnosticRoute(diagnosticEntry.request(school))
+    }
+
+    private func openDiagnosticRoute(_ route: JwImportEntryRoute) {
+        catalogNotice = route.catalogNotice
+        guard route.stage == .webViewLogin else { return }
+        clearCapturedDiagnostics()
+        navigateToStage(route.stage)
+    }
+
+    /// 换校或离开排错时丢弃旧抓取, 避免把上一所学校的页面和 Cookie 导出到新学校名下。
+    private func clearCapturedDiagnostics() {
+        diagnosticCapture = nil
+        lastCaptureResult = nil
+        lastDiagnosticSnapshot = nil
     }
 
     private func handleDismissAttempt() {
@@ -470,13 +496,18 @@ struct JwImportFlow: View {
 
     private func handleBackFromWebView() {
         if updateExistingCourses { requestExit(); return }
-        if draftId != nil || !parsedCourses.isEmpty {
+        if diagnosticEntry.isActive {
+            // 排错结果不属于待导入内容, 返回选校页即丢弃。
+            parseLifecycle.invalidate()
+            statusMsg = nil
+            diagnosticEntry.reset()
+            clearCapturedDiagnostics()
+            navigateToStage(.selectSchool)
+        } else if draftId != nil || !parsedCourses.isEmpty {
             requestExit()
         } else {
             parseLifecycle.invalidate()
             statusMsg = nil
-            diagnosticSchool = nil
-            diagnosticCapture = nil
             exitDraftState.activeImport = false
             navigateToStage(.selectSchool)
         }
@@ -502,6 +533,8 @@ struct JwImportFlow: View {
             return true
         }
         if pageStage == .configureConfirm && configurationReturnsToPreview { return false }
+        // 排错抓取不改动已载入的草稿, 返回只丢弃排错结果。
+        if pageStage == .webViewLogin && diagnosticEntry.isActive { return false }
         // An incoming draft must resolve its keep/delete choice before a native
         // pop. Its toolbar still calls the existing business back action.
         return exitDraftState.activeImport
@@ -512,7 +545,7 @@ struct JwImportFlow: View {
         page()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(colors.background.ignoresSafeArea())
-            .accessibilityHidden(catalogNotice != nil)
+            .accessibilityHidden(catalogNotice != nil || diagnosticCapture != nil)
             .overlay { flowOverlays }
             .sleepyNavigationBackDisabled(nativeBackDisabled(for: pageStage))
     }
@@ -563,26 +596,39 @@ struct JwImportFlow: View {
     }
 
     private var webViewPage: some View {
-        flowPage(for: .webViewLogin) {
-            if let school = diagnosticSchool ?? selectedSchool {
+        // 模式随每次抓取按值传递, 解析途中返回选校页也不会把排错结果当成正常导入。
+        let diagnosticOnly = diagnosticEntry.isActive
+        return flowPage(for: .webViewLogin) {
+            if let school = diagnosticEntry.school ?? selectedSchool {
                 JwWebViewLoginScreen(
                     school: school,
-                    onHtmlCaptured: onHtmlCaptured,
+                    onHtmlCaptured: { html, sch, periods, start in
+                        onHtmlCaptured(html, sch, periods, start, diagnosticOnly: diagnosticOnly)
+                    },
                     onBack: { handleBackFromWebView() },
                     onDismiss: { requestExit() },
-                    onWebViewReady: { webViewForDump = $0 },
+                    onWebViewReady: {
+                        webViewForDump = $0
+                        lastDiagnosticSnapshot = nil
+                    },
                     onCaptureError: { result, hint in
                         handleCaptureError(result, hint)
                     },
                     onCaptureSnapshotResult: { result in
                         lastCaptureResult = result
+                        // 排错路径在解析前统一留存快照, 覆盖不经过本回调的接口抓取协议。
+                        guard !diagnosticOnly else { return }
                         Task { @MainActor in
                             lastDiagnosticSnapshot = await captureSuccessfulDiagnosticSnapshot(result)
                         }
-                    }, selectedSgAdapterId: diagnosticSchool != nil ? "" : selectedSgAdapterId,
-                    onSgAdapterSelected: { selectedSgAdapterId = $0; checkpointDraft() },
+                    }, selectedSgAdapterId: diagnosticOnly ? "" : selectedSgAdapterId,
+                    onSgAdapterSelected: { adapterId in
+                        guard !diagnosticOnly else { return }
+                        selectedSgAdapterId = adapterId
+                        checkpointDraft()
+                    },
                     locksImportEntry: updateExistingCourses,
-                    diagnosticOnly: diagnosticSchool != nil)
+                    diagnosticOnly: diagnosticOnly)
             } else if updateExistingCourses {
                 Color.clear
             } else {
@@ -905,23 +951,29 @@ struct JwImportFlow: View {
             errorMsg = L10n.format("jw_parse_empty")
         }
         lastCaptureResult = result
+        lastDiagnosticSnapshot = nil
         statusMsg = nil
     }
 
     private func onHtmlCaptured(_ html: String, _ sch: JwSchoolInfo,
                                 _ periods: [(Int, String, String)],
-                                _ termStartDate: String) {
+                                _ termStartDate: String,
+                                diagnosticOnly: Bool) {
         statusMsg = L10n.format("import_parsing")
         // UCAS 详情补全要发原生 HTTP, 必须离开主线程; 回来后仍回主线程改 @State
         Task { @MainActor in
-            await parseAndAdvance(html, sch, periods, termStartDate)
+            await parseAndAdvance(html, sch, periods, termStartDate, diagnosticOnly: diagnosticOnly)
         }
     }
 
     private func parseAndAdvance(_ html: String, _ sch: JwSchoolInfo,
                                  _ periods: [(Int, String, String)],
-                                 _ termStartDate: String) async {
+                                 _ termStartDate: String,
+                                 diagnosticOnly: Bool,
+                                 keepsDiagnosticSnapshot: Bool = false) async {
         guard !didFinishFlow else { return }
+        // 抓取回调排队期间已离开排错页, 结果直接丢弃。
+        if diagnosticOnly && !diagnosticEntry.isActive { return }
         capturedLocally = false
         if updateExistingCourses {
             guard let target = authorizedUpdate, targetTableId == target.id,
@@ -934,6 +986,16 @@ struct JwImportFlow: View {
             }
         }
         let epoch = parseLifecycle.beginParse()
+        if diagnosticOnly && !keepsDiagnosticSnapshot {
+            // 先留存原始抓取再解析, 这样解析失败或空结果时也能导出当前学校的排查包。
+            let captured = FrameCaptureResult(selectedFramePath: ["(top)"], html: html,
+                                              matchedAnchors: [], status: .ok)
+            lastCaptureResult = captured
+            lastDiagnosticSnapshot = nil
+            let snapshot = await captureSuccessfulDiagnosticSnapshot(captured)
+            guard parseLifecycle.accepts(epoch, didFinishFlow: didFinishFlow) else { return }
+            lastDiagnosticSnapshot = snapshot
+        }
         // T6 双层判定: sch.type 已知直接用; 空 → HTML/URL 组合兜底
         let rawType = sch.type
         let effectiveType = (rawType?.isEmpty == false ? rawType : nil)
@@ -957,7 +1019,7 @@ struct JwImportFlow: View {
                     htmlForParse = try JwShsmuCaptureCalendar.bind(htmlForParse, firstWeekDate: existing.startDate, basis: .EXISTING_TABLE)
                 } catch { errorMsg = error.localizedDescription; statusMsg = nil; return }
             } else {
-                pendingDatedCapture = (htmlForParse, sch, periods, termStartDate)
+                pendingDatedCapture = (htmlForParse, sch, periods, termStartDate, diagnosticOnly)
                 datedFirstWeek = ""; datedCalendarError = nil; showDatedCalendar = true; statusMsg = nil
                 return
             }
@@ -982,14 +1044,11 @@ struct JwImportFlow: View {
             statusMsg = nil
             return
         }
-        if diagnosticSchool != nil {
-            // ← 原版本 JwImportActivity.kt: `if (diagnosing != null) { diagnosticCapture =
-            //   JwDiagnosticCapture(...); statusMsg = null; return@launch }` — 仅排错,
-            //   到此为止, 不写待导入状态/草稿/最近学校, 停留在 WebViewLogin 页上展示结果弹窗。
+        if diagnosticOnly {
+            // 仅排错: 到此为止, 不写待导入状态/草稿/最近学校, 停留在抓取页上展示结果弹窗。
             let periodCount = JwSourcePeriods.resolve(
                 htmlForParse, effectiveType, schoolName: sch.name, captured: periods).count
             diagnosticCapture = JwDiagnosticCapture(school: sch, courses: courses, periodCount: periodCount)
-            diagnosticSchool = nil
             statusMsg = nil
             return
         }
@@ -1071,7 +1130,10 @@ struct JwImportFlow: View {
         do {
             let bound = try JwShsmuCaptureCalendar.bind(pending.html, firstWeekDate: datedFirstWeek, basis: .USER_CONFIRMED)
             pendingDatedCapture = nil; showDatedCalendar = false
-            Task { @MainActor in await parseAndAdvance(bound, pending.school, pending.periods, pending.start) }
+            Task { @MainActor in
+                await parseAndAdvance(bound, pending.school, pending.periods, pending.start,
+                                      diagnosticOnly: pending.diagnosticOnly, keepsDiagnosticSnapshot: true)
+            }
         } catch { datedCalendarError = error.localizedDescription }
     }
 
@@ -1845,12 +1907,13 @@ struct JwDiagnosticResultDialog: View {
                             .accessibilityIdentifier("jw_diag_result_status")
                     }
                     DialogActionButtons(
-                        confirmText: L10n.format("jw_pending_close"),
-                        onConfirm: onClose,
-                        thirdText: L10n.format("jw_diag_export_btn"),
-                        onThird: onExport,
+                        confirmText: L10n.t("jw_diag_export_btn"),
+                        onConfirm: onExport,
+                        dismissText: L10n.t("jw_pending_close"),
+                        onDismiss: onClose,
                         confirmEnabled: !exporting,
-                        confirmIdentifier: "jw_diag_result_close")
+                        confirmIdentifier: "jw_diag_result_export",
+                        dismissIdentifier: "jw_diag_result_close")
                 }
             }
             .padding(24)
@@ -1859,6 +1922,7 @@ struct JwDiagnosticResultDialog: View {
                 .fill(colors.surfaceContainerHigh))
             .padding(.horizontal, 24)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jw_diag_result_dialog")
     }
 }

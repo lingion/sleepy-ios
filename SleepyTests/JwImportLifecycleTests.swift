@@ -101,6 +101,52 @@ final class JwImportLifecycleTests: XCTestCase {
         }
     }
 
+    private func diagnosticSchool(_ name: String, status: String = JwSchoolInfo.STATUS_SUPPORTED,
+                                  type: String = "qz") -> JwSchoolInfo {
+        JwSchoolInfo(sortKey: "T", name: name, url: "https://jw.example.edu/", type: type, status: status)
+    }
+
+    func testDiagnosticEntryStaysOnTheChosenSchoolUntilReset() {
+        let school = diagnosticSchool("Supported")
+        var entry = JwDiagnosticEntry()
+        XCTAssertFalse(entry.isActive)
+        XCTAssertEqual(entry.request(school).stage, .webViewLogin)
+        XCTAssertEqual(entry.school, school)
+        XCTAssertFalse(entry.awaitsCatalogNotice)
+        entry.reset()
+        XCTAssertNil(entry.school)
+        XCTAssertFalse(entry.isActive)
+    }
+
+    func testDismissedDiagnosticNoticeDoesNotLeakIntoTheNextSelection() {
+        let school = diagnosticSchool("Unverified", status: JwSchoolInfo.STATUS_UNVERIFIED)
+        var entry = JwDiagnosticEntry()
+        let route = entry.request(school)
+        XCTAssertEqual(route.stage, .selectSchool)
+        XCTAssertEqual(route.catalogNotice, school)
+        XCTAssertFalse(entry.isActive)
+        XCTAssertTrue(entry.awaitsCatalogNotice)
+        entry.reset()
+        XCTAssertFalse(entry.awaitsCatalogNotice)
+        XCTAssertFalse(entry.isActive)
+    }
+
+    func testAcceptedDiagnosticNoticeActivatesOnlyImportableSchools() {
+        var entry = JwDiagnosticEntry()
+        let unverified = diagnosticSchool("Unverified", status: JwSchoolInfo.STATUS_UNVERIFIED)
+        _ = entry.request(unverified)
+        XCTAssertEqual(entry.acceptCatalogNotice(unverified).stage, .webViewLogin)
+        XCTAssertEqual(entry.school, unverified)
+        XCTAssertFalse(entry.awaitsCatalogNotice)
+
+        let pending = diagnosticSchool("Pending", status: JwSchoolInfo.STATUS_PENDING)
+        _ = entry.request(pending)
+        XCTAssertFalse(entry.isActive, "a new request must drop the previous school")
+        XCTAssertEqual(entry.acceptCatalogNotice(pending).stage, .selectSchool)
+        XCTAssertFalse(entry.isActive)
+        XCTAssertFalse(entry.awaitsCatalogNotice)
+    }
+
     func testNewParseAndFlowExitRejectEarlierAsyncReplies() {
         var lifecycle = JwImportParseLifecycle()
         let old = lifecycle.beginParse()
