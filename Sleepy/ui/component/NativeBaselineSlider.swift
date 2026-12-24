@@ -14,13 +14,35 @@ struct NativeBaselineSlider: View {
     var baselineTolerance: Double? = nil
     var onValueCommit: (Double) -> Void = { _ in }
     var identifier: String? = nil
+    /// 拖动触感的区间数。nil 时由 step 换算, 连续滑杆按 40 段。
+    var hapticIntervals: Int? = nil
 
     var body: some View {
         NativeBaselineSliderTrack(value: value, range: range, baseline: baseline, label: label,
             valueText: valueText, onValueChange: onValueChange, onFinished: onFinished,
             allowedRange: allowedRange, step: step, baselineTolerance: baselineTolerance,
-            onValueCommit: onValueCommit, identifier: identifier)
+            onValueCommit: onValueCommit, identifier: identifier, hapticIntervals: hapticIntervals)
             .frame(minHeight: 44)
+    }
+}
+
+/// 滑杆拖动触感的分段换算: 每跨过一段触发一次选择触感。
+enum SliderHapticTicks {
+    static let continuousIntervals = 40
+
+    /// 量程被 step 等分出的区间数, 例如 0...100 配 step 1 是 100 段。
+    static func intervals(span: Double, step: Double?, override: Int? = nil) -> Int {
+        if let override, override > 0 { return override }
+        guard let step, step.isFinite, step > 0, span.isFinite, span > 0 else { return continuousIntervals }
+        let count = (span / step).rounded()
+        return count.isFinite ? Int(min(max(count, 1), 1_000_000)) : continuousIntervals
+    }
+
+    static func index(value: Double, lower: Double, upper: Double, intervals: Int) -> Int {
+        let span = upper - lower
+        guard value.isFinite, span.isFinite, span > 0, intervals > 0 else { return 0 }
+        let fraction = min(max((value - lower) / span, 0), 1)
+        return Int((fraction * Double(intervals)).rounded())
     }
 }
 
@@ -38,6 +60,7 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
     let baselineTolerance: Double?
     let onValueCommit: (Double) -> Void
     let identifier: String?
+    let hapticIntervals: Int?
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.layoutDirection) private var layoutDirection
@@ -81,8 +104,7 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         var parent: NativeBaselineSliderTrack
-        // ← GlassSlider.kt(liquidglass) LiquidGlassHaptics.selectionClick: 按下即触感一次，
-        //   拖动中每跨一个"档位"(steps>0 用 steps+1 档，连续滑杆按 40 档近似)再触感一次。
+        // 按下即触感一次，拖动中每跨一段再触感一次，分段见 SliderHapticTicks。
         private let haptic = UISelectionFeedbackGenerator()
         private var lastHapticTick: Int?
         init(_ parent: NativeBaselineSliderTrack) { self.parent = parent }
@@ -112,19 +134,11 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
             parent.onValueCommit(Double(slider.constrainedValue(slider.value)))
             parent.onFinished()
         }
-        /// ← GlassSlider.kt: fraction(value) * (steps>0 ? steps+1 : 40)，四舍五入。
-        ///   iOS `step` 是连续增量(非 Android 的档位数)，用总量程/增量换算档位数。
         private func tickIndex(for value: Float, slider: BaselineInputSlider) -> Int {
-            let span = slider.maximumValue - slider.minimumValue
-            guard span.isFinite, span > 0 else { return 0 }
-            let fraction = (value - slider.minimumValue) / span
-            let buckets: Float
-            if let step = slider.step, step.isFinite, step > 0 {
-                buckets = (span / step).rounded() + 1
-            } else {
-                buckets = 40
-            }
-            return Int((fraction * buckets).rounded())
+            let lower = Double(slider.minimumValue), upper = Double(slider.maximumValue)
+            let intervals = SliderHapticTicks.intervals(span: upper - lower, step: slider.step.map { Double($0) },
+                                                        override: parent.hapticIntervals)
+            return SliderHapticTicks.index(value: Double(value), lower: lower, upper: upper, intervals: intervals)
         }
     }
 }
