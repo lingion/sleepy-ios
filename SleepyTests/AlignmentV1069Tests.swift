@@ -90,6 +90,23 @@ final class AlignmentV1069Tests: XCTestCase {
         XCTAssertTrue(all.contains("week=1"))
     }
 
+    // 导出新包时清掉上一次留下的压缩包。
+    func testJwCaptureDumpExportRemovesEarlierPackages() throws {
+        let school = JwSchoolInfo(sortKey: "T", name: "测试")
+        let result = FrameCaptureResult(selectedFramePath: nil, html: "", matchedAnchors: [], status: .ok)
+        guard case .ok(_, let first) = JwCaptureDump.exportDump(school: school, result: result, domInventoryJson: nil) else {
+            return XCTFail("first export failed")
+        }
+        let stale = first.deletingLastPathComponent().appendingPathComponent("sleepy-jw-dump-old.zip")
+        try Data("old".utf8).write(to: stale)
+        guard case .ok(_, let second) = JwCaptureDump.exportDump(school: school, result: result, domInventoryJson: nil) else {
+            return XCTFail("second export failed")
+        }
+        defer { try? FileManager.default.removeItem(at: second) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stale.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+    }
+
     // MARK: - #483 / #484 ECUPL Script & Activity-Bound MarshalTable
 
     func testEcuplScriptSupportsUnicodeIdentifierAndVarBinding() throws {

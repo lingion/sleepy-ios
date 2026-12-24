@@ -801,6 +801,11 @@ enum JwCaptureDump {
         } catch {
             return nil
         }
+        // 包内含页面原文, 旧包不留在临时目录里。
+        let stale = (try? FileManager.default.contentsOfDirectory(at: baseDir, includingPropertiesForKeys: nil)) ?? []
+        for url in stale where url.pathExtension == "zip" {
+            try? FileManager.default.removeItem(at: url)
+        }
         let fileURL = baseDir.appendingPathComponent(zipName)
         do {
             try zipBytes.write(to: fileURL, options: [.atomic])
@@ -854,6 +859,9 @@ enum JwCaptureDump {
                                          y: top.view.bounds.midY,
                                          width: 0, height: 0)
             popover.permittedArrowDirections = []
+        }
+        activityVC.completionWithItemsHandler = { _, _, _, _ in
+            try? FileManager.default.removeItem(at: url)
         }
         top.present(activityVC, animated: true)
     }
