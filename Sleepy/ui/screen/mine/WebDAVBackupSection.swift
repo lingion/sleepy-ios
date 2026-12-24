@@ -13,6 +13,8 @@ struct WebDAVBackupSection: View {
     let localBusy: Bool
     let makeArchive: @Sendable () throws -> Data
     let onRestore: (MigrationPreparedArchive) -> Void
+    /// 结果提示交给宿主页的提示条, 与同页的本地备份一致。
+    let onNotice: (String) -> Void
 
     private let client = WebDAVClient()
     private let store = WebDAVConnectionStore()
@@ -25,7 +27,6 @@ struct WebDAVBackupSection: View {
     @State private var uploadConfirmation = false
     @State private var forgetConfirmation = false
     @State private var operation: Task<Void, Never>?
-    @State private var status: String?
     @State private var sheetError: String?
 
     private var unavailable: Bool { localBusy || busy || preparedRestore != nil }
@@ -35,33 +36,31 @@ struct WebDAVBackupSection: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(connection.map { L10n.format("webdav_configured_sub", $0.config.serverURL) }
                     ?? L10n.t("webdav_section_sub"))
-                    .font(.footnote)
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(16)
-                actionRow("webdav_config_title", id: "backup_webdav_setup", action: openSetup)
+                    .padding(SettingsLayout.cardInset)
+                SettingsListRow(title: L10n.t("webdav_config_title"), onClick: openSetup)
                     .disabled(unavailable)
-                Divider().padding(.horizontal, 16)
-                actionRow("webdav_upload", id: "backup_webdav_upload") { uploadConfirmation = true }
+                    .opacity(unavailable ? SleepyTheme.Alpha.disabled : 1)
+                    .accessibilityIdentifier("backup_webdav_setup")
+                SettingsListRow(title: L10n.t("webdav_upload")) { uploadConfirmation = true }
                     .disabled(unavailable || connection == nil)
-                Divider().padding(.horizontal, 16)
-                actionRow("webdav_restore", id: "backup_webdav_restore", action: listBackups)
+                    .opacity(unavailable || connection == nil ? SleepyTheme.Alpha.disabled : 1)
+                    .accessibilityIdentifier("backup_webdav_upload")
+                SettingsListRow(title: L10n.t("webdav_restore"), onClick: listBackups)
                     .disabled(unavailable || connection == nil)
+                    .opacity(unavailable || connection == nil ? SleepyTheme.Alpha.disabled : 1)
+                    .accessibilityIdentifier("backup_webdav_restore")
                 if busy && sheet == nil {
-                    ProgressView(L10n.t("webdav_working")).padding(16)
-                }
-                if let status = status {
-                    Text(status)
-                        .font(.footnote)
-                        .foregroundColor(colors.onSurfaceVariant)
-                        .padding(16)
-                        .accessibilityIdentifier("backup_webdav_status")
+                    SleepyLoadingIndicator(label: L10n.t("webdav_working"))
+                        .padding(.horizontal, SettingsLayout.cardInset)
                 }
             }
             .background(colors.surfaceContainer, in: RoundedRectangle(cornerRadius: SleepyShapes.large))
         }
         .onAppear {
             do { connection = try store.load() }
-            catch { status = L10n.t("webdav_error_generic") }
+            catch { onNotice(L10n.t("webdav_error_generic")) }
         }
         .onDisappear { operation?.cancel() }
         .sheet(item: $sheet, onDismiss: finishSheet) { route in
@@ -78,22 +77,6 @@ struct WebDAVBackupSection: View {
                              },
                              confirmText: L10n.t("webdav_confirm_upload"),
                              onConfirm: upload)
-    }
-
-    private func actionRow(_ title: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Text(L10n.t(title)).foregroundColor(colors.onSurface)
-                Spacer(minLength: 0)
-                SettingsDisclosureIndicator()
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: SettingsLayout.minRowHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SleepyButtonStyle())
-        .accessibilityIdentifier(id)
     }
 
     private var setupSheet: some View {
@@ -272,7 +255,7 @@ struct WebDAVBackupSection: View {
             try Task.checkCancellation()
             try store.save(candidate)
             connection = candidate
-            status = L10n.t("webdav_config_saved")
+            onNotice(L10n.t("webdav_config_saved"))
             sheet = nil
         }
     }
@@ -281,7 +264,7 @@ struct WebDAVBackupSection: View {
         run {
             try store.forget()
             connection = nil
-            status = L10n.t("webdav_config_forgotten")
+            onNotice(L10n.t("webdav_config_forgotten"))
             sheet = nil
         }
     }
@@ -299,7 +282,7 @@ struct WebDAVBackupSection: View {
             let name = "sleepy-backup-\(stamp)-\(UUID().uuidString.lowercased()).sleepybackup"
             try await client.upload(config: connection.config, password: connection.password, fileName: name, bytes: bytes)
             try Task.checkCancellation()
-            status = L10n.format("webdav_upload_done", name)
+            onNotice(L10n.format("webdav_upload_done", name))
         }
     }
 
@@ -339,7 +322,6 @@ struct WebDAVBackupSection: View {
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
         guard !unavailable else { return }
-        status = nil
         sheetError = nil
         busy = true
         operation = Task { @MainActor in
@@ -352,7 +334,7 @@ struct WebDAVBackupSection: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 let message = Self.message(for: error)
-                if sheet == nil { status = message } else { sheetError = message }
+                if sheet == nil { onNotice(message) } else { sheetError = message }
             }
         }
     }

@@ -174,7 +174,8 @@ struct GeneralSettingsScreen: View {
                         WebDAVBackupSection(busy: $webDAVBusy,
                                             localBusy: migrationBusy || showImportPicker || showExportPicker || pendingImport != nil,
                                             makeArchive: Self.makeCompleteBackup,
-                                            onRestore: stageRestore)
+                                            onRestore: stageRestore,
+                                            onNotice: { migrationToast = $0 })
                     }
                 }
                 .padding(16)
