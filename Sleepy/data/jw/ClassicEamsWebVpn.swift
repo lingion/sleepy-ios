@@ -18,6 +18,3 @@ enum ClassicEamsWebVpn {
         return u.host?.lowercased()
     }
 }
-
-/// 便捷入口 (照 Eams5PathPrefix.swift 风格)。
-func initialDesktopUa(_ school: JwSchoolInfo) -> Bool { ClassicEamsWebVpn.initialDesktopUa(school) }

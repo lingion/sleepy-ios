@@ -156,6 +156,15 @@ final class JwHhuTimetableParserTests: XCTestCase {
         }
     }
 
+    func testMissingPeriodEndpointInvalidatesTheGrid() throws {
+        let html = try fixtureHtml()
+        for periods in ["[06-07-]", "[-]"] {
+            let page = html.replacingOccurrences(of: "[06-07]", with: periods)
+            XCTAssertNotEqual(page, html)
+            XCTAssertEqual(try JwHhuTimetableParser(page).generateCourseList(), [], periods)
+        }
+    }
+
     func testRecognizedMalformedPageDoesNotEmitAPartialSchedule() throws {
         let html = try fixtureHtml()
         let corrupted = html.replacingOccurrences(of: "[06-07]", with: "[xx]")

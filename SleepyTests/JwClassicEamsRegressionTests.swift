@@ -66,6 +66,9 @@ final class JwClassicEamsRegressionTests: XCTestCase {
         other.url = school.url
         other.type = "shuwei_json"
         XCTAssertFalse(JwClassicEamsFetch.initialDesktopUa(other))
+        other.type = school.type
+        other.enableFetch = false
+        XCTAssertFalse(JwClassicEamsFetch.initialDesktopUa(other))
     }
 
     func testFetchUsesSourceRegexConstantsInScriptAndRealEntryScopes() throws {

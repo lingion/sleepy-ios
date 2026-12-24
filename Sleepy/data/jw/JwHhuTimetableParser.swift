@@ -45,7 +45,8 @@ final class JwHhuTimetableParser: JwParser {
             let rawWeeks = match.1.replacingOccurrences(of: #"\(周\)"#, with: "周", options: .regularExpression)
             let weekRanges = schoolWeekRanges(rawWeeks, trailingParityAppliesToAll: true)
             if weekRanges.isEmpty { return false }
-            let rawNodes = match.2.components(separatedBy: CharacterSet(charactersIn: "-,，、 \t")).filter { !$0.isEmpty }
+            let rawNodes = match.2.replacingOccurrences(of: #"[-,，、\s]+"#, with: "-", options: .regularExpression)
+                .components(separatedBy: "-")
             var nodes: [Int] = []
             for token in rawNodes {
                 guard let n = Int(token) else { return false }
