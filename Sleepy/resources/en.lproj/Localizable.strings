@@ -654,6 +654,7 @@
 "calendar_no_writable_calendar" = "No writable calendar was found. Enable an account or local calendar in your calendar app first.";
 "calendar_normal_reminder" = "Add a regular calendar reminder";
 "calendar_permission_denied" = "Calendar permission was not granted.";
+"calendar_write_failed" = "Writing to the calendar failed and the import stopped. Check that the selected calendar is still available, then try again.";
 "calendar_preview_action" = "Preview import";
 "calendar_preview_count" = "%lld classes will be added";
 "calendar_range_label" = "Import range";

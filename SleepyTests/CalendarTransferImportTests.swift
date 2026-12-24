@@ -211,4 +211,17 @@ final class CalendarTransferImportTests: XCTestCase {
         XCTAssertEqual(0, invalid)
         XCTAssertEqual(0, specs.count)
     }
+
+    func testImportFailureKeepsItsReason() {
+        let cases: [(Error, CalendarImportFailure)] = [
+            (CalendarImportError.permissionDenied, .permissionDenied),
+            (CalendarImportError.noWritableCalendar, .noWritableCalendar),
+            (NSError(domain: "db", code: 1), .writeFailed)
+        ]
+        for (error, expected) in cases {
+            let result = SystemCalendarManager.failureResult(for: error)
+            XCTAssertEqual(result.failure, expected)
+            XCTAssertEqual(result.errors, 1)
+        }
+    }
 }

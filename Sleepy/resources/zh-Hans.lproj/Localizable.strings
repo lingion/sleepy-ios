@@ -655,6 +655,7 @@
 "calendar_no_writable_calendar" = "没有找到可写入的日历。请先在系统日历中启用一个账户或本地日历。";
 "calendar_normal_reminder" = "为课程添加普通日历提醒";
 "calendar_permission_denied" = "日历权限未授予，无法列出或写入日历。";
+"calendar_write_failed" = "写入日历时出错，导入已中断。请确认所选日历仍然可用后重试。";
 "calendar_preview_action" = "生成导入预览";
 "calendar_preview_count" = "将添加 %lld 条课程";
 "calendar_range_label" = "导入范围";

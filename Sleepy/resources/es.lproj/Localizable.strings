@@ -654,6 +654,7 @@
 "calendar_no_writable_calendar" = "No se encontró ningún calendario editable. Activa una cuenta o un calendario local en la app de calendario.";
 "calendar_normal_reminder" = "Añadir recordatorio normal del calendario";
 "calendar_permission_denied" = "No se concedió el permiso del calendario.";
+"calendar_write_failed" = "No se pudo escribir en el calendario y la importación se detuvo. Comprueba que el calendario elegido siga disponible e inténtalo de nuevo.";
 "calendar_preview_action" = "Vista previa";
 "calendar_preview_count" = "Se añadirán %lld clases";
 "calendar_range_label" = "Periodo";

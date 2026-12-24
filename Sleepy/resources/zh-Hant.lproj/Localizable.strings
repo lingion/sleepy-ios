@@ -654,6 +654,7 @@
 "calendar_no_writable_calendar" = "找不到可寫入的日曆。請先在系統日曆啟用帳戶或本機日曆。";
 "calendar_normal_reminder" = "新增一般日曆提醒";
 "calendar_permission_denied" = "未授予日曆權限。";
+"calendar_write_failed" = "寫入行事曆時發生錯誤，匯入已中斷。請確認所選行事曆仍可使用後重試。";
 "calendar_preview_action" = "產生匯入預覽";
 "calendar_preview_count" = "將新增 %lld 堂課";
 "calendar_range_label" = "匯入範圍";

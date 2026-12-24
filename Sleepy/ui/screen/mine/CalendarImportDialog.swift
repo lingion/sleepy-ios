@@ -374,6 +374,12 @@ struct CalendarImportDialog: View {
                              outcome.alarmFallback, outcome.errors))
                 .font(SleepyTypography.bodySmall)
                 .foregroundColor(colors.onSurfaceVariant)
+            if let failure = outcome.failure {
+                Text(L10n.t(failure.messageKey))
+                    .font(SleepyTypography.bodySmall)
+                    .foregroundColor(colors.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         if let dr = deleteResultText {
             Text(dr)

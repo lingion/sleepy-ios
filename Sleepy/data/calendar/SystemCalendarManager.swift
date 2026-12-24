@@ -75,6 +75,27 @@ struct CalendarImportOptions {
 
 enum CalendarImportError: Error { case permissionDenied, noWritableCalendar }
 
+/// 导入整体失败或中途中断的原因, 供对话框给出处理办法。
+enum CalendarImportFailure: Equatable {
+    case permissionDenied, noWritableCalendar, writeFailed
+
+    init(_ error: Error) {
+        switch error as? CalendarImportError {
+        case .permissionDenied: self = .permissionDenied
+        case .noWritableCalendar: self = .noWritableCalendar
+        case nil: self = .writeFailed
+        }
+    }
+
+    var messageKey: String {
+        switch self {
+        case .permissionDenied: return "calendar_permission_denied"
+        case .noWritableCalendar: return "calendar_no_writable_calendar"
+        case .writeFailed: return "calendar_write_failed"
+        }
+    }
+}
+
 /// ← 原版本 CalendarImportPreviewRow (UI 预览行, 与 CalendarPreviewRow 同构)
 typealias CalendarImportPreviewRow = CalendarPreviewRow
 
@@ -113,6 +134,7 @@ struct CalendarImportResult {
     /// 计数保留给未来的真实兜底场景(当前 16.4 恒为 0, 语义与 原版本 成功路径一致)。
     var alarmFallback: Int = 0
     var errors: Int = 0
+    var failure: CalendarImportFailure? = nil
 }
 
 final class SystemCalendarManager {
@@ -400,92 +422,99 @@ final class SystemCalendarManager {
         var legacyTimeZone: String?
         let skippedInvalid = invalid
 
-        for spec in specs {
-            let recordKey = "\(spec.course.id):\(DateUtils.fullDate(spec.date))"
-            var record = existing[recordKey]
-            let wantsAlarm = alarmKeys[spec.date] == spec.key
-            let desiredMethod: ReminderMethod? = wantsAlarm ? .alarm : (spec.reminderMinutes != nil ? .alert : nil)
-            let desiredMinutes: Int? = wantsAlarm ? options.firstPeriodAlarmMinutes.clamped0999 : spec.reminderMinutes
+        var failure: CalendarImportFailure?
+        // 中途抛错时保留已写入事件的计数, 不让结果归零。
+        do {
+            for spec in specs {
+                let recordKey = "\(spec.course.id):\(DateUtils.fullDate(spec.date))"
+                var record = existing[recordKey]
+                let wantsAlarm = alarmKeys[spec.date] == spec.key
+                let desiredMethod: ReminderMethod? = wantsAlarm ? .alarm : (spec.reminderMinutes != nil ? .alert : nil)
+                let desiredMinutes: Int? = wantsAlarm ? options.firstPeriodAlarmMinutes.clamped0999 : spec.reminderMinutes
 
-            if let rec = record {
-                let old = readEvent(eventId: rec.eventId)
-                if old == nil {
-                    // ← 原版本: 记录有但事件没了 → 删记录后 fall-through 到 marker 恢复/新建
-                    try? db.calendarImportRecordDao.deleteById(rec.id)
-                    record = nil
-                } else {
-                    let oldReminders = readReminder(eventId: rec.eventId) ?? []
-                    if !matchesManagedFingerprint(old!, oldReminders, saved: rec.fingerprint,
-                                                   preferredLegacyTimeZone: &legacyTimeZone) {
-                        skippedEdited += 1
-                        continue
-                    }
-                    if eventMatchesSpec(old!, spec: spec, calendarId: options.calendarId)
-                        && remindersMatch(oldReminders, expectedMethod: desiredMethod, expectedMinutes: desiredMinutes, allowAlarmFallback: wantsAlarm) {
-                        let currentFingerprint = fingerprint(old!, oldReminders)
-                        if rec.fingerprint != currentFingerprint {
-                            var migrated = rec
-                            migrated.fingerprint = currentFingerprint
-                            try db.calendarImportRecordDao.upsert(migrated)
+                if let rec = record {
+                    let old = readEvent(eventId: rec.eventId)
+                    if old == nil {
+                        // ← 原版本: 记录有但事件没了 → 删记录后 fall-through 到 marker 恢复/新建
+                        try? db.calendarImportRecordDao.deleteById(rec.id)
+                        record = nil
+                    } else {
+                        let oldReminders = readReminder(eventId: rec.eventId) ?? []
+                        if !matchesManagedFingerprint(old!, oldReminders, saved: rec.fingerprint,
+                                                       preferredLegacyTimeZone: &legacyTimeZone) {
+                            skippedEdited += 1
+                            continue
                         }
-                        unchanged += 1
+                        if eventMatchesSpec(old!, spec: spec, calendarId: options.calendarId)
+                            && remindersMatch(oldReminders, expectedMethod: desiredMethod, expectedMinutes: desiredMinutes, allowAlarmFallback: wantsAlarm) {
+                            let currentFingerprint = fingerprint(old!, oldReminders)
+                            if rec.fingerprint != currentFingerprint {
+                                var migrated = rec
+                                migrated.fingerprint = currentFingerprint
+                                try db.calendarImportRecordDao.upsert(migrated)
+                            }
+                            unchanged += 1
+                            continue
+                        }
+                        guard writeEventValues(old!, spec: spec) else { errors += 1; continue }
+                        let finalMethod = replaceReminder(event: old!, desiredMethod: desiredMethod, desiredMinutes: desiredMinutes)
+                        if wantsAlarm && finalMethod != .alarm { alarmFallback += 1 }
+                        if desiredMethod != nil && finalMethod == nil { errors += 1 }
+                        guard let after = readEvent(eventId: old!.calendarItemExternalIdentifier) else { errors += 1; continue }
+                        let afterReminders = readReminder(eventId: after.calendarItemExternalIdentifier) ?? []
+                        record = CalendarImportRecordEntity(
+                            tableId: table.id,
+                            courseId: spec.course.id,
+                            eventDate: DateUtils.fullDate(spec.date),
+                            calendarId: options.calendarId,
+                            eventId: after.calendarItemExternalIdentifier,
+                            batchId: batchId,
+                            fingerprint: fingerprint(after, afterReminders),
+                            alarmRequested: wantsAlarm,
+                            createdAt: rec.createdAt,
+                            id: rec.id
+                        )
+                        try db.calendarImportRecordDao.upsert(record!)
+                        updated += 1
                         continue
                     }
-                    guard writeEventValues(old!, spec: spec) else { errors += 1; continue }
-                    let finalMethod = replaceReminder(event: old!, desiredMethod: desiredMethod, desiredMinutes: desiredMinutes)
-                    if wantsAlarm && finalMethod != .alarm { alarmFallback += 1 }
-                    if desiredMethod != nil && finalMethod == nil { errors += 1 }
-                    guard let after = readEvent(eventId: old!.calendarItemExternalIdentifier) else { errors += 1; continue }
-                    let afterReminders = readReminder(eventId: after.calendarItemExternalIdentifier) ?? []
-                    record = CalendarImportRecordEntity(
-                        tableId: table.id,
-                        courseId: spec.course.id,
-                        eventDate: DateUtils.fullDate(spec.date),
-                        calendarId: options.calendarId,
-                        eventId: after.calendarItemExternalIdentifier,
-                        batchId: batchId,
-                        fingerprint: fingerprint(after, afterReminders),
-                        alarmRequested: wantsAlarm,
-                        createdAt: rec.createdAt,
-                        id: rec.id
-                    )
-                    try db.calendarImportRecordDao.upsert(record!)
-                    updated += 1
+                }
+
+                // marker 恢复 / 新建
+                let recovered = findEventByMarker(calendarId: options.calendarId, key: spec.key, date: spec.date)
+                if let r = recovered, !eventMatchesSpec(r, spec: spec, calendarId: options.calendarId) {
+                    skippedEdited += 1
                     continue
                 }
+                let target = recovered ?? insertEvent(spec: spec, calendarId: options.calendarId)
+                if target == nil { errors += 1; continue }
+                let finalMethod = replaceReminder(event: target!, desiredMethod: desiredMethod, desiredMinutes: desiredMinutes)
+                if wantsAlarm && finalMethod != .alarm { alarmFallback += 1 }
+                if desiredMethod != nil && finalMethod == nil { errors += 1 }
+                guard let after = readEvent(eventId: target!.calendarItemExternalIdentifier) else { errors += 1; continue }
+                let afterReminders = readReminder(eventId: after.calendarItemExternalIdentifier) ?? []
+                let newRecord = CalendarImportRecordEntity(
+                    tableId: table.id,
+                    courseId: spec.course.id,
+                    eventDate: DateUtils.fullDate(spec.date),
+                    calendarId: options.calendarId,
+                    eventId: after.calendarItemExternalIdentifier,
+                    batchId: batchId,
+                    fingerprint: fingerprint(after, afterReminders),
+                    alarmRequested: wantsAlarm,
+                    createdAt: Int64(Date.now.timeIntervalSince1970 * 1000),
+                    id: 0
+                )
+                try db.calendarImportRecordDao.upsert(newRecord)
+                if recovered != nil {
+                    unchanged += 1  // ← 原实现: marker 恢复路径计 unchanged
+                } else {
+                    inserted += 1
+                }
             }
-
-            // marker 恢复 / 新建
-            let recovered = findEventByMarker(calendarId: options.calendarId, key: spec.key, date: spec.date)
-            if let r = recovered, !eventMatchesSpec(r, spec: spec, calendarId: options.calendarId) {
-                skippedEdited += 1
-                continue
-            }
-            let target = recovered ?? insertEvent(spec: spec, calendarId: options.calendarId)
-            if target == nil { errors += 1; continue }
-            let finalMethod = replaceReminder(event: target!, desiredMethod: desiredMethod, desiredMinutes: desiredMinutes)
-            if wantsAlarm && finalMethod != .alarm { alarmFallback += 1 }
-            if desiredMethod != nil && finalMethod == nil { errors += 1 }
-            guard let after = readEvent(eventId: target!.calendarItemExternalIdentifier) else { errors += 1; continue }
-            let afterReminders = readReminder(eventId: after.calendarItemExternalIdentifier) ?? []
-            let newRecord = CalendarImportRecordEntity(
-                tableId: table.id,
-                courseId: spec.course.id,
-                eventDate: DateUtils.fullDate(spec.date),
-                calendarId: options.calendarId,
-                eventId: after.calendarItemExternalIdentifier,
-                batchId: batchId,
-                fingerprint: fingerprint(after, afterReminders),
-                alarmRequested: wantsAlarm,
-                createdAt: Int64(Date.now.timeIntervalSince1970 * 1000),
-                id: 0
-            )
-            try db.calendarImportRecordDao.upsert(newRecord)
-            if recovered != nil {
-                unchanged += 1  // ← 原实现: marker 恢复路径计 unchanged
-            } else {
-                inserted += 1
-            }
+        } catch {
+            errors += 1
+            failure = CalendarImportFailure(error)
         }
         return CalendarImportResult(
             inserted: inserted,
@@ -494,7 +523,8 @@ final class SystemCalendarManager {
             skippedEdited: skippedEdited,
             skippedInvalidTime: skippedInvalid,
             alarmFallback: alarmFallback,
-            errors: errors
+            errors: errors,
+            failure: failure
         )
     }
 
@@ -551,6 +581,8 @@ final class SystemCalendarManager {
         do {
             // ← 原版本: options.calendarId 必须在 fallback 感知的可写集合内(可写且可见),
             //   仅在 store.calendars 中存在不足以证明可写; 兜底自建日历也在该集合内。
+            // 权限收回时可写列表为空, 须先判权限, 否则会误报无可写日历。
+            guard shared.hasCalendarPermissions() else { throw CalendarImportError.permissionDenied }
             let calendars = await writableCalendars()
             guard calendars.contains(where: { $0.id == options.calendarId }) else {
                 throw CalendarImportError.noWritableCalendar
@@ -558,14 +590,12 @@ final class SystemCalendarManager {
             return try shared.importCourses(table: table, courses: courses, options: options,
                                             from: from, until: until, batchId: batchId, periodTable: periodTable)
         } catch {
-            // ← 原版本 L166/L169: permissionDenied / noWritableCalendar → errors = 1
-            //   (全零结果在对话框结果行(CalendarImportDialog L400 显示 r.errors)与空成功不可区分)
-            return CalendarImportResult(
-                inserted: 0, updated: 0, unchanged: 0,
-                skippedEdited: 0, skippedInvalidTime: 0,
-                alarmFallback: 0, errors: 1
-            )
+            return failureResult(for: error)
         }
+    }
+
+    static func failureResult(for error: Error) -> CalendarImportResult {
+        CalendarImportResult(errors: 1, failure: CalendarImportFailure(error))
     }
 
     /// ← 原 deleteManagedForTable (异步包装)

@@ -654,6 +654,7 @@
 "calendar_no_writable_calendar" = "書き込み可能なカレンダーがありません。カレンダーアプリでアカウントまたはローカルカレンダーを有効にしてください。";
 "calendar_normal_reminder" = "通常のカレンダー通知を追加";
 "calendar_permission_denied" = "カレンダー権限が許可されていません。";
+"calendar_write_failed" = "カレンダーへの書き込みに失敗し、インポートを中断しました。選択したカレンダーが利用できることを確認して、もう一度お試しください。";
 "calendar_preview_action" = "追加内容を確認";
 "calendar_preview_count" = "%lld件の授業を追加します";
 "calendar_range_label" = "追加する期間";
