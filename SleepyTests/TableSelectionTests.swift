@@ -1,0 +1,188 @@
+import XCTest
+import Combine
+@testable import Sleepy
+
+/// 测试与宿主 App 共用 AppPrefs.shared, 而内存库的课表 id 从 1 开始。
+/// 建立时清掉选中记录, restore() 写回原值, 避免用例之间以及与宿主数据互相影响。
+final class SavedTableSelection {
+    private let original = AppPrefs.shared.getCurrentTableId()
+
+    init() { AppPrefs.shared.clearCurrentTableId() }
+
+    func restore() {
+        if let original { AppPrefs.shared.setCurrentTableId(original) }
+        else { AppPrefs.shared.clearCurrentTableId() }
+    }
+}
+
+/// ← app/src/test/java/com/lingion/sleepy/ui/screen/schedule/TableSelectionTest.kt (逐条件)
+final class TableSelectionTests: XCTestCase {
+    private func table(_ id: Int64, isDefault: Bool = false) -> TimeTableEntity {
+        TimeTableEntity(name: "Table \(id)", startDate: "2026-09-07", isDefault: isDefault, id: id)
+    }
+
+    private func check(_ name: String, _ expected: Int64?, _ tables: [TimeTableEntity],
+                       selected: Int64?, previousDefault: Int64?, preserve: Bool,
+                       line: UInt = #line) {
+        XCTAssertEqual(resolveSelectedTableId(tables: tables, selectedTableId: selected,
+            previousDefaultTableId: previousDefault, preserveSelection: preserve),
+            expected, name, line: line)
+    }
+
+    func testSelectionFollowsNewDefaultButKeepsManualChoiceAndSurvivesDeletion() {
+        let old = table(2)
+        let oldDefault = table(1, isDefault: true)
+        check("新默认表盖过之前选中的表", 3, [table(3, isDefault: true), old, table(1)],
+              selected: 2, previousDefault: 1, preserve: true)
+        check("没有手动选择时用默认表", 1, [table(3), old, oldDefault],
+              selected: 1, previousDefault: 1, preserve: false)
+        check("更新的表不抢走选中", 1, [old, oldDefault],
+              selected: 1, previousDefault: 1, preserve: true)
+        check("手动选择后, 默认标记还没写完", 2, [table(3), old, oldDefault],
+              selected: 2, previousDefault: 1, preserve: true)
+        check("手动选择后, 默认标记已写完", 2, [table(3), table(2, isDefault: true), table(1)],
+              selected: 2, previousDefault: 1, preserve: true)
+        check("选中的课表被删, 回到默认表", 1, [table(3), oldDefault],
+              selected: 2, previousDefault: 1, preserve: true)
+        check("没有课表", nil, [], selected: 2, previousDefault: 1, preserve: true)
+        check("重启后用默认表而不是最新的表", 1, [old, oldDefault],
+              selected: nil, previousDefault: nil, preserve: false)
+    }
+}
+
+@MainActor
+final class TableSelectionPersistenceTests: XCTestCase {
+    private var selection: SavedTableSelection!
+    private var previousDepth = 0
+
+    override func setUp() async throws {
+        try await super.setUp()
+        selection = SavedTableSelection()
+        previousDepth = Sleepy.UndoManager.shared.maxDepth
+        Sleepy.UndoManager.shared.clear()
+        Sleepy.UndoManager.shared.applyMaxDepth(5)
+    }
+
+    override func tearDown() async throws {
+        selection.restore()
+        Sleepy.UndoManager.shared.clear()
+        Sleepy.UndoManager.shared.applyMaxDepth(previousDepth)
+        try await super.tearDown()
+    }
+
+    private func wait(_ vm: ScheduleViewModel, _ condition: @escaping (ScheduleState) -> Bool) async {
+        let ready = expectation(description: "课表状态已更新")
+        let token = vm.$state.filter(condition).prefix(1).sink { _ in ready.fulfill() }
+        await fulfillment(of: [ready], timeout: 3)
+        token.cancel()
+    }
+
+    /// A 是默认表, B 不是; 两张表都没有课。
+    private func makeRepo() throws -> (repo: ScheduleRepository, a: Int64, b: Int64) {
+        let repo = ScheduleRepository(try AppDatabase.inMemory())
+        let a = try repo.insertTable(TimeTableEntity(name: "A", startDate: "2026-09-07", isDefault: true))
+        let b = try repo.insertTable(TimeTableEntity(name: "B", startDate: "2026-09-07"))
+        return (repo, a, b)
+    }
+
+    func testRelaunchRestoresSavedSelection() async throws {
+        let (repo, _, b) = try makeRepo()
+        AppPrefs.shared.setCurrentTableId(b)
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        XCTAssertEqual(vm.state.selectedTableId, b)
+    }
+
+    func testMissingSavedTableFallsBackToDefault() async throws {
+        let (repo, a, b) = try makeRepo()
+        AppPrefs.shared.setCurrentTableId(b + 100)
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        XCTAssertEqual(vm.state.selectedTableId, a)
+    }
+
+    func testSelectingAndCreatingTablesSaveTheSelection() async throws {
+        let (repo, _, b) = try makeRepo()
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        vm.selectTable(b)
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), b)
+
+        _ = vm.createEmptyTable(commitSelection: false)
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), b, "未确认的新表不改变选中记录")
+        let created = vm.createEmptyTable()
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), created)
+    }
+
+    func testDeletingEveryTableClearsTheSelection() async throws {
+        let (repo, a, b) = try makeRepo()
+        AppPrefs.shared.setCurrentTableId(b)
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        try repo.deleteTable(a)
+        try repo.deleteTable(b)
+        await wait(vm) { $0.tables.isEmpty && $0.selectedTableId == nil }
+        XCTAssertNil(AppPrefs.shared.getCurrentTableId())
+    }
+
+    func testUndoingAnEarlierEditKeepsHomeWidgetAndReminderOnTheSelectedTable() async throws {
+        let (repo, a, b) = try makeRepo()
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        var edited = try XCTUnwrap(repo.getTable(a))
+        edited.name = "A 改名"
+        try repo.updateTable(edited)
+        vm.selectTable(b)
+        await wait(vm) { $0.selectedTableId == b && $0.currentTable?.isDefault == true }
+
+        XCTAssertTrue(vm.undoLastChange())
+        await wait(vm) { state in state.tables.contains { $0.id == a && $0.name == "A" } }
+        XCTAssertEqual(vm.state.selectedTableId, b)
+        XCTAssertEqual(WidgetTableResolver.resolveCurrentTable(repo)?.id, b)
+        XCTAssertEqual(try repo.getReminderTables().filter(\.reminderEnabled).map(\.id), [b])
+    }
+
+    func testWidgetFollowsTheSelectedTableBeforeDefaultAndCourseCount() throws {
+        let (repo, a, b) = try makeRepo()
+        _ = try repo.insertCourse(CourseEntity(groupId: "g", tableId: a, courseName: "课", day: 1,
+            startNode: 1, step: 1, startWeek: 1, endWeek: 16, color: "#FF6750A4"))
+        XCTAssertEqual(WidgetTableResolver.resolveCurrentTable(repo)?.id, a)
+        AppPrefs.shared.setCurrentTableId(b)
+        XCTAssertEqual(WidgetTableResolver.resolveCurrentTable(repo)?.id, b, "选中的表没有课也用它")
+        AppPrefs.shared.setCurrentTableId(b + 100)
+        XCTAssertEqual(WidgetTableResolver.resolveCurrentTable(repo)?.id, a, "选中记录失效时回到默认表")
+    }
+
+    func testSelectionReachesTheWidgetExtensionStore() throws {
+        let names = (0..<2).map { _ in "table-selection-\(UUID().uuidString)" }
+        let app = try XCTUnwrap(UserDefaults(suiteName: names[0]))
+        let shared = try XCTUnwrap(UserDefaults(suiteName: names[1]))
+        defer {
+            app.removePersistentDomain(forName: names[0])
+            shared.removePersistentDomain(forName: names[1])
+        }
+        let prefs = AppPrefs(defaults: app, widgetSharedDefaults: shared)
+        let widget = AppPrefs(defaults: .standard, widgetSharedDefaults: shared, role: .widgetExtension)
+        prefs.setCurrentTableId(7)
+        XCTAssertEqual(widget.getCurrentTableId(), 7)
+        prefs.clearCurrentTableId()
+        XCTAssertNil(widget.getCurrentTableId())
+    }
+
+    func testWatchPayloadCarriesTheSelectionAndOlderPayloadsStillDecode() throws {
+        let (repo, _, b) = try makeRepo()
+        AppPrefs.shared.setCurrentTableId(b)
+        let context = WatchSyncSnapshot.encodeToApplicationContext(WatchSyncSnapshot.capture(repo: repo))
+        XCTAssertEqual(try XCTUnwrap(WatchSyncSnapshot.decode(from: context)).prefs?.selectedTableId, b)
+
+        var older = context
+        var payload = try XCTUnwrap(older[WatchSyncSnapshot.keySyncPayload] as? [String: Any])
+        var prefs = try XCTUnwrap(payload["prefs"] as? [String: Any])
+        prefs.removeValue(forKey: "selectedTableId")
+        payload["prefs"] = prefs
+        older[WatchSyncSnapshot.keySyncPayload] = payload
+        let decoded = try XCTUnwrap(WatchSyncSnapshot.decode(from: older))
+        XCTAssertNotNil(decoded.prefs)
+        XCTAssertNil(decoded.prefs?.selectedTableId)
+    }
+}

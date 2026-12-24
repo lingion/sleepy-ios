@@ -7,6 +7,18 @@ import WidgetKit
 @testable import Sleepy
 
 final class WidgetLogicTests: XCTestCase {
+    private var selection: SavedTableSelection!
+
+    override func setUp() {
+        super.setUp()
+        selection = SavedTableSelection()
+    }
+
+    override func tearDown() {
+        selection.restore()
+        super.tearDown()
+    }
+
 
     // ==================== VerticalNameTokenizer ====================
 

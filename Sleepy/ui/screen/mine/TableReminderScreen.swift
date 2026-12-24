@@ -73,7 +73,7 @@ struct TableReminderCard: View {
                 .catch { _ in Just<[TimeTableEntity]>([]) }
                 .receive(on: DispatchQueue.main)
                 .sink { tables in
-                    self.tables = resolveReminderTableScope(tables: tables, selectedTableId: tables.first { $0.isDefault }?.id)
+                    self.tables = resolveReminderTableScope(tables: tables, selectedTableId: AppPrefs.shared.getCurrentTableId())
                 }
         }
         .onDisappear { tablesCancellable = nil }
@@ -197,7 +197,7 @@ struct TableReminderScreen: View {
             tablesCancellable = repo.observeAllTables()
                 .catch { _ in Just<[TimeTableEntity]>([]) }
                 .receive(on: DispatchQueue.main)
-                .sink { tables in self.tables = resolveReminderTableScope(tables: tables, selectedTableId: tables.first { $0.isDefault }?.id) }
+                .sink { tables in self.tables = resolveReminderTableScope(tables: tables, selectedTableId: AppPrefs.shared.getCurrentTableId()) }
         }
         .onDisappear { tablesCancellable = nil }
     }

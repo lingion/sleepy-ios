@@ -4,6 +4,18 @@ import Combine
 @testable import Sleepy
 
 final class Android1064DataParityTests: XCTestCase {
+    private var selection: SavedTableSelection!
+
+    override func setUp() {
+        super.setUp()
+        selection = SavedTableSelection()
+    }
+
+    override func tearDown() {
+        selection.restore()
+        super.tearDown()
+    }
+
     private func course(_ table: Int64 = 1, name: String = "Math", day: Int = 1, node: Int = 1) -> CourseEntity {
         CourseEntity(groupId: "g", tableId: table, courseName: name, day: day,
             startNode: node, step: 1, startWeek: 1, endWeek: 16, color: "#FF123456")

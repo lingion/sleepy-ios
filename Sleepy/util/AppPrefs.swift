@@ -110,6 +110,7 @@ final class AppPrefs {
     static let KEY_UNDO_DEPTH = "undo_depth" // 0 禁用, 负数无限, 正数保留最近 N 步
     static let DEFAULT_UNDO_DEPTH = 5
     static let KEY_WATCH_ACK_SENT_AT = "watch_ack_sent_at" // Int64 epoch ms default 0 — 手表回执「已同步」时刻 (Coordinator 落, capture 读回镜像下发)
+    static let KEY_CURRENT_TABLE_ID = "current_selected_table_id" // Int64, default -1 (未指定) ← AppPrefs.kt KEY_CURRENT_TABLE_ID
     static let KEY_SHOW_VIEW_SWITCHER = "show_view_switcher"     // bool default true — 首页周/网格视图切换栏显隐(GeneralSettingsScreen.LabPrefs 正式归属地)
     // ★ widget v1.0.60 对齐键 (← AppPrefs.kt)
     static let KEY_NEAREST_BUSY_DAY = "nearest_busy_day" // bool default false — 今天没课时自动显示最近一个有课的日子（总开关）
@@ -456,6 +457,7 @@ final class AppPrefs {
     }
 
     private static let widgetPreferenceKeys: Set<String> = [
+        KEY_CURRENT_TABLE_ID,
         KEY_WIDGET_COLORLESS, KEY_WIDGET_SEPARATOR, KEY_WIDGET_USE_ALIAS,
         KEY_THEME, KEY_THEME_MODE, KEY_DARK, KEY_LANG, KEY_DISPLAY_MODE,
         KEY_SHOW_DATE, KEY_VISIBLE_DAYS, KEY_VERT_PUNCT_REPLACE,
@@ -1283,6 +1285,21 @@ final class AppPrefs {
     /// context[watchAck] 落此键; capture 读回镜像下发手表 (显示单源)。
     func getWatchAckSentAt() -> Int64 { sp().object(forKey: Self.KEY_WATCH_ACK_SENT_AT) as? Int64 ?? 0 }
     func setWatchAckSentAt(_ ms: Int64) { sp().set(ms, forKey: Self.KEY_WATCH_ACK_SENT_AT) }
+
+    // ===== 当前选中课表 (首页呈现与通知对齐) ← AppPrefs.kt getCurrentTableId/setCurrentTableId/clearCurrentTableId =====
+
+    func getCurrentTableId() -> Int64? {
+        let id = sp().object(forKey: Self.KEY_CURRENT_TABLE_ID) as? Int64 ?? -1
+        return id > 0 ? id : nil
+    }
+
+    func setCurrentTableId(_ tableId: Int64) {
+        setPreference(tableId, forKey: Self.KEY_CURRENT_TABLE_ID)
+    }
+
+    func clearCurrentTableId() {
+        setPreference(nil, forKey: Self.KEY_CURRENT_TABLE_ID)
+    }
 
     /// 双指行高缩放确认值 — default 1.0 ← getGridRowScale(原版本 读侧不钳制, iOS 一致)
     func getGridRowScale() -> Double {

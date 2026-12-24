@@ -18,8 +18,11 @@ final class WidgetBindingAppearanceCoexistenceTests: XCTestCase {
     private var previousFiles: [String: Data] = [:]
     private let kind = "TodayWidgetRV"
 
+    private var selection: SavedTableSelection!
+
     override func setUpWithError() throws {
         try super.setUpWithError()
+        selection = SavedTableSelection()
         for name in fileNames {
             let url = fileURL(name)
             if FileManager.default.fileExists(atPath: url.path) {
@@ -36,6 +39,7 @@ final class WidgetBindingAppearanceCoexistenceTests: XCTestCase {
             else if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
         }
         previousFiles.removeAll()
+        selection.restore()
         try super.tearDownWithError()
     }
 

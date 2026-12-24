@@ -289,7 +289,7 @@ final class ScheduleRepository {
 
     func getReminderTables() throws -> [TimeTableEntity] {
         let tables = try getAllTables()
-        return resolveReminderTableScope(tables: tables, selectedTableId: tables.first { $0.isDefault }?.id)
+        return resolveReminderTableScope(tables: tables, selectedTableId: AppPrefs.shared.getCurrentTableId())
     }
 
     #if !WIDGET_EXT && !WATCH_APP
@@ -297,7 +297,7 @@ final class ScheduleRepository {
     func setTableReminderEnabled(id: Int64, enabled: Bool) throws {
         let changed = try writeWithUndo { db -> Bool in
             let tables = try TimeTableEntity.fetchAll(db)
-            let resolved = resolveReminderTableScope(tables: tables, selectedTableId: tables.first { $0.isDefault }?.id)
+            let resolved = resolveReminderTableScope(tables: tables, selectedTableId: AppPrefs.shared.getCurrentTableId())
             guard let current = resolved.first(where: { $0.id == id }), current.reminderEnabled != enabled else { return false }
             if !tables.contains(where: { $0.reminderOverride != nil }) {
                 for table in resolved {

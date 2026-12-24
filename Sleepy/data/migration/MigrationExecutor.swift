@@ -17,9 +17,14 @@ protocol MigrationPrefsStoreProtocol {
     func validate(_ snapshot: MigrationPrefsCodec.PrefsFileSnapshot, fileName: String) throws
     func apply(_ snapshot: MigrationPrefsCodec.PrefsFileSnapshot, fileName: String, merge: Bool) throws
     func prepareApply(_ snapshot: MigrationPrefsCodec.PrefsFileSnapshot, fileName: String, merge: Bool) throws -> () throws -> Void
+    func remove(key: String, fileName: String)
 }
 
 extension MigrationPrefsStoreProtocol {
+    func remove(key: String, fileName: String) {
+        open(fileName: fileName).removeObject(forKey: key)
+    }
+
     func collect(fileName: String) throws -> MigrationPrefsCodec.PrefsFileSnapshot {
         MigrationPrefsCodec.collect(open(fileName: fileName))
     }
@@ -60,6 +65,11 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
     func open(fileName: String) -> UserDefaults {
         if fileName == AppPrefs.FILE { return AppPrefs.shared.sharedBackedStore }
         return UserDefaults(suiteName: fileName) ?? .standard
+    }
+
+    func remove(key: String, fileName: String) {
+        open(fileName: fileName).removeObject(forKey: key)
+        if fileName == AppPrefs.FILE { AppPrefs.shared.syncWidgetPreferences(replacingMissing: true) }
     }
 
     func collect(fileName: String) throws -> MigrationPrefsCodec.PrefsFileSnapshot {
@@ -365,6 +375,23 @@ enum MigrationExecutor {
                          importDraftDao: importDraftDao, dbQueue: dbQueue)
     }
 
+    /// The selected timetable is a row ID, so it is only valid together with the database it
+    /// came from. Unless this import replaces the database with the package's own rows, keep
+    /// the receiver's selection instead of pointing at an unrelated local table.
+    private static func keepingValidSelection(
+        _ snapshot: MigrationPrefsCodec.PrefsFileSnapshot, mode: ImportMode, replacesDatabase: Bool,
+        prefsStore: MigrationPrefsStoreProtocol
+    ) throws -> MigrationPrefsCodec.PrefsFileSnapshot {
+        if replacesDatabase { return snapshot }
+        let key = AppPrefs.KEY_CURRENT_TABLE_ID
+        var result = snapshot
+        result.entries.removeValue(forKey: key)
+        if mode == .OVERWRITE, let local = try prefsStore.collect(fileName: AppPrefs.FILE).entries[key] {
+            result.entries[key] = local
+        }
+        return result
+    }
+
     static func apply(
         _ prepared: MigrationPreparedArchive,
         mode: ImportMode,
@@ -378,6 +405,7 @@ enum MigrationExecutor {
         // Prepare and validate every preference write before touching any live state.
         var preferenceWrites: [MigrationModule: [([Int64: Int64]) throws -> Void]] = [:]
         let remapWidgetBindings = mode == .MERGE && prepared.database != nil
+        let replacesDatabase = mode == .OVERWRITE && prepared.database != nil
         for (module, snapshot) in prepared.preferences {
             // Main-domain themes came from older iOS packages. The dedicated logical file
             // takes precedence if a package contains both locations.
@@ -392,7 +420,12 @@ enum MigrationExecutor {
                 if remapWidgetBindings, module == .WIDGETS, name == "widget_bindings" {
                     return try prefsStore.prepareWidgetBindingMerge(snapshot.files[name]!)
                 }
-                let write = try prefsStore.prepareApply(snapshot.files[name]!, fileName: name, merge: mode == .MERGE)
+                var file = snapshot.files[name]!
+                if name == AppPrefs.FILE {
+                    file = try keepingValidSelection(file, mode: mode, replacesDatabase: replacesDatabase,
+                                                     prefsStore: prefsStore)
+                }
+                let write = try prefsStore.prepareApply(file, fileName: name, merge: mode == .MERGE)
                 return { _ in try write() }
             }
         }
@@ -411,6 +444,10 @@ enum MigrationExecutor {
                         periodTableDao: periodTableDao, importDraftDao: importDraftDao,
                         dbQueue: dbQueue
                     )
+                    // Without the package's own settings, the old selection names a replaced row.
+                    if !prepared.preferences.values.contains(where: { $0.files[AppPrefs.FILE] != nil }) {
+                        prefsStore.remove(key: AppPrefs.KEY_CURRENT_TABLE_ID, fileName: AppPrefs.FILE)
+                    }
                 case .MERGE:
                     tableIdMap = try MigrationDatabaseCodec.applyMerge(
                         snapshot, courseDao: courseDao, timeTableDao: timeTableDao,

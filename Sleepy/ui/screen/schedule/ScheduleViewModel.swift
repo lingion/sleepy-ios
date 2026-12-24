@@ -249,6 +249,8 @@ final class ScheduleViewModel: ObservableObject {
                 guard let self = self else { return }
                 if tables.isEmpty {
                     // 没有课表就老实空着,不强行造占位表
+                    // 观察出错时上面的 catch 也给空数组, 库里确实没有表才清掉选中记录。
+                    if (try? self.repo.tableCount()) == 0 { AppPrefs.shared.clearCurrentTableId() }
                     self.coursesCancellable?.cancel()
                     self.coursesCancellable = nil
                     var next = self.state
@@ -267,14 +269,21 @@ final class ScheduleViewModel: ObservableObject {
                     return
                 }
                 let selectedId = self.state.selectedTableId
+                let previousDefaultTableId = self.state.tables.first(where: { $0.isDefault })?.id
+                let prefTableId = AppPrefs.shared.getCurrentTableId()
                 let targetId: Int64
-                if self.manualSelectDone, let selectedId = selectedId,
-                   tables.contains(where: { $0.id == selectedId }) {
-                    targetId = selectedId
-                } else if let def = tables.first(where: { $0.isDefault }) {
-                    targetId = def.id
+                if !self.manualSelectDone, let prefTableId = prefTableId,
+                   tables.contains(where: { $0.id == prefTableId }) {
+                    // ← prefTableId 分支: 未手动选表时, 恢复上次(含跨进程/重启)查看的课表。
+                    targetId = prefTableId
                 } else {
-                    targetId = tables[0].id
+                    // ← resolveSelectedTableId: 新落定的默认表(含另一个页面导入)优先于保留选中。
+                    targetId = resolveSelectedTableId(
+                        tables: tables,
+                        selectedTableId: selectedId,
+                        previousDefaultTableId: previousDefaultTableId,
+                        preserveSelection: self.manualSelectDone
+                    ) ?? tables[0].id
                 }
                 var next = self.state
                 next.tables = tables
@@ -376,6 +385,7 @@ final class ScheduleViewModel: ObservableObject {
     // ← selectTable: 切表 + setDefault(小组件严格跟随 App 当前选中表)
     func selectTable(_ id: Int64) {
         manualSelectDone = true
+        AppPrefs.shared.setCurrentTableId(id)
         // 切表 = 新学期语境, 周选择回到该表真实周(initialWeekSettled 复位, loadCourses 重新落周)
         var next = state
         next.selectedTableId = id
@@ -455,6 +465,7 @@ final class ScheduleViewModel: ObservableObject {
         }
         if commitSelection {
             manualSelectDone = true
+            AppPrefs.shared.setCurrentTableId(id)
             state.selectedTableId = id
             loadCourses(id)
         }

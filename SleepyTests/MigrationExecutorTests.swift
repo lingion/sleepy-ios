@@ -377,6 +377,41 @@ final class MigrationExecutorTests: XCTestCase {
         XCTAssertEqual(MigrationExecutor.ImportMode.MERGE, report.mode)
     }
 
+    /// 选中的课表是数据库行号: 只有连同数据库一起覆盖时, 包里的值才有意义。
+    private func selectionAfterImport(_ mode: MigrationExecutor.ImportMode,
+                                      modules: Set<MigrationModule>, packaged: Int64?) throws -> Int64? {
+        let key = AppPrefs.KEY_CURRENT_TABLE_ID
+        let source = makeStore("sleepy_prefs")
+        let sourcePrefs = source.open(fileName: "sleepy_prefs")
+        if let packaged {
+            sourcePrefs.set("20", forKey: "weekCount")
+            sourcePrefs.set(packaged, forKey: key)
+        }
+        let db = try newDb()
+        _ = try db.timeTableDao.insert(TimeTableEntity(name: "包内", startDate: "2026-09-07", id: 7))
+        let bytes = try MigrationExecutor.export(selected: modules, prefsStore: source,
+            courseDao: db.courseDao, timeTableDao: db.timeTableDao, periodTableDao: db.periodTableDao,
+            importDraftDao: db.importDraftDao, dbQueue: db.dbQueue).bytes
+
+        let store = makeStore("sleepy_prefs")
+        store.open(fileName: "sleepy_prefs").set(Int64(3), forKey: key)
+        let target = try newDb()
+        _ = try target.timeTableDao.insert(TimeTableEntity(name: "本机", startDate: "2026-09-07", id: 3))
+        _ = try MigrationExecutor.import(bytes: bytes, mode: mode, prefsStore: store,
+            courseDao: target.courseDao, timeTableDao: target.timeTableDao,
+            periodTableDao: target.periodTableDao, importDraftDao: target.importDraftDao,
+            dbQueue: target.dbQueue)
+        return (store.open(fileName: "sleepy_prefs").object(forKey: key) as? NSNumber)?.int64Value
+    }
+
+    func testImportNeverPointsTheSelectedTableAtAnUnrelatedRow() throws {
+        XCTAssertEqual(try selectionAfterImport(.MERGE, modules: [.DATABASE, .PREFERENCES], packaged: 7), 3)
+        XCTAssertEqual(try selectionAfterImport(.MERGE, modules: [.PREFERENCES], packaged: 7), 3)
+        XCTAssertEqual(try selectionAfterImport(.OVERWRITE, modules: [.PREFERENCES], packaged: 7), 3)
+        XCTAssertEqual(try selectionAfterImport(.OVERWRITE, modules: [.DATABASE, .PREFERENCES], packaged: 7), 7)
+        XCTAssertNil(try selectionAfterImport(.OVERWRITE, modules: [.DATABASE], packaged: nil))
+    }
+
     // ← corrupt package is rejected before touching local data
     func testCorruptPackageIsRejectedBeforeTouchingLocalData() throws {
         let store = makeStore("sleepy_prefs")
