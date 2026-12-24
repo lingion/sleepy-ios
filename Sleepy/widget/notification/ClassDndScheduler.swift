@@ -94,16 +94,16 @@ final class ClassDndScheduler {
     }
 
     /// The notification gate checks absolute instants, with bounds in the device's wall-clock zone.
-    func buildIntervals(table: TimeTableEntity, now: Date = AppClock.now) async -> [(Date, Date)] {
+    private static func buildIntervals(repo: ScheduleRepository, table: TimeTableEntity, now: Date,
+                                       allows: (Date, Int64) async -> Bool) async -> [(Date, Date)] {
         let zone = TimeZone.current
         let clock = CourseReminderCalendar(timeZone: zone)
         var result: [(Date, Date)] = []
-        guard let repo = repositoryProvider?() else { return result }
         let courses = (try? repo.getCourses(table.id)) ?? []
         let period = table.periodTableId.flatMap { try? repo.getPeriodTable($0) }
         let transfers = HolidayTransferHelper.transfers(for: table.id)
         for date in clock.days(startingAt: now, count: Self.WINDOW_DAYS) {
-            if !(await HolidayReminderPolicyAdapter.decide(date: date, tableId: table.id)).allowReminder { continue }
+            if !(await allows(date, table.id)) { continue }
             result += Self.intervalsForDate(date, table: table, courses: courses, transfers: transfers,
                                             period: period, timeZone: zone)
         }
@@ -112,12 +112,23 @@ final class ClassDndScheduler {
 
     // ==================== 投放闸 (delegate willPresent 调) ====================
 
+    /// 任一开启提醒的课表此刻在上课 → true。课表范围与课前提醒排程一致。
+    static func isInClass(repo: ScheduleRepository, now: Date,
+                          allows: (Date, Int64) async -> Bool) async -> Bool {
+        let tables = ((try? repo.getReminderTables()) ?? []).filter(\.reminderEnabled)
+        var intervals: [(Date, Date)] = []
+        for table in tables {
+            intervals += await buildIntervals(repo: repo, table: table, now: now, allows: allows)
+        }
+        return isCurrentlyInClass(intervals, now: now)
+    }
+
     /// 课前通知投放前查询: 上课勿扰开启且正处于课中 → true(抑制)。
     static func shouldSuppressNotification(now: Date = Date()) async -> Bool {
         guard AppPrefs.shared.isClassDndEnabled() else { return false }
-        guard let repo = ClassDndScheduler.shared.repositoryProvider?(),
-              let table = WidgetTableResolver.resolveCurrentTable(repo) else { return false }
-        let intervals = await ClassDndScheduler.shared.buildIntervals(table: table, now: now)
-        return isCurrentlyInClass(intervals, now: now)
+        guard let repo = ClassDndScheduler.shared.repositoryProvider?() else { return false }
+        return await isInClass(repo: repo, now: now) { date, tableId in
+            await HolidayReminderPolicyAdapter.decide(date: date, tableId: tableId).allowReminder
+        }
     }
 }

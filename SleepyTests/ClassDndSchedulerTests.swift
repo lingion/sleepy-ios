@@ -163,6 +163,44 @@ final class ClassDndSchedulerTests: XCTestCase {
         XCTAssertTrue(intervals(ownCourse("10:00", "09:00"), nodes: "[]").isEmpty)
     }
 
+    // MARK: - 投放闸课表范围
+
+    /// 课前提醒覆盖全部开启提醒的课表, 上课勿扰须按同一范围判断, 不只看当前表。
+    func testIsInClass_CoversEveryReminderEnabledTable() async throws {
+        let previous = AppPrefs.shared.getCurrentTableId()
+        defer {
+            if let previous { AppPrefs.shared.setCurrentTableId(previous) }
+            else { AppPrefs.shared.clearCurrentTableId() }
+        }
+        let repo = ScheduleRepository(try AppDatabase.inMemory())
+        func makeTable(_ name: String, from start: String, to end: String) throws -> Int64 {
+            let id = try repo.insertTable(TimeTableEntity(name: name, startDate: "2026-11-02"))
+            _ = try repo.insertCourse(CourseEntity(
+                groupId: name, tableId: id, courseName: name, day: 1, startNode: 1, step: 1,
+                startWeek: 1, endWeek: 20, color: "#FF6750A4",
+                ownTime: true, startTime: start, endTime: end))
+            return id
+        }
+        let current = try makeTable("甲", from: "08:00", to: "09:00")
+        AppPrefs.shared.setCurrentTableId(current)
+        let other = try makeTable("乙", from: "10:00", to: "11:00")
+        try repo.setTableReminderEnabled(id: other, enabled: true)
+        _ = try makeTable("丙", from: "14:00", to: "15:00")
+
+        let monday = try XCTUnwrap(CourseOccurrences.parseDate("2026-11-02"))
+        let clock = CourseReminderCalendar(timeZone: .current)
+        func inClass(hour: Int) async throws -> Bool {
+            let now = try XCTUnwrap(clock.instant(on: monday, wallSeconds: hour * 3600 + 1800))
+            return await ClassDndScheduler.isInClass(repo: repo, now: now) { _, _ in true }
+        }
+        let inCurrent = try await inClass(hour: 8)
+        let inOther = try await inClass(hour: 10)
+        let inDisabled = try await inClass(hour: 14)
+        XCTAssertTrue(inCurrent)
+        XCTAssertTrue(inOther)
+        XCTAssertFalse(inDisabled)
+    }
+
     // MARK: - savedFilter 契约 (applyDnd 离开恢复依赖; iOS 退化为常量语义)
 
     /// ← `savedFilter 默认 ALL — 未进入过 DND 时离开恢复到系统初始值`
