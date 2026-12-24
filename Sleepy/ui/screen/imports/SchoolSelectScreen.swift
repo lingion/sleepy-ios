@@ -141,6 +141,9 @@ struct SchoolSelectScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     let onSchoolSelected: (JwSchoolInfo) -> Void
     let onDismiss: () -> Void
+    // ← 原版本 SchoolSelectScreen onDiagnoseSchool: 排错测试入口(列表行尾排错图标点击),
+    // 不导入, 只做一次抓取+解析展示结果(JwImportFlow.openDiagnosticSchool)。
+    var onDiagnoseSchool: (JwSchoolInfo) -> Void = { _ in }
 
     /// ← rememberSaveable(query / resumeLocationAfterSettings / expanded) + JwImportActivity
     /// stage 分支 SaveableStateProvider(滚动位置) + viewModel() 作用域(学校列表跨 stage 存活):
@@ -308,7 +311,7 @@ struct SchoolSelectScreen: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 2) {
                             ForEach(urlSelections, id: \.stableKey) { school in
-                                SchoolRow(school: school) {
+                                SchoolRow(school: school, onDiagnoseSchool: { onDiagnoseSchool(school) }) {
                                     onSchoolSelected(school)
                                 }
                                 DividerRow()
@@ -344,7 +347,9 @@ struct SchoolSelectScreen: View {
                                         .foregroundColor(colors.onSurfaceVariant)
                                         .padding(.top, 12)
                                     ForEach(recentSchools, id: \.stableKey) { school in
-                                        SchoolRow(school: school) { onSchoolSelected(school) }
+                                        SchoolRow(school: school, onDiagnoseSchool: { onDiagnoseSchool(school) }) {
+                                            onSchoolSelected(school)
+                                        }
                                     }
                                     DividerRow()
                                 }
@@ -356,6 +361,7 @@ struct SchoolSelectScreen: View {
                                         onLocate: retryLocation,
                                         onPermissionSettings: openPermissionSettings,
                                         onSchoolSelected: onSchoolSelected,
+                                        onDiagnoseSchool: onDiagnoseSchool,
                                         expanded: expandedCityBinding
                                     )
                                     .padding(.vertical, 8)
@@ -368,7 +374,7 @@ struct SchoolSelectScreen: View {
                                     SchoolSectionHeader(letter: section.letter)
                                         .id("header_\(section.letter)")
                                     ForEach(section.schools, id: \.stableKey) { school in
-                                        SchoolRow(school: school) {
+                                        SchoolRow(school: school, onDiagnoseSchool: { onDiagnoseSchool(school) }) {
                                             onSchoolSelected(school)
                                         }
                                         DividerRow()
@@ -447,6 +453,7 @@ private struct PossibleSchoolsCard: View {
     let onLocate: () -> Void
     let onPermissionSettings: () -> Void
     let onSchoolSelected: (JwSchoolInfo) -> Void
+    var onDiagnoseSchool: (JwSchoolInfo) -> Void = { _ in }
     @Binding var expanded: String
 
     // expanded 键控城市(rememberSaveable(city) 语义): 城市变了就回到收起态
@@ -518,7 +525,7 @@ private struct PossibleSchoolsCard: View {
                     let visible = isExpanded ? schools : Array(schools.prefix(5))
                     ForEach(visible, id: \.stableKey) { school in
                         // ← 原版本 卡内行走共享 SchoolRow(含 badge/URL 行), 非独立 inline
-                        SchoolRow(school: school) {
+                        SchoolRow(school: school, onDiagnoseSchool: { onDiagnoseSchool(school) }) {
                             onSchoolSelected(school)
                         }
                         DividerRow()
@@ -670,6 +677,7 @@ private struct AlphabetIndexBar: View {
 private struct SchoolRow: View {
     @Environment(\.localWakeUpColors) private var colors
     let school: JwSchoolInfo
+    var onDiagnoseSchool: () -> Void = {}
     let onClick: () -> Void
 
     /// ← 原版本 SchoolRow: `val isClickable = school.canImport`
@@ -683,10 +691,30 @@ private struct SchoolRow: View {
 
     var body: some View {
         // ← 原版本: 行恒可点(availability 只由文字颜色表达), 准入判定在 Activity 侧。
-        Button(action: onClick) {
-            rowContent
+        HStack(spacing: 0) {
+            Button(action: onClick) {
+                rowContent
+            }
+            .buttonStyle(SleepyButtonStyle())
+            // ← 原版本 diagnoseTrailing: 没有可用教务入口的学校无法抓取, 不提供排错按钮。
+            if school.canImport {
+                diagnoseButton
+            }
+        }
+    }
+
+    /// ← 原版本 DiagnoseSchoolButton(Icons.Outlined.BugReport, 44dp 圆形点击区)
+    private var diagnoseButton: some View {
+        Button(action: onDiagnoseSchool) {
+            Image(systemName: "ladybug")
+                .font(.system(size: 18))
+                .foregroundColor(colors.onSurfaceVariant)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
         .buttonStyle(SleepyButtonStyle())
+        .accessibilityLabel(L10n.format("jw_diag_school_action", school.name))
+        .accessibilityIdentifier("school_diagnose")
     }
 
     private var rowContent: some View {

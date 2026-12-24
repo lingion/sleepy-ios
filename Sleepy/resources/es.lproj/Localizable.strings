@@ -690,6 +690,13 @@
 "import_drafts_empty" = "No hay borradores de importación guardados";
 "jw_diag_export_btn" = "Exportar paquete de diagnóstico";
 "jw_diag_export_chooser" = "Compartir paquete de diagnóstico";
+"jw_diag_school_action" = "Prueba de captura de %1$@ (no se guarda nada)";
+"jw_diag_capture" = "Probar captura";
+"jw_diag_capture_hint" = "Solo diagnóstico, no se guarda ningún horario";
+"jw_diag_result_title" = "Resultado de la prueba";
+"jw_diag_result_summary" = "Registros de cursos capturados: %1$d. Horas de clase proporcionadas por la escuela: %2$d. No se guarda ningún horario. Compáralo con la web de la escuela y exporta el paquete si hay algún error.";
+"jw_diag_result_course" = "%1$@\n%2$@, clases %3$d-%4$d, semanas %5$@\nProfesor: %6$@\nAula: %7$@";
+"jw_diag_result_missing" = "No proporcionado";
 "jw_diag_export_failed" = "Error al generar el paquete: %@";
 "jw_diag_export_saved" = "Guardado en Download/Sleepy/教务日志/%@";
 "jw_diag_exporting" = "Generando paquete de diagnóstico…";

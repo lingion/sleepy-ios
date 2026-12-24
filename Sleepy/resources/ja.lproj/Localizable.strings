@@ -690,6 +690,13 @@
 "import_drafts_empty" = "保存されたインポート下書きはありません";
 "jw_diag_export_btn" = "診断パッケージをエクスポート";
 "jw_diag_export_chooser" = "診断パッケージを共有";
+"jw_diag_school_action" = "%1$@の取得テスト（保存しません）";
+"jw_diag_capture" = "取得テスト";
+"jw_diag_capture_hint" = "診断のみ。時間割は保存されません";
+"jw_diag_result_title" = "取得テストの結果";
+"jw_diag_result_summary" = "取得した授業記録：%1$d 件。学校が提供した時限の時刻：%2$d 件。時間割としては保存されません。学校のページと見比べ、誤りがあれば診断パッケージをエクスポートしてください。";
+"jw_diag_result_course" = "%1$@\n%2$@ %3$d-%4$d 限、第 %5$@ 週\n教員：%6$@\n教室：%7$@";
+"jw_diag_result_missing" = "未提供";
 "jw_diag_export_failed" = "パッケージの生成に失敗: %@";
 "jw_diag_export_saved" = "Download/Sleepy/教务日志/%@ に保存しました";
 "jw_diag_exporting" = "診断パッケージを生成中…";

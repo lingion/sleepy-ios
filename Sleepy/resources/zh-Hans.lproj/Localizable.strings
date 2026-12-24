@@ -691,6 +691,13 @@
 "import_drafts_empty" = "暂无保存的导入草稿";
 "jw_diag_export_btn" = "导出排查全量包";
 "jw_diag_export_chooser" = "分享排查包";
+"jw_diag_school_action" = "排错测试：%1$@（不保存课表）";
+"jw_diag_capture" = "抓取测试";
+"jw_diag_capture_hint" = "仅排错，不保存课表";
+"jw_diag_result_title" = "抓取测试结果";
+"jw_diag_result_summary" = "抓到 %1$d 条课程记录，教务提供了 %2$d 个节次的时间。结果不会保存为课表。请对照教务网页，有误就导出排查包。";
+"jw_diag_result_course" = "%1$@\n%2$@ 第 %3$d-%4$d 节，第 %5$@ 周\n教师：%6$@\n教室：%7$@";
+"jw_diag_result_missing" = "未提供";
 "jw_diag_export_failed" = "排查包生成失败：%@";
 "jw_diag_export_saved" = "排查包已存到 Download/Sleepy/教务日志/%@";
 "jw_diag_exporting" = "正在生成排查包…";
