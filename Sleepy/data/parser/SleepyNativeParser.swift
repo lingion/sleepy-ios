@@ -149,7 +149,7 @@ enum SleepyNativeParser {
                 seenCourseLines = true
                 seenExactLines.insert(line)
                 parseCourseLine(line, defaultTableId: defaultTableId, defaultColor: defaultColor,
-                                tableName: tableName, &courses, &dropped, &tokenByIndex)
+                                tableName: tableName, &courses, &dropped, &warnings, &tokenByIndex)
             default:
                 // 未知行类型(v2 信号)或无前缀垃圾 → dropped(诚实上报)
                 dropped.append(shorten(line))
@@ -357,7 +357,8 @@ enum SleepyNativeParser {
     /// C 行 (§3.1, 恒 10 列 + issue#26 可选第 11 列=课程别名)
     private static func parseCourseLine(_ line: String, defaultTableId: Int64, defaultColor: String,
                                         tableName: String, _ courses: inout [CourseEntity],
-                                        _ dropped: inout [String], _ tokenByIndex: inout [Int: String]) {
+                                        _ dropped: inout [String], _ warnings: inout [String],
+                                        _ tokenByIndex: inout [Int: String]) {
         var cols = splitRespectingEscape(String(line.dropFirst()))
         // 全角｜次级分隔符: 仅当半角切分列数 < 10 且全角重切恰好补齐到规范列数(10 或 11=带别名)时(§7.6)
         if cols.count < 10 && cols.allSatisfy({ !$0.contains("|") }) {
@@ -484,6 +485,13 @@ enum SleepyNativeParser {
             alias: alias, fixedDate: fixedDate,
             selectedWeeks: encodeSelectedWeeks(weekParsed.selected ?? [])))
         tokenByIndex[courses.count - 1] = token
+
+        switch (dayRaw.isEmpty, spanRaw.isEmpty) {
+        case (true, true): warnings.append("课程「\(name)」没有写星期和节次，已放到周一第 1 节，请核对")
+        case (true, false): warnings.append("课程「\(name)」没有写星期，已放到周一，请核对")
+        case (false, true): warnings.append("课程「\(name)」没有写节次，已放到第 1 节，请核对")
+        case (false, false): break
+        }
     }
 
     // MARK: - 工具
