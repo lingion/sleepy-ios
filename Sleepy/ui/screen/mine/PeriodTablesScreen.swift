@@ -141,40 +141,22 @@ struct PeriodTablesScreen: View {
     // MARK: - 复制弹窗 (v1.0.56 T8: 先命名后落库)
 
     private func copyDialog(_ target: PeriodTableEntity) -> some View {
-        let candidate = copyName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let nameTaken = !candidate.isEmpty && TimeTableUtils.isTableNameTaken(
-            candidate,
-            courseTableNames: courseTables.map { $0.name },
-            periodTableNames: periodTables.map { $0.name }
+        CopyNameDialog(
+            title: L10n.t("period_table_copy_dialog_title"),
+            titleIdentifier: "period_table_copy_dialog",
+            fieldLabel: L10n.t("period_table_name_label"),
+            identifierPrefix: "period_table_copy",
+            duplicateMessage: L10n.t("period_table_name_taken"),
+            initialName: copyName,
+            isNameTaken: {
+                TimeTableUtils.isTableNameTaken($0,
+                    courseTableNames: courseTables.map { $0.name },
+                    periodTableNames: periodTables.map { $0.name })
+            },
+            // The repository rechecks uniqueness before saving.
+            onSave: { name, _ in viewModel.copyPeriodTableAs(sourceId: target.id, newName: name) > 0 },
+            onDismiss: dismissCopy
         )
-        return CenteredPickerDialog(title: L10n.t("period_table_copy_dialog_title"),
-                                    titleIdentifier: "period_table_copy_dialog",
-                                    onDismiss: dismissCopy, footer: AnyView(
-            DialogActionButtons(
-                confirmText: L10n.t("ok"),
-                onConfirm: {
-                    // The repository rechecks uniqueness before saving.
-                    let newId = viewModel.copyPeriodTableAs(sourceId: target.id, newName: candidate)
-                    if newId > 0 { dismissCopy() }
-                },
-                dismissText: L10n.t("cancel"),
-                onDismiss: dismissCopy,
-                confirmEnabled: !candidate.isEmpty && !nameTaken,
-                confirmIdentifier: "period_table_copy_confirm",
-                dismissIdentifier: "period_table_copy_cancel")
-        )) {
-            VStack(alignment: .leading, spacing: 8) {
-                FieldTextField(text: $copyName, label: L10n.t("period_table_name_label"),
-                               identifier: "period_table_copy_name")
-                    .disableAutocorrection(true)
-                    .textInputAutocapitalization(.never)
-                if nameTaken {
-                    Text(L10n.t("period_table_name_taken"))
-                        .font(.system(size: 12))
-                        .foregroundColor(colors.error)
-                }
-            }
-        }
     }
 
     private func dismissCopy() {

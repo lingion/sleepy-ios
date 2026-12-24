@@ -83,15 +83,21 @@ struct AllTablesScreen: View {
             set: { if !$0 { copyTarget = nil } }
         )) {
             if let target = copyTarget {
-                CopyTableDialogContent(
-                    target: target,
+                let courseTableNames = viewModel.state.tables.map(\.name)
+                let periodTableNames = periodTables.map(\.name)
+                CopyNameDialog(
+                    title: L10n.t("all_tables_duplicate"),
+                    fieldLabel: L10n.t("edit_table_name"),
+                    identifierPrefix: "table_copy",
+                    duplicateMessage: L10n.t("table_copy_duplicate"),
                     initialName: TimeTableUtils.suggestUniqueName(target.name,
-                        courseTableNames: viewModel.state.tables.map(\.name),
-                        periodTableNames: periodTables.map(\.name)),
-                    courseTableNames: viewModel.state.tables.map(\.name),
-                    periodTableNames: periodTables.map(\.name),
-                    duplicateTable: { id, name, onFailure in
-                        viewModel.duplicateTable(id, newName: name, onFailure: onFailure)
+                        courseTableNames: courseTableNames, periodTableNames: periodTableNames),
+                    isNameTaken: {
+                        TimeTableUtils.isTableNameTaken($0,
+                            courseTableNames: courseTableNames, periodTableNames: periodTableNames)
+                    },
+                    onSave: { name, onFailure in
+                        viewModel.duplicateTable(target.id, newName: name, onFailure: onFailure)
                     },
                     onDismiss: { copyTarget = nil }
                 )
@@ -219,74 +225,6 @@ struct AllTablesScreen: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-}
-
-/// Keep copy dialog text input local to the presented dialog so typing never
-/// re-evaluates the parent hosting controller mid-keystroke.
-private struct CopyTableDialogContent: View {
-    @Environment(\.localWakeUpColors) private var colors
-    let target: TimeTableEntity
-    let courseTableNames: [String]
-    let periodTableNames: [String]
-    let duplicateTable: (Int64, String, @escaping (String) -> Void) -> Bool
-    let onDismiss: () -> Void
-    @State private var copyName: String
-    @State private var copying = false
-    @State private var duplicateError: String? = nil
-
-    init(target: TimeTableEntity, initialName: String,
-         courseTableNames: [String], periodTableNames: [String],
-         duplicateTable: @escaping (Int64, String, @escaping (String) -> Void) -> Bool,
-         onDismiss: @escaping () -> Void) {
-        self.target = target
-        self.courseTableNames = courseTableNames
-        self.periodTableNames = periodTableNames
-        self.duplicateTable = duplicateTable
-        self.onDismiss = onDismiss
-        _copyName = State(initialValue: initialName)
-    }
-
-    var body: some View {
-        let candidate = copyName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let valid = !candidate.isEmpty && !TimeTableUtils.isTableNameTaken(candidate,
-            courseTableNames: courseTableNames, periodTableNames: periodTableNames)
-        let dismissIfIdle: () -> Void = {
-            guard !copying else { return }
-            onDismiss()
-        }
-        let actions = DialogActionButtons(confirmText: L10n.t("ok"), onConfirm: {
-            guard valid, !copying else { return }
-            copying = true
-            if duplicateTable(target.id, candidate, { duplicateError = $0 }) {
-                onDismiss()
-            }
-            copying = false
-        }, dismissText: L10n.t("cancel"), onDismiss: dismissIfIdle, confirmEnabled: valid && !copying,
-            confirmIdentifier: "table_copy_confirm", dismissIdentifier: "table_copy_cancel")
-        return CenteredPickerDialog(title: L10n.t("all_tables_duplicate"), onDismiss: dismissIfIdle,
-                                    footer: AnyView(actions)) {
-            VStack(alignment: .leading, spacing: 20) {
-                FieldTextField(text: $copyName, label: L10n.t("edit_table_name"),
-                               identifier: "table_copy_name", isError: !valid)
-                    .disableAutocorrection(true)
-                    .textInputAutocapitalization(.never)
-                    .disabled(copying)
-                if !candidate.isEmpty && !valid {
-                    Text(L10n.t("table_copy_duplicate"))
-                        .font(SettingsLayout.descriptionStyle)
-                        .foregroundColor(colors.error)
-                        .accessibilityIdentifier("table_copy_name_error")
-                }
-                if let duplicateError {
-                    Text(duplicateError)
-                        .font(.system(size: 12))
-                        .foregroundColor(colors.error)
-                        .accessibilityIdentifier("table_copy_save_error")
-                }
-            }
-        }
-        .foregroundColor(colors.onSurface)
-    }
 }
 
 extension AllTablesScreen {
