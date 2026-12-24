@@ -32,6 +32,7 @@ struct AppearanceScreen: View {
     // ← Android AppearanceScreen.kt onRecalc: course_color_recalc_done Toast(重算组数);
     //   iOS 沿用本文件内已有 snack 展示惯例(TableReminderScreen 同款, 2.5s 自动消失)。
     @State private var snackMessage: String? = nil
+    @State private var snackToken = 0
     private let prefs = AppPrefs.shared
 
     init(onDismiss: @escaping () -> Void,
@@ -147,7 +148,7 @@ struct AppearanceScreen: View {
                         onModeChange: selectCourseColorMode,
                         onSliderChange: { hueSession.current = $0 },
                         onSeedCommit: commitCourseHue,
-                        onRecalc: recalcAllCourses
+                        onRecalc: { recalcAllCourses(announce: true) }
                     )
                         .onAppear {
                             loadCourseColorState()
@@ -176,7 +177,7 @@ struct AppearanceScreen: View {
                     .background(colors.surfaceContainerHighest)
                     .cornerRadius(8)
                     .padding(.bottom, 12)
-                    .task(id: msg) {
+                    .task(id: snackToken) {
                         try? await Task.sleep(nanoseconds: 2_500_000_000)
                         guard !Task.isCancelled else { return }
                         withAnimation { snackMessage = nil }
@@ -250,7 +251,8 @@ struct AppearanceScreen: View {
     }
 
     /// 全量重算课程配色(手动重排/提交种子调用) — 走 CourseColorWriteGlue.recalcAll。
-    private func recalcAllCourses() {
+    /// 拖动色相提交时静默重算, 只有手动重排才提示结果。
+    private func recalcAllCourses(announce: Bool = false) {
         let db = AppDatabase.getShared()
         let repo = ScheduleRepository(db)
         let gids = repo.getAllGroupIds()
@@ -260,6 +262,9 @@ struct AppearanceScreen: View {
             )
             await refreshHueStore()
             refreshWidgets()
+            guard announce else { return }
+            // 连续两次结果文案相同, 用递增标记重新计时。
+            snackToken += 1
             snackMessage = L10n.format("course_color_recalc_done", n)
         }
     }
