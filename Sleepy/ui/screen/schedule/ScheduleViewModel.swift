@@ -4,6 +4,7 @@
 
 import Foundation
 import Combine
+import UIKit
 import GRDB
 
 struct ScheduleState {
@@ -109,6 +110,7 @@ final class ScheduleViewModel: ObservableObject {
     private var tablesCancellable: AnyCancellable?
     private var coursesCancellable: AnyCancellable?
     private var periodTablesCancellable: AnyCancellable?
+    private var dateContextCancellable: AnyCancellable?
 
     /// ← coursesJob: 切换表时取消上一个课程观察, 避免多订阅互相覆盖 state.courses
     /// (iOS 侧用单一 coursesCancellable + loadCourses 先 cancel, 同名守卫见 sink 内 tableId 比对)
@@ -123,6 +125,19 @@ final class ScheduleViewModel: ObservableObject {
         self.onWidgetsNeedReload = onWidgetsNeedReload
         loadTables()
         observePeriodTables()
+        observeDateContext()
+    }
+
+    /// 跨日、改时区或回到前台后重算本周与今天。即使周次没变也会重新发布状态,
+    /// 让以构建时刻取"今天"的视图一并刷新。
+    private func observeDateContext() {
+        let center = NotificationCenter.default
+        dateContextCancellable = Publishers.MergeMany(
+            [NSNotification.Name.NSSystemTimeZoneDidChange,
+             UIApplication.significantTimeChangeNotification,
+             UIApplication.didBecomeActiveNotification].map { center.publisher(for: $0) })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.recalculateWeekDisplay() }
     }
 
     // ← allPeriodTables = observeAllPeriodTables().stateIn(...): 管理页列表实时刷新

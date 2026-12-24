@@ -1,5 +1,6 @@
 import XCTest
 import Combine
+import UIKit
 @testable import Sleepy
 
 @MainActor
@@ -23,6 +24,24 @@ final class ScheduleStateDeliveryTests: XCTestCase {
         observation.cancel()
         // Drain the GRDB/Combine delivery queue before counting the next operation.
         try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+
+    func testClockAndTimeZoneChangesRepublishScheduleState() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let tableID = try repo.insertTable(TimeTableEntity(name: "Clock", startDate: "2026-11-09", isDefault: true))
+        let viewModel = ScheduleViewModel(repo: repo)
+        await wait(viewModel) { $0.selectedTableId == tableID && $0.initialWeekSettled }
+
+        for name in [NSNotification.Name.NSSystemTimeZoneDidChange,
+                     UIApplication.significantTimeChangeNotification] {
+            let republished = expectation(description: "State is republished after \(name.rawValue)")
+            republished.assertForOverFulfill = false
+            let observation = viewModel.$state.dropFirst().sink { _ in republished.fulfill() }
+            NotificationCenter.default.post(name: name, object: nil)
+            await fulfillment(of: [republished], timeout: 3)
+            observation.cancel()
+        }
     }
 
     func testPagingDeliveryAndSameIDEditsStayConsistent() async throws {
