@@ -107,6 +107,12 @@ struct WebDAVBackupSection: View {
                     TextField(L10n.t("webdav_directory"), text: $draft.directory)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("backup_webdav_directory")
+                    // ← Android WebDavBackupControls.kt TextField(webdav_directory) supportingText:
+                    //   目录字段下的行内提示, 说明相对路径语义; iOS Form 无逐字段 supportingText,
+                    //   用普通 caption Text 贴在字段下方等价呈现。
+                    Text(L10n.t("webdav_directory_hint"))
+                        .font(.caption)
+                        .foregroundColor(colors.onSurfaceVariant)
                     TextField(L10n.t("webdav_username"), text: $draft.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("backup_webdav_username")

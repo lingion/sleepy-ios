@@ -904,6 +904,7 @@
 "course_color_seed_label" = "基準の色相";
 "course_color_preview" = "プレビュー";
 "course_color_recalc" = "すべての科目の色を再配置";
+"course_color_recalc_done" = "%1$d 科目の色を再配置しました";
 "jw_catalog_unverified_message" = "この学校では、この入口とプロトコルはまだ検証されていません。ログインを試せますが、インポートが不完全または失敗する場合があります。";
 "jw_catalog_pending_message" = "この学校には、まだ試せる確認済みの入口がありません。後でもう一度試すか、対応をリクエストしてください。";
 "jw_catalog_try" = "試してみる";
@@ -1231,6 +1232,7 @@
 "webdav_confirm_upload" = "アップロードを確認";
 "webdav_date_unknown" = "不明";
 "webdav_directory" = "バックアップフォルダー";
+"webdav_directory_hint" = "上記の WebDAV アドレスからの相対パスです。複数階層を指定できます";
 "webdav_directory_create_notice" = "接続テスト時に、このアカウント内へ指定したフォルダーを作成することがあります。";
 "webdav_error_archive_size" = "展開したアーカイブが大きすぎます。";
 "webdav_error_authentication" = "サーバーがユーザー名またはパスワードを拒否しました。確認して再試行してください。";

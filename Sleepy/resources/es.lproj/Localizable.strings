@@ -904,6 +904,7 @@
 "course_color_seed_label" = "Tono base";
 "course_color_preview" = "Vista previa";
 "course_color_recalc" = "Reorganizar todos los colores";
+"course_color_recalc_done" = "Se reorganizaron los colores de %1$d asignaturas";
 "jw_catalog_unverified_message" = "Esta entrada y su protocolo aún no se han verificado para esta institución. Puedes intentar iniciar sesión, pero la importación podría ser incompleta o fallar.";
 "jw_catalog_pending_message" = "Aún no hay una entrada verificada para esta institución. Inténtalo más tarde o solicita asistencia.";
 "jw_catalog_try" = "Intentar de todos modos";
@@ -1231,6 +1232,7 @@
 "webdav_confirm_upload" = "Confirmar subida";
 "webdav_date_unknown" = "Desconocido";
 "webdav_directory" = "Carpeta de copias";
+"webdav_directory_hint" = "Relativa a la dirección WebDAV anterior; se permiten carpetas anidadas";
 "webdav_directory_create_notice" = "Al probar la conexión, Sleepy puede crear la carpeta indicada en esta cuenta.";
 "webdav_error_archive_size" = "El archivo contiene demasiados datos al descomprimirse.";
 "webdav_error_authentication" = "El servidor rechazó el nombre de usuario o la contraseña. Compruébalos e inténtalo de nuevo.";

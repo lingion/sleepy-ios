@@ -904,6 +904,7 @@
 "course_color_seed_label" = "基準色相";
 "course_color_preview" = "預覽";
 "course_color_recalc" = "重新編排所有課程配色";
+"course_color_recalc_done" = "已重新編排 %1$d 門課程的配色";
 "jw_catalog_unverified_message" = "此入口和協定尚未在該校驗證。你可以先嘗試登入，但匯入結果可能不完整或失敗。";
 "jw_catalog_pending_message" = "此學校尚無可嘗試的已核實入口。可稍後再試或申請適配。";
 "jw_catalog_try" = "仍要嘗試";
@@ -1231,6 +1232,7 @@
 "webdav_confirm_upload" = "確認上傳";
 "webdav_date_unknown" = "未知";
 "webdav_directory" = "備份目錄";
+"webdav_directory_hint" = "相對於上方的 WebDAV 位址，可使用多層目錄";
 "webdav_directory_create_notice" = "測試連線時，Sleepy 可能會在此帳戶下建立所填的備份目錄。";
 "webdav_error_archive_size" = "備份解壓縮後的資料量超過限制。";
 "webdav_error_authentication" = "伺服器拒絕使用者名稱或密碼，請檢查後重試。";
