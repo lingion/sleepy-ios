@@ -35,3 +35,7 @@ Build/
 DerivedData/
 # xcodebuild derived-data scratch (per-worktree, 同 DerivedData/)
 .dd/
+
+# 本地审计截图与预览产物
+audit_shots/
+artifacts/
