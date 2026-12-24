@@ -25,10 +25,10 @@ final class ParityInterfaceCompatibilityTests: XCTestCase {
     }
 
     func testBannerCanBeDisabledAndReenabledWithoutSelectingUnsupportedMode() {
-        prefs.setBeforeClassMode(AppPrefs.BEFORE_CLASS_MODE_BANNER)
+        prefs.setBeforeClassFluidEnabled(false)
         prefs.setBeforeClassBannerEnabled(false)
         XCTAssertFalse(prefs.isBeforeClassBannerEnabled())
-        XCTAssertEqual("banner", prefs.getBeforeClassMode())
+        XCTAssertFalse(prefs.isBeforeClassFluidEnabled())
         XCTAssertFalse(prefs.isBeforeClassFluidEnabled())
         // 手表旧快照按 banner → fluid 的顺序恢复，不得把关闭状态冲掉。
         prefs.setBeforeClassFluidEnabled(false)
@@ -41,10 +41,10 @@ final class ParityInterfaceCompatibilityTests: XCTestCase {
         defaults.set(false, forKey: AppPrefs.KEY_BEFORE_CLASS_BANNER)
         XCTAssertFalse(prefs.isBeforeClassBannerEnabled())
         defaults.set(true, forKey: AppPrefs.KEY_BEFORE_CLASS_FLUID)
-        XCTAssertEqual("fluid", prefs.getBeforeClassMode())
+        XCTAssertTrue(prefs.isBeforeClassFluidEnabled())
         prefs.setBeforeClassBannerEnabled(true)
         let reloaded = AppPrefs(defaults: defaults)
-        XCTAssertEqual("fluid", reloaded.getBeforeClassMode())
+        XCTAssertTrue(reloaded.isBeforeClassFluidEnabled())
         XCTAssertTrue(reloaded.isBeforeClassFluidEnabled())
         XCTAssertTrue(reloaded.isBeforeClassBannerEnabled())
     }

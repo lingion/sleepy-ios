@@ -1,9 +1,8 @@
 // ReminderModeAndTableReminderTests.swift — v1.0.62 B3 闸门单测 (矩阵 §5)
 //
 // 覆盖两块:
-//   1) 课前提醒形态互斥单源 (← AppPrefs.kt:302-316 getBeforeClassMode):
-//      未写过 mode 时由 legacy KEY_BEFORE_CLASS_FLUID 推导 (无损迁移),
-//      写入只走 setBeforeClassMode; banner 桥仅 true 侧有信息量。
+//   1) 课前提醒形态互斥单源 (← AppPrefs.kt:302-316):
+//      未写过新键时由旧 mode 键与 KEY_BEFORE_CLASS_FLUID 推导 (无损迁移)。
 //   2) 每课表提醒开关 (← ScheduleRepository.kt:154-162 setTableReminderEnabled):
 //      改值 → captureForUndo + UPDATE + onDataChanged (通知重排链);
 //      同值/缺表 → no-op, 不抓 undo, 不触发 onDataChanged。
@@ -32,7 +31,6 @@ final class BeforeClassModePrefsTests: XCTestCase {
     }
 
     func testDefaultModeIsBanner() {
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_BANNER, prefs.getBeforeClassMode())
         XCTAssertTrue(prefs.isBeforeClassBannerEnabled())
         XCTAssertFalse(prefs.isBeforeClassFluidEnabled())
     }
@@ -40,32 +38,20 @@ final class BeforeClassModePrefsTests: XCTestCase {
     func testLegacyFluidKeyMigratesToFluidMode() {
         // ← 原版本: legacyFluid ? FLUID : BANNER — 旧双开关用户无损迁移
         defaults.set(true, forKey: AppPrefs.KEY_BEFORE_CLASS_FLUID)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_FLUID, prefs.getBeforeClassMode())
         XCTAssertTrue(prefs.isBeforeClassFluidEnabled())
     }
 
     func testLegacyFluidKeyFalseMigratesToBannerMode() {
         defaults.set(false, forKey: AppPrefs.KEY_BEFORE_CLASS_FLUID)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_BANNER, prefs.getBeforeClassMode())
-    }
-
-    func testSetBeforeClassModeRoundTrip() {
-        prefs.setBeforeClassMode(AppPrefs.BEFORE_CLASS_MODE_FLUID)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_FLUID, prefs.getBeforeClassMode())
-        XCTAssertTrue(prefs.isBeforeClassFluidEnabled())
-        XCTAssertFalse(prefs.isBeforeClassBannerEnabled())
-
-        prefs.setBeforeClassMode(AppPrefs.BEFORE_CLASS_MODE_BANNER)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_BANNER, prefs.getBeforeClassMode())
-        XCTAssertTrue(prefs.isBeforeClassBannerEnabled())
+        XCTAssertFalse(prefs.isBeforeClassFluidEnabled())
     }
 
     func testBannerSetterDoesNotDisableLiveActivities() {
         // watch 快照恢复侧兼容桥: banner=true ⇔ mode=banner;
         // false 侧无信息量, 不得覆盖既有 mode (AppPrefs.swift 桥注释口径)。
-        prefs.setBeforeClassMode(AppPrefs.BEFORE_CLASS_MODE_FLUID)
+        prefs.setBeforeClassFluidEnabled(true)
         prefs.setBeforeClassBannerEnabled(false)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_FLUID, prefs.getBeforeClassMode(),
+        XCTAssertTrue(prefs.isBeforeClassFluidEnabled(),
                        "false 侧不得把既有 fluid 模式覆盖回 banner")
 
         prefs.setBeforeClassBannerEnabled(true)
@@ -90,13 +76,6 @@ final class BeforeClassModePrefsTests: XCTestCase {
         let reloaded = AppPrefs(defaults: defaults)
         XCTAssertFalse(reloaded.isBeforeClassBannerEnabled())
         XCTAssertFalse(reloaded.isBeforeClassFluidEnabled())
-    }
-
-    func testFluidSetterMapsToMode() {
-        prefs.setBeforeClassFluidEnabled(true)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_FLUID, prefs.getBeforeClassMode())
-        prefs.setBeforeClassFluidEnabled(false)
-        XCTAssertEqual(AppPrefs.BEFORE_CLASS_MODE_BANNER, prefs.getBeforeClassMode())
     }
 }
 

@@ -56,7 +56,7 @@ final class LiveActivitySelectionTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = AppPrefs(defaults: defaults)
-        prefs.setBeforeClassMode(AppPrefs.BEFORE_CLASS_MODE_FLUID)
+        prefs.setBeforeClassFluidEnabled(true)
         prefs.setReminderEnabled(true)
         prefs.setBeforeClassEnabled(true)
         XCTAssertTrue(ClassDayActivityCore.isEnabled(prefs: prefs))
@@ -66,7 +66,7 @@ final class LiveActivitySelectionTests: XCTestCase {
         prefs.setBeforeClassEnabled(false)
         XCTAssertFalse(ClassDayActivityCore.isEnabled(prefs: prefs))
         prefs.setBeforeClassEnabled(true)
-        prefs.setBeforeClassMode(AppPrefs.BEFORE_CLASS_MODE_BANNER)
+        prefs.setBeforeClassFluidEnabled(false)
         XCTAssertFalse(ClassDayActivityCore.isEnabled(prefs: prefs))
     }
 

@@ -146,8 +146,6 @@ final class AppPrefs {
         cachedDefaults.set(value, forKey: Self.KEY_UI_STYLE)
         uiStyleSubject.send(value)
     }
-    func getDockTheme() -> String { getUiStyle() }
-    func setDockTheme(_ style: String) { setUiStyle(style) }
 
     var recentJwSchoolKeys: [String] {
         guard let raw = sp().string(forKey: Self.KEY_RECENT_JW_SCHOOL_KEYS) else { return [] }
@@ -611,19 +609,6 @@ final class AppPrefs {
 
     // MARK: - v1.0.61 系统日历导入 (对齐)
 
-    /// 未写过模式时，从旧 fluid 键推导；读取不改写存量偏好。
-    func getBeforeClassMode() -> String {
-        isBeforeClassFluidEnabled() ? Self.BEFORE_CLASS_MODE_FLUID : Self.BEFORE_CLASS_MODE_BANNER
-    }
-
-    func setBeforeClassMode(_ mode: String) {
-        sp().set(mode, forKey: Self.KEY_BEFORE_CLASS_MODE)
-        // Compatibility for old importers that explicitly select one mode.
-        // The settings screen uses the independent setters below.
-        sp().set(mode == Self.BEFORE_CLASS_MODE_FLUID, forKey: Self.KEY_BEFORE_CLASS_LIVE_ACTIVITY)
-        sp().set(mode != Self.BEFORE_CLASS_MODE_FLUID, forKey: Self.KEY_BEFORE_CLASS_BANNER)
-    }
-
     func isBeforeClassBannerEnabled() -> Bool {
         // 保留独立投递闸，兼容旧版显式关闭及手表快照。
         // Selecting fluid in an older version did not explicitly disable this
@@ -642,26 +627,6 @@ final class AppPrefs {
     }
     func setBeforeClassFluidEnabled(_ v: Bool) {
         sp().set(v, forKey: Self.KEY_BEFORE_CLASS_LIVE_ACTIVITY)
-    }
-
-    /// legacy multi-select 读取(死写路径已删 — setBeforeClassFluidFields 全库零调用,读取仅通知组件用旧数据)
-    @available(*, deprecated, message: "仅供旧偏好迁移与同步；v1.0.64 起实况活动接通此模式(见 ClassDayActivityManager)")
-    func getBeforeClassFluidFields() -> Set<String> {
-        let raw = sp().string(forKey: Self.KEY_BEFORE_CLASS_FLUID_FIELDS) ?? "name,time,room,teacher"
-        return Set(raw.split(separator: ",").filter { !$0.isEmpty }.map(String.init))
-    }
-
-    @available(*, deprecated, message: "仅供旧偏好迁移与同步；v1.0.64 起实况活动接通此模式(见 ClassDayActivityManager)")
-    func getBeforeClassFluidPrimary() -> String {
-        sp().string(forKey: Self.KEY_BEFORE_CLASS_FLUID_PRIMARY) ?? "room"
-    }
-
-    @available(*, deprecated, message: "仅供旧偏好迁移与同步；v1.0.64 起实况活动接通此模式(见 ClassDayActivityManager)")
-    func setBeforeClassFluidPrimary(_ value: String) {
-        // ← 原版本 require(name|time|room|countdown) v1.0.61: countdown 是合法主字段
-        precondition(value == "name" || value == "time" || value == "room" || value == "countdown")
-        // ★ 只写 PRIMARY;不再覆盖 FIELDS(多选字段集),否则用户配置的多字段组合被冲掉。
-        sp().set(value, forKey: Self.KEY_BEFORE_CLASS_FLUID_PRIMARY)
     }
 
     // ===== 语言 =====
@@ -1014,10 +979,6 @@ final class AppPrefs {
     /// 仅作 per-kind 显式值未设置时的迁移默认 (WidgetCompactWindowStore.resolve)
     func isCompactWindowTodayFirst() -> Bool {
         sp().object(forKey: Self.KEY_COMPACT_WINDOW_TODAY_FIRST) as? Bool ?? true
-    }
-    func setCompactWindowTodayFirst(_ v: Bool) {
-        setPreference(v, forKey: Self.KEY_COMPACT_WINDOW_TODAY_FIRST)
-        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// 强制滚动(实验)全局旧值 — 默认 false = FIXED 固定窗口
