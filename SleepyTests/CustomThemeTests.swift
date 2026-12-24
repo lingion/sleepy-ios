@@ -419,6 +419,33 @@ final class CustomSchemeDeriverTests: XCTestCase {
         XCTAssertGreaterThan(CustomSchemeDeriver.luminance(light.background), 0.5)
     }
 
+    // ── 契约 6: 任意种子色相下文字对比度不低于 4.5:1 ──
+
+    func testEverySeedHueKeepsTextContrast() {
+        for hue in stride(from: Float(0), to: 360, by: 15) {
+            let rgb = CustomSchemeDeriver.hsvToRgb(h: hue, s: 0.9, v: 0.9)
+            let seed = String(format: "#%02X%02X%02X", Int((rgb.r * 255).rounded()),
+                              Int((rgb.g * 255).rounded()), Int((rgb.b * 255).rounded()))
+            let theme = fakeTheme(primary: seed, secondary: seed, tertiary: seed)
+            for isDark in [false, true] {
+                let s = CustomSchemeDeriver.derive(theme: theme, isDark: isDark)
+                let pairs: [(String, Color, Color)] = [
+                    ("primary", s.primary, s.surface), ("secondary", s.secondary, s.surface),
+                    ("tertiary", s.tertiary, s.surface),
+                    ("onPrimary", s.onPrimary, s.primary), ("onSecondary", s.onSecondary, s.secondary),
+                    ("onTertiary", s.onTertiary, s.tertiary),
+                    ("onPrimaryContainer", s.onPrimaryContainer, s.primaryContainer),
+                    ("onSecondaryContainer", s.onSecondaryContainer, s.secondaryContainer),
+                    ("onTertiaryContainer", s.onTertiaryContainer, s.tertiaryContainer),
+                ]
+                for (name, foreground, ground) in pairs {
+                    XCTAssertGreaterThanOrEqual(CustomSchemeDeriver.contrastRatio(foreground, ground), 4.5,
+                                                "hue=\(hue) dark=\(isDark) \(name)")
+                }
+            }
+        }
+    }
+
     // ── 纯数学工具守卫(原版本 由上述契约间接覆盖,iOS 直接锁死)──
 
     func testNormalizeHueConvergesEveryInput() {

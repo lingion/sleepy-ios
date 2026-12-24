@@ -14,8 +14,9 @@
 //      CustomTheme.surfaceHue + surfaceChroma(低 chroma 中性色,推荐 4-12),
 //      明度 V 照抄模板角色。深浅两套各自成立。
 //   4. error 族/scrim 是语义色,固定照抄模板不派生。
-//   5. onPrimary/onSecondary/onTertiary 等文字色按底色亮度自适应
-//      (luminance < 0.5 → 白字,否则黑字)。
+//   5. onPrimary/onSecondary/onTertiary 等文字色取白、黑两者中与底色对比度较大的一个。
+//   6. 自定义主题派生后按 WCAG 4.5:1 回调:三个强调色对 surface 不足时调明度
+//      (浅色压暗、深色提亮),容器色对其文字色不足时调容器。色相不变。
 //
 // ★ iOS 适配:模板色是 SwiftUI Color,读 r/g/b 走 UIColor(color).getRed(与
 //   CourseColorUtil.luminance 同一手法);产出色一律 Color(.sRGB,red:green:blue:)。
@@ -28,6 +29,9 @@ enum CustomSchemeDeriver {
 
     /// 表面 chroma 限幅上限 — 超过后表面不再"中性",视觉变彩色背景
     static let SURFACE_CHROMA_MAX = 48.0
+
+    /// 文字与底色的最低对比度 (WCAG AA 正文)
+    static let MIN_TEXT_CONTRAST = 4.5
 
     // MARK: - 派生入口
 
@@ -58,30 +62,45 @@ enum CustomSchemeDeriver {
             return hsvToColor(h: hue, s: min(hsv.s, systemHSV.s), v: hsv.v)
         }
 
+        let surface = deriveSurface(template.surface, surfaceHue, surfaceChroma)
+
+        // 系统取色路径由 SystemColorScheme 自行处理对比度,这里只回调自定义主题
+        func accent(_ color: Color, _ hue: Float) -> Color {
+            let derived = chromatic(color, hue)
+            return systemHSV == nil ? ensureContrast(derived, against: surface, lighten: isDark) : derived
+        }
+        func container(_ color: Color, text: Color, _ hue: Float) -> Color {
+            let derived = chromatic(color, hue)
+            return systemHSV == nil ? ensureContrast(derived, against: text, lighten: !isDark) : derived
+        }
+
         // 先派生三个角色族的"底色"(on* 文字色要按它们的实际亮度自适应)
-        let derivedPrimary = chromatic(template.primary, primaryHue)
-        let derivedSecondary = chromatic(template.secondary, secondaryHue)
-        let derivedTertiary = chromatic(template.tertiary, tertiaryHue)
+        let derivedPrimary = accent(template.primary, primaryHue)
+        let derivedSecondary = accent(template.secondary, secondaryHue)
+        let derivedTertiary = accent(template.tertiary, tertiaryHue)
+        let onPrimaryContainer = chromatic(template.onPrimaryContainer, primaryHue)
+        let onSecondaryContainer = chromatic(template.onSecondaryContainer, secondaryHue)
+        let onTertiaryContainer = chromatic(template.onTertiaryContainer, tertiaryHue)
 
         return WakeUpColorScheme(
             primary: derivedPrimary,
             onPrimary: adaptOn(derivedPrimary),
-            primaryContainer: chromatic(template.primaryContainer, primaryHue),
-            onPrimaryContainer: chromatic(template.onPrimaryContainer, primaryHue),
+            primaryContainer: container(template.primaryContainer, text: onPrimaryContainer, primaryHue),
+            onPrimaryContainer: onPrimaryContainer,
 
             secondary: derivedSecondary,
             onSecondary: adaptOn(derivedSecondary),
-            secondaryContainer: chromatic(template.secondaryContainer, secondaryHue),
-            onSecondaryContainer: chromatic(template.onSecondaryContainer, secondaryHue),
+            secondaryContainer: container(template.secondaryContainer, text: onSecondaryContainer, secondaryHue),
+            onSecondaryContainer: onSecondaryContainer,
 
             tertiary: derivedTertiary,
             onTertiary: adaptOn(derivedTertiary),
-            tertiaryContainer: chromatic(template.tertiaryContainer, tertiaryHue),
-            onTertiaryContainer: chromatic(template.onTertiaryContainer, tertiaryHue),
+            tertiaryContainer: container(template.tertiaryContainer, text: onTertiaryContainer, tertiaryHue),
+            onTertiaryContainer: onTertiaryContainer,
 
             background: deriveSurface(template.background, surfaceHue, surfaceChroma),
             onBackground: deriveSurface(template.onBackground, surfaceHue, surfaceChroma),
-            surface: deriveSurface(template.surface, surfaceHue, surfaceChroma),
+            surface: surface,
             onSurface: deriveSurface(template.onSurface, surfaceHue, surfaceChroma),
             surfaceVariant: deriveSurface(template.surfaceVariant, surfaceHue, surfaceChroma),
             onSurfaceVariant: deriveSurface(template.onSurfaceVariant, surfaceHue, surfaceChroma),
@@ -121,9 +140,44 @@ enum CustomSchemeDeriver {
         return hsvToColor(h: surfaceHue, s: surfaceChroma, v: v)
     }
 
-    /// on* 文字色按派生底色亮度自适应:深底白字,浅底黑字
+    /// on* 文字色:白、黑两者中与派生底色对比度较大的一个
     private static func adaptOn(_ derivedBase: Color) -> Color {
-        luminance(derivedBase) < 0.5 ? .white : .black
+        contrastRatio(.white, derivedBase) >= contrastRatio(.black, derivedBase) ? .white : .black
+    }
+
+    /// 逐步调整明度直到与 ground 达到最低对比度;提亮时明度到顶后再降饱和度
+    private static func ensureContrast(_ color: Color, against ground: Color, lighten: Bool) -> Color {
+        let rgb = rgb(of: color)
+        var (h, s, v) = rgbToHsv(r: rgb.r, g: rgb.g, b: rgb.b)
+        var current = color
+        while contrastRatio(current, ground) < MIN_TEXT_CONTRAST {
+            if lighten, v < 1 {
+                v = min(1, v + 0.01)
+            } else if lighten, s > 0 {
+                s = max(0, s - 0.01)
+            } else if !lighten, v > 0 {
+                v = max(0, v - 0.01)
+            } else {
+                break
+            }
+            current = hsvToColor(h: h, s: s, v: v)
+        }
+        return current
+    }
+
+    /// WCAG 对比度 (1...21)
+    static func contrastRatio(_ a: Color, _ b: Color) -> Double {
+        let x = relativeLuminance(a), y = relativeLuminance(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    private static func relativeLuminance(_ color: Color) -> Double {
+        let c = rgb(of: color)
+        func linear(_ x: Float) -> Double {
+            let v = Double(x)
+            return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
     }
 
     // MARK: - 种子解析
