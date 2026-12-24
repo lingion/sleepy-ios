@@ -560,11 +560,10 @@ struct ReminderScreen: View {
     }
 
     /// ← 原版本: 开 → 检查权限(未授权跳系统设置回读; 无系统级 DND 写 API, iOS 以
-    /// 通知抑制闸实现 — 开关只需落 prefs + syncFromPrefs); 关 → prefs + syncFromPrefs。
+    /// 通知抑制闸实现 — 投放时实时读取开关, 这里只需落 prefs)。
     private func onClassDndToggle(_ on: Bool) {
         classDndEnabled = on
         prefs.setClassDndEnabled(on)
-        ClassDndScheduler.shared.syncFromPrefs()
     }
 
     // ★ debounce 500ms: 分钟输入停止后持久化 + 重排(避免每键 cancelAll+scheduleAll)
@@ -759,7 +758,7 @@ enum ReminderPreviewLoader {
     }
 
     /// "H:mm" → 当日秒数; 非法 → nil。(TimeTableUtils.hmToSeconds 要求两位小时,
-    /// 不匹配 原版本 "H:mm" 模式 —— 与 ClassDndScheduler.courseInterval 的 Int 拆分同语义)
+    /// 不匹配 原版本 "H:mm" 模式 —— 按冒号拆分后转整数)
     static func hmmSeconds(_ s: String) -> Int? {
         let parts = s.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2 else { return nil }

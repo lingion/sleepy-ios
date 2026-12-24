@@ -102,13 +102,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         ClassDndScheduler.shared.configure(repositoryProvider: { [weak self] in self?.repository })
         ReminderRescheduler.shared.init_(debounceMs: 300) {
             NotificationScheduler.shared.scheduleAll()
-            ClassDndScheduler.shared.reconcileReminderRules()
             await MainActor.run {
                 if #available(iOS 16.1, *) { ClassDayActivityManager.refresh() }
             }
         }
-        // ← 原版本 BootReceiver kt:808 冷启动无条件校准 (pref 关时 rebuildState 守卫 = 安全 no-op):
-        ClassDndScheduler.shared.syncFromPrefs()
         // v1.0.62 B1: 冷启动刷 course_colors 快照
         Task {
             await CourseHueStore.shared.refresh(
@@ -124,7 +121,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             // 原版本 侧此处 reconcileActiveFluidCloud(厂商 SDK 不可移植);
             // iOS 对应物 = ActivityKit 实况活动/灵动岛(v1.0.64 已实现, 能力上限见 SPEC 差异表#3)
             ReminderRescheduler.shared.request()
-            ClassDndScheduler.shared.syncFromPrefs()
             // watch 伴侣 App: 回前台兜底重推 (离线期间 onDataChanged 攒的改动追平)
             WatchSyncCoordinator.shared.syncNow()
         }
@@ -134,7 +130,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
                 guard self != nil else { return }
                 WidgetCenter.shared.reloadAllTimelines()
                 ReminderRescheduler.shared.request()
-                ClassDndScheduler.shared.syncFromPrefs()
                 if #available(iOS 16.1, *) { ClassDayActivityManager.refresh() }
                 WatchSyncCoordinator.shared.syncNow()
             }
