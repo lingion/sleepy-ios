@@ -169,20 +169,7 @@ struct JwWebViewLoginScreen: View {
                 }
             }
         }
-        .confirmationDialog(L10n.t("jw_sg_choose_adapter"), isPresented: $showSgAdapterChoices, titleVisibility: .visible) {
-            ForEach(sgAdapterChoices) { adapter in
-                Button((adapter.adapterName?.isEmpty == false ? adapter.adapterName! : adapter.id) + " · " + adapter.importUrl) {
-                    thuCaptureToken = UUID()
-                    webViewCoordinator?.cancelFetch()
-                    chosenSgAdapterId = adapter.id
-                    onSgAdapterSelected?(adapter.id)
-                    if let url = URL(string: adapter.importUrl), ["http", "https"].contains(url.scheme ?? "") {
-                        webViewCoordinator?.webView?.load(URLRequest(url: url))
-                    }
-                }
-            }
-            Button(L10n.t("cancel"), role: .cancel) {}
-        }
+        .centeredDialog(isPresented: $showSgAdapterChoices) { sgAdapterDialog }
         .onDisappear {
             thuCaptureToken = UUID()
             webViewCoordinator?.pageClosed = true
@@ -198,6 +185,34 @@ struct JwWebViewLoginScreen: View {
 
 
     // MARK: - Sub-views (body split, see body)
+
+    private var sgAdapterDialog: some View {
+        CenteredPickerDialog(title: L10n.t("jw_sg_choose_adapter"),
+                             onDismiss: { showSgAdapterChoices = false }) {
+            VStack(spacing: 0) {
+                ForEach(sgAdapterChoices) { adapter in
+                    JwSgAdapterRow(
+                        name: adapter.adapterName?.isEmpty == false ? adapter.adapterName! : adapter.id,
+                        url: adapter.importUrl,
+                        selected: chosenSgAdapterId == adapter.id
+                    ) {
+                        showSgAdapterChoices = false
+                        chooseSgAdapter(adapter)
+                    }
+                }
+            }
+        }
+    }
+
+    private func chooseSgAdapter(_ adapter: JwSgAssetBridge.Manifest.Adapter) {
+        thuCaptureToken = UUID()
+        webViewCoordinator?.cancelFetch()
+        chosenSgAdapterId = adapter.id
+        onSgAdapterSelected?(adapter.id)
+        if let url = URL(string: adapter.importUrl), ["http", "https"].contains(url.scheme ?? "") {
+            webViewCoordinator?.webView?.load(URLRequest(url: url))
+        }
+    }
 
     /// Liquid Glass 模式浮层顶栏: 返回固定在左上角, 只有右侧工具组可收起;
     /// 页面域名展开时在工具行下方随校名显示, 收起时显示在展开键旁, 便于核对当前站点。
@@ -1986,4 +2001,36 @@ static let js = """
       }
     })()
     """
+}
+
+/// 拾光适配器单选行: 名称在上, 导入地址在下。
+private struct JwSgAdapterRow: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let name: String
+    let url: String
+    let selected: Bool
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 0) {
+                MaterialSelectionIndicator(kind: .radio, selected: selected)
+                    .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(SleepyTypography.bodyLarge)
+                        .foregroundColor(colors.onSurface)
+                    Text(url)
+                        .font(SleepyTypography.bodyMedium)
+                        .foregroundColor(colors.onSurfaceVariant)
+                        .lineLimit(2)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SleepyButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 }

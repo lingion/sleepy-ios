@@ -933,11 +933,11 @@ final class UIElementAuditUITests: XCTestCase {
         revealAuditControl(delete)
         captureScreenshot("A8_existing-course-editor-bottom")
         delete.tap()
-        let confirmation = app.alerts["Confirm Delete"].firstMatch
+        let confirmation = app.staticTexts["confirm_course_delete"].firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 10))
-        XCTAssertTrue(confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "高等数学")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["centered_picker_dialog"].staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "高等数学")).firstMatch.exists)
         captureScreenshot("A8_existing-course-delete-confirmation")
-        confirmation.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !confirmation.exists && delete.exists })
         tapAuditBack()
         XCTAssertTrue(course.waitForExistence(timeout: 10), "Canceling deletion must retain the existing course")

@@ -117,9 +117,8 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         }
     }
 
-    private func cancelOccurrencePrompt(_ alert: XCUIElement,
-                                        file: StaticString = #filePath, line: UInt = #line) {
-        let cancel = alert.buttons["occurrence_prompt_cancel"].firstMatch
+    private func cancelOccurrencePrompt(file: StaticString = #filePath, line: UInt = #line) {
+        let cancel = app.buttons["occurrence_prompt_cancel"].firstMatch
         XCTAssertEqual(cancel.label, "Go back", file: file, line: line)
         XCTAssertTrue(cancel.isHittable, file: file, line: line)
         XCTAssertTrue(cancel.isEnabled, file: file, line: line)
@@ -393,44 +392,44 @@ final class SecondarySettingsCaptureUITests: XCTestCase {
         let save = app.buttons["occurrence_save"].firstMatch
         reveal(save)
         save.tap()
-        let destinationPrompt = app.alerts["Choose how to schedule this class"].firstMatch
+        let destinationPrompt = app.staticTexts["Choose how to schedule this class"].firstMatch
         XCTAssertTrue(destinationPrompt.waitForExistence(timeout: 5))
-        XCTAssertTrue(destinationPrompt.staticTexts.matching(NSPredicate(
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS '高等数学' AND label CONTAINS %@ AND label CONTAINS %@",
             String(format: "%04d-01-02", nextYear), String(format: "%04d-01-01", nextYear))).firstMatch.exists)
-        XCTAssertTrue(destinationPrompt.buttons["Follow the holiday transfer"].isEnabled)
-        XCTAssertTrue(destinationPrompt.buttons["Schedule directly on this day"].isEnabled)
+        XCTAssertTrue(app.buttons["Follow the holiday transfer"].firstMatch.isEnabled)
+        XCTAssertTrue(app.buttons["Schedule directly on this day"].firstMatch.isEnabled)
         capture("secondary-holiday-occurrence-destination-confirmation")
-        cancelOccurrencePrompt(destinationPrompt)
+        cancelOccurrencePrompt()
         XCTAssertTrue(waitUntil { !destinationPrompt.exists && date.label.contains(self.fullDate(destination)) })
         XCTAssertEqual(room.value as? String, originalRoom)
 
         reveal(save)
         save.tap()
         XCTAssertTrue(destinationPrompt.waitForExistence(timeout: 5))
-        destinationPrompt.buttons["Schedule directly on this day"].tap()
-        let hidden = app.alerts["This class will be hidden by the transfer"].firstMatch
+        app.buttons["Schedule directly on this day"].firstMatch.tap()
+        let hidden = app.staticTexts["This class will be hidden by the transfer"].firstMatch
         XCTAssertTrue(hidden.waitForExistence(timeout: 5))
-        XCTAssertTrue(hidden.staticTexts.matching(NSPredicate(
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS '高等数学' AND label CONTAINS %@ AND label CONTAINS %@",
             String(format: "%04d-01-02", nextYear), String(format: "%04d-01-01", nextYear))).firstMatch.exists)
-        XCTAssertTrue(hidden.buttons["Schedule directly anyway"].isEnabled)
+        XCTAssertTrue(app.buttons["Schedule directly anyway"].firstMatch.isEnabled)
         capture("secondary-holiday-occurrence-direct-hidden-confirmation")
-        cancelOccurrencePrompt(hidden)
+        cancelOccurrencePrompt()
         XCTAssertTrue(waitUntil { !hidden.exists && date.label.contains(self.fullDate(destination)) })
         XCTAssertEqual(room.value as? String, originalRoom)
 
         selectOccurrenceDate(source, from: destination)
         reveal(save)
         save.tap()
-        let outgoing = app.alerts["This class will be transferred"].firstMatch
+        let outgoing = app.staticTexts["This class will be transferred"].firstMatch
         XCTAssertTrue(outgoing.waitForExistence(timeout: 5))
-        XCTAssertTrue(outgoing.staticTexts.matching(NSPredicate(
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS '高等数学' AND label CONTAINS %@ AND label CONTAINS %@",
             String(format: "%04d-01-01", nextYear), String(format: "%04d-01-02", nextYear))).firstMatch.exists)
-        XCTAssertTrue(outgoing.buttons["Continue"].isEnabled)
+        XCTAssertTrue(app.buttons["Continue"].firstMatch.isEnabled)
         capture("secondary-holiday-occurrence-outgoing-confirmation")
-        cancelOccurrencePrompt(outgoing)
+        cancelOccurrencePrompt()
         XCTAssertTrue(waitUntil { !outgoing.exists && date.label.contains(self.fullDate(source)) })
         XCTAssertEqual(room.value as? String, originalRoom)
         capture("secondary-holiday-occurrence-cancel-keeps-date-draft")

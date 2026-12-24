@@ -171,6 +171,13 @@ struct AddCourseScreen: View {
         return lines.joined(separator: "\n")
     }
 
+    private var groupColorConfirmMessage: String {
+        let note = L10n.format("group_color_confirm_msg")
+        guard let hex = pendingGroupColorHex else { return note }
+        let label = CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
+        return label + "\n" + note
+    }
+
     /// issue#9/issue#23: 生效时间表 = 课表 timeJson + 本次会话暂存的新建槽位 + 槽位时间编辑。
     /// 候选集合/槽位时间展示/校验/落库全部以它为唯一依据。
     /// base 用水合域 (state.effectiveCurrentTable): 绑定共享作息表时兼容列可能已过期。
@@ -221,23 +228,26 @@ struct AddCourseScreen: View {
                 pendingGroupColorHex = hex
             }
         }
-        .alert(L10n.format("group_color_confirm_title"), isPresented: Binding(
-            get: { pendingGroupColorHex != nil },
-            set: { if !$0 { pendingGroupColorHex = nil } }
-        )) {
-            Button(L10n.format("action_confirm")) { confirmGroupColor() }
-            Button(L10n.format("cancel"), role: .cancel) { pendingGroupColorHex = nil }
-        } message: {
-            if let hex = pendingGroupColorHex {
-                let label = CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
-                Text(label + "\n" + L10n.format("group_color_confirm_msg"))
-            } else {
-                Text(L10n.format("group_color_confirm_msg"))
-            }
-        }
-        .alert(L10n.format("confirm_delete"), isPresented: $showDeleteConfirm) {
-            Button(L10n.format("delete"), role: .destructive) {
-                showDeleteConfirm = false
+        .sleepyConfirmDialog(
+            isPresented: Binding(
+                get: { pendingGroupColorHex != nil },
+                set: { if !$0 { pendingGroupColorHex = nil } }),
+            title: L10n.format("group_color_confirm_title"),
+            titleIdentifier: "confirm_group_color",
+            message: groupColorConfirmMessage,
+            confirmText: L10n.format("action_confirm"),
+            // 弹窗关闭会先清掉暂存值, 这里在构建弹窗时取走本次选中的颜色
+            onConfirm: { [hex = pendingGroupColorHex] in
+                if let hex { confirmGroupColor(hex) }
+            })
+        .sleepyConfirmDialog(
+            isPresented: $showDeleteConfirm,
+            title: L10n.format("confirm_delete"),
+            titleIdentifier: "confirm_course_delete",
+            message: L10n.format("delete_course_confirm", effectiveEditingCourse?.courseName ?? ""),
+            confirmText: L10n.format("delete"),
+            destructive: true,
+            onConfirm: {
                 do {
                     guard let editorContext else { throw ScheduleRepository.TableEditSaveError.invalidCourseDraft }
                     try editorContext.deleteGroup(repository: ScheduleRepository(AppDatabase.getShared()))
@@ -245,22 +255,15 @@ struct AddCourseScreen: View {
                 } catch {
                     validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("table_reminder_save_failed"))]
                 }
-            }
-            Button(L10n.format("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("delete_course_confirm", effectiveEditingCourse?.courseName ?? ""))
-        }
-        .alert(L10n.format("conflict_detail_title"), isPresented: $showConflictConfirm) {
-            Button(L10n.format("conflict_detail_save_anyway")) {
-                showConflictConfirm = false
-                save(forceAfterConflict: true)
-            }
-            Button(L10n.format("conflict_detail_go_back"), role: .cancel) {
-                showConflictConfirm = false
-            }
-        } message: {
-            Text(conflictDetailMessage)
-        }
+            })
+        .sleepyConfirmDialog(
+            isPresented: $showConflictConfirm,
+            title: L10n.format("conflict_detail_title"),
+            titleIdentifier: "confirm_course_conflict",
+            message: conflictDetailMessage,
+            confirmText: L10n.format("conflict_detail_save_anyway"),
+            cancelText: L10n.format("conflict_detail_go_back"),
+            onConfirm: { save(forceAfterConflict: true) })
         // A single presenter keeps the candidate → new-slot transition inside the same dialog.
         .centeredDialog(isPresented: Binding(
             get: { edgePickTargetIndex != nil || newSlotTarget != nil || slotEditTarget != nil },
@@ -718,8 +721,7 @@ struct AddCourseScreen: View {
     // ← 保存: 校验 → 冲突报告 → 编辑行级 diff / 新建共享 groupId + 槽位暂存写回
     /// 改组色确认: 只进编辑页草稿并在页面预览, 保存课程时随同一事务落库 (与安卓 #487 草稿语义一致);
     /// 不保存直接退出即丢弃。
-    private func confirmGroupColor() {
-        guard let hex = pendingGroupColorHex else { return }
+    private func confirmGroupColor(_ hex: String) {
         pendingGroupColorHex = nil
         groupSourceColorHex = hex
         draftGroupColorHex = hex

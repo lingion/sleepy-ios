@@ -101,6 +101,9 @@ extension View {
                              titleIdentifier: String,
                              message: String?,
                              confirmText: String,
+                             cancelText: String? = nil,
+                             confirmIdentifier: String = "confirm_dialog_confirm",
+                             dismissIdentifier: String = "confirm_dialog_cancel",
                              destructive: Bool = false,
                              confirmEnabled: Bool = true,
                              thirdText: String? = nil,
@@ -120,7 +123,7 @@ extension View {
                         isPresented.wrappedValue = false
                         onConfirm()
                     },
-                    dismissText: L10n.t("cancel"),
+                    dismissText: cancelText ?? L10n.t("cancel"),
                     onDismiss: cancel,
                     thirdText: thirdText,
                     onThird: {
@@ -130,8 +133,8 @@ extension View {
                     destructive: destructive,
                     thirdDestructive: thirdDestructive,
                     confirmEnabled: confirmEnabled,
-                    confirmIdentifier: "confirm_dialog_confirm",
-                    dismissIdentifier: "confirm_dialog_cancel")
+                    confirmIdentifier: confirmIdentifier,
+                    dismissIdentifier: dismissIdentifier)
             )) {
                 if let message {
                     ConfirmDialogMessage(text: message)

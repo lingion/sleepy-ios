@@ -135,7 +135,7 @@ final class RangeSliderUITests: XCTestCase {
         save.tap()
         wait(save, predicate: "exists == false")
         XCTAssertTrue(pager.waitForExistence(timeout: 8), "Saving the applied range must return to the schedule")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "The empty Saturday placement must save without a conflict override")
+        XCTAssertFalse(app.descendants(matching: .any)["centered_picker_dialog"].exists, "The empty Saturday placement must save without a conflict override")
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "-SLEEPY_UI_TEST_SEED" }

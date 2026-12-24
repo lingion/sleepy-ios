@@ -51,9 +51,9 @@ extension XCUIApplication {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed)
         del.tap()
-        let alert = alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Deleting must present its confirmation")
-        let confirm = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Delete", "删除"])).firstMatch
+        let prompt = staticTexts["confirm_course_delete"].firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5), "Deleting must present its confirmation")
+        let confirm = buttons["confirm_dialog_confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
         confirm.tap()
         let undo = descendants(matching: .any)["undo_button"].firstMatch

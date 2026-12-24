@@ -78,9 +78,21 @@ struct CourseOccurrenceEditor: View {
         .accentColor(colors.primary)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("occurrence_editor")
-        .alert(promptTitle, isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } })) {
-            promptButtons
-        } message: { Text(promptMessage) }
+        .sleepyConfirmDialog(
+            isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } }),
+            title: promptTitle,
+            titleIdentifier: "occurrence_prompt_title",
+            message: promptMessage,
+            confirmText: promptConfirmText,
+            cancelText: L10n.format("conflict_detail_go_back"),
+            confirmIdentifier: prompt == .delete ? "occurrence_delete_confirm" : "confirm_dialog_confirm",
+            dismissIdentifier: "occurrence_prompt_cancel",
+            destructive: prompt == .hidden || prompt == .conflicts || prompt == .delete,
+            thirdText: prompt == .destination ? L10n.format("occurrence_direct") : nil,
+            onThird: { prompt = .hidden },
+            onCancel: { pending = nil },
+            // 弹窗关闭会先把 prompt 置空, 这里在构建弹窗时记下当前步骤
+            onConfirm: { [current = prompt] in confirmPrompt(current) })
         .sheet(isPresented: $showDatePicker) { datePickerSheet }
         .onAppear {
             guard startWithDelete, !didPrepareInitialDelete else { return }
@@ -409,24 +421,23 @@ struct CourseOccurrenceEditor: View {
         case nil: return ""
         }
     }
-    @ViewBuilder private var promptButtons: some View {
+    private var promptConfirmText: String {
         switch prompt {
-        case .destination:
-            Button(L10n.format("occurrence_follow_transfer")) { chooseDestination(follow: true) }
-            Button(L10n.format("occurrence_direct")) { present(.hidden) }
-        case .hidden:
-            Button(L10n.format("occurrence_direct_anyway"), role: .destructive) { checkConflicts() }
-        case .outgoing:
-            Button(L10n.format("occurrence_continue")) { checkConflicts() }
-        case .conflicts:
-            Button(L10n.format("conflict_detail_save_anyway"), role: .destructive) { commit() }
-        case .delete:
-            Button(L10n.format("occurrence_delete"), role: .destructive) { commit() }
-                .accessibilityIdentifier("occurrence_delete_confirm")
-        case nil: EmptyView()
+        case .destination: return L10n.format("occurrence_follow_transfer")
+        case .hidden: return L10n.format("occurrence_direct_anyway")
+        case .outgoing: return L10n.format("occurrence_continue")
+        case .conflicts: return L10n.format("conflict_detail_save_anyway")
+        case .delete: return L10n.format("occurrence_delete")
+        case nil: return ""
         }
-        Button(L10n.format("conflict_detail_go_back"), role: .cancel) { pending = nil; prompt = nil }
-            .accessibilityIdentifier("occurrence_prompt_cancel")
+    }
+    private func confirmPrompt(_ current: Prompt?) {
+        switch current {
+        case .destination: chooseDestination(follow: true)
+        case .hidden, .outgoing: checkConflicts()
+        case .conflicts, .delete: commit()
+        case nil: break
+        }
     }
 
     private func prepare(delete: Bool) {
@@ -489,7 +500,7 @@ struct CourseOccurrenceEditor: View {
                 stored: draft.courses.filter { $0.id != occurrence.course.id } + remaining,
                 table: draft.table, transfers: draft.transfers)
             pending = draft
-            if draft.conflicts.isEmpty { commit() } else { present(.conflicts) }
+            if draft.conflicts.isEmpty { commit() } else { prompt = .conflicts }
         } catch { self.error = error.localizedDescription; pending = nil }
     }
 
@@ -504,12 +515,6 @@ struct CourseOccurrenceEditor: View {
                 onDismiss()
             } else { error = L10n.format("occurrence_stale") }
         } catch { self.error = error.localizedDescription }
-    }
-
-    /// SwiftUI alert 按钮会自动关闭当前弹窗；下一步等关闭回写完成再呈现。
-    private func present(_ next: Prompt) {
-        prompt = nil
-        DispatchQueue.main.async { prompt = next }
     }
 }
 
