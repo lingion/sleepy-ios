@@ -84,12 +84,23 @@ final class ImportReceiverActivityTests: XCTestCase {
     func testExternalReadFailureIsReported() async throws {
         _ = ImportReceiverActivity.takeFailure()
         let url = try makeTempFile(named: "ri_report.json", bytes: Data())
-        let reported = expectation(
-            forNotification: ImportReceiverActivity.failureNotification, object: nil)
+        // 宿主应用的主壳也订阅了这条通知, 并在下一轮主循环取走失败原因。
+        // queue 为 nil 的观察者在 post 内同步执行, 能赶在它之前读到。
+        let reported = expectation(description: "external import failure")
+        final class Taken: @unchecked Sendable { var values: [String?] = [] }
+        let taken = Taken()
+        let observer = NotificationCenter.default.addObserver(
+            forName: ImportReceiverActivity.failureNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated {
+                taken.values.append(ImportReceiverActivity.takeFailure())
+                taken.values.append(ImportReceiverActivity.takeFailure())
+            }
+            reported.fulfill()
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
         ImportReceiverActivity.receive(url: url)
         await fulfillment(of: [reported], timeout: 5)
-        XCTAssertEqual(ImportReceiverActivity.takeFailure(), L10n.format("import_content_empty"))
-        XCTAssertNil(ImportReceiverActivity.takeFailure())
+        XCTAssertEqual(taken.values, [L10n.format("import_content_empty"), nil])
     }
 
     // 导入页的读取与解析走后台入口, 结果与同步路径一致。
