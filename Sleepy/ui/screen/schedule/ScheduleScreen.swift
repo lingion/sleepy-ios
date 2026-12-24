@@ -1290,7 +1290,7 @@ struct WeekJumpMenu: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let panelWidth = min(320, max(geometry.size.width - 48, 0))
+            let panelWidth = min(360, max(geometry.size.width - 48, 0))
             let stride = chipDiameter + 8
             let columns = max(Int((panelWidth - 48 + 8) / stride), 1)
             let rows = (max(maxWeek, 1) - 1) / columns + 1
@@ -1336,7 +1336,7 @@ struct WeekJumpMenu: View {
         .padding(24)
     }
 
-    // Keep the familiar five-column menu, allowing fewer columns in narrow panes.
+    // 面板与 CenteredPickerDialog 同宽, 列数按可用宽度自适应。
     private var chipGrid: some View {
         let clampedMax = max(maxWeek, 1)
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: chipDiameter, maximum: chipDiameter), spacing: 8)],
