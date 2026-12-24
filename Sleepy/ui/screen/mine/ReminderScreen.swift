@@ -528,9 +528,7 @@ struct ReminderScreen: View {
                 // widgetBound/liveCardState/promotedOngoingAllowed: no-analog 行不渲染
             }
         } else {
-            Text(L10n.t("loading"))
-                .font(.system(size: 12))
-                .foregroundColor(colors.onSurfaceVariant)
+            SleepyLoadingIndicator(label: L10n.t("loading"))
         }
     }
 

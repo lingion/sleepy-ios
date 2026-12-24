@@ -35,6 +35,26 @@ struct SettingsRowDivider: View {
     }
 }
 
+/// 页内加载指示器: 主题主色、固定占位, 可带一行说明文字。
+struct SleepyLoadingIndicator: View {
+    @Environment(\.localWakeUpColors) private var colors
+    var label: String? = nil
+
+    var body: some View {
+        HStack(spacing: SettingsLayout.controlGap) {
+            ProgressView()
+                .tint(colors.primary)
+                .controlSize(.small)
+                .frame(width: 48, height: 48)
+            if let label {
+                Text(label)
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
 /// 进入下一级的箭头: 各设置页共用, 透明度一致。
 struct SettingsDisclosureIndicator: View {
     @Environment(\.localWakeUpColors) private var colors

@@ -548,7 +548,7 @@ struct WidgetEditAppearanceSection: View {
         } else if let week = previewWeek {
             weekPreviewFace(week)
         } else {
-            ProgressView()
+            SleepyLoadingIndicator()
         }
     }
 

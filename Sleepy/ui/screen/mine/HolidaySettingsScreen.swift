@@ -252,10 +252,7 @@ struct HolidaySettingsScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if case .loading = state {
                     // 图标位转圈占位 — 行高稳定
-                    ProgressView()
-                        .tint(colors.primary)
-                        .controlSize(.small)
-                        .frame(width: 48, height: 48)
+                    SleepyLoadingIndicator()
                 } else {
                     // 刷新=图标(与 原版本 Icons.Outlined.Refresh 同位): failed/empty/loaded 均可点
                     Button {

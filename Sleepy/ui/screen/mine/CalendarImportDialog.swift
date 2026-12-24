@@ -62,7 +62,7 @@ struct CalendarImportDialog: View {
                         resultSection
                         deleteManagedButton
                     }
-                    if busy { ProgressView() }
+                    if busy { SleepyLoadingIndicator() }
                 }
         }
         .accessibilityIdentifier("calendar_import_dialog")

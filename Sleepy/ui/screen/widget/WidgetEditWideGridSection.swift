@@ -170,7 +170,7 @@ struct WidgetEditWideGridSection: View {
                 .accessibilityIdentifier("wide-preview-\(mode.rawValue)")
         } else {
             ZStack {
-                if previews.status == .loading { ProgressView() }
+                if previews.status == .loading { SleepyLoadingIndicator() }
                 else { Text(statusMessage ?? L10n.format("widget_wide_grid_preview_error")).font(.footnote) }
             }
             .frame(maxWidth: .infinity).aspectRatio(329.0 / 158.0, contentMode: .fit)

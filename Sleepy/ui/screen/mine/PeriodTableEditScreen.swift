@@ -150,7 +150,7 @@ struct PeriodTableEditScreen: View {
                         .accessibilityIdentifier("period_table_slots_header")
 
                         if timeSlotsExpanded && seededTableId != periodTable.id {
-                            ProgressView()
+                            SleepyLoadingIndicator()
                         } else if timeSlotsExpanded {
                             TimeSlotEditor(rows: $slotRows,
                                            onRowsChange: { newRows in
