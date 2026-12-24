@@ -246,6 +246,8 @@ final class AppRootViewModel: ObservableObject {
             }
         }
     }
+    /// 根浮层里课程编辑页的未保存状态。
+    let courseEditorLeaveGuard = CourseEditorLeaveGuard()
     private var overlayEntryID = UUID()
     private var overlayParents: [OverlayEntry] = []
 
@@ -428,6 +430,7 @@ final class AppRootViewModel: ObservableObject {
             pendingNewPeriodTableId = nil
             periodEditId = nil
         case .addCourse:
+            courseEditorLeaveGuard.reset()
             editingCourse = nil
             initialCourseSlot = nil
             addCourseTargetTableId = nil
@@ -479,11 +482,14 @@ final class AppRootViewModel: ObservableObject {
     @discardableResult
     func handleDeepLinkCourse(_ id: Int64) -> Bool {
         guard let course = try? repository.getCourse(id) else { return false }
-        // Use the existing discard path before replacing the route. Otherwise
-        // Back from this course could discard a previous unsaved table instead.
-        while overlayScreen != nil || editingCourse != nil { handleBack() }
-        navigator.session.beginEditCourse(course)
-        navigator.openAddCourse(courseId: course.id, editing: true)
+        leaveCourseEditor { [weak self] in
+            guard let self else { return }
+            // Use the existing discard path before replacing the route. Otherwise
+            // Back from this course could discard a previous unsaved table instead.
+            while self.overlayScreen != nil || self.editingCourse != nil { self.handleBack() }
+            self.navigator.session.beginEditCourse(course)
+            self.navigator.openAddCourse(courseId: course.id, editing: true)
+        }
         return true
     }
 
@@ -491,9 +497,24 @@ final class AppRootViewModel: ObservableObject {
     //   日期经 DailyAgendaRoute 严格解析后在此落位; 重复打开同日不重触发转场。
     func openDailyAgenda(_ date: Date) {
         if overlayScreen == .dailyAgenda && dailyAgendaDate == date { return }
-        while overlayScreen != nil || editingCourse != nil { handleBack() }
-        dailyAgendaDate = date
-        overlayScreen = .dailyAgenda
+        leaveCourseEditor { [weak self] in
+            guard let self else { return }
+            while self.overlayScreen != nil || self.editingCourse != nil { self.handleBack() }
+            self.dailyAgendaDate = date
+            self.overlayScreen = .dailyAgenda
+        }
+    }
+
+    /// 深链要关掉课程编辑页时, 有未保存内容先交给编辑页确认, 确认后再跳转。
+    private func leaveCourseEditor(then action: @escaping () -> Void) {
+        guard courseEditorLeaveGuard.isDirty,
+              overlayNavigationEntries.contains(where: { $0.screen == .addCourse }) else {
+            action()
+            return
+        }
+        // 编辑页上面盖着别的页面时先退回到编辑页, 确认框才看得见。
+        while overlayNavigationEntries.last?.screen != .addCourse { handleBack() }
+        courseEditorLeaveGuard.pendingLeave = action
     }
 
     // ← 原版本 MainActivity.kt:342-351 (observeAll + JwImportDraftCodec 映射)。
@@ -816,6 +837,7 @@ struct AppRoot: View {
                     root.navigator.openPeriodEdit(periodId: periodId, isNew: isNew)
                 },
                 scheduleViewModel: root.scheduleViewModel,
+                courseEditorLeaveGuard: root.courseEditorLeaveGuard,
                 themeMode: themeMode,
                 onDismiss: { root.handleBack() },
                 onBack: { root.handleBack() },
@@ -1463,6 +1485,7 @@ private struct PresentOverlay: ViewModifier {
     let onSavedPeriod: () -> Void
     let onOpenPeriodEdit: (Int64, _ isNew: Bool) -> Void
     let scheduleViewModel: ScheduleViewModel
+    let courseEditorLeaveGuard: CourseEditorLeaveGuard
     let themeMode: String
     let onDismiss: () -> Void
     let onBack: () -> Void
@@ -1511,7 +1534,8 @@ private struct PresentOverlay: ViewModifier {
                 onSaved: onSavedAdd,
                 editingCourse: editingCourse,
                 initialSlot: initialCourseSlot,
-                targetTableId: addCourseTargetTableId)
+                targetTableId: addCourseTargetTableId,
+                leaveGuard: courseEditorLeaveGuard)
                 .id(CourseEditorIdentity(courseId: editingCourse?.id, initialSlot: initialCourseSlot,
                                          targetTableId: addCourseTargetTableId))
                 .themedOverlay(isDark: isDark, themeKey: themeKey, schemeOverride: schemeOverride,

@@ -4,6 +4,7 @@
 // groupId)+删除组。HSV 调色盘(SV 面板+色相条)。边缘槽位暂存串接(pendingEdgeInserts/Edits)。
 
 import SwiftUI
+import Combine
 
 // ← MeetingBlockDraft(SnapshotStateList → 值类型 + Binding 回写)
 // 2026-10 对齐: 删除遗留 `mode: MeetingInputMode` — 原版本 1.0.61 在旧 ByClock 并入
@@ -103,6 +104,54 @@ struct ValidationIssue {
     let message: String
 }
 
+/// 课程编辑页与根导航之间的未保存状态: 深链要关掉编辑页时, 把跳转暂存在这里等确认。
+final class CourseEditorLeaveGuard: ObservableObject {
+    var isDirty = false
+    @Published var pendingLeave: (() -> Void)?
+
+    func reset() {
+        isDirty = false
+        pendingLeave = nil
+    }
+}
+
+/// 有未保存改动时拦住侧滑返回与下滑关闭, 并统一承接返回和深链的放弃确认。
+private struct CourseDiscardGuard: ViewModifier {
+    let isDirty: Bool
+    let leaveGuard: CourseEditorLeaveGuard?
+    @Binding var isConfirming: Bool
+    let onDismiss: () -> Void
+
+    private var externalLeaveRequests: AnyPublisher<Void, Never> {
+        guard let leaveGuard else { return Empty().eraseToAnyPublisher() }
+        return leaveGuard.$pendingLeave.filter { $0 != nil }.map { _ in () }.eraseToAnyPublisher()
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { leaveGuard?.isDirty = isDirty }
+            .onChange(of: isDirty) { leaveGuard?.isDirty = $0 }
+            .onReceive(externalLeaveRequests) { isConfirming = true }
+            .interactiveDismissDisabled(isDirty)
+            .sleepyNavigationBackDisabled(isDirty)
+            .sleepyConfirmDialog(
+                isPresented: $isConfirming,
+                title: L10n.format("theme_editor_discard_confirm"),
+                titleIdentifier: "confirm_course_discard",
+                message: nil,
+                confirmText: L10n.format("theme_editor_discard"),
+                destructive: true,
+                onCancel: { leaveGuard?.pendingLeave = nil },
+                onConfirm: discard)
+    }
+
+    private func discard() {
+        guard let leave = leaveGuard?.pendingLeave else { return onDismiss() }
+        leaveGuard?.reset()
+        leave()
+    }
+}
+
 struct AddCourseScreen: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
@@ -112,8 +161,12 @@ struct AddCourseScreen: View {
     var editingCourse: CourseEntity? = nil
     var initialSlot: CourseAddSlot? = nil
     var targetTableId: Int64? = nil
+    var leaveGuard: CourseEditorLeaveGuard? = nil
 
     @State private var loadedForId: Int64 = -1
+    /// 载入完成时的表单快照, 用来判断有没有未保存的改动。
+    @State private var baselineSignature: String? = nil
+    @State private var showDiscardConfirm = false
     @State private var adoptedEditingCourse: CourseEntity? = nil
     @State private var courseNameFocusTrigger = 0
     @State private var showsFullQuickAdd = false
@@ -150,6 +203,28 @@ struct AddCourseScreen: View {
     @State private var slotEditTarget: SlotEditTarget? = nil
 
     private var effectiveEditingCourse: CourseEntity? { editingCourse ?? adoptedEditingCourse }
+
+    private var draftSignature: String {
+        Self.draftSignature(name: courseName, alias: courseAlias, startWeek: startWeek, endWeek: endWeek,
+                            blocks: meetingBlocks, groupColor: draftGroupColorHex,
+                            edgeInserts: pendingEdgeInserts, edgeEdits: pendingEdgeEdits)
+    }
+
+    private var isDirty: Bool { baselineSignature.map { $0 != draftSignature } ?? false }
+
+    static func draftSignature(name: String, alias: String, startWeek: Int, endWeek: Int,
+                               blocks: [MeetingBlockDraft], groupColor: String?,
+                               edgeInserts: [PendingEdgeInsert] = [], edgeEdits: [EdgeSlotEdit] = []) -> String {
+        var parts = [name, alias, String(startWeek), String(endWeek), groupColor ?? "-"]
+        parts += blocks.map { $0.savedSignature() }
+        parts += edgeInserts.map { "insert|\($0.node)|\($0.start)|\($0.end)" }
+        parts += edgeEdits.map { "edit|\($0.node)|\($0.start)|\($0.end)" }
+        return parts.joined(separator: "\u{1F}")
+    }
+
+    private func requestBack() {
+        if isDirty { showDiscardConfirm = true } else { onDismiss() }
+    }
 
     private var sameNameCourse: CourseEntity? {
         guard effectiveEditingCourse == nil else { return nil }
@@ -202,7 +277,7 @@ struct AddCourseScreen: View {
         VStack(spacing: 0) {
             SettingsTopBar(title: L10n.format(compactSlot != nil ? "occurrence_add_title" :
                                                (editingCourse != nil ? "edit_course" : "create_course")),
-                           onBack: onDismiss)
+                           onBack: requestBack)
             if let slot = compactSlot {
                 compactCourseForm(slot)
             } else {
@@ -211,6 +286,8 @@ struct AddCourseScreen: View {
         }
         .background(colors.background)
         .onAppear { loadIfNeeded(state: state) }
+        .modifier(CourseDiscardGuard(isDirty: isDirty, leaveGuard: leaveGuard,
+                                     isConfirming: $showDiscardConfirm, onDismiss: onDismiss))
         .onChange(of: editingCourse?.id) { _ in loadIfNeeded(state: viewModel.state) }
         .onChange(of: targetTableId) { _ in
             loadedForId = -1
@@ -614,6 +691,7 @@ struct AddCourseScreen: View {
         let key = editingCourse?.id ?? 0
         guard loadedForId != key else { return }
         loadedForId = key
+        defer { baselineSignature = draftSignature }
         adoptedEditingCourse = nil
         showsFullQuickAdd = false
         groupLoaded = false
