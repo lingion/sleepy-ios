@@ -1691,7 +1691,7 @@ private struct ImportConfirmDialog: View {
                 }
 
                 if rowsLoaded {
-                    ScrollView {
+                    VStack(spacing: 0) {
                     TimeSlotEditor(rows: $rows, onRowsChange: { newRows in
                         rows = newRows
                         onTimeJsonChange(TimeTableUtils.buildTimeJsonFromRows(newRows))
@@ -1702,7 +1702,7 @@ private struct ImportConfirmDialog: View {
                        onSelectPeriodTable: onSelectPeriodTable,
                        nestedInFixedScroll: true)
                     }
-                    .frame(height: 320)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("import_confirm_periods_scroll")
                 } else {
                     ProgressView()
