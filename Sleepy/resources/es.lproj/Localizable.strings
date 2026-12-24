@@ -326,9 +326,9 @@
 "reminder_daily_sub" = "Enviar un resumen diario de cursos a una hora especificada";
 "reminder_daily_time_label" = "Hora del resumen de hoy";
 "reminder_daily_title" = "Recordatorio diario";
-"reminder_fluid_title" = "Nube Fluida / Súper Isla";
+"reminder_fluid_title" = "Actividades en directo";
 "reminder_mode_banner" = "Banner";
-"reminder_mode_banner_sub" = "Banner normal deslizable en la barra de notificaciones; compatible con la sincronización de reloj y pulsera";
+"reminder_mode_banner_sub" = "Banner normal deslizable en la barra de notificaciones";
 "reminder_master_sub" = "Permitir que Sleepy envíe notificaciones de cursos";
 "reminder_master_title" = "Activar recordatorios";
 "reminder_notif_denied_title" = "Notificaciones denegadas";
@@ -680,7 +680,7 @@
 "holiday_makeup_subtitle" = "Se configura por horario. Los días de recuperación sin asignar conservan su propio horario; no se hacen suposiciones.";
 "holiday_makeup_title" = "Asignación de días de recuperación";
 "holiday_makeup_unset" = "Ninguno";
-"holiday_mapping_explanation" = "Un festivo oficial sin configurar sigue siendo festivo legal. Las asignaciones solo se aplican al horario actual y los días de recuperación proceden de los datos. Una asignación afecta al origen de los cursos y a las cuatro vías de recordatorio: resumen diario, aviso previo, Fluid Cloud y “Silenciar avisos en clase”. Los usuarios normales no necesitan asignarla salvo que su centro tenga una disposición especial.";
+"holiday_mapping_explanation" = "Un festivo oficial sin configurar sigue siendo festivo legal. Las asignaciones solo se aplican al horario actual y los días de recuperación proceden de los datos. Una asignación afecta al origen de los cursos y a las cuatro vías de recordatorio: resumen diario, aviso previo, Actividades en directo y “Silenciar avisos en clase”. Los usuarios normales no necesitan asignarla salvo que su centro tenga una disposición especial.";
 "holiday_transfer_clear" = "Borrar";
 "holiday_transfer_orphan_hint" = "El día festivo ya no existe (residuo tras cambiar de año o eliminar un tramo). Borra manualmente.";
 "holiday_transfer_orphan_title" = "Asignaciones caducadas";
@@ -772,7 +772,7 @@
 "reminder_date_rules_makeup_workday" = "Recordatorios de días de recuperación";
 "reminder_date_rules_ordinary_weekend" = "Recordatorios de fines de semana normales";
 "reminder_date_rules_public_holiday" = "Recordatorios de festivos oficiales";
-"reminder_date_rules_subtitle" = "Desactivado, todas las fechas siguen enviando recordatorios. Activado, puedes configurar cada tipo. Afecta resúmenes diarios, avisos antes de clase, Nube Fluida y “Silenciar avisos en clase”.";
+"reminder_date_rules_subtitle" = "Desactivado, todas las fechas siguen enviando recordatorios. Activado, puedes configurar cada tipo. Afecta resúmenes diarios, avisos antes de clase, Actividades en directo y “Silenciar avisos en clase”.";
 "reminder_date_rules_title" = "Recordatorios por fecha";
 "reminder_date_rules_transfer_holiday" = "Recordatorios de festivos asignados";
 "reminder_preview_date" = "%@ (%@)";

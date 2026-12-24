@@ -326,9 +326,9 @@
 "reminder_daily_sub" = "指定した時刻に毎日の授業サマリーを通知";
 "reminder_daily_time_label" = "今日のサマリー時刻";
 "reminder_daily_title" = "毎日リマインダー";
-"reminder_fluid_title" = "Fluid Cloud / Super Island";
+"reminder_fluid_title" = "ライブアクティビティ";
 "reminder_mode_banner" = "バナー";
-"reminder_mode_banner_sub" = "通知バーに表示する通常のスワイプ削除可能バナー。ウェアラブル同期に影響なし";
+"reminder_mode_banner_sub" = "通知バーに表示する通常のスワイプ削除可能バナー";
 "reminder_master_sub" = "Sleepy に授業通知の送信を許可";
 "reminder_master_title" = "リマインダーを有効化";
 "reminder_notif_denied_title" = "通知の権限が拒否されています";
@@ -680,7 +680,7 @@
 "holiday_makeup_subtitle" = "時間割ごとに設定します。未設定の振替出勤日はその曜日自体の時間割を表示し、自動で推測しません。";
 "holiday_makeup_title" = "振替出勤日の授業曜日";
 "holiday_makeup_unset" = "なし";
-"holiday_mapping_explanation" = "未設定の法定祝日は法定祝日として扱われます。振替設定は現在の時間割だけに適用され、振替出勤日はデータに基づきます。設定は授業の参照元と4つの通知経路（毎日の概要、授業前通知、Fluid Cloud、「授業中はアプリの通知を消音」）に反映されます。特別な学校行事がなければ、通常は設定不要です。";
+"holiday_mapping_explanation" = "未設定の法定祝日は法定祝日として扱われます。振替設定は現在の時間割だけに適用され、振替出勤日はデータに基づきます。設定は授業の参照元と4つの通知経路（毎日の概要、授業前通知、ライブアクティビティ、「授業中はアプリの通知を消音」）に反映されます。特別な学校行事がなければ、通常は設定不要です。";
 "holiday_transfer_clear" = "削除";
 "holiday_transfer_orphan_hint" = "対応する休日が存在しなくなりました（年切り替えや期間削除の残り）。手動で削除できます。";
 "holiday_transfer_orphan_title" = "無効な振替設定";
@@ -772,7 +772,7 @@
 "reminder_date_rules_makeup_workday" = "振替出勤日のリマインダー";
 "reminder_date_rules_ordinary_weekend" = "通常の週末のリマインダー";
 "reminder_date_rules_public_holiday" = "祝日のリマインダー";
-"reminder_date_rules_subtitle" = "オフではすべての日に通知します。オンにすると日付の種類ごとに設定できます。日次概要、授業前通知、フローティング通知、「授業中はアプリの通知を消音」に適用されます。";
+"reminder_date_rules_subtitle" = "オフではすべての日に通知します。オンにすると日付の種類ごとに設定できます。日次概要、授業前通知、ライブアクティビティ、「授業中はアプリの通知を消音」に適用されます。";
 "reminder_date_rules_title" = "日付ごとにリマインダーを設定";
 "reminder_date_rules_transfer_holiday" = "振替休日のリマインダー";
 "reminder_preview_date" = "%@（%@）";
