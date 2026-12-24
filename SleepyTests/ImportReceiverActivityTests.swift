@@ -91,4 +91,13 @@ final class ImportReceiverActivityTests: XCTestCase {
         XCTAssertEqual(ImportReceiverActivity.takeFailure(), L10n.format("import_content_empty"))
         XCTAssertNil(ImportReceiverActivity.takeFailure())
     }
+
+    // 导入页的读取与解析走后台入口, 结果与同步路径一致。
+    func testBackgroundReadAndParse() async throws {
+        let url = try makeTempFile(named: "ri_bg.txt",
+                                   bytes: Data("#sleepy-v1\nTSource|2026-11-02|16|12\nCMath|1|1-2|1-16".utf8))
+        let text = try await ImportSheet.readInBackground(url)
+        let parsed = await ImportSheet.parseInBackground(text, defaultTableId: 0)
+        XCTAssertEqual(try parsed.get().courses.map(\.courseName), ["Math"])
+    }
 }

@@ -198,6 +198,8 @@ struct ImportSheet: View {
     @FocusState private var fieldFocused: Bool
     @State private var editorFocused = false
     @State private var isLoading = false
+    // 读文件与解析在后台进行; 单独记状态, 被新的投递作废时一并复位。
+    @State private var isParsing = false
     @State private var topScrolled = false
     @State private var errorMsg: String? = nil
     @State private var previewSession = ImportPreviewSession()
@@ -263,25 +265,9 @@ struct ImportSheet: View {
                                 presentWakeUpShare(inputText)
                                 return
                             }
-                            isLoading = true
-                            invalidatePreparedImport()
-                            let p = ImportSheet.buildImportPreview(inputText, state, targetTableId: targetTableId) { msg in errorMsg = msg }
-                            isLoading = false
-                            guard let p else { return }
-                            let deliveryId = preparationId
-                            // ★ v1.0.62 对齐(根因修复): 原版本 的导入预览是 AlertDialog,
-                            //   以 dialog 形式弹出时系统会先收走键盘;iOS 用 .sheet 弹预览时,
-                            //   粘贴框仍是 first responder → 键盘不收 → UIKit 把预览 sheet
-                            //   的容器整体下移(内容容器 y=874),预览底部按钮落到屏幕外,
-                            //   XCUITest 拿到 {{inf,inf}/{0,0}} 的无效 frame 无法点击。
-                            //   对策: 先强制收键盘(与 DateTimePickers 同款),再延一小拍弹预览。
-                            ImportSheet.dismissKeyboard()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                guard preparationId == deliveryId else { return }
-                                acceptPreview(p)
-                            }
+                            prepareImport(inputText, presentationDelay: true)
                         } label: {
-                            Text(isLoading ? L10n.format("import_parsing") : L10n.format("import_preview"))
+                            Text(isParsing ? L10n.format("import_parsing") : L10n.format("import_preview"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(colors.onPrimary)
                                 .frame(maxWidth: .infinity)
@@ -292,7 +278,7 @@ struct ImportSheet: View {
                         .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
                         .tint(colors.primary)
                         .accessibilityIdentifier("import_preview_btn")
-                        .disabled(!canImport || inputText.isEmpty)
+                        .disabled(!canImport || inputText.isEmpty || isParsing)
                     }
                     .padding(.leading, 56)
                     .padding(.top, 4)
@@ -410,21 +396,7 @@ struct ImportSheet: View {
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
-                isLoading = true
-                do {
-                    let secured = url.startAccessingSecurityScopedResource()
-                    defer { if secured { url.stopAccessingSecurityScopedResource() } }
-                    let text = try ImportTextFile.read(url)
-                    // 不要在这里 onDismiss() —— preview state 随 sheet 销毁, dialog 永远不弹
-                    if WakeUpShareClient.looksLikeShareCode(text) {
-                        presentWakeUpShare(text)
-                    } else {
-                        prepareImport(text)
-                    }
-                } catch {
-                    errorMsg = L10n.format("read_failed", error.localizedDescription)
-                }
-                isLoading = false
+                prepareImport(fileAt: url)
             case .failure(let e):
                 errorMsg = L10n.format("read_failed", e.localizedDescription)
             }
@@ -842,7 +814,6 @@ struct ImportSheet: View {
     private func consumePendingImportText() {
         guard !consumedInitialImport else { return }
         consumedInitialImport = true
-        let state = viewModel.state
         if let text = initialImportText,
            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // A new delivery invalidates every action and binding choice from the previous one,
@@ -853,23 +824,81 @@ struct ImportSheet: View {
                 presentWakeUpShare(text)
                 return
             }
-            isLoading = true
-            let p = ImportSheet.buildImportPreview(text, state, targetTableId: targetTableId) { msg in errorMsg = msg }
-            acceptPreview(p)
-            isLoading = false
+            prepareImport(text)
         }
     }
 
     private func invalidatePreparedImport() {
         preparationId = UUID()
+        isParsing = false
         pendingSelection = nil
         selectedPreview = nil
         previewSession.replacePreview(nil)
     }
 
-    private func prepareImport(_ text: String) {
+    private func prepareImport(_ text: String, presentationDelay: Bool = false) {
         invalidatePreparedImport()
-        acceptPreview(Self.buildImportPreview(text, viewModel.state, targetTableId: targetTableId) { errorMsg = $0 })
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMsg = L10n.format("import_content_empty")
+            return
+        }
+        let deliveryId = preparationId
+        let tableId = targetTableId ?? viewModel.state.selectedTableId ?? 0
+        isParsing = true
+        Task { @MainActor in
+            let parsed = await Self.parseInBackground(text, defaultTableId: tableId)
+            guard deliveryId == preparationId else { return }
+            switch parsed {
+            case .failure(let error):
+                errorMsg = L10n.format("import_failed", error.localizedDescription)
+            case .success(let result):
+                if presentationDelay {
+                    // 粘贴框仍占着键盘时弹预览, 预览底部按钮会落到屏幕外: 先收键盘再等一小拍。
+                    ImportSheet.dismissKeyboard()
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    guard deliveryId == preparationId else { return }
+                }
+                acceptPreview(Self.buildImportPreview(result, targetTableId: tableId))
+            }
+            isParsing = false
+        }
+    }
+
+    private func prepareImport(fileAt url: URL) {
+        invalidatePreparedImport()
+        let deliveryId = preparationId
+        isParsing = true
+        Task { @MainActor in
+            do {
+                let text = try await Self.readInBackground(url)
+                guard deliveryId == preparationId else { return }
+                isParsing = false
+                // 不要在这里 onDismiss() —— preview state 随 sheet 销毁, dialog 永远不弹
+                if WakeUpShareClient.looksLikeShareCode(text) {
+                    presentWakeUpShare(text)
+                } else {
+                    prepareImport(text)
+                }
+            } catch {
+                guard deliveryId == preparationId else { return }
+                isParsing = false
+                errorMsg = L10n.format("read_failed", error.localizedDescription)
+            }
+        }
+    }
+
+    static func readInBackground(_ url: URL) async throws -> String {
+        try await Task.detached(priority: .userInitiated) { () throws -> String in
+            let secured = url.startAccessingSecurityScopedResource()
+            defer { if secured { url.stopAccessingSecurityScopedResource() } }
+            return try ImportTextFile.read(url)
+        }.value
+    }
+
+    static func parseInBackground(_ text: String, defaultTableId: Int64) async -> Result<ScheduleParser.ParseResult, Error> {
+        await Task.detached(priority: .userInitiated) {
+            ScheduleParser.parse(text, defaultTableId: defaultTableId)
+        }.value
     }
 
     private func acceptPreview(_ preview: ImportPreview?) {
