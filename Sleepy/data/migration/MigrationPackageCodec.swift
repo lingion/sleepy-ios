@@ -202,8 +202,10 @@ struct MigrationPreparedArchive {
     /// 本地选取的备份文件与远端备份使用同一套上限; 超大文件在读入内存前拒绝。
     static func decodeLocal(fileAt url: URL,
                             limits: MigrationPackageCodec.ReadLimits = .remoteBackup) throws -> Self {
-        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-           size > limits.maximumExpandedBytes {
+        // URL 会缓存资源属性, 文件改写后可能仍给出旧体积, 所以从打开的文件取长度。
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        guard try handle.seekToEnd() <= UInt64(limits.maximumExpandedBytes) else {
             throw MigrationPackageCodec.ReadLimitError.expandedBytes
         }
         return try decode(Data(contentsOf: url), limits: limits)
