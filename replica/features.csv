@@ -192,7 +192,7 @@ ported,VersionUtils,app/src/main/java/util/VersionUtils.kt,Sleepy/util/VersionUt
 ported,WeekDisplayResolver,app/src/main/java/util/WeekDisplayResolver.kt,Sleepy/util/WeekDisplayResolver.swift,,covered
 ported,WeekRangeOverlap,app/src/main/java/util/WeekRangeOverlap.kt,Sleepy/util/WeekRangeOverlap.swift,,covered
 ported,FixedWindowCore,app/src/main/java/widget/FixedWindowCore.kt,Sleepy/widget/WidgetWindowCore.swift,,covered
-ported,GlobalWidgetCompatibility,app/src/main/java/widget/GlobalWidgetCompatibility.kt,Sleepy/widget/GlobalWidgetCompatibility.swift,,
+platform-only,GlobalWidgetCompatibility,app/src/main/java/widget/GlobalWidgetCompatibility.kt,,,
 ported,HolidayTransferHelper,app/src/main/java/widget/HolidayTransferHelper.kt,Sleepy/widget/HolidayTransferHelper.swift,,covered
 platform-only,PinWidgetActivity,app/src/main/java/widget/PinWidgetActivity.kt,Sleepy/ui/screen/widget/WidgetManagementScreen.swift,,platform-only
 platform-only,PinWidgetRouting,app/src/main/java/widget/PinWidgetRouting.kt,Sleepy/widget/WidgetVariantInfo.swift,,platform-only
@@ -240,7 +240,7 @@ ported,WidgetUpdateWorker,app/src/main/java/widget/WidgetUpdateWorker.kt,Sleepy/
 ported,WidgetUpdater,app/src/main/java/widget/WidgetUpdater.kt,Sleepy/SleepyApp.swift,,covered
 ported,WidgetVariant,app/src/main/java/widget/WidgetVariant.kt,Sleepy/widget/WidgetWindowCore.swift,,covered
 ported,WidgetVariantInfo,app/src/main/java/widget/WidgetVariantInfo.kt,Sleepy/widget/WidgetVariantInfo.swift,,covered
-ported,WidgetVendorActions,app/src/main/java/widget/WidgetVendorActions.kt,Sleepy/widget/WidgetVendorActions.swift,,covered
+platform-only,WidgetVendorActions,app/src/main/java/widget/WidgetVendorActions.kt,,,covered
 ported,WidgetWeekDataLoader,app/src/main/java/widget/WidgetWeekDataLoader.kt,Sleepy/widget/WidgetWeekSource.swift,,covered
 ported,BackgroundReliabilityProbe,app/src/main/java/widget/notification/BackgroundReliabilityProbe.kt,Sleepy/widget/notification/BackgroundReliabilityProbe.swift,,covered
 ported,BackgroundReliabilitySnapshot,app/src/main/java/widget/notification/BackgroundReliabilitySnapshot.kt,Sleepy/widget/notification/BackgroundReliabilitySnapshot.swift,,covered
