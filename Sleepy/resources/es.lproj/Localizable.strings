@@ -286,7 +286,7 @@
 "export_failed" = "Error al exportar, reintenta";
 "export_ics_subtitle" = "Formato iCalendar estándar, importable al calendario del sistema / Google / Apple Calendar";
 "export_ics_title" = "Calendario ICS";
-"export_json_subtitle" = "Estructura completa del horario, importable directamente por WakeUp y apps similares";
+"export_json_subtitle" = "Importable por WakeUp y apps similares. No incluye alias, agrupación ni modo de color de los cursos";
 "export_json_title" = "JSON compatible con WakeUp";
 "export_no_table" = "No hay horario disponible para exportar";
 "export_pick_table" = "Elige un horario para exportar";

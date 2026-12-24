@@ -179,7 +179,7 @@
 "export_course_count" = "%1$d 门课程";
 "export_start_date" = "开学 %1$@";
 "export_json_title" = "WakeUp 兼容 JSON";
-"export_json_subtitle" = "完整课表结构，可被 WakeUp 课表等同类 App 直接导入";
+"export_json_subtitle" = "课表与课程信息，可被 WakeUp 课表等同类 App 直接导入；不含别名、分组和颜色模式";
 "export_share_title" = "分享文本";
 "export_share_subtitle" = "短文本格式，可粘贴到任何聊天工具";
 "export_web_link_title" = "分享网页预览链接";

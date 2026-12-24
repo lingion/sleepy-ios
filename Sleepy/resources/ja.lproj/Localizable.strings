@@ -286,7 +286,7 @@
 "export_failed" = "エクスポート失敗、再試行してください";
 "export_ics_subtitle" = "標準 iCalendar 形式、システムカレンダー / Google / Apple Calendar にインポート可能";
 "export_ics_title" = "ICS カレンダー";
-"export_json_subtitle" = "完全な時間割構造、WakeUp などの同種アプリから直接インポート可能";
+"export_json_subtitle" = "WakeUp などの同種アプリでインポート可能。授業の別名・グループ・配色モードは含まれません";
 "export_json_title" = "WakeUp 互換 JSON";
 "export_no_table" = "エクスポート可能な時間割がありません";
 "export_pick_table" = "エクスポートする時間割を選択";

@@ -286,7 +286,7 @@
 "export_failed" = "匯出失敗，請重試";
 "export_ics_subtitle" = "標準 iCalendar 格式，可匯入系統日曆 / Google / Apple Calendar";
 "export_ics_title" = "ICS 日曆";
-"export_json_subtitle" = "完整課表結構，可被 WakeUp 課表等同類 App 直接匯入";
+"export_json_subtitle" = "課表與課程資訊，可被 WakeUp 課表等同類 App 直接匯入；不含別名、分組和顏色模式";
 "export_json_title" = "WakeUp 相容 JSON";
 "export_no_table" = "暫無可匯出的課表";
 "export_pick_table" = "選擇要匯出的課表";

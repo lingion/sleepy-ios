@@ -79,6 +79,20 @@ final class ExportImportRoundTripTests: XCTestCase {
         }
     }
 
+    func testJsonAndShareTextKeepCourseNote() {
+        var courses = heuCourses()
+        courses[0].note = "带实验报告"
+        for exported in [ScheduleExporter.exportWakeUpJson(heuTable(), courses),
+                         ScheduleExporter.exportWakeUpShareText(heuTable(), courses)] {
+            switch ScheduleParser.parse(exported, defaultTableId: 999) {
+            case .success(let parsed):
+                XCTAssertEqual(parsed.courses.map(\.note), ["带实验报告", ""])
+            case .failure(let e):
+                XCTFail("Parse should succeed, got: \(e)")
+            }
+        }
+    }
+
     func testIcsRoundTrip() {  // ← ics_roundTrip
         let exported = ScheduleExporter.exportIcs(heuTable(), heuCourses())
         let result = ScheduleParser.parse(exported, defaultTableId: 999)
