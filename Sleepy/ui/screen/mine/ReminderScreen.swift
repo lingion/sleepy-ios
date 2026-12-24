@@ -106,7 +106,7 @@ struct ReminderScreen: View {
                             Text(L10n.t("settings_reminder_permissions_attention"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(colors.onSecondaryContainer)
-                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .frame(maxWidth: .infinity, minHeight: 48)
                                 .sleepyControlSurface(cornerRadius: SleepyShapes.large,
                                                       tint: colors.secondaryContainer, prominent: true)
                         }
@@ -1145,6 +1145,7 @@ private struct ReminderToggleRow: View {
 /// 唯一恢复 = 用户去系统设置开启通知。文案 + 直达「设置」按钮(Scheme 2 色块行风格)。
 private struct NotifDeniedRow: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -1160,14 +1161,16 @@ private struct NotifDeniedRow: View {
             Spacer(minLength: 8)
             Button(action: onOpenSettings) {
                 Text(L10n.format("action_settings"))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.primary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(colors.primaryContainer)
-                    .cornerRadius(SleepyShapes.small)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(colors.onSecondaryContainer)
+                    .padding(.horizontal, 16)
+                    .frame(height: uiStyle == .liquidGlass ? nil : 48)
+                    .sleepyControlSurface(cornerRadius: SleepyShapes.large,
+                                          tint: colors.secondaryContainer, prominent: true)
             }
-            .buttonStyle(.plain)
+            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+            .frame(minHeight: 48)
+            .tint(colors.secondaryContainer)
             .accessibilityIdentifier("reminder_notif_open_settings")
         }
         .padding(.vertical, 8)

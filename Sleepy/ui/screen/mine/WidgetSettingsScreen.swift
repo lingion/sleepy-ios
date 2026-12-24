@@ -239,9 +239,9 @@ struct WidgetSettingsScreen: View {
             .foregroundColor(colors.onSecondaryContainer)
             .frame(maxWidth: .infinity)
             .frame(height: style == .liquidGlass ? nil : 48)   // ← SleepyTheme.Buttons.regularHeight
-            .sleepyControlSurface(cornerRadius: 24, tint: colors.secondaryContainer)
+            .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.secondaryContainer, prominent: true)
         }
-        .sleepyPlatformButtonStyle(shape: .capsule)
+        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
         .frame(maxWidth: .infinity, minHeight: 48)
         .tint(colors.secondaryContainer)
         .accessibilityIdentifier("widget_settings_refresh")

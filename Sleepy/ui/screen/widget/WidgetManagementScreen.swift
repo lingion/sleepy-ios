@@ -101,12 +101,12 @@ struct WidgetManagementScreen: View {
                             .font(.system(size: 14, weight: .medium))
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 24)
-                            .frame(height: uiStyle == .liquidGlass ? nil : 40)
+                            .frame(height: uiStyle == .liquidGlass ? nil : 48)
                             .sleepyControlSurface(cornerRadius: SleepyShapes.large,
                                                   tint: colors.secondaryContainer, prominent: true)
                     }
                     .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-                    .frame(minHeight: 40)
+                    .frame(minHeight: 48)
                     .tint(colors.secondaryContainer)
                     .accessibilityIdentifier("widget_empty_gallery")
                 }
