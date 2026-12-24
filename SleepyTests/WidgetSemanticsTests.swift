@@ -563,7 +563,18 @@ final class WidgetSemanticsTests: XCTestCase {
         future.isToday = false
         XCTAssertEqual(LockScreenCourseWidget.visibleCourses(data: future, nowMin: 1_000, limit: 10)
             .map(\.course.id), [1, 2, 3, 4])
-        XCTAssertEqual(LockScreenCourseWidget.title(for: future), "\(L10n.format("tomorrow")) · \(future.dayName)")
+        XCTAssertEqual(LockScreenCourseWidget.title(for: future, at: now),
+                       "\(L10n.format("tomorrow")) · \(future.dayName)")
+
+        // 两天后不是「明天」
+        var later = future
+        later.date = try XCTUnwrap(calendar.date(byAdding: .day, value: 2, to: now))
+        XCTAssertEqual(LockScreenCourseWidget.title(for: later, at: now), "\(later.dateLabel) · \(later.dayName)")
+
+        var holiday = today
+        holiday.isGrey = true
+        XCTAssertEqual(LockScreenCourseWidget.title(for: holiday, at: now),
+                       "\(L10n.format("today_today")) · \(holiday.dayName) · \(L10n.format("watch_holiday"))")
     }
 
     @available(iOS 16.0, *)

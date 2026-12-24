@@ -87,16 +87,30 @@ struct LockScreenCourseWidget: Widget {
         visibleCourses(data: data, nowMin: nowMin, limit: .max).count
     }
 
-    static func title(for data: WidgetData) -> String {
+    /// 锁屏组件自己的导航键: 它没有翻页按钮, 不能读到桌面今日组件的手动翻页状态。
+    static let navKey = widgetKind
+
+    /// `at` 是时间线条目的时刻; 标题按展示日与它的实际日差决定。
+    static func title(for data: WidgetData, at now: Date = Date()) -> String {
+        let calendar = Calendar.current
         let prefix: String
         if data.weekDisplayStatus == .nearestBusyDay {
             prefix = L10n.format("schedule_nearest_busy_day")
-        } else if data.isToday {
+        } else if calendar.isDate(data.date, inSameDayAs: now) {
             prefix = L10n.format("today_today")
-        } else {
+        } else if let next = calendar.date(byAdding: .day, value: 1, to: now),
+                  calendar.isDate(data.date, inSameDayAs: next) {
             prefix = L10n.format("tomorrow")
+        } else {
+            prefix = data.dateLabel
         }
-        return "\(prefix) · \(data.dayName)"
+        let base = "\(prefix) · \(data.dayName)"
+        return showsHoliday(data) ? "\(base) · \(L10n.format("watch_holiday"))" : base
+    }
+
+    /// 灰显日(节假日/周末)且有课表、在学期内时给出标记, 与桌面组件的灰显同一开关。
+    static func showsHoliday(_ data: WidgetData) -> Bool {
+        data.isGrey && data.hasTable && data.semesterStatus == .inRange
     }
 }
 
@@ -114,7 +128,8 @@ struct LockScreenCourseProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
         Task {
             let now = Date()
-            let data = await TodayWidgetLoader.loadData(kind: "TodayWidgetRV", now: now)
+            let data = await TodayWidgetLoader.loadData(kind: "TodayWidgetRV", now: now,
+                                                      navKey: LockScreenCourseWidget.navKey)
             completion(TodayWidgetEntry(date: now, data: data, nowMin: data.isToday ? WidgetWindows.nowMinutes(now) : nil))
         }
     }
@@ -128,7 +143,7 @@ struct LockScreenCourseProvider: TimelineProvider {
 
     static func timeline(overrideTableId: Int64? = nil) async -> Timeline<TodayWidgetEntry> {
         let now = Date()
-        let navKey = "TodayWidgetRV"
+        let navKey = LockScreenCourseWidget.navKey
         let data = await TodayWidgetLoader.loadData(kind: "TodayWidgetRV", now: now,
                                                   overrideTableId: overrideTableId, navKey: navKey)
         let nextDayData = await TodayWidgetProvider.loadNextDayData(kind: "TodayWidgetRV", current: data,
@@ -155,7 +170,7 @@ struct LockScreenCourseIntentProvider: AppIntentTimelineProvider {
         let now = Date()
         let data = await TodayWidgetLoader.loadData(kind: "TodayWidgetRV", now: now,
                                                   overrideTableId: configuration.timetable?.databaseID,
-                                                  navKey: "TodayWidgetRV")
+                                                  navKey: LockScreenCourseWidget.navKey)
         return TodayWidgetEntry(date: now, data: data, nowMin: data.isToday ? WidgetWindows.nowMinutes(now) : nil)
     }
 
@@ -241,7 +256,9 @@ private struct LockScreenCourseEntryView: View {
             Text(L10n.format("semester_ended"))
         } else if let first = rows.first {
             let name = CourseDisplayUtil.displayName(first.course, useAlias)
-            Text(first.timeLabel.isEmpty ? name : "\(first.timeLabel) \(name)")
+            let line = first.timeLabel.isEmpty ? name : "\(first.timeLabel) \(name)"
+            Text(LockScreenCourseWidget.showsHoliday(entry.data)
+                 ? "\(L10n.format("watch_holiday")) · \(line)" : line)
         } else {
             Text(L10n.format("today_no_course"))
         }
@@ -249,8 +266,9 @@ private struct LockScreenCourseEntryView: View {
 
     @ViewBuilder
     private func rectangularView(rows: [LockScreenCourseWidget.Row], useAlias: Bool) -> some View {
+        let prefs = AppPrefs.shared
         VStack(alignment: .leading, spacing: 2) {
-            Text(LockScreenCourseWidget.title(for: entry.data))
+            Text(LockScreenCourseWidget.title(for: entry.data, at: entry.date))
                 .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
                 .widgetAccentable()
@@ -278,6 +296,8 @@ private struct LockScreenCourseEntryView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Text(CourseDisplayUtil.displayName(row.course, useAlias))
+                            .strikethrough(LockScreenCourseWidget.showsHoliday(entry.data)
+                                           && prefs.getHolidayStyle() == "strikethrough")
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
                         if !row.course.room.isEmpty {
