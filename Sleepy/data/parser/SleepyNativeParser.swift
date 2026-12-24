@@ -32,6 +32,22 @@ enum SleepyNativeParser {
         var bodyStart = 0
         var foundMagic = false
 
+        // 原文行与归一后的行按标识行对齐; 对不上的行退回归一后的文字
+        let sourceLines = original.map(SleepyNativeFormat.linesJava) ?? lines
+        let normalizedMagic = lines.firstIndex { isMagicLine($0.trimmingCharacters(in: .whitespaces)) } ?? 0
+        let sourceMagic = sourceLines.firstIndex {
+            isMagicLine(ScheduleParser.normalizeFullWidth($0).trimmingCharacters(in: .whitespaces))
+        } ?? normalizedMagic
+        func originalLine(_ index: Int) -> String {
+            let normalized = lines[index].trimmingCharacters(in: .whitespaces)
+            let at = index - normalizedMagic + sourceMagic
+            guard sourceLines.indices.contains(at) else { return normalized }
+            let source = sourceLines[at].replacingOccurrences(of: "\u{FEFF}", with: "")
+            guard ScheduleParser.normalizeFullWidth(source).trimmingCharacters(in: .whitespaces) == normalized
+            else { return normalized }
+            return source.trimmingCharacters(in: .whitespaces)
+        }
+
         for (idx, raw) in lines.enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
@@ -47,7 +63,9 @@ enum SleepyNativeParser {
                 // 显式记录已被 pass1 消化; pass2 走到同前缀时按"二次 T"语义入 dropped
                 tSeen = true
                 if let cols = splitCols(line, prefixLen: 1, dropped: &dropped, warnings: &warnings) {
-                    if cols.indices.contains(0) { tableName = SleepyNativeFormat.unescape(cols[0].trimmingCharacters(in: .whitespaces)) }
+                    let originalCols = splitRespectingEscape(String(originalLine(idx).dropFirst()))
+                    let nameCols = originalCols.count == cols.count ? originalCols : cols
+                    if cols.indices.contains(0) { tableName = SleepyNativeFormat.unescape(nameCols[0].trimmingCharacters(in: .whitespaces)) }
                     if cols.indices.contains(1) { startDateStr = cols[1].trimmingCharacters(in: .whitespaces) }
                     if cols.indices.contains(2) { maxWeekRaw = javaInt(cols[2]) }
                     if cols.indices.contains(3) { nodesPerDayRaw = javaInt(cols[3]) }
@@ -99,8 +117,8 @@ enum SleepyNativeParser {
         var chkLine: String?
         var tokenByIndex: [Int: String] = [:]
 
-        for raw in lines.dropFirst(bodyStart) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
+        for index in lines.indices.dropFirst(bodyStart) {
+            let line = lines[index].trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
             if line.hasPrefix("#") {
                 // 注释行(非 magic)忽略 — 但 magic 行恰好以 # 开头, 必须先判定
@@ -145,7 +163,7 @@ enum SleepyNativeParser {
                 } else if chars.count >= 3 && (chars[1] == "n" || chars[1] == "N") && chars[2] != "|" && chars[2] != "\\" {
                     parsePeriodNodeLine(String(line.dropFirst(2)), &periodNodeTimes, &periodNodeOrder, &dropped)
                 } else if line.contains("|") {
-                    parsePeriodHeader(line, &periodHeaders, &dropped, &warnings)
+                    parsePeriodHeader(line, originalLine(index), &periodHeaders, &dropped, &warnings)
                 } else {
                     // 裸 P / Pd 变体残缺 — 上报不硬拒
                     dropped.append(shorten(line))
@@ -153,7 +171,7 @@ enum SleepyNativeParser {
             case "C":
                 seenCourseLines = true
                 seenExactLines.insert(line)
-                parseCourseLine(line, defaultTableId: defaultTableId, defaultColor: defaultColor,
+                parseCourseLine(line, originalLine(index), defaultTableId: defaultTableId, defaultColor: defaultColor,
                                 tableName: tableName, &courses, &dropped, &warnings, &tokenByIndex)
             default:
                 // 未知行类型(v2 信号)或无前缀垃圾 → dropped(诚实上报)
@@ -323,7 +341,7 @@ enum SleepyNativeParser {
     }
 
     /// P|name|id|nodesPerDay — 形状非法 → dropped(不硬拒, 退回兼容列)
-    private static func parsePeriodHeader(_ line: String,
+    private static func parsePeriodHeader(_ line: String, _ originalLine: String,
                                           _ into: inout [PeriodHeaderInfo],
                                           _ dropped: inout [String],
                                           _ warnings: inout [String]) {
@@ -331,7 +349,9 @@ enum SleepyNativeParser {
         if !into.isEmpty { dropped.append(shorten(line)); return }
         let body = String(line.dropFirst())
         let cols = splitRespectingEscape(body)
-        let name = SleepyNativeFormat.unescape((cols.indices.contains(0) ? cols[0] : "").trimmingCharacters(in: .whitespaces))
+        let originalCols = splitRespectingEscape(String(originalLine.dropFirst()))
+        let nameCols = originalCols.count == cols.count ? originalCols : cols
+        let name = SleepyNativeFormat.unescape((nameCols.indices.contains(0) ? nameCols[0] : "").trimmingCharacters(in: .whitespaces))
         let id = javaLong(cols.indices.contains(1) ? cols[1] : nil)
         let npd = javaInt(cols.indices.contains(2) ? cols[2] : nil)
         if name.isEmpty || id == nil || id! < 1 {
@@ -366,20 +386,28 @@ enum SleepyNativeParser {
     }
 
     /// C 行 (§3.1, 恒 10 列 + issue#26 可选第 11 列=课程别名)
-    private static func parseCourseLine(_ line: String, defaultTableId: Int64, defaultColor: String,
+    private static func parseCourseLine(_ line: String, _ originalLine: String, defaultTableId: Int64, defaultColor: String,
                                         tableName: String, _ courses: inout [CourseEntity],
                                         _ dropped: inout [String], _ warnings: inout [String],
                                         _ tokenByIndex: inout [Int: String]) {
         var cols = splitRespectingEscape(String(line.dropFirst()))
+        var originalCols = splitRespectingEscape(String(originalLine.dropFirst()))
         // 全角｜次级分隔符: 仅当半角切分列数 < 10 且全角重切恰好补齐到规范列数(10 或 11=带别名)时(§7.6)
         if cols.count < 10 && cols.allSatisfy({ !$0.contains("|") }) {
             let alt = splitRespectingEscape(String(line.dropFirst()).replacingOccurrences(of: "｜", with: "|"))
             // 精确重切仅在 alt.size ∈ {10, 11} 时采纳
-            if alt.count == 10 || alt.count == 11 { cols = alt }
+            if alt.count == 10 || alt.count == 11 {
+                cols = alt
+                originalCols = splitRespectingEscape(String(originalLine.dropFirst()).replacingOccurrences(of: "｜", with: "|"))
+            }
         }
 
         func col(_ i: Int) -> String { cols.indices.contains(i) ? cols[i].trimmingCharacters(in: .whitespaces) : "" }
-        func text(_ i: Int) -> String { SleepyNativeFormat.unescape(col(i)) }
+        // 课程名、教师、教室、备注、别名取原文; 列数对不上时用归一后的文字
+        let textCols = originalCols.count == cols.count ? originalCols : cols
+        func text(_ i: Int) -> String {
+            SleepyNativeFormat.unescape(textCols.indices.contains(i) ? textCols[i].trimmingCharacters(in: .whitespaces) : "")
+        }
 
         let name = text(0)
         if name.isEmpty { dropped.append(shorten(line)); return }  // 名称是行存在性唯一充分条件
@@ -474,7 +502,7 @@ enum SleepyNativeParser {
         }
 
         // group(10)
-        let token = text(9)
+        let token = SleepyNativeFormat.unescape(col(9))
 
         // issue#26: 可选第 11 列 = 课程别名。缺列/空值 → ""(向后兼容既有 v1 文件)
         let alias = cols.count >= 11 ? text(10) : ""

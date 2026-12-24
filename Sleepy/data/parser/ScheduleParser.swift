@@ -108,6 +108,11 @@ enum ScheduleParser {
         } else {
             body = trimmed
         }
+        // 归一化后的文字只用于识别结构; 课程名、教师、教室、备注仍取原文
+        let original = extractMarkedBody(raw.replacingOccurrences(of: "\u{FEFF}", with: ""))
+        let originalJsonBody = original.range(of: "{").map { String(original[$0.lowerBound...]) } ?? ""
+        let jsonBody = (try? JSONSerialization.jsonObject(with: Data(originalJsonBody.utf8))) != nil
+            ? originalJsonBody : body
 
         return Result {
             // sleepy-v1 原生格式 (§6.2: 分派链最顶 — magic 行首锚定, 与其他 5 路判别子串零交集)
@@ -130,31 +135,31 @@ enum ScheduleParser {
                 throw ParseError(excelFramesetError(trimmed))
             }
             if body.contains("\"courseDetailJson\"") {
-                var result = try parseWakeUpShareText(body, defaultTableId)
+                var result = try parseWakeUpShareText(jsonBody, defaultTableId)
                 let sources = originalJsonSources(raw)
                 result.importSourceJson = sources.suggestions
                 result.jwSchoolSourceJson = sources.school
                 return result
             }
             if body.hasPrefix("{") && (body.contains("\"courses\"") || body.contains("\"tableInfo\"")) {
-                var result = try parseWakeUpJson(body, defaultTableId, defaultColor)
+                var result = try parseWakeUpJson(jsonBody, defaultTableId, defaultColor)
                 let sources = originalJsonSources(raw)
                 result.importSourceJson = sources.suggestions
                 result.jwSchoolSourceJson = sources.school
                 return result
             }
             if body.hasPrefix("BEGIN:VCALENDAR") || body.hasPrefix("BEGIN:VEVENT") {
-                return try parseIcs(body, defaultTableId, defaultColor)
+                return try parseIcs(original.hasPrefix("BEGIN:") ? original : body, defaultTableId, defaultColor)
             }
             // HTML: 必须以 <!DOCTYPE / <html / <table / <body / <div 开头(先 trim 掉 BOM)
             if startsWithAnyTag(trimmed, tags: ["html", "body", "table", "div", "section", "article"]) {
-                return try parseHtml(trimmed, defaultTableId, defaultColor)
+                return try parseHtml(trimmed, original, defaultTableId, defaultColor)
             }
             // CSV: 含有 CSV 表头 (课程名/名称/course/name + (教师|老师|teacher 或 星期/周次)),并且至少 1 个换行
             if isLikelyCsv(trimmed) {
-                return try parseCsv(trimmed, defaultTableId, defaultColor)
+                return try parseCsv(trimmed, original, defaultTableId, defaultColor)
             }
-            return try parseSimpleText(trimmed, defaultTableId, defaultColor)
+            return try parseSimpleText(trimmed, original, defaultTableId, defaultColor)
         }
     }
 
@@ -414,7 +419,7 @@ enum ScheduleParser {
         guard let tableInfo = root["tableInfo"] as? [String: Any] else { return ("", 0, nil) }
         let declared = min(intOrNull(tableInfo["nodesPerDay"]) ?? 0, maxNodeCount)
         // Sleepy 自家格式: time 字段就是 timeJson
-        if let time = tableInfo["time"] as? String, !time.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let time = (tableInfo["time"] as? String).map(normalizeFullWidth), !time.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let nodes = TimeTableUtils.parseNodes(time)
             if let last = nodes.last, nodes.allSatisfy({ $0.node <= maxNodeCount }) {
                 let nodesPerDay = max(last.node, declared)
@@ -443,7 +448,7 @@ enum ScheduleParser {
 
     /// "08:00" / "8:00" / "0800" → 当日分钟数; 非法 nil
     private static func parseHmLenient(_ raw: String) -> Int? {
-        let s = raw.trimmingCharacters(in: .whitespaces)
+        let s = normalizeFullWidth(raw).trimmingCharacters(in: .whitespaces)
         let re = try? NSRegularExpression(pattern: "(\\d{1,2}):?(\\d{2})")
         guard let m = match(re, s),
               let r1 = group(m, s, 1), let r2 = group(m, s, 2),
@@ -506,9 +511,9 @@ enum ScheduleParser {
             throw ParseError("JSON 解析失败")
         }
         let name = root["name"] as? String ?? "导入的课表"
-        let startDate = (root["startDate"] as? String)
-            ?? ((root["tableInfo"] as? [String: Any])?["startDate"] as? String)
-            ?? todayString()
+        let startDate = ((root["startDate"] as? String)
+            ?? ((root["tableInfo"] as? [String: Any])?["startDate"] as? String))
+            .map(normalizeFullWidth) ?? todayString()
 
         let courses: [CourseEntity]
         if let courseDetailJsonStr = root["courseDetailJson"] as? String {
@@ -536,7 +541,7 @@ enum ScheduleParser {
     private static func intOrNull(_ v: Any?) -> Int? {
         if v == nil || v is NSNull { return nil }
         if let n = v as? NSNumber { return n.intValue }
-        if let s = v as? String { return Int(s.trimmingCharacters(in: .whitespaces)) }
+        if let s = v as? String { return Int(normalizeFullWidth(s).trimmingCharacters(in: .whitespaces)) }
         return nil
     }
 
@@ -559,7 +564,7 @@ enum ScheduleParser {
             throw ParseError("JSON 解析失败")
         }
         let name = root["name"] as? String ?? "导入的课表"
-        let startDate = (root["startDate"] as? String) ?? todayString()
+        let startDate = (root["startDate"] as? String).map(normalizeFullWidth) ?? todayString()
         // v1.0.56 T11: 纯作息 JSON(只有 tableInfo.timeList, 无 courses)是合法形态 —
         // 空课程 + periodTable 非空 → 导入端 T9 纯作息路径只建作息表
         let arr: [[String: Any]]
@@ -574,8 +579,8 @@ enum ScheduleParser {
 
         let courses: [CourseEntity] = arr.map { obj in
             // issue#55: 与 parseCourseJsonArrayRaw 同规 — 带 startTime/endTime 恢复 ownTime
-            let ownStart = contentOrNull(obj["startTime"]) ?? ""
-            let ownEnd = contentOrNull(obj["endTime"]) ?? ""
+            let ownStart = normalizeFullWidth(contentOrNull(obj["startTime"]) ?? "")
+            let ownEnd = normalizeFullWidth(contentOrNull(obj["endTime"]) ?? "")
             let ownTime = !isBlank(ownStart) && !isBlank(ownEnd)
             return CourseEntity(
                 groupId: "",
@@ -627,8 +632,8 @@ enum ScheduleParser {
         return arr.map { obj in
             // issue#55: Sleepy 导出的非标准时间课程带 startTime/endTime — 读完恢复 ownTime,
             // 缺字段(原生 WakeUp 分享常态)保持 ownTime=false 兼容
-            let ownStart = contentOrNull(obj["startTime"]) ?? ""
-            let ownEnd = contentOrNull(obj["endTime"]) ?? ""
+            let ownStart = normalizeFullWidth(contentOrNull(obj["startTime"]) ?? "")
+            let ownEnd = normalizeFullWidth(contentOrNull(obj["endTime"]) ?? "")
             let ownTime = !isBlank(ownStart) && !isBlank(ownEnd)
             return CourseEntity(
                 groupId: "",
@@ -709,12 +714,13 @@ enum ScheduleParser {
                 .map { $0.trimmingCharacters(in: .whitespaces) }
 
             // WakeUp 与 Sleepy: DESCRIPTION="第X - Y节\n教室\n教师[\nHH:mm-HH:mm]"; 旧 Sleepy: "老师：X"
-            let nodeFirst = extractIcsNode(descLines.first ?? "") != nil
+            let nodeFirst = extractIcsNode(normalizeFullWidth(descLines.first ?? "")) != nil
             var fields = Array(descLines.dropFirst())
             // issue#55: ownTime 时间行固定在末行, 不按下标取 — 旧版导出会省略空教室/空教师行
             var ownTimeLine = ""
-            if nodeFirst, let last = fields.last, matches(ownTimeLineRe, last) {
-                ownTimeLine = fields.removeLast()
+            if nodeFirst, let last = fields.last.map(normalizeFullWidth), matches(ownTimeLineRe, last) {
+                ownTimeLine = last
+                fields.removeLast()
             }
             let ownTimeMatch = match(ownTimeLineRe, ownTimeLine)
 
@@ -748,7 +754,7 @@ enum ScheduleParser {
 
             guard let day = extractIcsDayOfWeek(block) else { continue }
             guard let dtstart = extractIcsDate(block) else { continue }
-            let explicitNode = extractIcsNode(description)
+            let explicitNode = extractIcsNode(normalizeFullWidth(description))
             let neuSpan = (explicitNode == nil && isNeuIcs) ? neuSpanFor(neuBlocks, block) : nil
             let timeSpan = (explicitNode == nil && !isNeuIcs) ? extractIcsTime(block) : nil
             guard let (startNode, step) = explicitNode ?? neuSpan ?? timeSpan else { continue }
@@ -1235,7 +1241,7 @@ enum ScheduleParser {
     ///  - 区间反写 16-1 自动排序
     ///  - day 越界(0/8)钳到 1..7
     ///  - 解析失败的非空行计入 droppedLines, UI 提示用户
-    private static func parseSimpleText(_ text: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
+    private static func parseSimpleText(_ text: String, _ original: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
         var courses: [CourseEntity] = []
         var dropped: [String] = []
         var nodeTimes: [Int: (Int, Int)] = [:]
@@ -1266,8 +1272,10 @@ enum ScheduleParser {
 
         let lines = courseText.components(separatedBy: "\n")
             .filter { !isBlank($0) && !$0.hasPrefix("#") }
+        let originalLines = extractTimeBlock(original).0.components(separatedBy: "\n")
+            .filter { !isBlank(normalizeFullWidth($0)) && !$0.hasPrefix("#") }
 
-        for raw in lines {
+        for (lineIndex, raw) in lines.enumerated() {
             // 裸作息行兼容: 没写 TIME 标识的输入, "带两个 HH:mm 的行"必是时间表行
             if let tt = match(timeTableRe, raw) {
                 guard let startNode = Int(group(tt, raw, 1) ?? "") else { continue }
@@ -1280,36 +1288,23 @@ enum ScheduleParser {
                 }
                 continue
             }
-            // 剥 Markdown: 管道表格行 + 表头分隔行 + 星号加粗 + 反引号
             var line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             if matches(try? NSRegularExpression(pattern: "^\\|?[\\s|:-]+\\|?$"), line) { continue }  // |---|---| 或整行管道
-            if line.hasPrefix("|") || line.hasSuffix("|") {
-                line = line.trimmingCharacters(in: CharacterSet(charactersIn: "|"))
-                    .replacingOccurrences(of: "\\s*\\|\\s*", with: "\t", options: .regularExpression)
-            }
-            line = line.replacingOccurrences(of: "**", with: "")
-                .replacingOccurrences(of: "`", with: "")
-                .trimmingCharacters(in: .whitespaces)
+            line = stripTablePipes(line)
 
-            // 支持 tab / 多空格 / 全角逗号 — ← split(Regex("\\s+|，"))
-            var parts = splitByWhitespaceOrFullwidthComma(line)
-            // 制表符分列的行保留空列(教师或教室留空时后面的列不前移);
-            // 只有星期列和节次列落在应有位置时才采用, 否则仍按空白切分
-            let columns = line.split(separator: "\t", omittingEmptySubsequences: false)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-            if columns.count >= 6, !columns[0].isEmpty,
-               Int(columns[3]) != nil || parseDay(columns[3]) != nil,
-               parseRange(columns[4]) != nil, parseRange(columns[5]) != nil {
-                parts = columns
-            }
+            let parts = splitCourseLine(line)
             if parts.count < 6 {
                 if !line.isEmpty { dropped.append(String(line.prefix(40))) }
                 continue
             }
 
-            let name = parts[0]
-            let teacher = parts[1]
-            let room = parts[2]
+            // 文字列取原文(行数与列数对得上时)
+            let originalParts = originalLines.count == lines.count
+                ? splitCourseLine(stripTablePipes(originalLines[lineIndex].trimmingCharacters(in: .whitespacesAndNewlines))) : []
+            let textParts = originalParts.count == parts.count ? originalParts : parts
+            let name = textParts[0]
+            let teacher = textParts[1]
+            let room = textParts[2]
             // 纯数字 0/8 越界也收(钳到 1..7), 其余走 parseDay(周一/Monday)
             guard let day = (Int(parts[3].trimmingCharacters(in: .whitespaces)) ?? parseDay(parts[3]))
                 .map({ min(max($0, 1), 7) }) else {
@@ -1378,6 +1373,34 @@ enum ScheduleParser {
         return result
     }
 
+    /// 剥 Markdown: 管道表格行 + 星号加粗 + 反引号
+    private static func stripTablePipes(_ input: String) -> String {
+        var line = input
+        if line.hasPrefix("|") || line.hasSuffix("|") {
+            line = line.trimmingCharacters(in: CharacterSet(charactersIn: "|"))
+                .replacingOccurrences(of: "\\s*\\|\\s*", with: "\t", options: .regularExpression)
+        }
+        return line.replacingOccurrences(of: "**", with: "")
+            .replacingOccurrences(of: "`", with: "")
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 支持 tab / 多空格 / 全角逗号 — ← split(Regex("\\s+|，"))
+    private static func splitCourseLine(_ line: String) -> [String] {
+        // 制表符分列的行保留空列(教师或教室留空时后面的列不前移);
+        // 只有星期列和节次列落在应有位置时才采用, 否则仍按空白切分
+        let columns = line.split(separator: "\t", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        if columns.count >= 6 {
+            let dayCell = normalizeFullWidth(columns[3])
+            if !columns[0].isEmpty, Int(dayCell) != nil || parseDay(dayCell) != nil,
+               parseRange(normalizeFullWidth(columns[4])) != nil, parseRange(normalizeFullWidth(columns[5])) != nil {
+                return columns
+            }
+        }
+        return splitByWhitespaceOrFullwidthComma(line)
+    }
+
     /// 正则组 (h, m) → 当日分钟; 越界 nil(LocalTime.of 非法 runCatching→null 等价)
     private static func clockGroup(_ m: NSTextCheckingResult, _ s: String, _ hi: Int, _ mi: Int) -> Int? {
         guard let hStr = group(m, s, hi), let mStr = group(m, s, mi),
@@ -1442,8 +1465,10 @@ enum ScheduleParser {
     /// 实际是分多行表示的,展开后保持原始行数)
     ///
     /// 支持带引号的字段("" 转义 ")
-    private static func parseCsv(_ text: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
+    private static func parseCsv(_ text: String, _ original: String, _ defaultTableId: Int64,
+                                 _ defaultColor: String) throws -> ParseResult {
         let rows = parseCsvRows(text)
+        let originalRows = parseCsvRows(original)
         if rows.count < 2 { throw ParseError("CSV 至少需要表头 + 1 行数据") }
 
         let header = rows[0].map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
@@ -1511,6 +1536,13 @@ enum ScheduleParser {
 
             guard let day = parseDay(cell(dayIdx)) else { dropped.append(rowSample); continue }
 
+            let originalRow = originalRows.count == rows.count && originalRows[i].count == row.count
+                ? originalRows[i] : row
+            func textCell(_ idx: Int?) -> String {
+                guard let idx = idx, idx < originalRow.count else { return "" }
+                return originalRow[idx].trimmingCharacters(in: .whitespaces)
+            }
+
             // 解析节次 (start, end)
             let nodePair: (Int, Int)?
             if let ns = nodeStartIdx, let ne = nodeEndIdx {
@@ -1542,9 +1574,9 @@ enum ScheduleParser {
             let weekRanges = parseWeekRanges(cell(weekIdx))
             if weekRanges.isEmpty { dropped.append(rowSample); continue }
 
-            let teacher = cell(teacherIdx)
-            let room = cell(roomIdx)
-            let note = cell(noteIdx)
+            let teacher = textCell(teacherIdx)
+            let room = textCell(roomIdx)
+            let note = textCell(noteIdx)
             let type = parseType(cell(typeIdx))
             // issue#55: ownTime 行恢复课程私有起止(与导出端 buildCsv 列对齐)
             let ownPair = ownTimeRow ? parseTimeRange(cell(timeStartIdx) + "-" + cell(timeEndIdx)) : nil
@@ -1555,7 +1587,7 @@ enum ScheduleParser {
                 courses.append(CourseEntity(
                     groupId: "",
                     tableId: defaultTableId,
-                    courseName: name,
+                    courseName: textCell(nameIdx),
                     teacher: teacher,
                     room: room,
                     note: note,
@@ -1719,17 +1751,21 @@ enum ScheduleParser {
     /// 2) 简单 HTML 表格:<table> 包含 <tr><td>...</td></tr>
     ///
     /// 策略:抽取所有 <table>,逐行解析,尝试按列匹配。
-    private static func parseHtml(_ text: String, _ defaultTableId: Int64, _ defaultColor: String) throws -> ParseResult {
+    private static func parseHtml(_ text: String, _ original: String, _ defaultTableId: Int64,
+                                  _ defaultColor: String) throws -> ParseResult {
         // 去掉 HTML 标签得到纯文本,再按 <table> 分段解析
         let tables = extractHtmlTables(text)
         if tables.isEmpty { throw ParseError("HTML 中未找到表格") }
 
         var courses: [CourseEntity] = []
         var dropped: [String] = []
-        for rows in tables {
+        let originalTables = extractHtmlTables(original)
+        for (tableIndex, rows) in tables.enumerated() {
             if rows.isEmpty { continue }
             // 尝试按"表头识别"方式解析
-            courses += parseHtmlTableRows(rows, defaultTableId, defaultColor, &dropped)
+            let originalRows = originalTables.count == tables.count && originalTables[tableIndex].count == rows.count
+                ? originalTables[tableIndex] : rows
+            courses += parseHtmlTableRows(rows, originalRows, defaultTableId, defaultColor, &dropped)
         }
 
         if courses.isEmpty { throw ParseError("HTML 中未能解析出任何课程" + droppedSummary(dropped)) }
@@ -1780,7 +1816,7 @@ enum ScheduleParser {
     /// 解析一个表格的所有行。
     /// 先尝试识别表头行(含 "课程"/"教师"/"星期"/"节次" 等关键字),
     /// 找到的话按列解析;找不到就把每行作为非结构化文本走 parseSimpleText 逻辑。
-    private static func parseHtmlTableRows(_ rows: [[String]], _ defaultTableId: Int64, _ defaultColor: String,
+    private static func parseHtmlTableRows(_ rows: [[String]], _ originalRows: [[String]], _ defaultTableId: Int64, _ defaultColor: String,
                                            _ dropped: inout [String]) -> [CourseEntity] {
         // 找表头行
         let headerIdx = rows.firstIndex { row in
@@ -1791,7 +1827,8 @@ enum ScheduleParser {
             // 退化:按文本行处理 — 原版本 直调 parseSimpleText(不走完整分派,
             // 防展平后的 cell 以 '{' 或 'BEGIN:VCALENDAR' 开头被误路由进 JSON/ICS 解析器)
             let text = rows.flatMap { $0 }.joined(separator: "\n")
-            if let r = try? parseSimpleText(text, defaultTableId, defaultColor) {
+            let originalText = originalRows.flatMap { $0 }.joined(separator: "\n")
+            if let r = try? parseSimpleText(text, originalText, defaultTableId, defaultColor) {
                 return r.courses
             }
             return []
@@ -1862,10 +1899,15 @@ enum ScheduleParser {
             let weekRanges = parseWeekRanges(cell(weekIdx))
             if weekRanges.isEmpty { skip(); continue }
             let type = parseType(cell(typeIdx))
+            let originalRow = originalRows[i].count == row.count ? originalRows[i] : row
+            func textCell(_ idx: Int?) -> String {
+                guard let idx = idx, idx < originalRow.count else { return "" }
+                return originalRow[idx].trimmingCharacters(in: .whitespaces)
+            }
 
-            let teacher = cell(teacherIdx)
-            let room = cell(roomIdx)
-            let note = cell(noteIdx)
+            let teacher = textCell(teacherIdx)
+            let room = textCell(roomIdx)
+            let note = textCell(noteIdx)
             // issue#55: ownTime 行恢复课程私有起止(钟点归一两位补零, 与 sleepy-v1 同规)
             let ownPair = (ownTimeIdx != nil && isYesMarker(cell(ownTimeIdx)))
                 ? parseTimeRange(cell(timeStartIdx) + "-" + cell(timeEndIdx))
@@ -1875,7 +1917,7 @@ enum ScheduleParser {
                 courses.append(CourseEntity(
                     groupId: "",
                     tableId: defaultTableId,
-                    courseName: name,
+                    courseName: textCell(nameIdx),
                     teacher: teacher,
                     room: room,
                     note: note,

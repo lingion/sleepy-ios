@@ -514,6 +514,29 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(native.nodesPerDay, 60)
     }
 
+    // MARK: - 全角归一不改课程文字
+
+    func testFullWidthCourseTextIsPreservedInEveryFormat() throws {
+        let name = "高数Ａ－１"
+        let inputs = [
+            #"{"courses":[{"courseName":"高数Ａ－１","day":1,"startNode":1,"step":2}]}"#,
+            "高数Ａ－１ 张三 Ａ１０１ １ １－２ １－１６",
+            "课程名,教师,教室,星期,节次,周次\n高数Ａ－１,张三,Ａ１０１,１,１－２,１－１６",
+            "<table><tr><th>课程</th><th>教室</th><th>星期</th><th>节次</th><th>周次</th></tr>" +
+                "<tr><td>高数Ａ－１</td><td>Ａ１０１</td><td>１</td><td>１－２</td><td>１－１６</td></tr></table>",
+            "#sleepy-v1\nC高数Ａ－１|1|1-2|1-16|张三|Ａ１０１|0||-|-",
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:高数Ａ－１\nDTSTART:20260302T080000\n" +
+                "DTEND:20260302T094000\nDESCRIPTION:第１ - ２节\\nＡ１０１\\n张三\nEND:VEVENT\nEND:VCALENDAR",
+        ]
+        for input in inputs {
+            let course = try XCTUnwrap(ScheduleParser.parse(input, defaultTableId: 1).get().courses.first, input)
+            XCTAssertEqual(course.courseName, name, input)
+            XCTAssertEqual(course.startNode, 1, input)
+            XCTAssertEqual(course.step, 2, input)
+            if !input.hasPrefix("{") { XCTAssertEqual(course.room, "Ａ１０１", input) }
+        }
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {
