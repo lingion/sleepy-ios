@@ -61,8 +61,7 @@ struct SleepyControlSurface: ViewModifier {
     var prominent = false
 
     @ViewBuilder func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius,
-                                     style: style == .classic ? .circular : .continuous)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if style == .liquidGlass && nativeButtonSurface {
             content
         } else if style == .liquidGlass && !reduceTransparency {
@@ -97,28 +96,6 @@ extension View {
     }
 }
 
-/// Adds a glass backing to a formerly unfilled small action while preserving
-/// the classic control's existing fill and bounds.
-private struct SleepyGlassControlSurface: ViewModifier {
-    @Environment(\.sleepyUIStyle) private var style
-    var cornerRadius: CGFloat
-    var tint: Color?
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if style == .liquidGlass {
-            content.sleepyControlSurface(cornerRadius: cornerRadius, tint: tint)
-        } else {
-            content
-        }
-    }
-}
-
-extension View {
-    func sleepyGlassControlSurface(cornerRadius: CGFloat = 12, tint: Color? = nil) -> some View {
-        modifier(SleepyGlassControlSurface(cornerRadius: cornerRadius, tint: tint))
-    }
-}
-
 /// Navigation shares one system glass surface instead of stacking a separate
 /// native button surface behind every item.
 struct SleepyNativeGlassGroup<Content: View>: View {
@@ -149,38 +126,14 @@ private struct SleepyNativeGlassSurface: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        #if os(iOS) && !WIDGET_EXT && !WATCH_APP
-        #if compiler(>=6.2)
+        #if os(iOS) && !WIDGET_EXT && !WATCH_APP && compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
         } else {
             content.background(.ultraThinMaterial, in: shape)
         }
-        #elseif os(iOS)
+        #else
         content.background(.ultraThinMaterial, in: shape)
-        #else
-        #if compiler(>=5.9)
-        if #available(watchOS 10.0, *) {
-            content.background(.ultraThinMaterial, in: shape)
-        } else {
-            content.background(Color.black.opacity(0.28), in: shape)
-        }
-        #else
-        content.background(Color.black.opacity(0.28), in: shape)
-        #endif
-        #endif
-        #elseif os(iOS)
-        content.background(.ultraThinMaterial, in: shape)
-        #else
-        #if compiler(>=5.9)
-        if #available(watchOS 10.0, *) {
-            content.background(.ultraThinMaterial, in: shape)
-        } else {
-            content.background(Color.black.opacity(0.28), in: shape)
-        }
-        #else
-        content.background(Color.black.opacity(0.28), in: shape)
-        #endif
         #endif
     }
 }

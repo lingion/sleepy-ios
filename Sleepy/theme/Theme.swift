@@ -223,7 +223,7 @@ enum SleepyTypography {
     static let labelSmall = Font.system(size: 11, weight: .medium)
 }
 
-// MARK: - Material You 形状系统 ← SleepyShapes(card 16 / panel 18-20 / sheet 24-28 / segment 12 / pill full)
+// MARK: - Material You 形状系统 ← SleepyShapes(4 / 8 / segment 12 / card 16 / sheet 28; 胶囊形用 Capsule)
 
 enum SleepyShapes {
     static let extraSmall = CGFloat(4)
