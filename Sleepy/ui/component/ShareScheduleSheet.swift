@@ -9,7 +9,6 @@ import UIKit
 
 struct ShareScheduleSheet: View {
     @Environment(\.localWakeUpColors) private var colors
-    @ScaledMetric(relativeTo: .headline) private var headingSize: CGFloat = 16
     let table: TimeTableEntity
     let courses: [CourseEntity]
     var periodTable: PeriodTableEntity? = nil
@@ -21,12 +20,8 @@ struct ShareScheduleSheet: View {
     var body: some View {
         ContentFittingSheet {
             VStack(spacing: 0) {
-                Text(L10n.format("share_sheet_title"))
-                    .font(.system(size: headingSize, weight: .semibold))
-                    .foregroundColor(colors.onSurface)
-                    .frame(maxWidth: .infinity, alignment: .leading)   // ← 原 Column 默认 start 对齐(VStack 默认 center 会把标题居中)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                SheetHeader(title: L10n.format("share_sheet_title"),
+                            closeIdentifier: "share_close", onClose: onDismiss)
 
                 VStack(spacing: 0) {
                     // ← v1.1.0 #520: 网页预览分享链接在原生分享组首位; 与安卓 Sheet 一致不带 periodTable。
