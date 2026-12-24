@@ -184,27 +184,7 @@ struct GeneralSettingsScreen: View {
         }
         .background(colors.background)
         .navigationBarHidden(true)
-        // ← 原版本 Toast(迁移结果) → 底部胶囊浮层(仓库同款, 1.8s 自动消失)
-        .overlay(alignment: .bottom) {
-            if let msg = migrationToast {
-                Text(msg)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHigh)
-                    .cornerRadius(SleepyShapes.large)
-                    .padding(.bottom, 24)
-                    .transition(.opacity)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { migrationToast = nil }
-                    }
-                    .accessibilityIdentifier("settings_migration_toast")
-            }
-        }
+        .sleepySnackbar($migrationToast, identifier: "settings_migration_toast")
         // ← 原版本 AlertDialog(导入模式选择): 标题/正文/覆盖·合并/取消
         .alert(L10n.format("settings_migration_import_dialog_title"),
                isPresented: $showImportDialog) {

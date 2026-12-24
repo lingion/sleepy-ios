@@ -203,6 +203,23 @@ struct SleepySnackbar: View {
     }
 }
 
+extension View {
+    /// 页面底部提示条的统一挂载: 位置、转场与停留时长一致。restartToken 变化时重新计时(同文案重复提示)。
+    func sleepySnackbar(_ message: Binding<String?>, identifier: String, restartToken: Int = 0,
+                        duration: Double = 4, bottomPadding: CGFloat = 16) -> some View {
+        overlay(alignment: .bottom) {
+            if let msg = message.wrappedValue {
+                SleepySnackbar(message: msg, duration: duration) { message.wrappedValue = nil }
+                    .accessibilityIdentifier(identifier)
+                    .id(restartToken)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, bottomPadding)
+                    .transition(.opacity)
+            }
+        }
+    }
+}
+
 /// 页面内的整宽色块按钮, 与添加课程页的保存按钮同款。secondary 用于取消等次级操作。
 struct SleepyBlockActionButton: View {
     let title: String

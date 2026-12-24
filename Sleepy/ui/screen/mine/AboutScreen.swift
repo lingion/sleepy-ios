@@ -241,26 +241,7 @@ struct AboutScreen: View {
             }
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(SettingsLayout.descriptionStyle) // ← 原 Snackbar bodyMedium 14
-                    // ← G5: 稳定锚点 — QQ 群复制/无邮件客户端提示的结果信号,
-                    //   无 id 时 UI 测试无法断言该分支。
-                    .accessibilityIdentifier("about_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "about_snackbar")
     }
 
     private var buildCode: Int {

@@ -129,29 +129,9 @@ struct WidgetSettingsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)
         .navigationBarHidden(true)
-        // ← SnackbarHost: 底部胶囊浮层(仓库同款, 与 MineScreen 同式读 DockSpec)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                    .accessibilityIdentifier("widget_settings_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, DockSpec.capsuleHeight + DockSpec.bottomFloat + 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: msg) {
-                        // ← 2.5s: 与 MineScreen 镜像同族页统一停留时长
-                        let life: Double = ProcessInfo.processInfo.arguments
-                            .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 2.5
-                        try? await Task.sleep(nanoseconds: UInt64(life * 1_000_000_000))
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "widget_settings_snackbar",
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4,
+                        bottomPadding: DockSpec.capsuleHeight + DockSpec.bottomFloat + 12)
         // ← 首次进入取已放置实例(等价 原版本 首帧 collect)
         .task { reloadPlaced() }
         .onChange(of: scenePhase) { phase in

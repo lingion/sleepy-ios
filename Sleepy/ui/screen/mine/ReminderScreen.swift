@@ -147,24 +147,7 @@ struct ReminderScreen: View {
             }
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14))
-                    .accessibilityIdentifier("table_reminder_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "table_reminder_snackbar")
         .task {
             // 进入页面即取一次快照
             await refreshReliabilitySnapshot()

@@ -233,30 +233,9 @@ struct ExportScreen: View {
             }
         }
         .background(colors.background)
-        // ← snackbar 等价
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                    .accessibilityIdentifier("export_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        // snackbar 2s(LENGTH_SHORT)。UI 测试态延到 6s:
-                        // 批量跑套件时模拟器负载高, 单次 XCUITest 快照可能 >2s,
-                        // 负载尖峰会错过 snackbar 存活窗口造成批量 flake(单跑全绿)。
-                        let life: Double = ProcessInfo.processInfo.arguments
-                            .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 2
-                        try? await Task.sleep(nanoseconds: UInt64(life * 1_000_000_000))
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        // UI 测试态延到 6 秒: 模拟器负载高时单次快照可能超过默认停留时长。
+        .sleepySnackbar($snackMessage, identifier: "export_snackbar",
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4)
         .sheet(item: $shareSheet) { item in
             ShareSheet(text: item.text, subject: item.subject, url: item.url) { completed, error in
                 // 文件导出以系统分享面板的结果为准; 文本分享的提示在调起时已经给出。

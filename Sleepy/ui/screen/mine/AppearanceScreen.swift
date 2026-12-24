@@ -166,24 +166,7 @@ struct AppearanceScreen: View {
             .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14))
-                    .accessibilityIdentifier("appearance_recalc_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: snackToken) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "appearance_recalc_snackbar", restartToken: snackToken)
         .onReceive(prefs.themeKeyPublisher.receive(on: DispatchQueue.main)) { _ in
             let stored = prefs.getThemeKey()
             guard currentKey != stored else { return }
