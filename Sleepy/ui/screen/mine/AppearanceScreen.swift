@@ -119,7 +119,7 @@ struct AppearanceScreen: View {
                                      options: [L10n.format("settings_nav_style_docked"),
                                                L10n.format("settings_nav_style_floating")],
                                      selectedIndex: Binding(get: { navStyleIndex }, set: {
-                                         navStyleIndex = $0; prefs.setNavDocked($0 == 1)
+                                         navStyleIndex = $0; prefs.setNavFloating($0 == 1)
                                      }))
                         .accessibilityIdentifier("appearance_navigation_shape")
                     }

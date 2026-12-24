@@ -82,9 +82,9 @@ final class AppPrefs {
     static let THEME_MODE_LIGHT = "light"
     static let THEME_MODE_DARK = "dark"
     static let THEME_MODE_SYSTEM = "system"
-    // ★ v1.0.45 画面分组: 底栏样式(默认贴底 ← 原版本 b0f8280)
+    // ★ v1.0.45 画面分组: 底栏样式(未写入按悬浮处理, 见 NavStyleResolver.isFloatingRequested)
     // (KEY_HIGH_REFRESH 已随 no-op 桩删除 — iOS 无公开刷率 API,2026-09-10 原生化审计)
-    static let KEY_NAV_DOCK = "nav_dock"              // bool default false (false=贴底, true=悬浮药丸 ← 原版本)
+    static let KEY_NAV_DOCK = "nav_dock"              // bool (false=贴底, true=悬浮药丸), 未写入按悬浮
     // ★ issue#8 主页显示 pill 组: 网格/周视图缩放 + 圆角比例 + 周视图两栏 (AppPrefs.kt 65-72)
     static let KEY_GRID_SCALE = "grid_scale"          // Float 0.7~1.3 default 1.0 — 网格整体缩放(字号/行高/间距/圆角联动)
     static let KEY_WEEK_SCALE = "week_scale"          // Float 0.7~1.3 default 1.0 — 周视图整体缩放
@@ -530,15 +530,10 @@ final class AppPrefs {
 
     // ===== 画面 =====
 
-    /// 底栏样式 — false=贴底(默认), true=悬浮药丸(v1.0.45 AppPrefs.KEY_NAV_DOCK 一字对齐)。
-    /// API 名沿用 isNavDocked()/setNavDocked(_:) 以保留调用方,但语义已校正:
-    /// 传入 true 意味着"是悬浮药丸"(写入 KEY_NAV_DOCK=true),返回 true 同义。
-    /// 关键修复(2026-09-08): 早期实现方向反转 → 新装用户看不到悬浮形态。
-    func isNavDocked() -> Bool {
-        // 反向兼容: 旧版本以「false=悬浮」存值。新版本「true=悬浮」,
-        // 因此首读时一旦读到旧值 false 还要再判一次是否从未写入过。
-        guard sp().object(forKey: Self.KEY_NAV_DOCK) != nil else { return false }
-        return sp().bool(forKey: Self.KEY_NAV_DOCK)
+    /// 底栏样式的存储值 — false=贴底, true=悬浮药丸。
+    /// 未写入时返回 false, 但界面按悬浮处理, 须配合 hasExplicitNavStyle() 判断。
+    func isNavFloating() -> Bool {
+        sp().bool(forKey: Self.KEY_NAV_DOCK)
     }
 
     /// 用户是否显式选过底栏样式(2026-10-26 两项制)。
@@ -548,7 +543,7 @@ final class AppPrefs {
         sp().object(forKey: Self.KEY_NAV_DOCK) != nil
     }
 
-    func setNavDocked(_ floating: Bool) {
+    func setNavFloating(_ floating: Bool) {
         sp().set(floating, forKey: Self.KEY_NAV_DOCK)
     }
 

@@ -17,7 +17,7 @@
 //   1. UITest 钉死自绘(-SLEEPY_FORCE_PILL_NAV, 全量 UITests 依赖 pill_* 标识)
 //   2. 用户选择(贴底 → docked 恒定; 悬浮 → native 可用则原生)
 //
-// ★ "未设置" ≠ "设置了贴底": isNavDocked() 对未写入返回 false 是缺省值而非
+// ★ "未设置" ≠ "设置了贴底": isNavFloating() 对未写入返回 false 是缺省值而非
 //   用户意志; 存在性判定走 AppPrefs.hasExplicitNavStyle(), 未写入按悬浮缺省。
 
 import SwiftUI
@@ -131,7 +131,7 @@ enum NavStyleResolver {
     /// 用户意图 = 悬浮? 未写入键 → true(缺省悬浮, Kerry 2026-10-26 定)。
     static func isFloatingRequested() -> Bool {
         let prefs = AppPrefs.shared
-        return prefs.hasExplicitNavStyle() ? prefs.isNavDocked() : true
+        return prefs.hasExplicitNavStyle() ? prefs.isNavFloating() : true
     }
 
     /// 悬浮语义布尔(AppRootViewModel.navFloating 兼容旧口径)。
