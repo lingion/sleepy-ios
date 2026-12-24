@@ -258,6 +258,77 @@ enum FrameTraversalTree {
             })
     }
 
+    // MARK: - HHU WebVPN 登录证据 (区别于通用 looksLikeLoginPage 打分)
+    // ← JwWebViewFrameCapture.kt hasHhuLoginEvidence: WebVPN 门户脚本/导航可能残留旧登录路由与隐藏表单字段,
+    // 即便当前页已认证且含完整课表; 命中河海本科网格后改用更严的判据(真实登录字段 或 过期文案),
+    // 不再按通用 looksLikeLoginPage 打分, 避免把已认证的课表页误判 SESSION_EXPIRED。
+    private static let hhuLoginActionRegex = try? NSRegularExpression(
+        pattern: #"(?i)(?:cas/login|authserver/login|logon\.do|login_slogin\.html|loginToXk|j_spring_security_check)(?:[/?#;]|$)"#)
+    private static let hhuExpiryText = ["会话已超时", "会话已过期", "请重新登录", "您的账号在其它地方登录"]
+    private static let hhuInlineHiddenRegex = try? NSRegularExpression(
+        pattern: #"(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)"#)
+
+    private static func regexMatches(_ re: NSRegularExpression?, _ s: String) -> Bool {
+        guard let re else { return false }
+        let ns = s as NSString
+        return re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)) != nil
+    }
+
+    static func hasHhuLoginEvidence(_ html: String) -> Bool {
+        if !html.lowercased().contains("<form"), !hhuExpiryText.contains(where: { html.contains($0) }) { return false }
+        guard let doc = try? SwiftSoup.parse(html) else { return false }
+        if let hidden = try? doc.select("template, [hidden], [aria-hidden=true]") {
+            _ = try? hidden.remove()
+        }
+        if let styled = try? doc.select("[style]") {
+            for el in styled.array() where regexMatches(hhuInlineHiddenRegex, (try? el.attr("style")) ?? "") {
+                _ = try? el.remove()
+            }
+        }
+        let forms = (try? doc.select("form"))?.array() ?? []
+        let nameSet: Set<String> = ["username", "account", "loginname", "userid", "otp", "verificationcode"]
+        let autoSet: Set<String> = ["username", "one-time-code"]
+        let loginForm = forms.contains { form in
+            let password = (try? form.select("input[type=password], input[autocomplete=current-password]:not([type=hidden])"))?.first() != nil
+            let fields = (try? form.select("input:not([type=hidden])"))?.array() ?? []
+            let userOrCode = fields.contains { field in
+                let name = ((try? field.attr("name")) ?? "").lowercased()
+                let autocomplete = ((try? field.attr("autocomplete")) ?? "").lowercased()
+                return nameSet.contains(name) || autoSet.contains(autocomplete)
+            }
+            let action = (try? form.attr("action")) ?? ""
+            return (password && userOrCode) || (regexMatches(hhuLoginActionRegex, action) && (password || userOrCode))
+        }
+        let text = (try? doc.body()?.text()) ?? ""
+        return loginForm || hhuExpiryText.contains { text.contains($0) }
+    }
+
+    /// ← JwWebViewFrameCapture.kt sessionExpiredResult: 登录态归属整次抓取, 不只是仍缓存旧课表的那个 frame。
+    /// 命中河海本科网格时改用 hasHhuLoginEvidence, 其余页面维持 looksLikeLoginPage 打分。
+    private static func sessionExpiredResult(
+        _ snapshots: FrameSnapshotList, maxDepth: Int, declaredType: String?, school: JwSchoolInfo?
+    ) -> FrameCaptureResult? {
+        let reachable = snapshots.frames.filter { $0.outerHTML != nil && $0.depth <= maxDepth }
+        let hhuGrid = reachable.contains { JwParserRegistry.isHhuTimetable(declaredType, $0.outerHTML!, school) }
+        guard let login = deepestFirst(reachable.filter { frame in
+            let html = frame.outerHTML!
+            return hhuGrid ? hasHhuLoginEvidence(html) : looksLikeLoginPage(html)
+        }) else { return nil }
+        let allFrames: [(path: String, html: String)] = reachable.map { f in
+            ((f.parentPath + [f.frameName ?? "(top)"]).joined(separator: "_"), f.outerHTML ?? "")
+        }
+        return FrameCaptureResult(
+            selectedFramePath: login.parentPath + [login.frameName ?? ""],
+            html: login.outerHTML ?? "",
+            matchedAnchors: [],
+            status: .sessionExpired,
+            blockedFrames: findBlockedFrames(snapshots),
+            maxDepthReached: snapshots.frames.map { $0.depth }.max() ?? 0,
+            diagnosticHint: "检测到登录页/会话过期特征(frame=\(login.frameName ?? "(top)"))，请重新登录后再点「导入此页」",
+            allFrames: allFrames
+        )
+    }
+
     struct Candidate {
         let snapshot: FrameSnapshot
         let anchors: [String]
@@ -314,7 +385,7 @@ enum FrameTraversalTree {
     ///  ④ 全部可达 frame 均无锚点: 登录指纹 > 跨域 > WRONG_PAGE。
     ///  ⑤ 全部 frame 不可达(顶层都跨域): blocked 非空 → CROSS_DOMAIN_IFRAME_BLOCKED, 否则 WRONG_PAGE。
     ///
-    static func selectBestFrame(_ snapshots: FrameSnapshotList, maxDepth: Int = 8, declaredType: String? = nil) -> FrameCaptureResult {
+    static func selectBestFrame(_ snapshots: FrameSnapshotList, maxDepth: Int = 8, declaredType: String? = nil, school: JwSchoolInfo? = nil) -> FrameCaptureResult {
         let blocked = findBlockedFrames(snapshots)
         let reachable = snapshots.frames.filter { $0.outerHTML != nil && $0.depth <= maxDepth }
         let maxDepthReached = snapshots.frames.map { $0.depth }.max() ?? 0
@@ -336,18 +407,8 @@ enum FrameTraversalTree {
                 allFrames: allFrames
             )
         }
-        if let loginFrame = deepestFirst(reachable.filter { looksLikeLoginPage($0.outerHTML ?? "") }) {
-            return FrameCaptureResult(
-                selectedFramePath: loginFrame.parentPath + [loginFrame.frameName ?? ""],
-                html: loginFrame.outerHTML ?? "",
-                matchedAnchors: [],
-                status: .sessionExpired,
-                blockedFrames: blocked,
-                maxDepthReached: maxDepthReached,
-                skippedFrames: [],
-                diagnosticHint: "检测到登录页/会话过期特征(frame=\(loginFrame.frameName ?? "(top)"))，请重新登录后再点「导入此页」",
-                allFrames: allFrames
-            )
+        if let sessionExpired = sessionExpiredResult(snapshots, maxDepth: maxDepth, declaredType: declaredType, school: school) {
+            return sessionExpired
         }
         let anchored = rankedCandidates(snapshots, maxDepth: maxDepth)
         let seen = Set(anchored.map(\.snapshot))
@@ -360,10 +421,10 @@ enum FrameTraversalTree {
             guard let html = candidate.snapshot.outerHTML else { continue }
             let count: Int
             if let type = declaredType, type != JwProtocol.TYPE_JW_HOME {
-                guard let parser = try? JwParserRegistry.parserFor(type, html) else { continue }
+                guard let parser = try? JwParserRegistry.parserFor(type, html, school: school) else { continue }
                 count = (try? parser.generateCourseList().count) ?? 0
             } else {
-                count = JwParserRegistry.selectBest(html).0.count
+                count = JwParserRegistry.selectBest(html, declaredType: nil, school: school).0.count
             }
             if count > 0 {
                 let frame = candidate.snapshot
@@ -452,6 +513,7 @@ enum FrameTraversalTree {
     static func rankAll(
         _ snapshots: FrameSnapshotList,
         maxDepth: Int = 8,
+        school: JwSchoolInfo? = nil,
         parse: (String) throws -> [Any]
     ) -> FrameCaptureResult {
         let blocked = findBlockedFrames(snapshots)
@@ -471,7 +533,7 @@ enum FrameTraversalTree {
         }
         let reachable = snapshots.frames.filter { $0.outerHTML != nil && $0.depth <= maxDepth }
         if reachable.contains(where: { looksLikeLoginPage($0.outerHTML ?? "") }) {
-            return selectBestFrame(snapshots, maxDepth: maxDepth)
+            return selectBestFrame(snapshots, maxDepth: maxDepth, school: school)
         }
         let candidates = rankedCandidates(snapshots, maxDepth: maxDepth)
         let seen = Set(candidates.map(\.snapshot))
@@ -519,7 +581,7 @@ enum FrameTraversalTree {
         }
 
         // 候选为空 → 与 selectBestFrame 一致(登录指纹 > 跨域 > WRONG_PAGE)
-        return selectBestFrame(snapshots, maxDepth: maxDepth)
+        return selectBestFrame(snapshots, maxDepth: maxDepth, school: school)
     }
 }
 

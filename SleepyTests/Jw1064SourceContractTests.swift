@@ -37,6 +37,35 @@ final class Jw1064SourceContractTests: XCTestCase {
         XCTAssertEqual(rows.last?.1, "11:00")
     }
 
+    /// ← JwSourcePeriods.kt resolve(): lines 36-37 的 JwUndergradCSourcePeriods/
+    /// JwPostgradSourcePeriods 兜底分支。只在 captured 为空时才会用到，
+    /// 已认证抓取到的真实节次时间永远优先。
+    func testUndergradCAndPostgradSourcePeriodsFillInWhenNothingCaptured() {
+        let expectedCounts: [String: Int] = [
+            "lngd": 12, "yzzy": 13, "thu": 14,
+            "xjtu_post": 11, "ustc_post": 13, "bfa_post": 12,
+            "shtu_post": 13, "shtu_post_2024": 13,
+        ]
+        for (type, count) in expectedCounts {
+            let rows = JwSourcePeriods.resolve("", type, schoolName: "", captured: [])
+            XCTAssertEqual(rows.count, count, type)
+            XCTAssertEqual(rows.map(\.0), Array(1...count), type)
+        }
+        XCTAssertEqual(JwSourcePeriods.resolve("", "thu", schoolName: "", captured: []).first?.1, "08:00")
+        XCTAssertEqual(JwSourcePeriods.resolve("", "xjtu_post", schoolName: "", captured: []).last?.2, "22:30")
+    }
+
+    func testCapturedPeriodsStillTakePriorityOverTheUndergradCAndPostgradDefaults() {
+        let captured: [(Int, String, String)] = [(1, "09:00", "09:45")]
+        let rows = JwSourcePeriods.resolve("", "thu", schoolName: "", captured: captured)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows.first?.1, "09:00")
+    }
+
+    func testUnrelatedTypeWithNothingCapturedStaysEmpty() {
+        XCTAssertTrue(JwSourcePeriods.resolve("", "not_a_real_type", schoolName: "", captured: []).isEmpty)
+    }
+
     func testRecentSuccessfulSchoolsPreserveStableIdentityAndOrder() {
         XCTAssertEqual(RecentJwSchools.merge(["a", "b", "a", "c"], importedKey: "b"), ["b", "a", "c"])
         let schools = [JwSchoolInfo(sortKey: "A", name: "重命名学校", catalogId: "a")]

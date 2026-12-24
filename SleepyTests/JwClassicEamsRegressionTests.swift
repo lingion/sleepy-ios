@@ -49,12 +49,15 @@ final class JwClassicEamsRegressionTests: XCTestCase {
     }
 
     func testDesktopUAUsesExactNbccHostWithoutPromotingStatus() {
+        // ← ClassicEamsWebVpnTest.kt「initialDesktopUa 仅 NBCC-Q1 门户形态为 true」:
+        //   判据需要 enableFetch=true (桌面 UA 初值不会替用户打开抓取开关,
+        //   这里只是验证门户 host 命中时, 即便 status 仍是 unverified 也不影响判定)。
         let school = JwSchoolInfo(sortKey: "N", name: "宁波城市职业技术学院",
                                   url: "https://webvpn.nbcc.edu.cn/login", type: "classic_eams",
-                                  status: "unverified", enableFetch: false)
+                                  status: "unverified", enableFetch: true)
         XCTAssertTrue(JwClassicEamsFetch.initialDesktopUa(school))
         XCTAssertTrue(school.isUnverified)
-        XCTAssertFalse(school.enableFetch)
+        XCTAssertTrue(school.enableFetch)
         var other = school
         for url in ["https://webvpn.nbcc.edu.cn.evil.example/login", "https://jwgl.webvpn.nbcc.cn/eams/", "https://eamis.nankai.edu.cn/", "file://webvpn.nbcc.edu.cn/login"] {
             other.url = url
@@ -62,6 +65,9 @@ final class JwClassicEamsRegressionTests: XCTestCase {
         }
         other.url = school.url
         other.type = "shuwei_json"
+        XCTAssertFalse(JwClassicEamsFetch.initialDesktopUa(other))
+        other.type = school.type
+        other.enableFetch = false
         XCTAssertFalse(JwClassicEamsFetch.initialDesktopUa(other))
     }
 
