@@ -736,6 +736,7 @@
 "period_table_copy" = "複製時間表";
 "period_table_copy_dialog_title" = "複製作息表";
 "period_table_delete_confirm" = "刪除作息表";
+"period_table_delete" = "刪除作息表";
 "period_table_delete_msg_body" = "確定要刪除作息表「%@」嗎？";
 "period_table_import_body" = "偵測到輸入只包含作息表內容，將只建立一張作息表。";
 "period_table_import_confirm" = "確認匯入作息表";

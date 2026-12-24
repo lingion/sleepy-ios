@@ -736,6 +736,7 @@
 "period_table_copy" = "Duplicar horario de períodos";
 "period_table_copy_dialog_title" = "Copiar horario de períodos";
 "period_table_delete_confirm" = "Eliminar horario de períodos";
+"period_table_delete" = "Eliminar horario de períodos";
 "period_table_delete_msg_body" = "¿Eliminar el horario de períodos «%@»?";
 "period_table_import_body" = "Solo se detectó contenido del horario; se creará únicamente un horario.";
 "period_table_import_confirm" = "Importar horario de períodos";

@@ -207,7 +207,7 @@ struct PeriodTableEditScreen: View {
                         Button(action: { showDeleteConfirm = true }) {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 24)
-                                Text(L10n.format("period_table_delete_confirm"))
+                                Text(L10n.format("period_table_delete"))
                                     .font(.system(size: 14, weight: .medium))
                             }
                             .foregroundColor(colors.onErrorContainer)

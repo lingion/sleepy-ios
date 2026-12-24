@@ -736,6 +736,7 @@
 "period_table_copy" = "Duplicate bell schedule";
 "period_table_copy_dialog_title" = "Copy bell schedule";
 "period_table_delete_confirm" = "Delete bell schedule";
+"period_table_delete" = "Delete bell schedule";
 "period_table_delete_msg_body" = "Delete bell schedule \"%@\"?";
 "period_table_import_body" = "Only bell schedule data was detected. Only one bell schedule will be created.";
 "period_table_import_confirm" = "Import bell schedule";

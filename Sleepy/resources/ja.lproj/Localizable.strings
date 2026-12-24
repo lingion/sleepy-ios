@@ -736,6 +736,7 @@
 "period_table_copy" = "時程表を複製";
 "period_table_copy_dialog_title" = "時程表をコピー";
 "period_table_delete_confirm" = "時程表を削除";
+"period_table_delete" = "時程表を削除";
 "period_table_delete_msg_body" = "時程表「%@」を削除しますか？";
 "period_table_import_body" = "時程表の内容だけが検出されたため、時程表だけを作成します。";
 "period_table_import_confirm" = "時程表をインポート";

@@ -737,6 +737,7 @@
 "period_table_copy" = "复制作息表";
 "period_table_copy_dialog_title" = "复制作息表";
 "period_table_delete_confirm" = "删除作息表";
+"period_table_delete" = "删除作息表";
 "period_table_delete_msg_body" = "确定要删除作息表「%@」吗？";
 "period_table_import_body" = "检测到输入仅包含作息表内容，将只创建一张作息表。";
 "period_table_import_confirm" = "确认导入作息表";
