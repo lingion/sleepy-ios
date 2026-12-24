@@ -403,7 +403,7 @@ final class ScheduleViewModel: ObservableObject {
     func undoLastChange() -> Bool {
         let ok = (try? repo.restoreLastSnapshot()) ?? false
         if ok {
-            manualSelectDone = false   // 恢复后选中态交回 default 表
+            manualSelectDone = false   // 恢复后按选中记录落定, 记录的表已不存在时回到默认表
             onWidgetsNeedReload()
         }
         return ok
@@ -415,7 +415,7 @@ final class ScheduleViewModel: ObservableObject {
     func redoLastUndo() -> Bool {
         let ok = (try? repo.redoLastUndo()) ?? false
         if ok {
-            manualSelectDone = false   // 恢复后选中态交回 default 表(与 undo 同语义)
+            manualSelectDone = false   // 与 undo 同语义
             onWidgetsNeedReload()
         }
         return ok

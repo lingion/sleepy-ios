@@ -119,6 +119,18 @@ final class UndoRepositoryHistoryTests: XCTestCase {
         XCTAssertEqual(AppPrefs.shared.getHolidayTransfers(id), saved)
     }
 
+    func testUndoKeepsTheDefaultTableChosenAfterTheEdit() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        let b = try repo.insertTable(TimeTableEntity(name: "乙", startDate: "2026-09-07"))
+        var edited = try XCTUnwrap(repo.getTable(a))
+        edited.name = "甲改名"
+        try repo.updateTable(edited)
+        try repo.setDefault(b)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(try repo.getTable(a)?.name, "甲")
+        XCTAssertEqual(try repo.getDefaultTable()?.id, b)
+    }
+
     func testUndoApplyFailureRollsBackDatabaseAndKeepsBothHistoryStacks() throws {
         try seedThreeActions()
         XCTAssertTrue(try repo.restoreLastSnapshot())
