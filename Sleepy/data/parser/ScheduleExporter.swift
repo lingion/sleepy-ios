@@ -183,6 +183,8 @@ enum ScheduleExporter {
         df.locale = Locale(identifier: "en_US_POSIX")
         df.timeZone = cal.timeZone
         df.dateFormat = "yyyyMMdd"
+        // 学期第一周周一: 本应用再导入时据此还原周号与单双周, 其他日历忽略 X- 字段
+        lines.append("X-SLEEPY-STARTDATE:\(df.string(from: start))")
 
         let exported: [CourseEntity]
         if transfers.isEmpty && !hasDatedBells {

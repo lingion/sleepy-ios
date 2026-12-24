@@ -721,9 +721,19 @@ enum ScheduleParser {
             if let um = match(try? NSRegularExpression(pattern: "UNTIL=(\\d{8})"), rrule),
                let us = group(um, rrule, 1), let ud = parseIcsDate(us) {
                 untilDate = ud
+            } else if rrule.contains("FREQ=WEEKLY"),
+                      let cm = match(try? NSRegularExpression(pattern: "COUNT=(\\d+)"), rrule),
+                      let cs = group(cm, rrule, 1), let count = Int(cs), count > 0 {
+                // COUNT 按发生次数计, BYDAY 多天时同一星期几每轮只占一次
+                let byDay = rrule.components(separatedBy: ";").first { $0.hasPrefix("BYDAY=") }
+                let perWeek = byDay.map { $0.components(separatedBy: ",").count } ?? 1
+                let rounds = (min(count, 520) - 1) / perWeek
+                untilDate = Calendar.isoAddDays(dtstart, rounds * interval * 7)
             }
-            let deltaDays = Calendar.isoDaysBetween(dtstart, untilDate)
-            let lastOccurrence = Calendar.isoAddDays(dtstart, deltaDays - deltaDays % 7)
+            // 末次发生 = 不晚于 UNTIL 的最后一个发生周; 隔周事件的 UNTIL 可能落在空档周
+            var weekSpan = max(0, Calendar.isoDaysBetween(dtstart, untilDate) / 7)
+            weekSpan -= weekSpan % interval
+            let lastOccurrence = Calendar.isoAddDays(dtstart, weekSpan * 7)
 
             let ownStart = ownTimeMatch.flatMap { group($0, ownTimeLine, 1) } ?? ""
             let ownEnd = ownTimeMatch.flatMap { group($0, ownTimeLine, 2) } ?? ""
@@ -738,25 +748,30 @@ enum ScheduleParser {
             return ParseResult(tableName: "导入的 ICS 课表", startDate: todayString(), courses: [])
         }
 
-        // 锚点: 最早 DTSTART 所在周的周一 → 周数编号基准
-        let anchor = Calendar.isoMondayOfWeek(events.map { $0.firstDate }.min()!)
+        // 锚点 → 周数编号基准。本应用导出的日历头带学期第一周周一, 用它保住周号与单双周;
+        // 没有该字段或它晚于最早事件时, 退回最早 DTSTART 所在周的周一。
+        var anchor = Calendar.isoMondayOfWeek(events.map { $0.firstDate }.min()!)
+        let header = text.components(separatedBy: "BEGIN:VEVENT").first ?? ""
+        if let raw = extractIcsField(header, "X-SLEEPY-STARTDATE"),
+           let declared = parseIcsDate(String(raw.prefix(8))),
+           Calendar.isoMondayOfWeek(declared) <= anchor {
+            anchor = Calendar.isoMondayOfWeek(declared)
+        }
 
         // 按 (课名,星期,节次,教师) 聚合各周区间 — room 不进键:
         // WakeUp 会把"每周换教室的同一门课"拆成多条 VEVENT,若 room 进键会把同一时段拆成
         // 两组各自"同奇偶间距2"的散周 → 被误判成两个假单双周(实证: 24sp 管理心理学)。
         // room 变化交给散周 room-run 合并处理。
         struct SlotKey: Hashable { let name: String, day: Int, node: Int, step: Int, teacher: String }
-        var groups: [SlotKey: [(Int, Int, String)]] = [:]   // (startW, endW, room)
+        var groups: [SlotKey: [(Int, Int, String, Int)]] = [:]   // (startW, endW, room, interval)
         var groupOrder: [SlotKey] = []
-        var groupInterval: [SlotKey: Int] = [:]
         // issue#55: 同组事件来自同一课程实体, ownTime 时间恒一致 — 取首个非空即可
         var groupOwnTime: [SlotKey: (String, String)] = [:]
         func weekOf(_ d: Date) -> Int { Calendar.isoDaysBetween(anchor, d) / 7 + 1 }
         for e in events {
             let key = SlotKey(name: e.name, day: e.day, node: e.startNode, step: e.step, teacher: e.teacher)
             if groups[key] == nil { groupOrder.append(key) }
-            groups[key, default: []].append((weekOf(e.firstDate), weekOf(e.lastDate), e.room))
-            groupInterval[key] = e.interval
+            groups[key, default: []].append((weekOf(e.firstDate), weekOf(e.lastDate), e.room, e.interval))
             if !e.ownStart.isEmpty && !e.ownEnd.isEmpty && groupOwnTime[key] == nil {
                 groupOwnTime[key] = (e.ownStart, e.ownEnd)
             }
@@ -779,10 +794,29 @@ enum ScheduleParser {
         }
 
         for key in groupOrder {
-            let chunks = groups[key]!.sorted { a, b in
+            let sorted = groups[key]!.sorted { a, b in
                 a.0 != b.0 ? a.0 < b.0 : (a.1 != b.1 ? a.1 < b.1 : a.2 < b.2)
             }
-            let interval = groupInterval[key] ?? 1
+
+            // 0) 跨多周的 INTERVAL=2 事件本身就是单/双周区间, 按起始周奇偶定类型;
+            //    同教室、同奇偶且首尾相接的才合并。只发生一次的事件走下面的常规路径。
+            var parity: (start: Int, end: Int, room: String)? = nil
+            func flushParity() {
+                if let p = parity { emit(key, p.start, p.end, p.start % 2 == 1 ? 1 : 2, p.room) }
+                parity = nil
+            }
+            for (a, b, r, interval) in sorted where interval == 2 && a != b {
+                if let p = parity, r == p.room, (a - p.start) % 2 == 0, a <= p.end + 2 {
+                    parity = (p.start, max(p.end, b), r)
+                } else {
+                    flushParity()
+                    parity = (a, b, r)
+                }
+            }
+            flushParity()
+
+            let chunks = sorted.filter { !($0.3 == 2 && $0.0 != $0.1) }
+            if chunks.isEmpty { continue }
             let spans = chunks.map { ($0.0, $0.1) }
 
             func contiguous() -> Bool {
@@ -800,15 +834,15 @@ enum ScheduleParser {
             } else if contiguous() {
                 // 1) 逐周连续 → 合并为每周区间(room 取首个 chunk)
                 emit(key, spans.first!.0, spans.last!.1, 0, chunks[0].2)
-            } else if interval == 2 || allSingleSameParitySpaced2() {
-                // 2) 全部单周且同奇偶且间距 2 → 单/双周序列(INTERVAL=2 单条事件同理)
+            } else if allSingleSameParitySpaced2() {
+                // 2) 全部单周且同奇偶且间距 2 → 单/双周序列
                 let startW = spans.first!.0
                 emit(key, startW, spans.last!.0, startW % 2 == 1 ? 1 : 2, chunks[0].2)
             } else {
                 // 3) 散周: 按教室分段合并连续段,每段一行(换教室课程按实际分段输出)
                 var curRoom: String? = nil
                 var curStart = 0, curEnd = 0
-                for (a, b, r) in chunks {
+                for (a, b, r, _) in chunks {
                     if r == curRoom && a <= curEnd + 1 {
                         curEnd = max(curEnd, b)
                     } else {

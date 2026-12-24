@@ -76,12 +76,11 @@ final class RealUserScheduleTests: XCTestCase {
     }
 
     func testInterval2SingleEvent_documentedLimitation() throws {
-        // 已知隐患(不在真实用户文件中): 单条 INTERVAL=2 事件命中 spans.count==1 分支 → type=0。
-        // 真实 WakeUp 导出用多条 INTERVAL=1 短事件表达双周; Sleepy 自家导出单条时仅 type 语义漂移。
+        // 只发生一次的 INTERVAL=2 事件推不出单双周节奏, 按单周区间 type=0 处理。
         let pr = try parseOrThrow(ics)
         let xd = pr.courses.filter { $0.courseName.contains("线性代数") && $0.day == 5 }
         XCTAssertEqual(1, xd.count)
-        XCTAssertEqual(2, xd[0].startWeek)  // 起周正确; type 见注释
+        XCTAssertEqual(2, xd[0].startWeek)  // 起周正确
     }
 
     func testSingleWeekPracticum() throws {
