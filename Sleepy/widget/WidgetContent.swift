@@ -78,6 +78,16 @@ enum WidgetEmptyState {
                  containerUnavailable: data.containerUnavailable)
     }
 
+    /// 有课表但可见日期全部无课时的说明文字键; 有课(含开学前预览)或空表态返回 nil。
+    static func noCourseKey(for data: WeekData) -> String? {
+        guard data.hasTable, !data.isPlaceholder, data.days.allSatisfy({ $0.courses.isEmpty }) else { return nil }
+        switch data.semesterStatus {
+        case .beforeStart: return "semester_not_started"
+        case .afterEnd: return "semester_ended"
+        case .inRange: return "no_course"
+        }
+    }
+
     static func titleKey(for data: WeekData) -> String {
         titleKey(hasTable: data.hasTable, isPlaceholder: data.isPlaceholder,
                  containerUnavailable: data.containerUnavailable)

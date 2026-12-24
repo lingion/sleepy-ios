@@ -145,6 +145,20 @@ final class WidgetGalleryParityTests: XCTestCase {
             before: now.addingTimeInterval(12 * 3600), calendar: calendar), [now, expected])
     }
 
+    func testWideGridExplainsAnEmptyGridBySemesterStatus() throws {
+        let now = try XCTUnwrap(DateUtils.parseDate("2026-11-10"))
+        var data = WeekData(days: [DayData(date: now, dayOfWeek: 2, courses: [], timeJson: "[]")], hasTable: true)
+        XCTAssertEqual(WidgetEmptyState.noCourseKey(for: data), "no_course")
+        data.semesterStatus = .beforeStart
+        XCTAssertEqual(WidgetEmptyState.noCourseKey(for: data), "semester_not_started")
+        data.semesterStatus = .afterEnd
+        XCTAssertEqual(WidgetEmptyState.noCourseKey(for: data), "semester_ended")
+        let course = try XCTUnwrap(WidgetGallerySampleData.make().today.courses.first)
+        data.days = [DayData(date: now, dayOfWeek: 2, courses: [course], timeJson: "[]")]
+        XCTAssertNil(WidgetEmptyState.noCourseKey(for: data))
+        XCTAssertNil(WidgetEmptyState.noCourseKey(for: WeekData(days: [], hasTable: false)))
+    }
+
     func testWideGridSkipsMalformedLegacyNodeSpansBeforeConflictGeometry() {
         let sample = WidgetGallerySampleData.make()
         let valid = sample.today.courses.first!
