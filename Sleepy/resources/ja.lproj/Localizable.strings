@@ -858,7 +858,6 @@
 "widget_edit_compact_title" = "3日間ウィンドウ";
 "widget_edit_compact_today_first" = "今日を1番目に";
 "widget_edit_compact_today_second" = "今日を2番目に";
-"widget_edit_section_scroll" = "スクロール";
 "widget_today_description" = "今日の授業を表示";
 "widget_today_small_description" = "今日の授業をコンパクトなカードで表示";
 "widget_today_wide_description" = "今日の授業をワイドカードで表示";

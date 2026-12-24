@@ -858,7 +858,6 @@
 "widget_edit_compact_title" = "三天視窗";
 "widget_edit_compact_today_first" = "今日居於第一位";
 "widget_edit_compact_today_second" = "今日居於第二位";
-"widget_edit_section_scroll" = "捲動方式";
 "widget_today_description" = "顯示今天的課程安排";
 "widget_today_small_description" = "以緊湊卡片顯示今天的課程";
 "widget_today_wide_description" = "以寬卡片顯示今天的課程";

@@ -858,7 +858,6 @@
 "widget_edit_compact_title" = "Ventana de 3 días";
 "widget_edit_compact_today_first" = "Hoy primero";
 "widget_edit_compact_today_second" = "Hoy segundo";
-"widget_edit_section_scroll" = "Desplazamiento";
 "widget_today_description" = "Clases de hoy";
 "widget_today_small_description" = "Clases de hoy en una tarjeta compacta";
 "widget_today_wide_description" = "Clases de hoy en una tarjeta ancha";

@@ -858,7 +858,6 @@
 "widget_edit_compact_title" = "3-day window";
 "widget_edit_compact_today_first" = "Today first";
 "widget_edit_compact_today_second" = "Today second";
-"widget_edit_section_scroll" = "Scrolling";
 "widget_today_description" = "Today's classes";
 "widget_today_small_description" = "Today's classes in a compact card";
 "widget_today_wide_description" = "Today's classes in a wide card";

@@ -993,12 +993,6 @@ final class AppPrefs {
         sp().object(forKey: Self.KEY_COMPACT_WINDOW_TODAY_FIRST) as? Bool ?? true
     }
 
-    /// 强制滚动(实验)全局旧值 — 默认 false = FIXED 固定窗口
-    /// (← KEY_WIDGET_SCROLL_ENABLED; WidgetScrollStore 迁移默认)
-    /// ★ 平台差异: iOS 无 RemoteViews 滚动条带, 开关仅作迁移语义载体 + 未来
-    ///   ScrollView 扩展位, FIXED 窗口为 iOS 唯一渲染路径。
-    func isWidgetScrollEnabled() -> Bool { sp().bool(forKey: Self.KEY_WIDGET_SCROLL_ENABLED) }
-
     // ===== WeekView 纯文字组件:课程间分隔线 — 默认 true =====
 
     func isWidgetSeparator() -> Bool {

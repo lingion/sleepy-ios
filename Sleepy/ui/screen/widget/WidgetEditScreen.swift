@@ -13,7 +13,7 @@ import WidgetKit
 //   issue#26: useAlias/onUseAliasChange — widget 场景 课程名显示 原名/别名 (全局一档);
 //   默认参数兜底, 旧构造点(未传)不破编译。
 //   设计 §6 (v1.0.60 对齐): receiverSimpleName → iOS 无 receiver, 等价族信息 =
-//   WidgetKit family (小/中/大); scrollEnabled / compactTodayFirst — per-kind 一档
+//   WidgetKit family (小/中/大); compactTodayFirst — per-kind 一档
 //   (差异表#8: 原版本 per-widgetId → iOS per-kind)。
 struct WidgetEditScope {
     let kind: String
@@ -24,9 +24,6 @@ struct WidgetEditScope {
     var onUseAliasChange: (Bool) -> Void = { _ in }
     // ← 设计 §6: family = 族判断依据(系统小=原版本「· 小」变体); nil = 未知
     var family: WidgetFamily? = nil
-    // ← 强制滚动(实验) — 本 kind 一档, 默认 false = FIXED 固定窗口
-    var scrollEnabled: Bool = false
-    var onScrollEnabledChange: (Bool) -> Void = { _ in }
     // ← 最小档三天窗口 — 本 kind 一档 (仅系统小 family 显示); true = 今日居第一位
     var compactTodayFirst: Bool = true
     var onCompactTodayFirstChange: (Bool) -> Void = { _ in }
@@ -55,7 +52,6 @@ func makeWidgetEditScope(kind: String,
                          family: WidgetFamily? = nil,
                          onSelect: @escaping (Int64?) -> Void,
                          onUseAliasChange: @escaping (Bool) -> Void = { _ in },
-                         onScrollEnabledChange: @escaping (Bool) -> Void = { _ in },
                          onCompactTodayFirstChange: @escaping (Bool) -> Void = { _ in },
                          onWideGridSettingsChange: @escaping (WeekGridWideSettings) -> Void = { _ in },
                          onAppearanceChange: @escaping (WidgetAppearance) -> Void = { _ in },
@@ -78,12 +74,7 @@ func makeWidgetEditScope(kind: String,
         useAlias: AppPrefs.shared.isWidgetUseAlias(),
         onUseAliasChange: onUseAliasChange,
         family: family,
-        // ← 迁移语义: 显式值 ?: 旧全局 — 显式值由 per-kind store 持有, 旧全局
-        //   走 AppPrefs (compact 默认 true, scroll 默认 false, 与原实现一致)。
-        //   三天窗口 (WidgetCompactWindow.swift) + 滚动 (WidgetScrollStore.swift)
-        //   已在 v1.0.60 落位, 本节仅接 store 接口。
-        scrollEnabled: WidgetScrollStore.isScrollEnabled(kind: kind),
-        onScrollEnabledChange: onScrollEnabledChange,
+        // ← 迁移语义: 显式值 ?: 旧全局 (compact 默认 true, 走 AppPrefs)
         compactTodayFirst: WidgetCompactWindowStore.isTodayFirst(kind),
         onCompactTodayFirstChange: onCompactTodayFirstChange,
         wideGridSettings: WeekGridWideSettingsStore.read(kind: kind),
@@ -168,15 +159,8 @@ struct WidgetEditScreen: View {
                 AppPrefs.shared.setWidgetUseAlias(v)
                 reloadScope()
             },
-            onScrollEnabledChange: { v in
-                // ← vm.setScrollEnabled: 写 per-kind store + reload + 全量重推
-                //   (评审 #25: 否则「看着没生效」)
-                WidgetScrollStore.setScrollEnabled(kind: kind, enabled: v)
-                WidgetCenter.shared.reloadAllTimelines()
-                reloadScope()
-            },
             onCompactTodayFirstChange: { v in
-                // ← vm.setCompactTodayFirst: 与 setScrollEnabled 同管线
+                // ← vm.setCompactTodayFirst: 写 per-kind store + reload + 全量重推
                 WidgetCompactWindowStore.setTodayFirst(kind, v)
                 WidgetCenter.shared.reloadAllTimelines()
                 reloadScope()

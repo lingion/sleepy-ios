@@ -859,7 +859,6 @@
 "widget_edit_compact_title" = "三天窗口";
 "widget_edit_compact_today_first" = "今日居于第一位";
 "widget_edit_compact_today_second" = "今日居于第二位";
-"widget_edit_section_scroll" = "滚动方式";
 "widget_today_description" = "显示今天的课程安排";
 "widget_today_small_description" = "以紧凑卡片显示今天的课程";
 "widget_today_wide_description" = "以宽卡片显示今天的课程";
