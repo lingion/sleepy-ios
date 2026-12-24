@@ -936,6 +936,11 @@ extension ScheduleViewModel {
         try repo.getCourses(tableId)
     }
 
+    /// 删表确认要告知会一并删除多少课程: 按被删课表查库, 与主页当前选中哪张表无关。
+    func courseCountForDeletion(tableId: Int64) -> Int {
+        (try? repo.getCourses(tableId))?.count ?? 0
+    }
+
     /// v1.0.56 T9: 全局唯一名预填用 — 课表名 + 作息表名。
     func getAllTableNamesOnce() -> [String] {
         return ((try? repo.getAllTables()) ?? []).map { $0.name }

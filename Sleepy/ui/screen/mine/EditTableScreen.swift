@@ -44,6 +44,8 @@ struct EditTableScreen: View {
     @State private var timeSlotsExpanded = false
     @State private var error: String? = nil
     @State private var showDeleteConfirm = false
+    // 删除确认里展示的课程数: 点删除时按被编辑课表查一次, 不借用主页当前选中表。
+    @State private var deleteCourseCount = 0
     @SleepyNavigationState private var showHolidaySettings = false
     @State private var slotRows: [TimeTableUtils.TimeSlotRow] = []
     @State private var smartConfig = SmartPeriodConfig()
@@ -304,7 +306,10 @@ struct EditTableScreen: View {
 
                     // 删除(新建未保存的表不显示)
                     if pendingNewTableId == nil {
-                        Button(action: { showDeleteConfirm = true }) {
+                        Button(action: {
+                            deleteCourseCount = viewModel.courseCountForDeletion(tableId: table.id)
+                            showDeleteConfirm = true
+                        }) {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 24)   // ← 原 Delete Icon 默认 24dp
                                 Text(L10n.format("edit_table_delete"))
@@ -351,10 +356,9 @@ struct EditTableScreen: View {
             Button(L10n.format("cancel"), role: .cancel) {}
         } message: {
             // 防呆: 删表=连带删全部课程, 明示数量让用户知道要失去多少数据
-            let courseCount = viewModel.state.courses.count
-            Text(courseCount == 0
+            Text(deleteCourseCount == 0
                  ? L10n.format("edit_table_delete_msg", table.name)
-                 : L10n.format("edit_table_delete_msg_count", table.name, courseCount))
+                 : L10n.format("edit_table_delete_msg_count", table.name, deleteCourseCount))
         }
         // issue#40 §5.3: 换绑确认 — 换绑后本课表按新节次表解释节次时间, 自定义时间课程不受影响
         .alert(L10n.format("period_table_bind_preview_title"), isPresented: $showRebindConfirm) {

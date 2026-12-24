@@ -197,3 +197,37 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertNil(decoded.prefs?.selectedTableId)
     }
 }
+
+/// 审计回归: 删表确认的课程数取被编辑课表, 不取主页当前选中课表。
+@MainActor
+final class TableDeletionCourseCountTests: XCTestCase {
+    private var selection: SavedTableSelection!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        selection = SavedTableSelection()
+    }
+
+    override func tearDown() async throws {
+        selection.restore()
+        try await super.tearDown()
+    }
+
+    func testCountFollowsEditedTableNotSelectedTable() throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let selected = try db.timeTableDao.insert(
+            TimeTableEntity(name: "当前课表", startDate: "2026-09-07", isDefault: true))
+        let edited = try db.timeTableDao.insert(
+            TimeTableEntity(name: "另一张课表", startDate: "2026-09-07"))
+        for day in 1...3 {
+            _ = try db.courseDao.insert(CourseEntity(
+                groupId: UUID().uuidString, tableId: edited, courseName: "课程\(day)",
+                day: day, startNode: 1, step: 1, startWeek: 1, endWeek: 16, color: "#FF123456"))
+        }
+        let vm = ScheduleViewModel(repo: repo)
+
+        XCTAssertEqual(vm.courseCountForDeletion(tableId: edited), 3)
+        XCTAssertEqual(vm.courseCountForDeletion(tableId: selected), 0)
+    }
+}
