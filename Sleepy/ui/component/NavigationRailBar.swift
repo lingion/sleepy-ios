@@ -170,7 +170,7 @@ private struct CombinedRailItemView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(SleepyMotionButtonStyle())
+        .buttonStyle(SleepyButtonStyle())
         .androidNavigationIconPress(id: item.id)
         // 胶囊项标识: rail_schedule_<从tab>(与 pill_*/rail_* 同命名空间;
         // ← 原版本 tab_schedule_today 字符串已删, 组合语义由 id 前缀承载)
@@ -259,7 +259,7 @@ private struct RailItemView: View {
             .frame(height: 54)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SleepyMotionButtonStyle())
+        .buttonStyle(SleepyButtonStyle())
         .androidNavigationIconPress(id: item.id)
         // 与 pill_* 同命名空间: rail_<id>; UITests 宽屏分支按此定位
         .accessibilityIdentifier("rail_\(item.id)")

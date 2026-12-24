@@ -382,7 +382,7 @@ private struct DockedBar: View {
         }
           .contentShape(Rectangle())
         }
-        .buttonStyle(SleepyMotionButtonStyle())
+        .buttonStyle(SleepyButtonStyle())
         .androidNavigationIconPress(id: item.id)
         .accessibilityIdentifier("pill_\(item.id)")
         .accessibilityLabel(item.label)
@@ -500,7 +500,7 @@ private struct FloatingBar: View {
         .frame(width: DockSpec.itemSeat, height: DockSpec.capsuleHeight)
           .contentShape(Rectangle())
         }
-        .buttonStyle(SleepyMotionButtonStyle())
+        .buttonStyle(SleepyButtonStyle())
         .androidNavigationIconPress(id: item.id)
         .accessibilityIdentifier("pill_\(item.id)")
         .accessibilityLabel(item.label)

@@ -105,19 +105,3 @@ struct SleepyPopup<Content: View>: View {
         .accessibilityHidden(!visible)
     }
 }
-
-/// 挂到普通 Button；长按拖动起点显式 opt out，不注册额外手势识别器。
-struct SleepyMotionButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isEnabled) private var isEnabled
-    var dragSource = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        let motion = SleepyMotionPolicy(reduceMotion: reduceMotion)
-        configuration.label
-            .contentShape(Rectangle())
-            .scaleEffect(motion.pressScale(pressed: configuration.isPressed, enabled: isEnabled, dragSource: dragSource))
-            .opacity(configuration.isPressed && isEnabled && !dragSource ? 0.7 : 1)
-            .animation(motion.fastEffects, value: configuration.isPressed)
-    }
-}
