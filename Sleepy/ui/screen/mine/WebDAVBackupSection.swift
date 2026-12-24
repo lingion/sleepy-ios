@@ -189,6 +189,8 @@ struct WebDAVBackupSection: View {
         }
         .buttonStyle(SleepyButtonStyle())
         .disabled(unavailable)
+        // SleepyButtonStyle 不随禁用态变淡, 两种界面风格都要手动置灰。
+        .opacity(unavailable ? SleepyTheme.Alpha.disabled : 1)
         .accessibilityIdentifier("backup_webdav_remote_file")
     }
 
@@ -224,6 +226,8 @@ struct WebDAVBackupSection: View {
         .frame(maxWidth: .infinity, minHeight: 48)
         .tint(fill)
         .disabled(unavailable)
+        // 经典风格的按钮样式不随禁用态变淡; 液态玻璃由系统样式置灰, 不重复叠加。
+        .opacity(uiStyle == .classic && unavailable ? SleepyTheme.Alpha.disabled : 1)
         .accessibilityIdentifier(id)
     }
 
