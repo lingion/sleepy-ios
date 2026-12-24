@@ -72,10 +72,12 @@ struct WidgetManagementScreen: View {
     // v1.0.62 B4: 标题栏右上「＋」进画廊页直接添加(设计 §3)
     @SleepyNavigationState private var showGallery = false
 
+    @State private var topScrolled = false
+
     var body: some View {
         VStack(spacing: 0) {
             // ← TopAppBar + actions{ IconButton(Add) }: 48pt触控槽与 Android 同源。
-            SettingsTopBar(title: L10n.format("widget_manage_title"), onBack: onDismiss) {
+            SettingsTopBar(title: L10n.format("widget_manage_title"), scrolled: topScrolled, onBack: onDismiss) {
                 Button(action: { showGallery = true }) {
                     AndroidMaterialIcon(name: .add, size: 24)   // ← 原 Icon 默认 24dp
                         .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
@@ -119,7 +121,9 @@ struct WidgetManagementScreen: View {
                     }
                     .padding(.horizontal, 16)
                     // ← 原版本 WidgetManagementScreen.kt L97 仅 horizontal 16, 无纵向 padding
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

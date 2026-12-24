@@ -117,10 +117,12 @@ struct WidgetEditScreen: View {
     // ← state: currentBinding + availableTables (选完 reload, 选中态即时切换)
     @State private var scope: WidgetEditScope?
 
+    @State private var topScrolled = false
+
     // ← sections: 后续 per-widget 见本文件头注 (SwiftUI 扩展点等价物)
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("widget_edit_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("widget_edit_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 LazyVStack(spacing: SettingsLayout.sectionGap) {
                     if let s = scope {
@@ -139,7 +141,9 @@ struct WidgetEditScreen: View {
                 }
                 .padding(SettingsLayout.pageInset)
                 .padding(.bottom, navExtra)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)

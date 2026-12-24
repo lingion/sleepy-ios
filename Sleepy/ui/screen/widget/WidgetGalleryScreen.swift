@@ -25,9 +25,11 @@ struct WidgetGalleryScreen: View {
     private let groups = WidgetGalleryData.buildGroups()
     @State private var expandedGroupKey: String?
 
+    @State private var topScrolled = false
+
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("widget_gallery_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("widget_gallery_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 LazyVStack(spacing: 12) {
                     ForEach(WidgetGalleryData.rows(groups, expandedKey: expandedGroupKey)) { row in
@@ -52,7 +54,9 @@ struct WidgetGalleryScreen: View {
                     }
                 }
                 .padding(16)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)

@@ -30,6 +30,8 @@ struct ExportScreen: View {
     @State private var showTablePicker = false
     @State private var showCalendarImport = false
 
+    @State private var topScrolled = false
+
     var body: some View {
         let state = viewModel.state
         // ← 原版本: effectiveId = if (exportPeriodTableId != null) null else (exportTableId ?: selectedTableId)
@@ -40,7 +42,7 @@ struct ExportScreen: View {
             (pinnedCourseCount?.id == effectiveId ? pinnedCourseCount?.count : nil)
 
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("export_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("export_title"), scrolled: topScrolled, onBack: onDismiss)
             // 空态只在课表与作息表都不存在时成立; 无课表但有作息表时正常渲染,
             // 用户经顶部展开框选作息表导出(原生 + JSON) — 用户反馈 bug, 见契约测试(L184)。
             if state.tables.isEmpty && allPeriodTables.isEmpty {
@@ -229,7 +231,9 @@ struct ExportScreen: View {
                         }
                     }
                     .padding(16)
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .background(colors.background)

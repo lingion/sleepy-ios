@@ -13,9 +13,11 @@ struct AboutScreen: View {
 
     @State private var snackMessage: String? = nil
 
+    @State private var topScrolled = false
+
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("about_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("about_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: 0) {
                     // ← 原版本 无横幅恒有 Spacer(24)(名字上方 8+24=32); 1.0.64 更新横幅随功能移除
@@ -238,7 +240,9 @@ struct AboutScreen: View {
                     }
                 }
                 .padding(.horizontal, 20)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
         .sleepySnackbar($snackMessage, identifier: "about_snackbar")

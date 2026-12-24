@@ -150,8 +150,8 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
         XCTAssertTrue(text.contains("struct SettingsTopBarScrollProbe: View"))
         XCTAssertTrue(text.contains("geometry.frame(in: .named(space)).minY < -0.5"))
         // 接线锁(Important 复审): 全部非排除 SettingsTopBar 调用页三件套齐 —
-        // @State topScrolled + scrolled: 传参 + 内容根探针。排除页(widget 域/
-        // About/Export/AddCourse)归其他任务, scrolled 缺省 nil 行为不变。
+        // @State topScrolled + scrolled: 传参 + 内容根探针。排除页(AddCourse)
+        // scrolled 缺省 nil 行为不变。
         let wiredPages = [
             "mine/AllTablesScreen", "mine/GeneralSettingsScreen", "mine/AppearanceScreen",
             "mine/ReminderScreen", "mine/HolidaySettingsScreen", "mine/PeriodHeaderSettingsScreen",
@@ -160,6 +160,8 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
             "mine/TableReminderScreen", "mine/CustomThemeEditorScreen", "mine/LicenseScreen",
             "imports/WakeUpShareImportSheet", "imports/ImportSheet", "imports/SchoolSelectScreen",
             "today/DailyAgendaScreen",
+            "mine/AboutScreen", "mine/ExportScreen", "widget/WidgetManagementScreen",
+            "widget/WidgetGalleryScreen", "widget/WidgetEditScreen", "widget/WidgetAddGuideSheet",
         ]
         for page in wiredPages {
             let pageText = try source("Sleepy/ui/screen/\(page).swift")
