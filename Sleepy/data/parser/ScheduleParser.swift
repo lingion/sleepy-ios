@@ -1445,6 +1445,7 @@ enum ScheduleParser {
 
         var courses: [CourseEntity] = []
         var nodeTimes: [Int: (Int, Int)] = [:]
+        var dropped: [String] = []
         for i in 1..<rows.count {
             let row = rows[i]
             if row.isEmpty || row.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) { continue }
@@ -1454,18 +1455,20 @@ enum ScheduleParser {
                 return row[idx].trimmingCharacters(in: .whitespaces)
             }
 
+            // 跳过的行计入 droppedLines, 由预览页提示
+            let rowSample = String(row.joined(separator: ",").prefix(40))
             let name = cell(nameIdx)
-            if name.isEmpty { continue }  // ← isBlank
+            if name.isEmpty { dropped.append(rowSample); continue }  // ← isBlank
 
-            guard let day = parseDay(cell(dayIdx)) else { continue }
+            guard let day = parseDay(cell(dayIdx)) else { dropped.append(rowSample); continue }
 
             // 解析节次 (start, end)
             let nodePair: (Int, Int)?
             if let ns = nodeStartIdx, let ne = nodeEndIdx {
-                guard let s = Int(cell(ns)), let e = Int(cell(ne)) else { continue }
+                guard let s = Int(cell(ns)), let e = Int(cell(ne)) else { dropped.append(rowSample); continue }
                 nodePair = (s, e)
             } else {
-                guard let p = parseRange(cell(nodeIdx)) else { continue }
+                guard let p = parseRange(cell(nodeIdx)) else { dropped.append(rowSample); continue }
                 nodePair = p
             }
             let (nodeStart, nodeEnd) = nodePair!
@@ -1487,7 +1490,7 @@ enum ScheduleParser {
 
             // 解析周次——支持多区间 "2-5,7-9,11-14" / 离散 "11,13,15" / 单周 "5" / 区间 "2-16"
             let weekRanges = parseWeekRanges(cell(weekIdx))
-            if weekRanges.isEmpty { continue }
+            if weekRanges.isEmpty { dropped.append(rowSample); continue }
 
             let teacher = cell(teacherIdx)
             let room = cell(roomIdx)
@@ -1521,15 +1524,23 @@ enum ScheduleParser {
             }
         }
 
-        if courses.isEmpty { throw ParseError("未能解析任何课程") }
+        if courses.isEmpty { throw ParseError("未能解析任何课程" + droppedSummary(dropped)) }
 
-        return lossless(
+        var result = lossless(
             "导入的 CSV 课表",
             todayString(),
             courses,
             buildTimeJson(nodeTimes),
             nodeTimes.isEmpty ? 0 : (nodeTimes.keys.max() ?? 0)
         )
+        result.droppedLines += dropped
+        return result
+    }
+
+    /// 全部行都无法识别时附在报错后面的行数与首行示例
+    private static func droppedSummary(_ dropped: [String]) -> String {
+        guard let first = dropped.first else { return "" }
+        return "（\(dropped.count) 行无法识别，例如：\(first)）"
     }
 
     /// issue#55 标记列取值: "是/true/yes/1"(大小写不敏感)→ true
@@ -1595,16 +1606,22 @@ enum ScheduleParser {
         return rows
     }
 
-    /// 解析 "星期" 列:支持 "周一" "1" "Monday" "mon"
+    /// 解析 "星期" 列:支持 "周一" "星期一" "礼拜一" "1" "Monday" "mon"
     private static func parseDay(_ s: String) -> Int? {
         let t = s.trimmingCharacters(in: .whitespaces).lowercased()
         if t.isEmpty { return nil }
         // 纯数字
         if let v = Int(t), (1...7).contains(v) { return v }
-        // 包含 "周"
-        if t.contains("周") {
-            let map = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "日": 7, "天": 7]
-            for (k, v) in map where t.contains(k) { return v }
+        // 周一 / 星期一 / 礼拜一: 取前缀后面的那个字(汉字或数字)
+        let map: [Character: Int] = [
+            "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "日": 7, "天": 7,
+            "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7,
+        ]
+        for marker in ["星期", "礼拜", "禮拜", "周", "週"] {
+            guard let range = t.range(of: marker),
+                  let next = t[range.upperBound...].first(where: { !$0.isWhitespace }),
+                  let v = map[next] else { continue }
+            return v
         }
         // 英文
         let enMap = ["mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6, "sun": 7]
@@ -1658,16 +1675,19 @@ enum ScheduleParser {
         if tables.isEmpty { throw ParseError("HTML 中未找到表格") }
 
         var courses: [CourseEntity] = []
+        var dropped: [String] = []
         for rows in tables {
             if rows.isEmpty { continue }
             // 尝试按"表头识别"方式解析
-            courses += parseHtmlTableRows(rows, defaultTableId, defaultColor)
+            courses += parseHtmlTableRows(rows, defaultTableId, defaultColor, &dropped)
         }
 
-        if courses.isEmpty { throw ParseError("HTML 中未能解析出任何课程") }
+        if courses.isEmpty { throw ParseError("HTML 中未能解析出任何课程" + droppedSummary(dropped)) }
 
         // v7.10.16k: 课程到达节次无损上报(HTML 表头路径本身不携带作息)
-        return lossless("导入的 HTML 课表", todayString(), courses, "", 0)
+        var result = lossless("导入的 HTML 课表", todayString(), courses, "", 0)
+        result.droppedLines += dropped
+        return result
     }
 
     /// 抽取所有 <table>...</table> 转为 [[String]] (按 <td>/<th>)
@@ -1710,7 +1730,8 @@ enum ScheduleParser {
     /// 解析一个表格的所有行。
     /// 先尝试识别表头行(含 "课程"/"教师"/"星期"/"节次" 等关键字),
     /// 找到的话按列解析;找不到就把每行作为非结构化文本走 parseSimpleText 逻辑。
-    private static func parseHtmlTableRows(_ rows: [[String]], _ defaultTableId: Int64, _ defaultColor: String) -> [CourseEntity] {
+    private static func parseHtmlTableRows(_ rows: [[String]], _ defaultTableId: Int64, _ defaultColor: String,
+                                           _ dropped: inout [String]) -> [CourseEntity] {
         // 找表头行
         let headerIdx = rows.firstIndex { row in
             let t = row.joined(separator: " ").lowercased()
@@ -1769,23 +1790,26 @@ enum ScheduleParser {
                 return row[idx].trimmingCharacters(in: .whitespaces)
             }
 
+            // 没有星期列的表格不是课程表, 不记录跳过行
+            let rowSample = dayIdx == nil ? nil : String(row.joined(separator: " ").prefix(40))
+            func skip() { if let rowSample = rowSample { dropped.append(rowSample) } }
             let name = cell(nameIdx)
-            if name.isEmpty { continue }
+            if name.isEmpty { skip(); continue }
 
-            guard let day = parseDay(cell(dayIdx)) else { continue }
+            guard let day = parseDay(cell(dayIdx)) else { skip(); continue }
             // 节点:开始/结束两列 或 单列 range
             let nodePair: (Int, Int)?
             if let ns = nodeStartIdx, let ne = nodeEndIdx {
-                guard let s = Int(cell(ns)), let e = Int(cell(ne)) else { continue }
+                guard let s = Int(cell(ns)), let e = Int(cell(ne)) else { skip(); continue }
                 nodePair = (s, e)
             } else {
-                guard let p = parseRange(cell(nodeIdx)) else { continue }
+                guard let p = parseRange(cell(nodeIdx)) else { skip(); continue }
                 nodePair = p
             }
             let (nodeStart, nodeEnd) = nodePair!
             let step = max(nodeEnd - nodeStart + 1, 1)
             let weekRanges = parseWeekRanges(cell(weekIdx))
-            if weekRanges.isEmpty { continue }
+            if weekRanges.isEmpty { skip(); continue }
             let type = parseType(cell(typeIdx))
 
             let teacher = cell(teacherIdx)

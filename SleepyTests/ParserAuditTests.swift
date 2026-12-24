@@ -466,6 +466,26 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(parsed.courses.map(\.startWeek), [3])
     }
 
+    // MARK: - CSV / HTML / 纯文本的跳过行与空列
+
+    func testCsvAcceptsXingqiAndReportsSkippedRows() throws {
+        let csv = "课程名,教师,教室,星期,节次,周次\n高数,张三,A101,星期一,1-2,1-16\n" +
+            "英语,李四,B202,礼拜天,3-4,1-16\n体育,王五,操场,未知,5-6,1-16"
+        let result = try ScheduleParser.parse(csv, defaultTableId: 1).get()
+        XCTAssertEqual(result.courses.map(\.day), [1, 7])
+        XCTAssertEqual(result.droppedLines.count, 1)
+        XCTAssertTrue(result.droppedLines.first?.contains("体育") == true)
+    }
+
+    func testHtmlReportsSkippedRows() throws {
+        let html = "<table><tr><th>课程</th><th>星期</th><th>节次</th><th>周次</th></tr>" +
+            "<tr><td>高数</td><td>星期二</td><td>1-2</td><td>1-16</td></tr>" +
+            "<tr><td>体育</td><td>待定</td><td>5-6</td><td>1-16</td></tr></table>"
+        let result = try ScheduleParser.parse(html, defaultTableId: 1).get()
+        XCTAssertEqual(result.courses.map(\.day), [2])
+        XCTAssertEqual(result.droppedLines.count, 1)
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {
