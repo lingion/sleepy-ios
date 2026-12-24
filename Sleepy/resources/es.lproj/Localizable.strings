@@ -369,7 +369,7 @@
 "label_from" = "Desde";
 "schedule_jump_week" = "Ir a semana";
 "schedule_empty_name" = "Horario \"%1$@\" está vacío";
-"schedule_empty_name_hint" = "Añade cursos o importa un nuevo horario";
+"schedule_empty_name_hint" = "Añade cursos o importa un nuevo horario.";
 "course_count_format" = "%1$d cursos";
 "today_suffix" = " · Hoy";
 "no_course_today" = " · Sin clase";
@@ -959,7 +959,7 @@
 "manage_period_tables" = "Gestionar períodos";
 "manage_period_tables_sub" = "Añadir, editar o eliminar horarios de períodos";
 "manage_no_table" = "No hay horarios";
-"manage_no_table_hint" = "Usa Añadir horario para importar o crear uno";
+"manage_no_table_hint" = "Usa Añadir horario para importar o crear uno.";
 "settings_undo_depth" = "Pasos del historial de deshacer";
 "settings_undo_depth_label" = "Número de pasos de deshacer";
 /* v1.1.0 #519 备份两行(settings_core.xml) */

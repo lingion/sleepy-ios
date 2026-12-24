@@ -369,7 +369,7 @@
 "label_from" = "From";
 "schedule_jump_week" = "Jump to week";
 "schedule_empty_name" = "Schedule \"%1$@\" is still empty";
-"schedule_empty_name_hint" = "Add courses to this schedule, or import a new one";
+"schedule_empty_name_hint" = "Add courses to this schedule, or import a new one.";
 "course_count_format" = "%1$d courses";
 "today_suffix" = " · Today";
 "no_course_today" = " · No class";
@@ -959,7 +959,7 @@
 "manage_period_tables" = "Bell Schedule Management";
 "manage_period_tables_sub" = "Add, edit or delete bell schedules";
 "manage_no_table" = "No timetable yet";
-"manage_no_table_hint" = "Use Add Timetable below to import or create one";
+"manage_no_table_hint" = "Use Add Timetable below to import or create one.";
 "settings_undo_depth" = "Undo history depth";
 "settings_undo_depth_label" = "Undo history depth input";
 /* v1.1.0 #519 备份两行(settings_core.xml) */

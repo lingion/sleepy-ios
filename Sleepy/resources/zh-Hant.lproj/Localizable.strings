@@ -369,7 +369,7 @@
 "label_from" = "起";
 "schedule_jump_week" = "跳轉到週次";
 "schedule_empty_name" = "「%1$@」還是空的";
-"schedule_empty_name_hint" = "往這張課表裡加課，或匯入新的課表";
+"schedule_empty_name_hint" = "往這張課表裡加課，或匯入新的課表。";
 "course_count_format" = "%1$d 門";
 "today_suffix" = " · 今天";
 "no_course_today" = " · 無課程";
@@ -625,7 +625,7 @@
 "appearance_header_alignment_center" = "時間整體置中";
 "appearance_header_layout" = "佈局";
 "appearance_header_preview" = "即時預覽";
-"appearance_header_show_x" = "显示“第 X 节”";
+"appearance_header_show_x" = "显示「第 X 节」";
 "appearance_layout_legacy" = "舊式表頭";
 "appearance_layout_three_line" = "三行表頭";
 "appearance_period_header" = "節次表頭";
@@ -959,7 +959,7 @@
 "manage_period_tables" = "作息表管理";
 "manage_period_tables_sub" = "新增、修改或刪除作息表";
 "manage_no_table" = "暫無課表";
-"manage_no_table_hint" = "點擊下方「新增課表」匯入或建立課表";
+"manage_no_table_hint" = "點擊下方「新增課表」匯入或建立課表。";
 "settings_undo_depth" = "復原保留步數";
 "settings_undo_depth_label" = "復原保留步數輸入框";
 /* v1.1.0 #519 备份两行(settings_core.xml) */
