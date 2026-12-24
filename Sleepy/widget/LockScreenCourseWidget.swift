@@ -82,6 +82,11 @@ struct LockScreenCourseWidget: Widget {
         return Array(sorted.prefix(limit))
     }
 
+    /// 圆形样式的剩余课数: 按全部剩余课程计, 不受长方形样式只画 3 行的限制。
+    static func remainingCount(data: WidgetData, nowMin: Int?) -> Int {
+        visibleCourses(data: data, nowMin: nowMin, limit: .max).count
+    }
+
     static func title(for data: WidgetData) -> String {
         let prefix: String
         if data.weekDisplayStatus == .nearestBusyDay {
@@ -182,11 +187,12 @@ private struct LockScreenCourseEntryView: View {
         let useAlias = prefs.isWidgetUseAlias()
         let nowMin = Calendar.current.isDate(entry.date, inSameDayAs: entry.data.date) ? entry.nowMin : nil
         let rows = LockScreenCourseWidget.visibleCourses(data: entry.data, nowMin: nowMin, limit: 3)
+        let remaining = LockScreenCourseWidget.remainingCount(data: entry.data, nowMin: nowMin)
 
         Group {
             switch family {
             case .accessoryCircular:
-                circularView(rows: rows)
+                circularView(rows: rows, remaining: remaining)
             case .accessoryInline:
                 inlineView(rows: rows, useAlias: useAlias)
             default:
@@ -198,7 +204,7 @@ private struct LockScreenCourseEntryView: View {
     }
 
     @ViewBuilder
-    private func circularView(rows: [LockScreenCourseWidget.Row]) -> some View {
+    private func circularView(rows: [LockScreenCourseWidget.Row], remaining: Int) -> some View {
         ZStack {
             AccessoryWidgetBackground()
             if !entry.data.hasTable {
@@ -213,7 +219,7 @@ private struct LockScreenCourseEntryView: View {
                 }
             } else {
                 VStack(spacing: 1) {
-                    Text("\(rows.count)")
+                    Text("\(remaining)")
                         .font(.system(size: 18, weight: .bold))
                         .widgetAccentable()
                     Text(rows[0].timeLabel.split(separator: "–").first.map(String.init) ?? "")

@@ -567,6 +567,15 @@ final class WidgetSemanticsTests: XCTestCase {
     }
 
     @available(iOS 16.0, *)
+    func testLockScreenCircularCountIsNotTruncatedToThreeRows() throws {
+        let now = try XCTUnwrap(DateUtils.parseDate("2026-11-09"))
+        let data = WidgetData(date: now, courses: (1...5).map {
+            course(Int64($0), start: "1\($0):00", end: "1\($0):45")
+        }, timeJson: "", hasTable: true)
+        XCTAssertEqual(LockScreenCourseWidget.remainingCount(data: data, nowMin: 480), 5)
+    }
+
+    @available(iOS 16.0, *)
     func testLockScreenCoursesRetainUnknownTimesInsteadOfHidingThem() throws {
         let now = try XCTUnwrap(DateUtils.parseDate("2026-11-09"))
         var unknown = course(1, start: "", end: "")
