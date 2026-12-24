@@ -577,6 +577,12 @@ final class WidgetSemanticsTests: XCTestCase {
                        "\(L10n.format("today_today")) · \(holiday.dayName) · \(L10n.format("watch_holiday"))")
     }
 
+    func testTwoDayTimelineReloadsWhenItsEntriesRunOut() throws {
+        let midnight = try XCTUnwrap(DateUtils.parseDate("2026-11-09"))
+        let morning = midnight.addingTimeInterval(8 * 3600)
+        XCTAssertEqual(TwoDayWidgetProvider.reloadDate(after: morning), morning.addingTimeInterval(6 * 3600))
+    }
+
     @available(iOS 16.0, *)
     func testLockScreenCircularCountIsNotTruncatedToThreeRows() throws {
         let now = try XCTUnwrap(DateUtils.parseDate("2026-11-09"))
