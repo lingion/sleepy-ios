@@ -406,7 +406,7 @@ private struct UndoRedoCapsule: View {
             // 左半: 撤回 — 无可撤回时半透明禁用(占位保形, 双侧共存才像一体胶囊)
             Button(action: onUndo) {
                 AndroidMaterialIcon(name: .undo, size: 20 * scale)
-                    .foregroundColor(colors.onSurfaceVariant.opacity(showUndo ? 1 : 0.38))
+                    .foregroundColor(colors.onSurfaceVariant.opacity(showUndo ? 1 : SleepyTheme.Alpha.disabled))
                     .frame(width: halfSize, height: halfSize)
                     .contentShape(Rectangle())
             }
@@ -428,7 +428,7 @@ private struct UndoRedoCapsule: View {
             // 右半: 取消撤回 — 无可重做时半透明禁用
             Button(action: onRedo) {
                 AndroidMaterialIcon(name: .redo, size: 20 * scale)
-                    .foregroundColor(colors.onSurfaceVariant.opacity(showRedo ? 1 : 0.38))
+                    .foregroundColor(colors.onSurfaceVariant.opacity(showRedo ? 1 : SleepyTheme.Alpha.disabled))
                     .frame(width: halfSize, height: halfSize)
                     .contentShape(Rectangle())
             }

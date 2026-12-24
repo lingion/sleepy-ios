@@ -217,7 +217,7 @@ struct ReminderScreen: View {
                             ReminderRescheduler.shared.request()
                         }
                     ))
-                    .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+                    .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
                     .tint(colors.primary)
                     .labelsHidden()
                     .accessibilityIdentifier("reminder_date_rules_toggle")
@@ -1016,7 +1016,7 @@ private struct MasterToggleRow: View {
                 get: { masterEnabled },
                 set: { onToggle($0) }
             ))
-            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
             .tint(colors.primary)
             .labelsHidden()
             .accessibilityIdentifier("reminder_master_toggle")
@@ -1051,7 +1051,7 @@ private struct SubToggleRow: View {
                 get: { checked },
                 set: { onCheckedChange($0) }
             ))
-            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
             .tint(colors.primary)
             .labelsHidden()
             .modifier(OptionalToggleId(id: toggleId))
@@ -1147,7 +1147,7 @@ private struct ReminderToggleRow: View {
 
     private var toggle: some View {
         Toggle(title, isOn: Binding(get: { checked }, set: { onCheckedChange($0) }))
-            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
             .tint(colors.primary)
             .labelsHidden()
     }

@@ -627,12 +627,12 @@ private struct MigrationSection: View {
                     SettingsListRow(title: L10n.format("settings_backup_create"),
                                     detail: L10n.format("settings_migration_export_sub"),
                                     showTopSeparator: false, onClick: onExport)
-                        .opacity(busy ? 0.5 : 1)
+                        .opacity(busy ? SleepyTheme.Alpha.disabled : 1)
                         .accessibilityIdentifier("settings_migration_export_row")
                     SettingsListRow(title: L10n.format("settings_backup_restore"),
                                     detail: L10n.format("settings_migration_import_sub"),
                                     onClick: onImport)
-                        .opacity(busy ? 0.5 : 1)
+                        .opacity(busy ? SleepyTheme.Alpha.disabled : 1)
                         .accessibilityIdentifier("settings_migration_import_row")
                 }
             } else {
@@ -672,7 +672,7 @@ private struct MigrationSection: View {
                 SettingsDisclosureIndicator()
             }
             .padding(16)
-            .opacity(busy ? 0.5 : 1)
+            .opacity(busy ? SleepyTheme.Alpha.disabled : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(SleepyButtonStyle())

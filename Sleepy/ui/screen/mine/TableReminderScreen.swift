@@ -136,7 +136,7 @@ struct TableReminderContent: View {
                     guard enabled else { return }
                     onToggle(table.id, !table.reminderEnabled)
                 }
-                .opacity(enabled ? 1 : 0.6)
+                .opacity(enabled ? 1 : SleepyTheme.Alpha.disabled)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("table_reminder_row_\(table.id)")
             }

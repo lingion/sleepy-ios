@@ -41,7 +41,7 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
         XCTAssertTrue(text.contains("accessibilityIdentifier(\"settings_migration_import_row\")")
                       || text.contains("identifier: \"settings_migration_import_row\""))
         // busy 行内容半透明语义保留
-        XCTAssertTrue(text.contains(".opacity(busy ? 0.5 : 1)"))
+        XCTAssertTrue(text.contains(".opacity(busy ? SleepyTheme.Alpha.disabled : 1)"))
     }
 
     // MARK: - undo 编辑卡文案入 strings(撤内联英文兜底)

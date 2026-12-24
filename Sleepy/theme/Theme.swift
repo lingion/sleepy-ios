@@ -292,6 +292,10 @@ enum SleepyTheme {
         /** 拖拽置灰 — 被拖起课程的原占位卡在拖拽期间的纯不透明度。
          *  取 Material 3 disabled-content 档(同 原版本 Theme.kt Alpha.dragDim = 0.38)。 */
         static let dragDim: Double = 0.38
+        /** 禁用态的内容与整控件不透明度(Material 3 disabled-content 档) */
+        static let disabled: Double = 0.38
+        /** 禁用态的容器底色不透明度(Material 3 disabled-container 档) */
+        static let disabledContainer: Double = 0.12
     }
 }
 

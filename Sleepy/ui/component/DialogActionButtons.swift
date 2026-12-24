@@ -160,7 +160,7 @@ struct DialogActionButtons: View {
                minHeight: style == .liquidGlass ? 48 : nil)
         .tint(container)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : SleepyTheme.Alpha.inactive)
+        .opacity(enabled ? 1 : SleepyTheme.Alpha.disabled)
         .modifier(OptionalBlockButtonId(id: identifier))
     }
 }
@@ -244,6 +244,6 @@ struct SleepyBlockActionButton: View {
         .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
         .tint(container)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : SleepyTheme.Alpha.inactive)
+        .opacity(enabled ? 1 : SleepyTheme.Alpha.disabled)
     }
 }

@@ -108,7 +108,7 @@ struct HueSlider: View {
                 .onEnded { if isEnabled { commit(Float(track.value(at: $0.location.x))) } })
             .background(SleepyControlScrollLock(locked: held))
         }
-        .opacity(isEnabled ? 1 : 0.45)
+        .opacity(isEnabled ? 1 : SleepyTheme.Alpha.disabled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.format("course_color_seed_label"))
         .accessibilityValue("\(Int(clamped))°")

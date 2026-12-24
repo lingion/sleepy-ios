@@ -132,7 +132,7 @@ struct CourseSelectionSheet: View {
                     .frame(minWidth: 48, minHeight: 48)
             }
             .buttonStyle(SleepyButtonStyle())
-            .foregroundColor(selected.isEmpty ? colors.onSurface.opacity(0.38) : colors.primary)
+            .foregroundColor(selected.isEmpty ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.primary)
             .disabled(selected.isEmpty)
             .accessibilityIdentifier("import_select_confirm")
         }

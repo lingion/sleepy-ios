@@ -12,7 +12,7 @@ struct MaterialSelectionIndicator: View {
 
     private var indicatorColor: Color {
         isEnabled ? (selected ? colors.primary : colors.onSurfaceVariant)
-            : colors.onSurface.opacity(0.38)
+            : colors.onSurface.opacity(SleepyTheme.Alpha.disabled)
     }
 
     var body: some View {

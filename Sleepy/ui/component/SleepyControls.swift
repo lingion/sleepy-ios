@@ -82,7 +82,7 @@ struct SleepyActionButtonStyle: PrimitiveButtonStyle {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .opacity(isEnabled ? 1 : 0.45)
+            .opacity(isEnabled ? 1 : SleepyTheme.Alpha.disabled)
             .environment(\.sleepyNativeButtonSurface, true)
         } else if prominent {
             Button(role: configuration.role, action: configuration.trigger) { nativeLabel(configuration) }
@@ -195,7 +195,7 @@ private struct NativeCircleMaterialButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(Circle())
-            .opacity(configuration.isPressed && isEnabled ? 0.7 : (isEnabled ? 1 : 0.45))
+            .opacity(configuration.isPressed && isEnabled ? 0.7 : (isEnabled ? 1 : SleepyTheme.Alpha.disabled))
     }
 }
 
@@ -242,7 +242,7 @@ private struct ClassicSleepyActionButtonStyle: ButtonStyle {
             .sleepyControlSurface(cornerRadius: cornerRadius,
                                   tint: prominent ? colors.primary : nil, prominent: prominent)
             .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.96 : 1)
-            .opacity(isEnabled ? 1 : 0.45)
+            .opacity(isEnabled ? 1 : SleepyTheme.Alpha.disabled)
             .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: configuration.isPressed)
     }
 }
@@ -251,7 +251,7 @@ private struct ClassicSleepyActionButtonStyle: ButtonStyle {
 struct SleepyToggleStyle: ToggleStyle {
     @Environment(\.sleepyUIStyle) private var style
     var showsLabel = false
-    var disabledUncheckedBorderOpacity: Double = 0.38
+    var disabledUncheckedBorderOpacity: Double = SleepyTheme.Alpha.disabled
     var uncheckedTrackColor: Color? = nil
 
     @ViewBuilder
@@ -316,7 +316,7 @@ private struct ClassicSleepyToggleButtonStyle: ButtonStyle {
 
     private var trackColor: Color {
         if isEnabled { return isOn ? colors.primary : uncheckedTrackColor ?? colors.surfaceContainerHighest }
-        return compositeOnSurface(isOn ? colors.onSurface : colors.surfaceContainerHighest, opacity: 0.12)
+        return compositeOnSurface(isOn ? colors.onSurface : colors.surfaceContainerHighest, opacity: SleepyTheme.Alpha.disabledContainer)
     }
 
     private var borderColor: Color {
@@ -326,7 +326,7 @@ private struct ClassicSleepyToggleButtonStyle: ButtonStyle {
 
     private var thumbColor: Color {
         if isEnabled { return isOn ? colors.onPrimary : colors.outline }
-        return isOn ? colors.surface : compositeOnSurface(colors.onSurface, opacity: 0.38)
+        return isOn ? colors.surface : compositeOnSurface(colors.onSurface, opacity: SleepyTheme.Alpha.disabled)
     }
 
     /// Material's disabled colors are made opaque over surface before drawing the component.

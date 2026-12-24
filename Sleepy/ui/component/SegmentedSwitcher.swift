@@ -71,7 +71,7 @@ struct SegmentedSwitcher<T: Hashable>: View {
             .padding(4)
             .frame(width: geo.size.width, height: height)
             .background(RoundedRectangle(cornerRadius: 14).fill(containerColor ?? colors.surfaceContainer))
-            .opacity(isEnabled ? 1 : 0.45)
+            .opacity(isEnabled ? 1 : SleepyTheme.Alpha.disabled)
         }
         .frame(height: height)
     }

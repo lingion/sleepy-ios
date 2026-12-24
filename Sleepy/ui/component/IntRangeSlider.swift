@@ -79,7 +79,7 @@ struct IntRangeSlider: View {
                 rangeSlider
             }
         }
-        .opacity(isEnabled ? 1 : 0.45)
+        .opacity(isEnabled ? 1 : SleepyTheme.Alpha.disabled)
         .onChange(of: isEnabled) { enabled in if !enabled { resetDrag() } }
         .onDisappear(perform: resetDrag)
     }

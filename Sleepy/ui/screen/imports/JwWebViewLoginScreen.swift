@@ -329,7 +329,7 @@ struct JwWebViewLoginScreen: View {
                             AndroidSettingsIcon(name: .edit, size: 20)
                         }
                     }
-                    .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                    .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.onBackground)
                     .frame(width: 44, height: 44)
                 }
                 .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
@@ -352,7 +352,7 @@ struct JwWebViewLoginScreen: View {
                 }
                 Button(action: toggleDesktopUa) {
                     AndroidSettingsIcon(name: desktopUa ? .phoneAndroid : .computer, size: 20)
-                        .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                        .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.onBackground)
                         .frame(width: 44, height: 44)
                 }
                 .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
@@ -362,7 +362,7 @@ struct JwWebViewLoginScreen: View {
 
                 Button(action: { webViewCoordinator?.reload() }) {
                     AndroidSettingsIcon(name: .refresh, size: 20)
-                        .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onBackground)
+                        .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.onBackground)
                         .frame(width: 44, height: 44)
                 }
                 .sleepyPlatformButtonStyle(cornerRadius: 22, compact: true, shape: .circle)
@@ -400,17 +400,17 @@ struct JwWebViewLoginScreen: View {
                         Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                     }
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(0.38) : colors.onPrimary)
+                    .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.onPrimary)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .sleepyControlSurface(
                         cornerRadius: SleepyShapes.extraLarge,
-                        tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
+                        tint: webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabledContainer) : colors.primary,
                         prominent: true
                     )
                 }
                 .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
-                .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
+                .tint(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabledContainer) : colors.primary)
                 .disabled(webViewCoordinator == nil)
                 .accessibilityIdentifier("jw_glass_capture_btn")
             }
@@ -499,7 +499,7 @@ struct JwWebViewLoginScreen: View {
                                height: style == .liquidGlass ? nil : 48)
                         .contentShape(Circle())
                         .foregroundColor(webViewCoordinator == nil
-                            ? colors.onSurface.opacity(0.38)
+                            ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled)
                             : colors.onBackground)
                 }
                 .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
@@ -531,7 +531,7 @@ struct JwWebViewLoginScreen: View {
                                height: style == .liquidGlass ? nil : 48)
                         .contentShape(Circle())
                         .foregroundColor(webViewCoordinator == nil
-                            ? colors.onSurface.opacity(0.38)   // ← disabled: onSurface 38%
+                            ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled)   // ← disabled: onSurface 38%
                             : colors.onBackground)   // ← actionIconContentColor
                 }
                 .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
@@ -550,7 +550,7 @@ struct JwWebViewLoginScreen: View {
                                height: style == .liquidGlass ? nil : 48)
                         .contentShape(Circle())
                         .foregroundColor(webViewCoordinator == nil
-                            ? colors.onSurface.opacity(0.38)
+                            ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled)
                             : colors.onBackground)
                 }
                 .sleepyPlatformButtonStyle(cornerRadius: 20, shape: .circle)
@@ -618,17 +618,17 @@ struct JwWebViewLoginScreen: View {
                 }
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(webViewCoordinator == nil
-                    ? colors.onSurface.opacity(0.38)   // ← 原 disabled: onSurface 38%
+                    ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled)   // ← 原 disabled: onSurface 38%
                     : colors.onPrimary)
                 .padding(.horizontal, style == .liquidGlass ? 0 : 24)   // ← M3 Button ContentPadding 24/8 (高 40)
                 .padding(.vertical, style == .liquidGlass ? 0 : 8)
                 .sleepyControlSurface(cornerRadius: SleepyShapes.extraLarge,
-                    tint: webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary,
+                    tint: webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabledContainer) : colors.primary,
                     prominent: true)
             }
             .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.extraLarge)
             .frame(minHeight: style == .liquidGlass ? 44 : nil)
-            .tint(webViewCoordinator == nil ? colors.onSurface.opacity(0.12) : colors.primary)
+            .tint(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabledContainer) : colors.primary)
             .disabled(webViewCoordinator == nil)   // ← 原 enabled = webViewRef != null
         }
         .padding(16)
