@@ -116,7 +116,8 @@ enum ScheduleParser {
                 throw ParseError("文件由新版 Sleepy 导出(v\(SleepyNativeFormat.detectVersion(trimmed))),请升级 Sleepy 后导入")
             }
             if SleepyNativeFormat.detectVersion(trimmed) == 1 {
-                var result = try SleepyNativeParser.parse(trimmed, defaultTableId: defaultTableId, defaultColor: defaultColor)
+                var result = try SleepyNativeParser.parse(trimmed, defaultTableId: defaultTableId, defaultColor: defaultColor,
+                                                          original: extractMarkedBody(raw))
                 if let fields = originalNativeSources(raw) {
                     result.importSourceJson = fields["source"] ?? ""
                     result.jwSchoolSourceJson = fields["jw"] ?? ""
