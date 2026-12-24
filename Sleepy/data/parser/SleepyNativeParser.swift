@@ -116,6 +116,8 @@ enum SleepyNativeParser {
                 secondTableHeader = true
                 continue
             }
+            // AI 常把结果包进代码围栏, 围栏行不算无法识别
+            if line.hasPrefix("```"), line.range(of: CODE_FENCE_RE, options: .regularExpression) != nil { continue }
             if seenExactLines.contains(line) { dropped.append(shorten(line)); continue }  // 字节级重复(§7.9)
             let prefix = String(line.prefix(1)).uppercased()
 
