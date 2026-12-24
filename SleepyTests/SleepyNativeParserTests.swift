@@ -116,11 +116,119 @@ final class SleepyNativeParserTests: XCTestCase {
     // ---- 三态处置 (§7.2) ----
 
     func testEmptyMeansDefaultNoReport() throws {
-        // 空列 = 默认, 不上报
-        let r = try parse("#sleepy-v1\nC课|||||||||")
+        // 星期和节次之外的空列 = 默认, 不上报
+        let r = try parse("#sleepy-v1\nC课|2|3|||||||")
         XCTAssertEqual(1, r.courses.count)
-        XCTAssertEqual(1, r.courses[0].day)
+        XCTAssertEqual(1, r.courses[0].startWeek)
+        XCTAssertEqual(16, r.courses[0].endWeek)
+        XCTAssertTrue(r.droppedLines.isEmpty)
         XCTAssertTrue(r.warnings.isEmpty)
+    }
+
+    func testMissingDayOrNodeImportsWithOneWarning() throws {
+        let cases: [(line: String, day: Int, node: Int, warning: String)] = [
+            ("C军训||3-4|1-16", 1, 3, "课程「军训」没有写星期，已放到周一，请核对"),
+            ("C军训|2||1-16", 2, 1, "课程「军训」没有写节次，已放到第 1 节，请核对"),
+            ("C军训|||1-16", 1, 1, "课程「军训」没有写星期和节次，已放到周一第 1 节，请核对"),
+            ("C军训", 1, 1, "课程「军训」没有写星期和节次，已放到周一第 1 节，请核对")
+        ]
+        for c in cases {
+            let r = try parse("#sleepy-v1\n" + c.line)
+            XCTAssertEqual(1, r.courses.count, c.line)
+            XCTAssertEqual(c.day, r.courses.first?.day, c.line)
+            XCTAssertEqual(c.node, r.courses.first?.startNode, c.line)
+            XCTAssertEqual([c.warning], r.warnings, c.line)
+            XCTAssertTrue(r.droppedLines.isEmpty, c.line)
+        }
+    }
+
+    func testDroppedCourseDoesNotWarnAboutMissingDay() throws {
+        let r = try parse("#sleepy-v1\nC坏行||abc|1-16\nC高数|1|1-2|1-16")
+        XCTAssertEqual(1, r.courses.count)
+        XCTAssertEqual(1, r.droppedLines.count)
+        XCTAssertTrue(r.warnings.isEmpty)
+    }
+
+    func testTraditionalWeekSuffixes() throws {
+        let r = try parse("#sleepy-v1\nC甲|1|1-2|1-15單\nC乙|2|1-2|2-16雙")
+        XCTAssertEqual([1, 2], r.courses.map(\.type))
+        XCTAssertTrue(r.droppedLines.isEmpty)
+    }
+
+    func testNodeSpanAcceptsEnDash() throws {
+        let r = try parse("#sleepy-v1\nC高数|1|5–6|1-16")
+        XCTAssertEqual([5], r.courses.map(\.startNode))
+        XCTAssertEqual([2], r.courses.map(\.step))
+        XCTAssertTrue(r.droppedLines.isEmpty, "\(r.droppedLines)")
+    }
+
+    func testInvalidNodeSpanDropsWholeLine() throws {
+        let r = try parse("#sleepy-v1\nC甲|1|5,6|1-16\nC乙|1|3x|1-16\nC丙|1|1-2|1-16")
+        XCTAssertEqual(["丙"], r.courses.map(\.courseName))
+        XCTAssertEqual(2, r.droppedLines.count, "\(r.droppedLines)")
+    }
+
+    func testCodeFenceLinesIgnored() throws {
+        let r = try parse("```text\n#sleepy-v1\n```\nC高数|1|1-2|1-16\n```text\n`````\n```")
+        XCTAssertEqual(1, r.courses.count)
+        XCTAssertTrue(r.droppedLines.isEmpty, "\(r.droppedLines)")
+        XCTAssertTrue(r.warnings.isEmpty)
+        // 围栏后带正文、反引号不足三个的行仍要上报
+        let r2 = try parse("#sleepy-v1\nC高数|1|1-2|1-16\n``\n```text 说明")
+        XCTAssertEqual(2, r2.droppedLines.count)
+    }
+
+    // ---- 界面文案: 提示词与示例按各语言实际复制的文字检查 ----
+
+    private let copyByLanguage: [(lang: String, phrase: String)] = [
+        ("zh-CN", "任务：把接下来发给你的课表"),
+        ("zh-TW", "任務：把接下來傳給你的課表"),
+        ("en", "Task: convert the timetable"),
+        ("ja", "タスク：これから送る時間割"),
+        ("es", "Tarea: convierte el horario")
+    ]
+
+    func testAiPromptCopiedTextInEveryLanguage() throws {
+        let saved = AppPrefs.shared.getLanguage()
+        defer { AppPrefs.shared.setLanguage(saved) }
+        for (lang, phrase) in copyByLanguage {
+            AppPrefs.shared.setLanguage(lang)
+            let prompt = ImportFormatKey.aiPromptText
+            for bad in ["&lt;", "&gt;", "&amp;", "\\n", "\\t"] {
+                XCTAssertFalse(prompt.contains(bad), "\(lang) \(bad)")
+            }
+            XCTAssertTrue(prompt.contains("\\|"), lang)
+            XCTAssertTrue(prompt.contains(phrase), lang)
+
+            guard let start = prompt.range(of: "#sleepy-v1", options: .backwards) else {
+                XCTFail("\(lang) 提示词缺少示例"); continue
+            }
+            let r = try parse(String(prompt[start.lowerBound...]))
+            XCTAssertEqual(6, r.courses.count, lang)
+            XCTAssertTrue(r.droppedLines.isEmpty, "\(lang) \(r.droppedLines)")
+            XCTAssertTrue(r.warnings.isEmpty, "\(lang) \(r.warnings)")
+            XCTAssertTrue(r.courses.contains {
+                decodeSelectedWeeks($0.selectedWeeks) == [3, 5, 7, 8, 9, 12]
+            }, lang)
+        }
+    }
+
+    func testPlainFormatHelpInEveryLanguage() throws {
+        let saved = AppPrefs.shared.getLanguage()
+        defer { AppPrefs.shared.setLanguage(saved) }
+        for (lang, _) in copyByLanguage {
+            AppPrefs.shared.setLanguage(lang)
+            let key = ImportFormatKey.plain
+            XCTAssertTrue(key.whenText.contains("sleepy-v1"), lang)
+            XCTAssertEqual(10, key.specItems.count, lang)
+            XCTAssertTrue(key.exampleText.hasPrefix("#sleepy-v1\n"), lang)
+            guard case .success(let r) = parseResult(key.exampleText) else {
+                XCTFail("\(lang) 示例无法导入"); continue
+            }
+            XCTAssertFalse(r.courses.isEmpty, lang)
+            XCTAssertTrue(r.droppedLines.isEmpty, "\(lang) \(r.droppedLines)")
+            XCTAssertTrue(r.warnings.isEmpty, "\(lang) \(r.warnings)")
+        }
     }
 
     func testOutOfRangeClampedAndReported() throws {
@@ -285,6 +393,19 @@ final class SleepyNativeParserTests: XCTestCase {
         let r = try parse("#sleepy-v1\nC高数|1|1-2|1-16\nz|chk=crc32:deadbeef")
         XCTAssertEqual(1, r.courses.count)
         XCTAssertTrue(r.warnings.contains { $0.contains("校验") || $0.contains("完整性") })
+    }
+
+    func testCrcCoversOriginalTextBeforeFullWidthNormalization() throws {
+        let body = "#sleepy-v1\nC高数Ａ－１　班|1|1-2|1-16"
+        let chk = "\nz|chk=crc32:" + SleepyNativeFormat.crc32(Data(body.utf8))
+        for prefix in ["", "\u{FEFF}", "\u{FEFF}\n", "转换结果：\n"] {
+            let r = try parse(prefix + body + chk)
+            XCTAssertEqual(1, r.courses.count)
+            XCTAssertTrue(r.warnings.isEmpty, "\(prefix.debugDescription) \(r.warnings)")
+        }
+        // 只改全角字符也算改动
+        let edited = try parse(body.replacingOccurrences(of: "Ａ", with: "A") + chk)
+        XCTAssertEqual(1, edited.warnings.count)
     }
 
     func testNMismatchWarns() throws {
