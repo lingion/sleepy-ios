@@ -131,6 +131,30 @@ final class UndoRepositoryHistoryTests: XCTestCase {
         XCTAssertEqual(try repo.getDefaultTable()?.id, b)
     }
 
+    func testUndoOfDeletingTheDefaultTableRestoresItAsDefault() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        let b = try repo.insertTable(TimeTableEntity(name: "乙", startDate: "2026-09-07"))
+        let c = try repo.insertTable(TimeTableEntity(name: "丙", startDate: "2026-09-07"))
+        try repo.deleteTable(a)
+        let fallback = try XCTUnwrap(repo.getDefaultTable()?.id)
+        try repo.setDefault(fallback == b ? c : b)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(try repo.getDefaultTable()?.id, a)
+    }
+
+    func testRedoKeepsTheDefaultTableChosenAfterTheUndo() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        let b = try repo.insertTable(TimeTableEntity(name: "乙", startDate: "2026-09-07"))
+        var edited = try XCTUnwrap(repo.getTable(a))
+        edited.name = "甲改名"
+        try repo.updateTable(edited)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        try repo.setDefault(b)
+        XCTAssertTrue(try repo.redoLastUndo())
+        XCTAssertEqual(try repo.getTable(a)?.name, "甲改名")
+        XCTAssertEqual(try repo.getDefaultTable()?.id, b)
+    }
+
     func testUndoApplyFailureRollsBackDatabaseAndKeepsBothHistoryStacks() throws {
         try seedThreeActions()
         XCTAssertTrue(try repo.restoreLastSnapshot())

@@ -9,7 +9,7 @@ struct UndoSnapshot {
     var periodTables: [PeriodTableEntity] = []
     let tables: [TimeTableEntity]
     let courses: [CourseEntity]
-    let defaultTableId: Int64?
+    var defaultTableId: Int64?
     /// 本步改动过的调休映射(存在偏好里); 恢复时写回, 空数组表示清除。
     var holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
 }
@@ -169,6 +169,21 @@ final class UndoManager: ObservableObject {
         Self.trim(&undoStack, to: depthLimit)
         lock.unlock()
         notifyChange()
+    }
+
+    /// 单独切换默认表不占一步: 历史各步改记新选择, 撤回时不再改回旧默认表。
+    /// 快照里没有新默认表, 或快照的默认表已被删掉(撤回要把它带回来)时保持原样。
+    func retargetDefault(to id: Int64, existingTableIds: Set<Int64>) {
+        func retarget(_ snapshot: UndoSnapshot) -> UndoSnapshot {
+            guard let old = snapshot.defaultTableId, existingTableIds.contains(old),
+                  snapshot.tables.contains(where: { $0.id == id }) else { return snapshot }
+            var updated = snapshot
+            updated.defaultTableId = id
+            return updated
+        }
+        lock.lock(); defer { lock.unlock() }
+        undoStack = undoStack.map(retarget)
+        redoStack = redoStack.map(retarget)
     }
 
     func applyMaxDepth(_ value: Int) {

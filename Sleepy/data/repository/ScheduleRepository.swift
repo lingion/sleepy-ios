@@ -95,14 +95,7 @@ final class ScheduleRepository {
             // 插入按 period_tables → time_tables → courses。
             // time_tables.periodTableId 指向 period_tables.id — 先插 periodTables
             // 保证引用目标先存在; 先课程后课表会触发外键约束闪退。
-            // 切换默认表不进撤回栈: 原默认表在本步之前就存在时, 保留当前的默认表。
             let current = try TimeTableEntity.fetchAll(db)
-            var defaultId = snap.defaultTableId
-            if let now = current.first(where: { $0.isDefault })?.id,
-               snap.tables.contains(where: { $0.id == now }),
-               current.contains(where: { $0.id == snap.defaultTableId }) {
-                defaultId = now
-            }
             try courseDao.deleteAllInDb(db)
             try db.execute(sql: "DELETE FROM time_tables")
             try db.execute(sql: "DELETE FROM period_tables")
@@ -118,7 +111,7 @@ final class ScheduleRepository {
                 try t.insert(db, onConflict: .replace)
             }
             for c in snap.courses { var c = c; try c.insert(db, onConflict: .replace) }
-            if let defId = defaultId {
+            if let defId = snap.defaultTableId {
                 try db.execute(sql: "UPDATE time_tables SET isDefault = (id = ?)", arguments: [defId])
             }
         }
@@ -718,7 +711,11 @@ final class ScheduleRepository {
     }
 
     func setDefault(_ id: Int64) throws {
+        let previous = try tableDao.getDefault()?.id
         try tableDao.setDefault(id)
+        if previous != id {
+            UndoManager.shared.retargetDefault(to: id, existingTableIds: Set(try tableDao.getAll().map(\.id)))
+        }
         onDataChanged()
     }
     #endif
