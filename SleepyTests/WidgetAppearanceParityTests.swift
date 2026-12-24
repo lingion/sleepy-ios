@@ -471,6 +471,16 @@ final class WidgetAppearanceParityTests: XCTestCase {
         XCTAssertTrue(text.contains("identifier: \"widget_opacity_slider\""), "滑杆锚点必须在")
     }
 
+    func testOpacityDragWritesOnlyOnRelease() throws {
+        // 拖动中逐格落库并刷新桌面会耗尽刷新额度: 拖动只走预览回调, 松手才写。
+        let text = try source("Sleepy/ui/screen/widget/WidgetEditScreen.swift")
+        let start = try XCTUnwrap(text.range(of: "onValueChange: { raw in"))
+        let end = try XCTUnwrap(text.range(of: "onFinished: {}", range: start.upperBound..<text.endIndex))
+        let dragging = String(text[start.upperBound..<end.lowerBound])
+        XCTAssertTrue(dragging.contains("scope.onAppearancePreview("))
+        XCTAssertFalse(dragging.contains("scope.onAppearanceChange("))
+    }
+
     func testWideGridSectionPreviewBeforePicker() throws {
         // 宽网格族: 预览卡在模式/标签侧 Picker 之前。
         let text = try source("Sleepy/ui/screen/widget/WidgetEditWideGridSection.swift")

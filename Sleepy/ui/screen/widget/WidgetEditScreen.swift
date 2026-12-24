@@ -32,6 +32,8 @@ struct WidgetEditScope {
     // ← v1.1.0 #510: 逐 kind 外观 + 全局自定义色板 (回调写 WidgetAppearanceStore + reload)
     var appearance: WidgetAppearance = WidgetAppearance()
     var onAppearanceChange: (WidgetAppearance) -> Void = { _ in }
+    // 拖动中只更新页内预览, 不落库也不刷新桌面
+    var onAppearancePreview: (WidgetAppearance) -> Void = { _ in }
     var customBackgroundColors: [String] = []
     var onAddCustomBackgroundColor: (String) -> Void = { _ in }
     var onRemoveCustomBackgroundColor: (String) -> Void = { _ in }
@@ -55,6 +57,7 @@ func makeWidgetEditScope(kind: String,
                          onCompactTodayFirstChange: @escaping (Bool) -> Void = { _ in },
                          onWideGridSettingsChange: @escaping (WeekGridWideSettings) -> Void = { _ in },
                          onAppearanceChange: @escaping (WidgetAppearance) -> Void = { _ in },
+                         onAppearancePreview: @escaping (WidgetAppearance) -> Void = { _ in },
                          onAddCustomBackgroundColor: @escaping (String) -> Void = { _ in },
                          onRemoveCustomBackgroundColor: @escaping (String) -> Void = { _ in }) -> WidgetEditScope {
     let repo = WidgetLoader.makeRepo()
@@ -81,6 +84,7 @@ func makeWidgetEditScope(kind: String,
         onWideGridSettingsChange: onWideGridSettingsChange,
         appearance: WidgetAppearanceStore.read(kind),
         onAppearanceChange: onAppearanceChange,
+        onAppearancePreview: onAppearancePreview,
         customBackgroundColors: WidgetAppearanceStore.readCustomColors(),
         onAddCustomBackgroundColor: onAddCustomBackgroundColor,
         onRemoveCustomBackgroundColor: onRemoveCustomBackgroundColor
@@ -171,10 +175,13 @@ struct WidgetEditScreen: View {
                 reloadScope()
             },
             onAppearanceChange: { appearance in
-                // ← vm.setAppearance: 写 Store + 全量刷 widget + 重读
+                // 外观按 kind 存储: 只刷新本 kind, 页内状态原地更新, 不必重读全部课表。
                 WidgetAppearanceStore.write(kind, appearance)
-                WidgetCenter.shared.reloadAllTimelines()
-                reloadScope()
+                WidgetCenter.shared.reloadTimelines(ofKind: kind)
+                scope?.appearance = appearance
+            },
+            onAppearancePreview: { appearance in
+                scope?.appearance = appearance
             },
             onAddCustomBackgroundColor: { hex in
                 // ← vm.addCustomBackgroundColor: normalize → 入色板 → 选中该色
@@ -310,7 +317,7 @@ struct WidgetEditAppearanceSection: View {
         }
     }
 
-    // MARK: 不透明度滑杆 (← GlassSlider: 0..100 整数, 拖动实时落库, 幽灵基线 0.5 容差)
+    // MARK: 不透明度滑杆 (← GlassSlider: 0..100 整数, 拖动只改预览, 松手落库, 幽灵基线 0.5 容差)
 
     private var opacityControl: some View {
         let value = liveAppearance.opacity
@@ -326,12 +333,9 @@ struct WidgetEditAppearanceSection: View {
                 onValueChange: { raw in
                     let rounded = min(max(Int(raw.rounded()), 0), 100)
                     liveOpacity = rounded
-                    // ← onValueChange: 拖动期间实时写 Store + reload (幽灵基线不受影响)
-                    if rounded != scope.appearance.opacity {
-                        var next = scope.appearance
-                        next.opacity = rounded
-                        scope.onAppearanceChange(next)
-                    }
+                    var next = scope.appearance
+                    next.opacity = rounded
+                    scope.onAppearancePreview(next)
                 },
                 onFinished: {},
                 step: 1,
@@ -339,11 +343,10 @@ struct WidgetEditAppearanceSection: View {
                 onValueCommit: { raw in
                     let committed = min(max(Int(raw.rounded()), 0), 100)
                     liveOpacity = committed
-                    if committed != scope.appearance.opacity {
-                        var next = scope.appearance
-                        next.opacity = committed
-                        scope.onAppearanceChange(next)
-                    }
+                    // 拖动中页内值已跟到终点, 这里不能再用它判断是否需要落库。
+                    var next = scope.appearance
+                    next.opacity = committed
+                    scope.onAppearanceChange(next)
                 },
                 identifier: "widget_opacity_slider",
                 // 液态玻璃样式沿用连续滑杆的 40 段触感; Material 样式逐 1% 触感。
