@@ -955,16 +955,10 @@ struct ImportSheet: View {
     private var existingTablesDialog: some View {
         CenteredPickerDialog(title: L10n.format("add_course_from_existing"), maxContentHeight: 320,
                              onDismiss: dismissExistingTables,
-                             footer: AnyView(HStack {
-            Spacer()
-            Button(L10n.format("cancel"), action: dismissExistingTables)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(colors.primary)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 40)
-                .buttonStyle(SleepyButtonStyle())
+                             footer: AnyView(
+            SleepyBlockActionButton(title: L10n.format("cancel"), secondary: true, action: dismissExistingTables)
                 .accessibilityIdentifier("import_source_cancel")
-        })) {
+        )) {
             VStack(alignment: .leading, spacing: 8) {
                 let sources = viewModel.state.tables.filter { $0.id != targetTableId }
                 if sources.isEmpty {
@@ -1221,14 +1215,8 @@ private struct FormatDetailDialog: View {
     var body: some View {
         CenteredPickerDialog(title: L10n.format("format_\(format.l10nKey)"), maxContentHeight: 440,
                              onDismiss: onDismiss, footer: AnyView(
-            Button(action: onDismiss) {
-                Text(L10n.format("format_help_close"))
-                    .foregroundColor(style == .liquidGlass ? colors.onPrimary : colors.primary)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .sleepyPlatformButtonStyle(prominent: true)
-            .tint(colors.primary)
-            .accessibilityIdentifier("format_help_close")
+            SleepyBlockActionButton(title: L10n.format("format_help_close"), action: onDismiss)
+                .accessibilityIdentifier("format_help_close")
         )) {
             VStack(alignment: .leading, spacing: 16) {
                     Text(format.whenText)
@@ -1477,11 +1465,11 @@ struct ImportPreviewDialog: View {
                         .lineLimit(1)   // ← 原 maxLines = 1
                         .foregroundColor(colors.onErrorContainer)
                         .frame(maxWidth: .infinity)
-                        .frame(height: style == .liquidGlass ? nil : 40)
-                        .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.errorContainer, prominent: true)
+                        .frame(height: style == .liquidGlass ? nil : 48)
+                        .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.errorContainer, prominent: true)
                 }
-                .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-                .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+                .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+                .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
                 .tint(colors.errorContainer)
                 .accessibilityIdentifier("import_mode_append_conflict")
                 PrimaryDialogButton(L10n.format("import_append_as_new"), identifier: "import_mode_append_as_new") {
@@ -1495,11 +1483,11 @@ struct ImportPreviewDialog: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(colors.onErrorContainer)
                     .frame(maxWidth: .infinity)
-                    .frame(height: style == .liquidGlass ? nil : 40)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.errorContainer, prominent: true)
+                    .frame(height: style == .liquidGlass ? nil : 48)
+                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.errorContainer, prominent: true)
             }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-            .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+            .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
             .tint(colors.errorContainer)
             .accessibilityIdentifier("import_mode_overwrite")
         }
@@ -1513,16 +1501,8 @@ struct ImportPreviewDialog: View {
     }
 
     private var cancelButton: some View {
-        Button(action: onDismiss) {
-            Text(L10n.format("cancel"))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(colors.onSurfaceVariant)
-                .frame(maxWidth: .infinity)
-                .frame(height: style == .classic ? 40 : nil)
-        }
-        .sleepyPlatformButtonStyle(cornerRadius: SleepyShapes.medium)
-        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
-        .accessibilityIdentifier("import_preview_cancel")
+        SleepyBlockActionButton(title: L10n.format("cancel"), secondary: true, action: onDismiss)
+            .accessibilityIdentifier("import_preview_cancel")
     }
 }
 
@@ -1533,6 +1513,7 @@ extension CourseConflict: Identifiable {
 private struct PrimaryDialogButton: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
+    @Environment(\.isEnabled) private var isEnabled
     let title: String
     var identifier: String? = nil
     let action: () -> Void
@@ -1550,12 +1531,13 @@ private struct PrimaryDialogButton: View {
                 .foregroundColor(colors.onPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .frame(height: style == .liquidGlass ? nil : 40)
-                .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.primary, prominent: true)
+                .frame(height: style == .liquidGlass ? nil : 48)
+                .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
         }
-        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
         .tint(colors.primary)
+        .opacity(isEnabled ? 1 : SleepyTheme.Alpha.inactive)
         // 稳定标识: 预览底部按钮浮在 List 之上, XCUITest 按 label 找元素时偶发拿到
         // 无效 frame({inf, inf}/{0.0,0.0}) → "Failed to compute hit point"。给显式
         // identifier 后 UI 测试可按 id 精确定位, 不依赖本地化文案。
