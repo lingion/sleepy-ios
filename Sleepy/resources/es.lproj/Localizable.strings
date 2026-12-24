@@ -518,8 +518,8 @@
 "irregular_node_switch" = "Franja no estándar";
 "irregular_node_switch_sub" = "Enlaza a un hueco fuera de la cuadrícula estándar (periodo 0 / -1 / N+1)";
 "irregular_slot_edit_title" = "Editar hora predeterminada del periodo %1$d";
-"irregular_time_format" = "非常规开始/结束时间格式应为 HH:mm";
-"irregular_time_order" = "非常规开始时间必须早于结束时间";
+"irregular_time_format" = "La hora irregular debe tener formato HH:mm";
+"irregular_time_order" = "La hora inicial debe ser anterior a la final";
 "irregular_time_switch" = "Hora no estándar";
 "irregular_time_switch_sub" = "Anula el inicio/fin solo de este bloque; puede quedar fuera de la ventana del hueco";
 "jw_diag_campus_vpn_hint" = "El sistema académico de esta universidad solo es accesible desde el campus. Si estás fuera, conéctate a la red del campus o a la VPN e inténtalo de nuevo";

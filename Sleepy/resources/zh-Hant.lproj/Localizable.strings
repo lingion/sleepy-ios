@@ -518,8 +518,8 @@
 "irregular_node_switch" = "非常規節次";
 "irregular_node_switch_sub" = "綁定課表邊緣槽位（第 0 節 / 第 -1 節 / 第 N+1 節）";
 "irregular_slot_edit_title" = "編輯第 %1$d 節預設時間";
-"irregular_time_format" = "非常规开始/结束时间格式应为 HH:mm";
-"irregular_time_order" = "非常规开始时间必须早于结束时间";
+"irregular_time_format" = "非常規開始/結束時間格式應為 HH:mm";
+"irregular_time_order" = "非常規開始時間必須早於結束時間";
 "irregular_time_switch" = "非常規時間";
 "irregular_time_switch_sub" = "覆蓋本卡起訖時間，可完全在槽位時間窗外";
 "jw_diag_campus_vpn_hint" = "該校教務系統僅校內可存取。若在校外，請先連接校園網路或 VPN 後再試";
@@ -537,11 +537,11 @@
 "jw_err_iframe_nav_pending" = "課表框架尚未開始載入，請等待頁面完整顯示課表後再點「匯入此頁」";
 "jw_err_session_expired" = "登入已逾期，請在頁面中重新登入後再點「匯入此頁」";
 "jw_err_wrong_page" = "目前頁面不是課表頁，請先登入並進入「個人課表」頁面";
-"jw_fetch_empty" = "本学期暂无课程，请确认是否选对学期";
-"jw_fetch_network" = "网络异常，请检查网络连接后重试";
+"jw_fetch_empty" = "本學期暫無課程，請確認是否選對學期";
+"jw_fetch_network" = "網路異常，請檢查網路連線後重試";
 "jw_fetch_no_courses" = "抓取成功但未解析到課程：請確認頁面已顯示本學期課表且學期選擇正確";
-"jw_fetch_parse_failed" = "已获取数据但未能解析出课程，请确认已到达「个人课表」页";
-"jw_fetch_session_expired" = "会话已过期，请重新登录后再点导入";
+"jw_fetch_parse_failed" = "已取得資料但未能解析出課程，請確認已到達「個人課表」頁";
+"jw_fetch_session_expired" = "工作階段已過期，請重新登入後再點匯入";
 "jw_fetch_timeout" = "抓取逾時：教務伺服器長時間無回應，請檢查網路後重試";
 "jw_refresh" = "刷新當前頁面";
 "jw_toggle_desktop_ua" = "切換桌面版網頁";

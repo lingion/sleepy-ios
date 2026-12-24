@@ -518,8 +518,8 @@
 "irregular_node_switch" = "非定期時限";
 "irregular_node_switch_sub" = "標準グリッド外の枠にバインド（0 限 / -1 限 / N+1 限）";
 "irregular_slot_edit_title" = "%1$d 限の既定時刻を編集";
-"irregular_time_format" = "非常规开始/结束时间格式应为 HH:mm";
-"irregular_time_order" = "非常规开始时间必须早于结束时间";
+"irregular_time_format" = "通常外の時刻は HH:mm 形式で入力してください";
+"irregular_time_order" = "開始時刻は終了時刻より前にしてください";
 "irregular_time_switch" = "非定期時刻";
 "irregular_time_switch_sub" = "このブロックだけ開始・終了を上書き。枠の時間帯外でも可";
 "jw_diag_campus_vpn_hint" = "この学校の教務システムは学内からのみアクセスできます。学外の場合は、学内ネットワークか VPN に接続してからもう一度お試しください";
