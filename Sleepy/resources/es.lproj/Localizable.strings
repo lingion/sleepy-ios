@@ -308,7 +308,6 @@
 "import_new_table_hint" = "(se creará como un horario nuevo)";
 "jw_config_confirm" = "Confirmar importación";
 "jw_config_title" = "Confirmar períodos del horario";
-"jw_pending_close" = "Cerrar";
 "jw_pending_grad" = "Posgrado";
 "jw_pending_legacy" = "Versión antigua";
 "jw_pending_pending" = "Pendiente";
@@ -392,7 +391,6 @@
 "copy_prompt" = "Copiar prompt";
 "edit_table_delete_msg_count" = "¿Eliminar el horario \"%1$@\"? Sus %2$d cursos también se eliminarán. Esto no se puede deshacer.";
 "format_detail_content_desc" = "Ver detalles del formato";
-"format_help_close" = "Entendido";
 "format_help_example" = "Ejemplo";
 "format_help_spec" = "Requisitos de reconocimiento";
 "import_dropped_hint" = "Estas líneas se omitieron. Revisa su formato y vuelve a importar:";
@@ -715,7 +713,6 @@
 "jw_diag_stage_storage" = "Capturando Web Storage…";
 "jw_diag_stage_zip" = "Empaquetando archivo de diagnóstico…";
 "jw_edit_url" = "Editar la URL actual";
-"jw_err_dismiss" = "Entendido";
 "jw_err_ucas_sep_portal" = "Todavía está en el portal SEP de la UCAS. Tras iniciar sesión, abra \"Sistema de Selección de Cursos\" en la lista de aplicaciones e importe en la página del horario";
 "jw_error_dialog_title" = "Problema de importación";
 "jw_import_exit_continue" = "Continuar";

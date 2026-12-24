@@ -308,7 +308,6 @@
 "import_new_table_hint" = "(will be created as a new schedule)";
 "jw_config_confirm" = "Confirm Import";
 "jw_config_title" = "Confirm Schedule Periods";
-"jw_pending_close" = "Close";
 "jw_pending_grad" = "Graduate";
 "jw_pending_legacy" = "Legacy";
 "jw_pending_pending" = "Pending";
@@ -392,7 +391,6 @@
 "copy_prompt" = "Copy prompt";
 "edit_table_delete_msg_count" = "Delete timetable \"%1$@\"? Its %2$d courses will be deleted too. This cannot be undone.";
 "format_detail_content_desc" = "View format details";
-"format_help_close" = "Got it";
 "format_help_example" = "Example";
 "format_help_spec" = "Recognition requirements";
 "import_dropped_hint" = "These lines were skipped. Check their format and re-import:";
@@ -715,7 +713,6 @@
 "jw_diag_stage_storage" = "Capturing Web Storage key-values…";
 "jw_diag_stage_zip" = "Packaging diagnostic archive…";
 "jw_edit_url" = "Edit current URL";
-"jw_err_dismiss" = "Dismiss";
 "jw_err_ucas_sep_portal" = "You are still on the UCAS SEP portal page. After signing in, open \"Course Selection System\" from the app list, then import on the timetable page";
 "jw_error_dialog_title" = "Import Problem";
 "jw_import_exit_continue" = "Continue";

@@ -1896,7 +1896,7 @@ extension HTTPCookie {
 // MARK: - 错误弹窗 (errorMsg AlertDialog + dumpProgress Card)
 
 /// 报错统一弹窗: 标题 jw_error_dialog_title, 文本可滚(≤320pt),
-/// DialogActionButtons: 确定位 = jw_err_dismiss(只关窗不退页 #27)、
+/// DialogActionButtons: 确定位 = action_close(只关窗不退页 #27)、
 /// 第三位 = jw_diag_export_btn → 导出排查全量包; 导出后同窗内展开进度卡。
 struct JwErrorDialog: View {
     @Environment(\.localWakeUpColors) private var colors
@@ -1924,7 +1924,7 @@ struct JwErrorDialog: View {
                 DiagDumpProgressCard(progress: progress)
             }
             DialogActionButtons(
-                confirmText: L10n.format("jw_err_dismiss"),
+                confirmText: L10n.format("action_close"),
                 onConfirm: onDismiss,
                 thirdText: L10n.format("jw_diag_export_btn"),
                 onThird: onExport,
@@ -1993,7 +1993,7 @@ struct JwDiagnosticResultDialog: View {
             DialogActionButtons(
                 confirmText: L10n.t("jw_diag_export_btn"),
                 onConfirm: onExport,
-                dismissText: L10n.t("jw_pending_close"),
+                dismissText: L10n.t("action_close"),
                 onDismiss: onClose,
                 confirmEnabled: !exporting,
                 confirmIdentifier: "jw_diag_result_export",
@@ -2371,10 +2371,10 @@ struct JwCatalogNoticeDialog: View {
     var body: some View {
         CenteredPickerDialog(title: school.name, maxContentHeight: 320, onDismiss: onDismiss,
                              footer: AnyView(DialogActionButtons(
-                                confirmText: L10n.t(mayTry ? "jw_catalog_try" : "jw_pending_close"),
+                                confirmText: L10n.t(mayTry ? "jw_catalog_try" : "action_close"),
                                 onConfirm: onConfirm,
                                 // ← 原 dismissButton 仅在 mayTry 时存在
-                                dismissText: mayTry ? L10n.t("jw_pending_close") : nil,
+                                dismissText: mayTry ? L10n.t("action_close") : nil,
                                 onDismiss: onDismiss))) {
             Text(L10n.t(mayTry ? "jw_catalog_unverified_message" : "jw_catalog_pending_message"))
                 .font(.system(size: 14))

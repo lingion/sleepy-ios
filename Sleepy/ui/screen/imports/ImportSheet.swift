@@ -85,7 +85,7 @@ enum PendingImportText {
     }
 }
 
-/// 导入链路的报错弹窗: 标题与确认键沿用 jw_error_dialog_title / jw_err_dismiss。
+/// 导入链路的报错弹窗: 标题沿用 jw_error_dialog_title, 确认键为关闭。
 struct ImportErrorDialog: View {
     @Environment(\.localWakeUpColors) private var colors
     let message: String
@@ -95,7 +95,7 @@ struct ImportErrorDialog: View {
         CenteredPickerDialog(title: L10n.format("jw_error_dialog_title"), maxContentHeight: 320,
                              onDismiss: onDismiss,
                              footer: AnyView(DialogActionButtons(
-                                 confirmText: L10n.format("jw_err_dismiss"),
+                                 confirmText: L10n.format("action_close"),
                                  onConfirm: onDismiss,
                                  confirmIdentifier: "import_error_dismiss"))) {
             Text(message)
@@ -761,6 +761,8 @@ struct ImportSheet: View {
             droppedLines: previewSession.confirmedPreview?.parseResult.droppedLines ?? [],
             warnings: previewSession.confirmedPreview?.parseResult.warnings ?? [],
             isApplying: isLoading,
+            // 从导入页直接新建时, 关掉确认框会丢弃本次解析; 其他入口回到预览。
+            dismissTitle: L10n.format(canCreateNewTable && targetTableId == nil ? "cancel" : "back"),
             // 仅"创建新课表"或"追加为新课表"需要命名; 覆盖课表不强制重命名
             showTableName: previewSession.pendingMode == .importAsNew || previewSession.pendingMode == .appendAsNew,
             onTableNameChange: { previewSession.confirmedTableName = $0 },
@@ -1215,7 +1217,7 @@ private struct FormatDetailDialog: View {
     var body: some View {
         CenteredPickerDialog(title: L10n.format("format_\(format.l10nKey)"), maxContentHeight: 440,
                              onDismiss: onDismiss, footer: AnyView(
-            SleepyBlockActionButton(title: L10n.format("format_help_close"), action: onDismiss)
+            SleepyBlockActionButton(title: L10n.format("action_close"), action: onDismiss)
                 .accessibilityIdentifier("format_help_close")
         )) {
             VStack(alignment: .leading, spacing: 16) {
@@ -1610,6 +1612,7 @@ private struct ImportConfirmDialog: View {
     var droppedLines: [String] = []
     var warnings: [String] = []
     var isApplying = false
+    let dismissTitle: String
     var showTableName: Bool = true
     let onTableNameChange: (String) -> Void
     let onStartDateChange: (String) -> Void
@@ -1641,7 +1644,7 @@ private struct ImportConfirmDialog: View {
                              footer: AnyView(DialogActionButtons(
                                 confirmText: L10n.format("import_confirm"),
                                 onConfirm: validateAndConfirm,
-                                dismissText: L10n.format("back"),
+                                dismissText: dismissTitle,
                                 onDismiss: { if !isApplying { onDismiss() } },
                                 confirmEnabled: !isApplying,
                                 confirmIdentifier: "import_dialog_confirm",

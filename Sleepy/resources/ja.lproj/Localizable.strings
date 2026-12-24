@@ -308,7 +308,6 @@
 "import_new_table_hint" = "（新しい時間割として作成されます）";
 "jw_config_confirm" = "インポートを確認";
 "jw_config_title" = "時間割の曜日・時限を確認";
-"jw_pending_close" = "閉じる";
 "jw_pending_grad" = "大学院";
 "jw_pending_legacy" = "旧版";
 "jw_pending_pending" = "未対応";
@@ -392,7 +391,6 @@
 "copy_prompt" = "プロンプトをコピー";
 "edit_table_delete_msg_count" = "時間割「%1$@」を削除しますか？%2$d 件の授業も一緒に削除されます。この操作は元に戻せません。";
 "format_detail_content_desc" = "フォーマットの詳細を見る";
-"format_help_close" = "閉じる";
 "format_help_example" = "例";
 "format_help_spec" = "識別条件";
 "import_dropped_hint" = "これらの行はスキップされました。形式を確認して再インポートしてください：";
@@ -715,7 +713,6 @@
 "jw_diag_stage_storage" = "Web Storage を取得中…";
 "jw_diag_stage_zip" = "診断パッケージを生成中…";
 "jw_edit_url" = "URLを編集";
-"jw_err_dismiss" = "了解";
 "jw_err_ucas_sep_portal" = "まだ UCAS SEP ポータルページにいます。ログイン後、アプリ一覧から「履修登録システム」を開き、時間割ページでインポートしてください";
 "jw_error_dialog_title" = "インポート中に問題が発生しました";
 "jw_import_exit_continue" = "続ける";

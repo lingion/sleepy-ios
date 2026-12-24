@@ -569,7 +569,7 @@ final class L10nAuditTests: XCTestCase {
     func testV1037KeysPresentInBundle() {
         // 本测试随系统语言跑;键存在性(Bundle)与语言无关 — 缺键时 NSLocalizedString 返回 key 本身
         for key in ["ai_prompt_title", "ai_prompt_hint", "ai_prompt_text", "copy_prompt", "copied",
-                    "format_help_spec", "format_help_example", "format_help_close",
+                    "format_help_spec", "format_help_example", "action_close",
                     "format_detail_content_desc",
                     "import_dropped_title", "import_dropped_hint",
                     "semester_not_started", "semester_ended", "today_semester_out_hint",

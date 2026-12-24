@@ -254,7 +254,6 @@
 "jw_pending_pending" = "待适配";
 "jw_pending_grad" = "研究生";
 "jw_pending_legacy" = "旧版";
-"jw_pending_close" = "关闭";
 "school_pinyin_hint" = "支持拼音首字母 / 学校英文简称 (如 hrbeu)";
 "jw_parse_empty" = "解析结果为空，请确认已到达「个人课表」页（而非首页/登录页）";
 "jw_parse_failed" = "解析失败：%1$@";
@@ -392,7 +391,6 @@
 "copy_prompt" = "复制 Prompt";
 "edit_table_delete_msg_count" = "确定要删除课表「%1$@」吗？共 %2$d 门课程将一并删除，此操作不可撤销。";
 "format_detail_content_desc" = "查看格式说明";
-"format_help_close" = "知道了";
 "format_help_example" = "示例";
 "format_help_spec" = "识别要求";
 "import_dropped_hint" = "这些行被跳过了，检查格式后可以重新导入：";
@@ -716,7 +714,6 @@
 "jw_diag_stage_storage" = "抓取 Web Storage 全键值…";
 "jw_diag_stage_zip" = "打包排查全量包…";
 "jw_edit_url" = "编辑当前网址";
-"jw_err_dismiss" = "知道了";
 "jw_err_ucas_sep_portal" = "您还停在中国科学院大学 SEP 门户页。请登录后在应用列表里点「选课系统」，进入课表页后再点导入";
 "jw_error_dialog_title" = "导入遇到问题";
 "jw_import_exit_continue" = "继续导入";

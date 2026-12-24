@@ -308,7 +308,6 @@
 "import_new_table_hint" = "（將作為新課表建立）";
 "jw_config_confirm" = "確認匯入";
 "jw_config_title" = "確認課表節次";
-"jw_pending_close" = "關閉";
 "jw_pending_grad" = "研究生";
 "jw_pending_legacy" = "舊版";
 "jw_pending_pending" = "待適配";
@@ -392,7 +391,6 @@
 "copy_prompt" = "複製 Prompt";
 "edit_table_delete_msg_count" = "確定要刪除課表「%1$@」嗎？共 %2$d 門課程將一併刪除，此操作不可撤銷。";
 "format_detail_content_desc" = "查看格式說明";
-"format_help_close" = "知道了";
 "format_help_example" = "範例";
 "format_help_spec" = "識別要求";
 "import_dropped_hint" = "這些行被跳過了，檢查格式後可以重新匯入：";
@@ -715,7 +713,6 @@
 "jw_diag_stage_storage" = "擷取 Web Storage 全鍵值…";
 "jw_diag_stage_zip" = "打包排查全量包…";
 "jw_edit_url" = "編輯當前網址";
-"jw_err_dismiss" = "知道了";
 "jw_err_ucas_sep_portal" = "您還停在中國科學院大學 SEP 入口頁。請登入後在應用列表裡點「選課系統」，進入課表頁後再點匯入";
 "jw_error_dialog_title" = "匯入遇到問題";
 "jw_import_exit_continue" = "繼續匯入";
