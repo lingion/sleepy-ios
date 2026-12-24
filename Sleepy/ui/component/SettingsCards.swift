@@ -21,6 +21,18 @@ enum SettingsLayout {
     static let descriptionStyle = Font.system(size: 12)
 }
 
+/// 设置卡片内的行分隔线。outlineVariant 不再叠透明度, 叠 hairline 后在卡片底色上几乎不可见。
+struct SettingsRowDivider: View {
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        Rectangle()
+            .fill(colors.outlineVariant)
+            .frame(height: 1)
+            .padding(.horizontal, SettingsLayout.dividerInset)
+    }
+}
+
 /// 进入下一级的箭头: 各设置页共用, 透明度一致。
 struct SettingsDisclosureIndicator: View {
     @Environment(\.localWakeUpColors) private var colors
@@ -166,10 +178,7 @@ struct SettingsListRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                    .padding(.horizontal, SettingsLayout.dividerInset)
+                SettingsRowDivider()
             }
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
@@ -471,10 +480,7 @@ struct DisplayModeOption: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                    .padding(.horizontal, SettingsLayout.dividerInset)
+                SettingsRowDivider()
             }
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
@@ -531,10 +537,7 @@ struct SettingToggleRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                    .padding(.horizontal, SettingsLayout.dividerInset)
+                SettingsRowDivider()
             }
             HStack(spacing: SettingsLayout.controlGap) {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
