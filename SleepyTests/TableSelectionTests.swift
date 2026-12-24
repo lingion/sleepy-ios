@@ -180,6 +180,25 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertNil(widget.getCurrentTableId())
     }
 
+    func testDiscardingDraftTableKeepsUndoAndRedoHistory() async throws {
+        let (repo, a, _) = try makeRepo()
+        Sleepy.UndoManager.shared.clear()
+        var edited = try XCTUnwrap(repo.getTable(a))
+        edited.name = "A 改名"
+        try repo.updateTable(edited)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+
+        let draft = vm.createEmptyTable(commitSelection: false)
+        vm.discardNewTable(draft, fallbackId: a)
+        await wait(vm) { $0.tables.count == 2 }
+
+        XCTAssertEqual(try repo.getAllTables().count, 2)
+        XCTAssertFalse(repo.canUndo, "放弃的空表不应进撤回栈")
+        XCTAssertTrue(repo.canRedo, "建表前的重做记录应保留")
+    }
+
     func testWatchPayloadCarriesTheSelectionAndOlderPayloadsStillDecode() throws {
         let (repo, _, b) = try makeRepo()
         AppPrefs.shared.setCurrentTableId(b)

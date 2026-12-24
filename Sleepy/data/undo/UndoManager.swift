@@ -14,6 +14,14 @@ struct UndoSnapshot {
     var holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
 }
 
+/// 两栈在某一时刻的副本, 供放弃未保存草稿时原样放回。
+struct UndoCheckpoint {
+    fileprivate let undoStack: [UndoSnapshot]
+    fileprivate let redoStack: [UndoSnapshot]
+    /// 草稿写入完成后的版本号; 版本不再相同说明期间另有改动。
+    var revision: Int
+}
+
 /// 每个写动作压入一个起点; 复合动作(含嵌套批次)只记录最外层批次的首拍。
 /// 恢复期间不捕获, 新写清空 redo。快照不落盘, 进程结束即清空。
 final class UndoManager: ObservableObject {
@@ -28,6 +36,28 @@ final class UndoManager: ObservableObject {
     private var batchDepth = 0
     private var batchCaptured = false
     private var isRestoring = false
+    private var changeCount = 0
+
+    /// 任一栈被改动即递增。
+    var revision: Int {
+        lock.lock(); defer { lock.unlock() }
+        return changeCount
+    }
+
+    func checkpoint() -> UndoCheckpoint {
+        lock.lock(); defer { lock.unlock() }
+        return UndoCheckpoint(undoStack: undoStack, redoStack: redoStack, revision: changeCount)
+    }
+
+    func restore(_ checkpoint: UndoCheckpoint) {
+        lock.lock()
+        undoStack = checkpoint.undoStack
+        redoStack = checkpoint.redoStack
+        Self.trim(&undoStack, to: depthLimit)
+        Self.trim(&redoStack, to: depthLimit)
+        lock.unlock()
+        notifyChange()
+    }
 
     /// 内部构造器供独立历史会话/测试使用, 不污染进程单例。
     init(maxDepth: Int = UndoManager.DEFAULT_MAX_DEPTH) {
@@ -165,6 +195,9 @@ final class UndoManager: ObservableObject {
 
     /// 状态同步写入, SwiftUI 订阅通知在主线程发送。
     private func notifyChange() {
+        lock.lock()
+        changeCount += 1
+        lock.unlock()
         DispatchQueue.main.async { [weak self] in
             self?.objectWillChange.send()
         }

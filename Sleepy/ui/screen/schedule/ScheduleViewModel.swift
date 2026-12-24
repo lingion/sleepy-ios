@@ -93,6 +93,8 @@ struct ScheduleState {
 @MainActor
 final class ScheduleViewModel: ObservableObject {
     @Published private(set) var state = ScheduleState()
+    /// 尚未保存的新建课表; 放弃时按它把撤回栈放回建表之前。
+    private var draftCheckpoint: (tableId: Int64, history: UndoCheckpoint)?
     @Published private(set) var pendingCourseMove: CourseDragMoveRequest?
     @Published private(set) var courseMovePromptPresented = false
 
@@ -461,7 +463,12 @@ final class ScheduleViewModel: ObservableObject {
             name: name,
             startDate: f.string(from: lastWeekMonday),
             isDefault: isFirstTable)
+        let history = commitSelection ? nil : UndoManager.shared.checkpoint()
         let id = (try? repo.insertTable(table)) ?? 0
+        if id != 0, var draftHistory = history {
+            draftHistory.revision = UndoManager.shared.revision
+            draftCheckpoint = (id, draftHistory)
+        }
         if isFirstTable {
             // 数据库侧 isDefault 唯一性保证
             try? repo.setDefault(id)
@@ -514,7 +521,7 @@ final class ScheduleViewModel: ObservableObject {
     func discardNewTable(_ newId: Int64, fallbackId: Int64?) {
         editStates.removeValue(forKey: newId)
         Task {
-            try? self.repo.deleteTable(newId)
+            try? self.removeDraftTable(newId)
             self.manualSelectDone = false
             let remaining = ((try? self.repo.getAllTables()) ?? []).filter { $0.id != newId }
             let targetId: Int64?
@@ -529,6 +536,21 @@ final class ScheduleViewModel: ObservableObject {
                 self.selectTable(targetId)
             }
         }
+    }
+
+    /// 放弃草稿表。期间没有别的改动时, 建表与删表都不进撤回栈, 原有的撤回与重做保持不变。
+    private func removeDraftTable(_ id: Int64) throws {
+        let history = UndoManager.shared
+        guard let draft = draftCheckpoint, draft.tableId == id,
+              draft.history.revision == history.revision else {
+            try repo.deleteTable(id)
+            return
+        }
+        history.restoring = true
+        defer { history.restoring = false }
+        try repo.deleteTable(id)
+        history.restore(draft.history)
+        draftCheckpoint = nil
     }
 
     func changeWeek(_ week: Int) {
