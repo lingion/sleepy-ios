@@ -59,7 +59,7 @@ struct WidgetAddGuideSheet: View {
                                      contentMode: .fit)
                         .frame(maxWidth: .infinity)
                         .background(colors.surfaceContainerHighest)
-                        .cornerRadius(8)
+                        .cornerRadius(SleepyShapes.small)
                         .padding(.horizontal, 40)
                         .padding(.bottom, 24)
 

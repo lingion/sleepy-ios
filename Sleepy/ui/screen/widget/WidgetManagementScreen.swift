@@ -153,7 +153,7 @@ struct WidgetManagementScreen: View {
     }
 }
 
-// ← v1.0.63 Material3 1.5.0-beta02 默认 Card: surfaceContainerHighest + medium(12), padding 12dp
+// 已放置小组件行: 与其他列表卡片同一套底色、圆角与内边距
 private struct PlacedWidgetRow: View {
     @Environment(\.localWakeUpColors) private var colors
     let item: PlacedWidgetItem
@@ -175,10 +175,10 @@ private struct PlacedWidgetRow: View {
                 }
                 Spacer()
             }
-            .padding(12)
+            .padding(SettingsLayout.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainerHighest)
-            .cornerRadius(SleepyShapes.medium)
+            .background(colors.surfaceContainer)
+            .cornerRadius(SleepyShapes.large)
         }
         .buttonStyle(SleepyButtonStyle())
         .accessibilityIdentifier("widget_manage_row_\(item.kind)")

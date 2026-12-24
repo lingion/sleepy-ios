@@ -409,7 +409,7 @@ private struct EditorRoleRow: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainer)
-            .cornerRadius(SleepyShapes.medium)
+            .cornerRadius(SleepyShapes.large)
         }
         .buttonStyle(SleepyButtonStyle())
         .accessibilityIdentifier("theme_role_\(title)")

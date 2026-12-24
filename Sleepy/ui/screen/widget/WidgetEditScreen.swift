@@ -307,7 +307,7 @@ struct WidgetEditAppearanceSection: View {
                 }
                 .padding(.vertical, 8)
                 .background(colors.surfaceContainer)
-                .cornerRadius(16)
+                .cornerRadius(SleepyShapes.large)
             }
             .onAppear {
                 // ← remember(widgetId) 随 composable 销毁重采: push/pop 不销毁
@@ -512,7 +512,7 @@ struct WidgetEditAppearanceSection: View {
                                                         cardWidth: previewCardWidth)
         return ZStack {
             // ← 预览衬底 0xFF30362E (半透明/全透明外观下可辨)
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: SleepyShapes.large)
                 .fill(Color(.sRGB, red: 0x30 / 255.0, green: 0x36 / 255.0, blue: 0x2E / 255.0))
             // 按该档位的真实尺寸排版再整体缩小, 大档内容不会被压扁或裁掉。
             previewFace
@@ -793,7 +793,7 @@ private struct WidgetEditScheduleSection: View {
             }
             .padding(.vertical, 4)
             .background(colors.surfaceContainer)
-            .cornerRadius(16)
+            .cornerRadius(SleepyShapes.large)
         }
     }
 
@@ -873,7 +873,7 @@ private struct WidgetEditAliasSection: View {
             }
             .padding(.vertical, 4)
             .background(colors.surfaceContainer)
-            .cornerRadius(16)
+            .cornerRadius(SleepyShapes.large)
         }
     }
 
@@ -958,7 +958,7 @@ struct WidgetEditCompactWindowSection: View {
                     }
                 }
                 .background(colors.surfaceContainer)
-                .cornerRadius(16)
+                .cornerRadius(SleepyShapes.large)
             }
         }
     }

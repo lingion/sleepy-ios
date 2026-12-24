@@ -263,7 +263,7 @@ struct EditTableScreen: View {
                         }
                     }
                     .background(colors.surfaceContainer)
-                    .cornerRadius(SleepyShapes.extraLarge)
+                    .cornerRadius(SleepyShapes.large)
 
                     AppearanceNavigationRow(title: L10n.format("settings_holiday_title_rules"),
                                             onClick: { showHolidaySettings = true })
@@ -653,7 +653,7 @@ private struct CardSection<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
+        .cornerRadius(SleepyShapes.large)
     }
 }
 

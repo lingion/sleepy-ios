@@ -104,8 +104,7 @@ struct WidgetGalleryScreen: View {
         }
         .padding(14)
         .background(colors.surfaceContainer)
-        .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(colors.outlineVariant.opacity(0.5), lineWidth: 1))
+        .cornerRadius(SleepyShapes.large)
         .accessibilityIdentifier("widget_gallery_expanded_\(group.id)")
     }
 

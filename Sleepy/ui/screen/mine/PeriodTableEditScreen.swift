@@ -119,7 +119,7 @@ struct PeriodTableEditScreen: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(colors.surfaceContainer)
-                    .cornerRadius(SleepyShapes.extraLarge)
+                    .cornerRadius(SleepyShapes.large)
                     .onAppear { loadIfNeeded(periodTable: periodTable) }
 
                     // 节次时间表(可折叠, 与 EditTableScreen 同款交互)
@@ -174,7 +174,7 @@ struct PeriodTableEditScreen: View {
                         }
                     }
                     .background(colors.surfaceContainer)
-                    .cornerRadius(SleepyShapes.extraLarge)
+                    .cornerRadius(SleepyShapes.large)
                     .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: timeSlotsExpanded)
                     .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial, value: slotRows.count)
 

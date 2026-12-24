@@ -112,7 +112,7 @@ struct PeriodTablesScreen: View {
         }
         .padding(16)
         .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
+        .cornerRadius(SleepyShapes.large)
     }
 
     private var newButton: some View {
