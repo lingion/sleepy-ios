@@ -1091,6 +1091,8 @@ final class ScheduleRepository {
                 try CourseEntity.deleteOne(db, key: source.id)
             }
             try courseDao.insertInDb(db, moved)
+            // 移出边缘节次后回收空行, 与单次保存一致; 仍在同一事务和撤回步内。
+            try reclaimUnusedEdgeNodes(source.tableId, in: db)
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
                                            defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)

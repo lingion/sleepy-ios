@@ -46,6 +46,21 @@ final class CourseOccurrenceMoveTests: XCTestCase {
                                       targetDay: day, targetNode: node)
     }
 
+    func testMovingTheOnlyEdgeCourseReclaimsTheEdgeRow() throws {
+        var table = try XCTUnwrap(repo.getTable(tableId))
+        table.timeJson = TimeTableUtils.insertEdgeNode(timeJson: table.timeJson, edgeClass: .before,
+                                                       start: "06:30", end: "07:15")
+        try db.dbQueue.write { db in try table.update(db) }
+        let edge = try XCTUnwrap(TimeTableUtils.edgeNodesOf(timeJson: table.timeJson, edgeClass: .before).first)
+        var course = CourseEntity(groupId: "edge", tableId: tableId, courseName: "早读", day: 2,
+                                  startNode: edge, step: 1, startWeek: 1, endWeek: 1, color: "#FF123456")
+        course.isIrregularNode = true
+        course.id = try db.courseDao.insert(course)
+        XCTAssertTrue(try move(course, from: 1, to: 1, day: 2, node: 1))
+        let after = try XCTUnwrap(repo.getTable(tableId))
+        XCTAssertEqual(TimeTableUtils.edgeNodesOf(timeJson: after.timeJson, edgeClass: .before), [])
+    }
+
     func testSplitsEveryOddEvenAndExplicitRangesWithoutChangingOtherOccurrences() throws {
         for (type, sourceWeek) in [(0, 5), (1, 5), (2, 6), (3, 5)] {
             let original = try seed(type: type)
