@@ -14,13 +14,35 @@ struct NativeBaselineSlider: View {
     var baselineTolerance: Double? = nil
     var onValueCommit: (Double) -> Void = { _ in }
     var identifier: String? = nil
+    /// 拖动触感的区间数。nil 时由 step 换算, 连续滑杆按 40 段。
+    var hapticIntervals: Int? = nil
 
     var body: some View {
         NativeBaselineSliderTrack(value: value, range: range, baseline: baseline, label: label,
             valueText: valueText, onValueChange: onValueChange, onFinished: onFinished,
             allowedRange: allowedRange, step: step, baselineTolerance: baselineTolerance,
-            onValueCommit: onValueCommit, identifier: identifier)
+            onValueCommit: onValueCommit, identifier: identifier, hapticIntervals: hapticIntervals)
             .frame(minHeight: 44)
+    }
+}
+
+/// 滑杆拖动触感的分段换算: 每跨过一段触发一次选择触感。
+enum SliderHapticTicks {
+    static let continuousIntervals = 40
+
+    /// 量程被 step 等分出的区间数, 例如 0...100 配 step 1 是 100 段。
+    static func intervals(span: Double, step: Double?, override: Int? = nil) -> Int {
+        if let override, override > 0 { return override }
+        guard let step, step.isFinite, step > 0, span.isFinite, span > 0 else { return continuousIntervals }
+        let count = (span / step).rounded()
+        return count.isFinite ? Int(min(max(count, 1), 1_000_000)) : continuousIntervals
+    }
+
+    static func index(value: Double, lower: Double, upper: Double, intervals: Int) -> Int {
+        let span = upper - lower
+        guard value.isFinite, span.isFinite, span > 0, intervals > 0 else { return 0 }
+        let fraction = min(max((value - lower) / span, 0), 1)
+        return Int((fraction * Double(intervals)).rounded())
     }
 }
 
@@ -38,6 +60,7 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
     let baselineTolerance: Double?
     let onValueCommit: (Double) -> Void
     let identifier: String?
+    let hapticIntervals: Int?
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.layoutDirection) private var layoutDirection
@@ -47,6 +70,8 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
 
     func makeUIView(context: Context) -> BaselineSliderView {
         let view = BaselineSliderView()
+        view.slider.addTarget(context.coordinator, action: #selector(Coordinator.touchDown(_:)),
+                              for: .touchDown)
         view.slider.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
         view.slider.addTarget(context.coordinator, action: #selector(Coordinator.finished(_:)),
                               for: [.touchUpInside, .touchUpOutside, .touchCancel])
@@ -79,12 +104,28 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         var parent: NativeBaselineSliderTrack
+        // 按下即触感一次，拖动中每跨一段再触感一次，分段见 SliderHapticTicks。
+        private let haptic = UISelectionFeedbackGenerator()
+        private var lastHapticTick: Int?
         init(_ parent: NativeBaselineSliderTrack) { self.parent = parent }
+        @objc func touchDown(_ slider: BaselineInputSlider) {
+            guard slider.isEnabled else { return }
+            haptic.prepare()
+            haptic.selectionChanged()
+            lastHapticTick = tickIndex(for: slider.value, slider: slider)
+        }
         @objc func changed(_ slider: BaselineInputSlider) {
             slider.value = slider.constrainedValue(slider.value)
             // 去掉 Float 桥接噪声，避免 0.70 被父层 5% 量化误截成 0.65。
             let value = (Double(slider.value) * 1_000_000).rounded() / 1_000_000
             parent.onValueChange(min(parent.range.upperBound, max(parent.range.lowerBound, value)))
+            if slider.isTracking, slider.isEnabled {
+                let tick = tickIndex(for: slider.value, slider: slider)
+                if tick != lastHapticTick {
+                    haptic.selectionChanged()
+                    lastHapticTick = tick
+                }
+            }
             // VoiceOver/键盘调整没有 touchUp，同样需要落盘。
             if !slider.isTracking { commit(slider) }
         }
@@ -92,6 +133,12 @@ private struct NativeBaselineSliderTrack: UIViewRepresentable {
         private func commit(_ slider: BaselineInputSlider) {
             parent.onValueCommit(Double(slider.constrainedValue(slider.value)))
             parent.onFinished()
+        }
+        private func tickIndex(for value: Float, slider: BaselineInputSlider) -> Int {
+            let lower = Double(slider.minimumValue), upper = Double(slider.maximumValue)
+            let intervals = SliderHapticTicks.intervals(span: upper - lower, step: slider.step.map { Double($0) },
+                                                        override: parent.hapticIntervals)
+            return SliderHapticTicks.index(value: Double(value), lower: lower, upper: upper, intervals: intervals)
         }
     }
 }

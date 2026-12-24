@@ -357,7 +357,9 @@ struct WidgetEditAppearanceSection: View {
                         scope.onAppearanceChange(next)
                     }
                 },
-                identifier: "widget_opacity_slider")
+                identifier: "widget_opacity_slider",
+                // 液态玻璃样式沿用连续滑杆的 40 段触感; Material 样式逐 1% 触感。
+                hapticIntervals: style == .liquidGlass ? SliderHapticTicks.continuousIntervals : nil)
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)

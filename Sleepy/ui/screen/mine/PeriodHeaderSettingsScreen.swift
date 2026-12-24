@@ -82,7 +82,8 @@ struct PeriodHeaderSettingsScreen: View {
                                     },
                                     onFinished: {
                                         prefs.setPeriodHeaderHanging(hangingUnits)
-                                    })
+                                    },
+                                    hapticIntervals: 20) // -1...1 按 0.1 取整, 共 20 段
                                     .frame(height: 44)
                             }
                         }
