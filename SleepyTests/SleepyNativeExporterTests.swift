@@ -444,3 +444,32 @@ final class SleepyNativeExporterTests: XCTestCase {
         XCTAssertEqual(3, nodes.count)
     }
 }
+
+/// 审计回归: 导出提示与备份成就以系统分享面板的结果为准。
+final class ExportShareOutcomeTests: XCTestCase {
+    private func outcome(completed: Bool, error: Error? = nil) -> (message: String?, recorded: Int) {
+        var recorded = 0
+        let message = ExportScreen.fileShareOutcome(
+            fileName: "a.sleepy", completed: completed, error: error,
+            recordBackup: { recorded += 1 })
+        return (message, recorded)
+    }
+
+    func testCancelledShareStaysSilentAndRecordsNothing() {
+        let result = outcome(completed: false)
+        XCTAssertNil(result.message)
+        XCTAssertEqual(result.recorded, 0)
+    }
+
+    func testCompletedShareReportsFileAndRecordsOnce() {
+        let result = outcome(completed: true)
+        XCTAssertEqual(result.message, L10n.format("export_saved_to", "a.sleepy"))
+        XCTAssertEqual(result.recorded, 1)
+    }
+
+    func testFailedShareReportsFailureAndRecordsNothing() {
+        let result = outcome(completed: false, error: CocoaError(.fileWriteUnknown))
+        XCTAssertEqual(result.message, L10n.format("export_failed"))
+        XCTAssertEqual(result.recorded, 0)
+    }
+}

@@ -258,7 +258,15 @@ struct ExportScreen: View {
             }
         }
         .sheet(item: $shareSheet) { item in
-            ShareSheet(text: item.text, subject: item.subject, url: item.url)
+            ShareSheet(text: item.text, subject: item.subject, url: item.url) { completed, error in
+                // 文件导出以系统分享面板的结果为准; 文本分享的提示在调起时已经给出。
+                guard let fileName = item.url?.lastPathComponent,
+                      let message = Self.fileShareOutcome(
+                        fileName: fileName, completed: completed, error: error,
+                        recordBackup: { AchievementTracker.shared.checkExportBackup() })
+                else { return }
+                snackMessage = message
+            }
         }
         .onAppear {
             allPeriodTables = viewModel.loadAllPeriodTables()
@@ -373,16 +381,21 @@ struct ExportScreen: View {
     // ← exportAndShare: 写临时文件 + 分享(课表/作息表共用, 文件名 sleepy_<目标名>_<stamp>_<ext>)
     private func exportFile(displayName: String, ext: String, mime: String, content: String) {
         let url = Self.temporaryExportURL(displayName: displayName, ext: ext)
-        let fileName = url.lastPathComponent
         do {
             try content.data(using: .utf8)?.write(to: url)
             shareSheet = ShareItem(text: nil, subject: displayName, url: url)
-            snackMessage = L10n.format("export_saved_to", fileName)
-            // 成就：导出备份
-            AchievementTracker.shared.checkExportBackup()
         } catch {
             snackMessage = L10n.format("export_failed")
         }
+    }
+
+    /// 分享面板结束后的处理: 出错报失败; 取消不提示也不记备份; 完成才提示并记一次备份。
+    static func fileShareOutcome(fileName: String, completed: Bool, error: Error?,
+                                 recordBackup: () -> Void) -> String? {
+        if error != nil { return L10n.format("export_failed") }
+        guard completed else { return nil }
+        recordBackup()
+        return L10n.format("export_saved_to", fileName)
     }
 
     static func temporaryExportURL(displayName: String, ext: String,
@@ -509,6 +522,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
     let text: String?
     let subject: String
     let url: URL?
+    let onFinish: (Bool, Error?) -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         var items: [Any] = []
@@ -516,6 +530,9 @@ private struct ShareSheet: UIViewControllerRepresentable {
         if let url = url { items.append(url) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         vc.setValue(subject, forKey: "subject")
+        vc.completionWithItemsHandler = { _, completed, _, error in
+            DispatchQueue.main.async { onFinish(completed, error) }
+        }
         return vc
     }
 
