@@ -271,8 +271,8 @@ enum WatchSyncSnapshot {
         // 私有锁内且每次现读 UserDefaults → 落盘后其读取自然命中镜像年。
         HolidayManager.replaceDiskYears(snapshot.holidayYears)
         applyTransfers(snapshot.transfers, tableIds: tableIds, prefs: prefs)
-        // 冲突默认置顶内存真相源 (手表 UI 直读)
-        ConflictDefaultTopStore.shared.prime(snapshot.conflictDefaultTop)
+        // 冲突默认置顶 (手表 UI 直读内存真相源, 同时落盘供冷启动装载)
+        prefs.setConflictDefaultTop(snapshot.conflictDefaultTop)
         prefs.setGridAutoHideEmptyEvening(snapshot.autoHideEvening)
         prefs.setGridEveningStart(snapshot.eveningStart)
         prefs.setCourseColorMode(snapshot.courseColorMode)

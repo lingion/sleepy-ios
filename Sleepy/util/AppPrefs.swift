@@ -413,6 +413,8 @@ final class AppPrefs {
                 self?.cachedDefaults.invalidateAll()
             }
         )
+        // 内存真相源启动时为空, 必须先装载磁盘值, 否则第一次写入会把旧记录整表覆盖掉。
+        primeConflictDefaultTop()
         // Publish existing installations' saved settings without requiring another toggle.
         syncWidgetPreferences()
         themeKeySubject.send(getThemeKey())

@@ -673,6 +673,25 @@ final class ConflictLayoutEngineTests: XCTestCase {
         XCTAssertEqual(ConflictLayoutEngine.conflictClusterKey(course(7, 3, 5, 2)), "3:5:2")
     }
 
+    /// 冷启动: 新的 AppPrefs 必须先装载磁盘记录, 之后的单键写入不能抹掉旧记录。
+    func testConflictDefaultTopSurvivesColdStart() {
+        let suite = "conflict-default-top-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let previous = ConflictDefaultTopStore.shared.map
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            ConflictDefaultTopStore.shared.map = previous
+        }
+        AppPrefs(defaults: defaults).setConflictDefaultTop(["1:1:2": 7])
+        ConflictDefaultTopStore.shared.map = [:]
+
+        let restarted = AppPrefs(defaults: defaults)
+        XCTAssertEqual(restarted.getConflictDefaultTop(), ["1:1:2": 7])
+        restarted.putConflictDefaultTop("2:3:4", 9)
+        ConflictDefaultTopStore.shared.map = [:]
+        XCTAssertEqual(AppPrefs(defaults: defaults).getConflictDefaultTop(), ["1:1:2": 7, "2:3:4": 9])
+    }
+
     func testPruneConflictDefaultTopDropsDeadKeysAndReps() {
         let live = [course(1, 1, 1, 2), course(2, 1, 2, 2)]
         let stored: [String: Int64] = [
