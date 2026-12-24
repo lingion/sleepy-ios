@@ -225,7 +225,7 @@ private struct WeekViewDayColumn: View {
 
         return VStack(alignment: .center, spacing: 0) {
             // 星期标题
-            Text(weekDayLabels[day.dayOfWeek])
+            Text(DateUtils.localizedDay(day.dayOfWeek))
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(isToday ? s.onPrimaryContainer : s.onSurface)
                 .opacity(greyAlpha)

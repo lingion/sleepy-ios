@@ -174,9 +174,6 @@ struct WeekListIntentWidget: Widget {
 }
 #endif
 
-// 星期标题(英缩写 — 原 dayLabels arrayOf("", "Mon"...))
-let weekDayLabels = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
 /// 列数过滤(决策 D5-12, 对齐 renderWeekList L238-240): visibleDays 空集回退全周防御
 func shownDays(_ data: WeekData) -> [DayData] {
     let visibleDays = AppPrefs.shared.getVisibleDays()
@@ -310,7 +307,7 @@ private struct WeekListDayColumn: View {
 
         return VStack(alignment: .center, spacing: 0) {
             // 星期标题
-            Text(weekDayLabels[day.dayOfWeek])
+            Text(DateUtils.localizedDay(day.dayOfWeek))
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(isToday ? s.onPrimaryContainer : s.onSurface)
                 .opacity(greyAlpha)
