@@ -4,7 +4,9 @@
 // 设计动机: 学生手头只有"导入失败"反馈, 把诊断取证反推到我们这边。
 // 点「导出排查全量包」→ zip 落盘 → 自动拉 UIActivityViewController → 学生微信发回。
 //
-// 隐私: 1B 完全不脱敏 — Cookie/学号/表单值/HTML 原文全保留。学生知道他在发什么。
+// 隐私: 凭据值(Cookie、认证头、票据与口令类参数)在导出边界脱敏, 覆盖网络日志、
+//   控制台、链接与元素清单、存储和网络记录; 页面 HTML、响应正文与下载文件原样保留,
+//   其中可能含姓名与学号。
 //
 // 路径分流 (方案 A):
 //   iOS 沙箱: NSFileManager + 临时目录, 写完 UIApplication 调 share(_:) 拉分享面板
@@ -174,10 +176,10 @@ enum JwCaptureDump {
         try writeFrames(archive: archive, manifest: &manifest, result: result)
         try writeInventory(archive: archive, manifest: &manifest, json: domInventoryJson)
         try writeText(archive: archive, manifest: &manifest, name: "netlog.txt",
-                      content: JwDiagnosticSession.shared.exportNetlog(),
+                      content: redactDiagnosticText(JwDiagnosticSession.shared.exportNetlog()),
                       description: "全程网络请求(方法/状态/MIME/请求头/响应头/重定向)")
         try writeText(archive: archive, manifest: &manifest, name: "console.txt",
-                      content: JwDiagnosticSession.shared.exportConsole(),
+                      content: redactDiagnosticText(JwDiagnosticSession.shared.exportConsole()),
                       description: "WebView console 输出")
         try writeText(archive: archive, manifest: &manifest, name: "cookies-full.txt",
                       content: redactCookies(cookiesFull ?? "(no cookies captured)"),
@@ -186,7 +188,7 @@ enum JwCaptureDump {
                       content: redactJsonSecrets(storageJson ?? "{\"sessionStorage\":{},\"localStorage\":{}}"),
                       description: "Web Storage 键值(凭据值已脱敏)")
         try writeText(archive: archive, manifest: &manifest, name: "2-inline/links.json",
-                      content: linksJson ?? "{\"links\":[],\"selects\":[]}",
+                      content: redactDiagnosticText(linksJson ?? "{\"links\":[],\"selects\":[]}"),
                       description: "页面链接全集 + select 下拉枚举(学期码)")
         try writeResourceReplay(archive: archive, manifest: &manifest, json: resourceReplayJson)
         try writeNetworkLive(archive: archive, manifest: &manifest,
@@ -286,7 +288,7 @@ enum JwCaptureDump {
             body = "{\"url\":\"(no document)\",\"total\":0,\"items\":[]}"
         }
         try writeText(archive: archive, manifest: &manifest, name: "dom-inventory.txt",
-                      content: body,
+                      content: redactDiagnosticText(body),
                       description: "DOM 可点元素清单(a/button/input/select/textarea/label)")
     }
 
@@ -304,7 +306,7 @@ enum JwCaptureDump {
         // 对齐 原版本 rows.toString() — org.json 紧凑格式, 无 prettyPrinted。
         let manifestJson = compactJSONString(rows) ?? "[]"
         try writeText(archive: archive, manifest: &manifest, name: "4-net-replay/manifest.json",
-                      content: manifestJson,
+                      content: redactJsonSecrets(manifestJson),
                       description: "资源重取结果与失败原因")
         for (i, row) in rows.enumerated() {
             // 对齐 原版本 rows.optJSONObject(i) ?: continue — 非对象元素只跳过, 不丢整包。
@@ -406,13 +408,13 @@ enum JwCaptureDump {
         if !replay.isEmpty {
             try writeText(archive: archive, manifest: &manifest,
                           name: "4-net-replay-withparam/manifest.json",
-                          content: compactJSONString(replay) ?? "[]",
+                          content: redactJsonSecrets(compactJSONString(replay) ?? "[]"),
                           description: "基于已观察 POST 请求的重放结果")
         }
         if !weeks.isEmpty {
             try writeText(archive: archive, manifest: &manifest,
                           name: "4-net-replay-weeks/manifest.json",
-                          content: compactJSONString(weeks) ?? "[]",
+                          content: redactJsonSecrets(compactJSONString(weeks) ?? "[]"),
                           description: "基于已观察周参数的 1..25 周重放计划")
         }
         try writeText(archive: archive, manifest: &manifest, name: "6-logs/network-live.json",
@@ -431,7 +433,7 @@ enum JwCaptureDump {
         let downloadText = JwDiagnosticSession.shared.exportDownloads()
         if downloadText.components(separatedBy: "\n").count > 2 {
             try writeText(archive: archive, manifest: &manifest, name: "4-downloads/manifest.txt",
-                          content: downloadText, description: "WebView 下载元数据")
+                          content: redactDiagnosticText(downloadText), description: "WebView 下载元数据")
         }
         // 下载实体 — 桌面 collector 4-downloads/ 对标: 实际文件字节落包
         for (idx, body) in JwDiagnosticSession.shared.exportDownloadBodies() {
@@ -733,6 +735,25 @@ enum JwCaptureDump {
             with: "$1<redacted>",
             options: .regularExpression
         )
+    }
+
+    /// 纯文本日志的脱敏: 认证类请求头与响应头整行值、地址与表单里的凭据参数、
+    /// JSON 片段里的凭据字段、Bearer 令牌。
+    static func redactDiagnosticText(_ text: String) -> String {
+        let rules: [(String, String)] = [
+            (#"(?im)^([ \t]*[<>][ \t]*[^:\n]*(?:cookie|authorization|token|csrf|xsrf|secret|credential|api-?key)[^:\n]*:)[^\n]*"#,
+             "$1 <redacted>"),
+            (#"(?i)([?&;#](?:access_token|refresh_token|id_token|token|ticket|sid|session|sessionid|jsessionid|jwt|authorization|password|passwd|secret|code)=)[^&#;\s"'<>\\]+"#,
+             "$1<redacted>"),
+            (#"(?i)\b((?:jsessionid|sessionid|access_token|refresh_token|token|ticket|password|passwd)=)[^&#;\s"'<>\\]+"#,
+             "$1<redacted>"),
+            (#"(?i)("(?:access_?token|refresh_?token|id_?token|token|password|passwd|secret|ticket|authorization|cookie|set-cookie)"\s*:\s*")(?:\\.|[^"\\])+"#,
+             "$1<redacted>"),
+            (#"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}"#, "$1<redacted>")
+        ]
+        return rules.reduce(text) { out, rule in
+            out.replacingOccurrences(of: rule.0, with: rule.1, options: .regularExpression)
+        }
     }
 
     private static func writeText(
