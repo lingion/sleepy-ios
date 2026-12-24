@@ -392,36 +392,21 @@ private struct Stat: View {
 
 // ← EmptyToday
 private struct EmptyToday: View {
-    @Environment(\.localWakeUpColors) private var colors
     var semesterStatus: DateUtils.SemesterStatus = .inRange
 
     var body: some View {
-        VStack(spacing: 12) {
-            AndroidSettingsIcon(name: .schedule, size: 48)
-                .foregroundColor(colors.onSurfaceVariant)
-            // ★ 学期外: 主副文案换学期状态(不是"今天没课")
-            if semesterStatus != .inRange {
-                Text(semesterStatus == .beforeStart
-                     ? L10n.format("semester_not_started")
-                     : L10n.format("semester_ended"))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                Text(L10n.format("today_semester_out_hint"))
-                    .font(.system(size: 14))
-                    .foregroundColor(colors.onSurfaceVariant)
-            } else {
-                Text(L10n.format("schedule_no_course_today"))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                Text(L10n.format("today_no_course"))
-                    .font(.system(size: 14))
-                    .foregroundColor(colors.onSurfaceVariant)
-            }
+        // ★ 学期外: 主副文案换学期状态(不是"今天没课")
+        if semesterStatus != .inRange {
+            SleepyStateCard(icon: .schedule,
+                            title: semesterStatus == .beforeStart
+                                ? L10n.format("semester_not_started")
+                                : L10n.format("semester_ended"),
+                            message: L10n.format("today_semester_out_hint"))
+        } else {
+            SleepyStateCard(icon: .schedule,
+                            title: L10n.format("schedule_no_course_today"),
+                            message: L10n.format("today_no_course"))
         }
-        .padding(32)
-        .frame(maxWidth: .infinity)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.large)
     }
 }
 

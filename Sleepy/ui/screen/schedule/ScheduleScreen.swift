@@ -1389,95 +1389,32 @@ struct WeekJumpMenu: View {
 
 // ← NoCourseState
 private struct NoCourseState: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
     let tableName: String
     let onAddCourse: () -> Void
     let onImport: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(L10n.format("schedule_empty_name", tableName))
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(colors.onSurface)
-            Text(L10n.format("schedule_empty_name_hint"))
-                .font(.system(size: 14))
-                .foregroundColor(colors.onSurfaceVariant)
-            Button(action: onAddCourse) {
-                Text(L10n.format("schedule_manual_first"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.primary)
-            Button(action: onImport) {
-                Text(L10n.format("schedule_go_manage"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSecondaryContainer)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.secondaryContainer, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.secondaryContainer)
+        SleepyStateCard(title: L10n.format("schedule_empty_name", tableName),
+                        message: L10n.format("schedule_empty_name_hint")) {
+            SleepyBlockActionButton(title: L10n.format("schedule_manual_first"), action: onAddCourse)
+            SleepyBlockActionButton(title: L10n.format("schedule_go_manage"), secondary: true, action: onImport)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 24)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 // ← EmptyState — 主按钮=导入第一张课表, 副按钮=建表流(无表载体时"加课"无从谈起, ← 原版本)
 private struct EmptyState: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
     let onGoImport: () -> Void
     var onCreateTable: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(L10n.format("schedule_empty"))
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(colors.onSurface)
-            Text(L10n.format("schedule_empty_hint"))
-                .font(.system(size: 14))
-                .foregroundColor(colors.onSurfaceVariant)
-            Button(action: onGoImport) {
-                Text(L10n.format("schedule_empty_import"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.primary)
-            Button(action: onCreateTable) {
-                Text(L10n.format("schedule_empty_create_table"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSecondaryContainer)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.secondaryContainer, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.secondaryContainer)
+        SleepyStateCard(title: L10n.format("schedule_empty"),
+                        message: L10n.format("schedule_empty_hint")) {
+            SleepyBlockActionButton(title: L10n.format("schedule_empty_import"), action: onGoImport)
+            SleepyBlockActionButton(title: L10n.format("schedule_empty_create_table"), secondary: true,
+                                    action: onCreateTable)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 24)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
-        // ← 原版本 EmptyState Column 链首 .padding(horizontal = 22.dp)(clip/background 之前 = 卡片外水平边距)
-        .padding(.horizontal, 22)
-        // ← 原版本 外层 Box .align(Alignment.Center): 空态卡在剩余空间垂直/水平居中
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

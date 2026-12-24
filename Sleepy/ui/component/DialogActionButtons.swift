@@ -242,6 +242,46 @@ private struct SleepySnackbarOverlay: ViewModifier {
     }
 }
 
+/// 页面级状态卡: 空、失败等状态共用的图标、标题、说明与可选操作按钮。
+struct SleepyStateCard<Actions: View>: View {
+    var icon: AndroidSettingsIcon.Name? = nil
+    let title: String
+    var message: String? = nil
+    @ViewBuilder var actions: () -> Actions
+
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let icon {
+                AndroidSettingsIcon(name: icon, size: 48)
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundColor(colors.onSurface)
+            if let message {
+                Text(message)
+                    .font(.system(size: 14))
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+            actions()
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .background(colors.surfaceContainer)
+        .cornerRadius(SleepyShapes.large)
+    }
+}
+
+extension SleepyStateCard where Actions == EmptyView {
+    init(icon: AndroidSettingsIcon.Name? = nil, title: String, message: String? = nil) {
+        self.init(icon: icon, title: title, message: message) { EmptyView() }
+    }
+}
+
 /// 页面内的整宽色块按钮, 与添加课程页的保存按钮同款。secondary 用于取消等次级操作。
 struct SleepyBlockActionButton: View {
     let title: String

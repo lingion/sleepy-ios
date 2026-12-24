@@ -1335,3 +1335,4 @@
 "jw_update_group_added" = "Añadidos";
 "jw_update_group_changed" = "Modificados";
 "jw_update_group_removed" = "Eliminados";
+"common_retry" = "Reintentar";
