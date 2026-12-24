@@ -447,7 +447,7 @@ struct ReminderScreen: View {
                         ReminderRescheduler.shared.request()
                     }
                     Text(L10n.t("live_activity_limits"))
-                        .font(.caption)
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(.horizontal, 4)
                         .padding(.bottom, 8)
@@ -463,14 +463,14 @@ struct ReminderScreen: View {
                                     ? "live_activity_schedule_fallback" : "live_activity_schedule_enable_notifications"))
                             }
                         }
-                        .font(.caption)
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(.horizontal, 16)
                         .accessibilityIdentifier("reminder_live_activity_schedule_status")
                     }
                     if !liveActivitiesAllowed {
                         Button(L10n.t("live_activity_permission")) { openNotificationSettings() }
-                            .font(.caption)
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.primary)
                             .buttonStyle(SleepyButtonStyle())
                             .accessibilityIdentifier("reminder_live_activity_settings")

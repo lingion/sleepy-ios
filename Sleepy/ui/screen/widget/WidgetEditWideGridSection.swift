@@ -83,7 +83,7 @@ struct WidgetEditWideGridSection: View {
                     .accessibilityIdentifier("widget_edit_wide_heading")
                 VStack(alignment: .leading, spacing: 12) {
                     if let message = statusMessage {
-                        Text(message).font(.footnote).foregroundColor(colors.onSurfaceVariant)
+                        Text(message).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                             .accessibilityIdentifier("wide-preview-status")
                     }
                     previewCard(for: scope.wideGridSettings.mode)
@@ -171,7 +171,7 @@ struct WidgetEditWideGridSection: View {
         } else {
             ZStack {
                 if previews.status == .loading { SleepyLoadingIndicator() }
-                else { Text(statusMessage ?? L10n.format("widget_wide_grid_preview_error")).font(.footnote) }
+                else { Text(statusMessage ?? L10n.format("widget_wide_grid_preview_error")).font(SettingsLayout.descriptionStyle) }
             }
             .frame(maxWidth: .infinity).aspectRatio(329.0 / 158.0, contentMode: .fit)
         }

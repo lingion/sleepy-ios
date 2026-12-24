@@ -357,10 +357,10 @@ private struct SystemThemeCard: View {
                     .cornerRadius(SleepyShapes.large)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.format("theme_system"))
-                        .font(.body.weight(.medium))
+                        .font(SleepyTypography.titleSmall)
                         .foregroundColor(colors.onSurface)
                     Text(systemSourceDescription)
-                        .font(.caption)
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .accessibilityIdentifier("system_color_source")
                 }
@@ -468,7 +468,7 @@ private struct ThemePaletteCardLabel: View {
 
             HStack(spacing: 4) {
                 Text(name)
-                    .font(.subheadline.weight(.medium))
+                    .font(SleepyTypography.titleSmall)
                     .foregroundColor(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

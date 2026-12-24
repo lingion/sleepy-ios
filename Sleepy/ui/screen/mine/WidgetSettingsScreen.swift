@@ -182,7 +182,7 @@ struct WidgetSettingsScreen: View {
                 }
             )) {
                 Text(L10n.format("settings_watch_time_strip_tomorrow"))
-                    .font(.body)
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -192,11 +192,11 @@ struct WidgetSettingsScreen: View {
             .accessibilityIdentifier("watch_time_strip_tomorrow_toggle")
 
             Text(L10n.format("settings_watch_time_strip_overview"))
-                .font(.footnote)
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
             Text(L10n.format("settings_watch_time_strip_preview_details"))
-                .font(.footnote)
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
         }

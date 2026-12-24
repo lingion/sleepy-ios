@@ -385,7 +385,7 @@ struct WidgetEditAppearanceSection: View {
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 Text(selectedHex ?? L10n.format("widget_background_color_default"))
-                    .font(.footnote)
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 if let removable {
                     Button {
@@ -852,7 +852,7 @@ private struct WidgetEditAliasSection: View {
                         .tint(colors.primary)
                         .accessibilityIdentifier("widget_use_alias")
                         Text(L10n.format(scope.useAlias ? "settings_name_alias" : "settings_name_original"))
-                            .font(.footnote)
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     .padding(16)
@@ -938,7 +938,7 @@ struct WidgetEditCompactWindowSection: View {
                             .accessibilityIdentifier("widget_compact_today_first")
                             Text(L10n.format(scope.compactTodayFirst
                                 ? "widget_edit_compact_today_first" : "widget_edit_compact_today_second"))
-                                .font(.footnote)
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onSurfaceVariant)
                         }
                         .padding(16)

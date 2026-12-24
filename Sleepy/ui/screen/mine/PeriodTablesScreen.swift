@@ -79,7 +79,7 @@ struct PeriodTablesScreen: View {
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("period_table_name_\(pt.id)")
                 Text(L10n.format("period_table_bound_count", bound))
-                    .font(.caption)
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             Spacer()
