@@ -71,7 +71,7 @@
 "notif_tomorrow_text_no_course" = "明日無課,好好休息!";
 "notif_tomorrow_title" = "明天有 %1$d 次課";
 "notif_tomorrow_title_no_course" = "明天沒有課";
-"reminder_class_dnd_title" = "上課自動勿擾";
+"reminder_class_dnd_title" = "上課時靜音本應用提醒";
 "reminder_daily_today_toggle_title" = "今日摘要";
 "reminder_tomorrow_toggle_title" = "明日預告";
 "schedule_nearest_busy_day" = "最近有課的一天";
