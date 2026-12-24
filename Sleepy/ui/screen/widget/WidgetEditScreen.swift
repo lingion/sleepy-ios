@@ -249,7 +249,7 @@ struct WidgetEditAppearanceSection: View {
         if Self.appliesTo(kind: scope.kind) {
             VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
                 Text(L10n.format("widget_appearance_section_title"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("widget_appearance_heading")
 
@@ -286,7 +286,7 @@ struct WidgetEditAppearanceSection: View {
                         scope.onAppearanceChange(WidgetAppearance())
                     } label: {
                         Text(L10n.format("widget_reset_appearance"))
-                            .font(.system(size: 16))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16)
@@ -323,7 +323,7 @@ struct WidgetEditAppearanceSection: View {
         let value = liveAppearance.opacity
         return VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("widget_background_opacity", value))
-                .font(.system(size: 16))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
             NativeBaselineSlider(
                 value: Double(value), range: 0...100,
@@ -368,7 +368,7 @@ struct WidgetEditAppearanceSection: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(L10n.format("widget_background_color"))
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 Text(selectedHex ?? L10n.format("widget_background_color_default"))
@@ -475,9 +475,9 @@ struct WidgetEditAppearanceSection: View {
     private func toggleRow(label: String, isOn: Bool, identifier: String,
                            onChange: @escaping (Bool) -> Void) -> some View {
         Toggle(label, isOn: Binding(get: { isOn }, set: onChange))
-            .toggleStyle(.switch)
+            .toggleStyle(SleepyToggleStyle(showsLabel: true))
             .tint(colors.primary)
-            .font(.system(size: 16))
+            .font(SettingsLayout.itemStyle)
             .padding(.horizontal, 16)
             .accessibilityIdentifier(identifier)
     }
@@ -738,7 +738,7 @@ private struct WidgetEditScheduleSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.format("widget_edit_section_schedule"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.headingStyle)
                 .foregroundColor(colors.onSurface)
                 .accessibilityIdentifier("widget_edit_schedule_heading")
             Spacer().frame(height: 8)
@@ -791,7 +791,7 @@ private struct WidgetEditScheduleSection: View {
         Button(action: onTap) {
             HStack {
                 Text(label)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 if selected {
@@ -824,7 +824,7 @@ private struct WidgetEditAliasSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.format("widget_edit_section_alias"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.headingStyle)
                 .foregroundColor(colors.onSurface)
                 .accessibilityIdentifier("widget_edit_alias_heading")
             Spacer().frame(height: 8)
@@ -835,8 +835,9 @@ private struct WidgetEditAliasSection: View {
                         Toggle(L10n.format("settings_name_alias"), isOn: Binding(
                             get: { scope.useAlias }, set: scope.onUseAliasChange
                         ))
-                        .toggleStyle(.switch)
+                        .toggleStyle(SleepyToggleStyle(showsLabel: true))
                         .tint(colors.primary)
+                        .font(SettingsLayout.itemStyle)
                         .accessibilityIdentifier("widget_use_alias")
                         Text(L10n.format(scope.useAlias ? "settings_name_alias" : "settings_name_original"))
                             .font(SettingsLayout.descriptionStyle)
@@ -870,7 +871,7 @@ private struct WidgetEditAliasSection: View {
         Button(action: onTap) {
             HStack {
                 Text(label)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 if selected {
@@ -911,7 +912,7 @@ struct WidgetEditCompactWindowSection: View {
         if Self.appliesTo(kind: scope.kind, family: scope.family) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L10n.format("widget_edit_compact_title"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer().frame(height: 8)
                 VStack(spacing: 0) {
@@ -920,8 +921,9 @@ struct WidgetEditCompactWindowSection: View {
                             Toggle(L10n.format("widget_edit_compact_today_first"), isOn: Binding(
                                 get: { scope.compactTodayFirst }, set: scope.onCompactTodayFirstChange
                             ))
-                            .toggleStyle(.switch)
+                            .toggleStyle(SleepyToggleStyle(showsLabel: true))
                             .tint(colors.primary)
+                            .font(SettingsLayout.itemStyle)
                             .accessibilityIdentifier("widget_compact_today_first")
                             Text(L10n.format(scope.compactTodayFirst
                                 ? "widget_edit_compact_today_first" : "widget_edit_compact_today_second"))
@@ -958,7 +960,7 @@ struct WidgetEditCompactWindowSection: View {
                 MaterialSelectionIndicator(kind: .radio, selected: selected)
                     .frame(width: 48, height: 48)
                 Text(label)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .padding(.leading, SettingsLayout.controlGap)
                 Spacer()
