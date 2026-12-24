@@ -35,6 +35,7 @@ struct DialogActionButtons: View {
     var destructive: Bool = false
     var thirdDestructive: Bool = false
     var confirmEnabled: Bool = true
+    var thirdEnabled: Bool = true
     // XCUITest 锚点 (G5): 调用方可给确认/取消键挂 identifier
     // (提醒页 reminder_time_confirm / reminder_time_cancel)。默认 nil = 其他调用方零变化。
     var confirmIdentifier: String? = nil
@@ -78,7 +79,7 @@ struct DialogActionButtons: View {
                         blockButton(text: thirdText, onClick: onThird,
                                     container: thirdDestructive ? colors.errorContainer : colors.secondaryContainer,
                                     content: thirdDestructive ? colors.onErrorContainer : colors.onSecondaryContainer,
-                                    enabled: true,
+                                    enabled: thirdEnabled,
                                     width: remainingWidth * thirdWeight)
                     }
                     blockButton(text: confirmText, onClick: onConfirm,
@@ -105,7 +106,7 @@ struct DialogActionButtons: View {
                         blockButton(text: thirdText, onClick: onThird,
                                     container: thirdDestructive ? colors.errorContainer : colors.secondaryContainer,
                                     content: thirdDestructive ? colors.onErrorContainer : colors.onSecondaryContainer,
-                                    enabled: true,
+                                    enabled: thirdEnabled,
                                     width: nil)
                     }
                     blockButton(text: confirmText, onClick: onConfirm,
