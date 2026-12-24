@@ -203,6 +203,7 @@ private let jwDateRegex = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}
 private let jwHmRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
 
 struct JwImportFlow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
     @Environment(\.dismiss) private var dismiss
@@ -1302,7 +1303,7 @@ struct JwImportFlow: View {
                 }
                 guard !didFinishFlow, previewGeneration == generation else { return }
                 if targetTableId != nil { try AddCoursesImport.validate(preview.parseResult) }
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial) {
                     importPreview = preview
                 }
                 loadPeriodTables()

@@ -301,6 +301,7 @@ extension AllTablesScreen {
 
 // 设置页统一顶栏(← TopAppBar 模式, 各设置页共用)
 struct SettingsTopBar<Trailing: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     enum LeadingStyle {
         case back      // Push navigation: chevron.left, id: "topbar_back", label: "back"
         case close     // Modal presentation: xmark.circle.fill, id: "topbar_close"(可用 backIdentifier 覆盖), label: "action_close"
@@ -402,7 +403,7 @@ struct SettingsTopBar<Trailing: View>: View {
             }
         )
         // ← pinnedScrollBehavior 滚动联动色变(M3 tonal elevation 等价)
-        .animation(.easeInOut(duration: 0.2), value: scrolled)
+        .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastEffects, value: scrolled)
     }
 }
 

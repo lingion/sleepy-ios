@@ -19,6 +19,7 @@ import SwiftUI
 import UIKit
 
 struct CustomThemeEditorScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
 
@@ -118,7 +119,7 @@ struct CustomThemeEditorScreen: View {
                             icon: .tune,
                             title: L10n.format("theme_editor_manual"),
                             desc: L10n.format("theme_editor_manual_desc"),
-                            onClick: { withAnimation(.easeInOut(duration: 0.15)) { manualExpanded.toggle() } }
+                            onClick: { withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) { manualExpanded.toggle() } }
                         )
                     }
 

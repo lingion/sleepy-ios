@@ -71,6 +71,7 @@ let jwConsoleShimJs = """
 """
 
 struct JwWebViewLoginScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // (WISEDU_FETCH_JS 定义在文件尾 WiseduFetchJs enum; 前置引用走 static)
 
     @Environment(\.localWakeUpColors) private var colors
@@ -253,7 +254,7 @@ struct JwWebViewLoginScreen: View {
                 }
 
                 Button {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                    withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) {
                         glassToolbarExpanded.toggle()
                         if !glassToolbarExpanded { editingUrl = false }
                     }

@@ -227,18 +227,13 @@ struct SectionHeader: View {
     }
 }
 
-// ← 原版本 AnimatedVisibility/expandVertically 默认 spec = spring(NoBouncy, StiffnessMediumLow≈400)
-//   → iOS 等价 dampingFraction 1.0(无回弹), response = 2π/√400 ≈ 0.31。
-//   thumb 类弹簧另见 SleepyMotion.sleepyThumbSpring(High 硬度 0.18, 不同用途不同档)。
-let sleepySettingsExpand = Animation.spring(response: 0.31, dampingFraction: 1.0)
-
 // ← SettingsCard: 折叠卡(箭头随展开旋转, 内容高度+淡入同拍)
 //
 // 展开动画 ← 原版本 AnimatedVisibility(expandVertically()+fadeIn() /
 // shrinkVertically()+fadeOut()): Compose 侧可见性切换由 AnimatedVisibility 自带
 // 动画, 不依赖调用方是否包动画; iOS 的 transition 只在「动画事务内的状态变更」
 // 生效, 而调用方(GeneralSettingsScreen.toggleSection)是裸改状态 —— 因此这里用
-// .animation(sleepySettingsExpand, value: expanded): 无论状态来自卡片点击还是
+// .animation(value: expanded): 无论状态来自卡片点击还是
 // 外部切 set, 都与 原版本 一样自动展开/收起。箭头 .rotationEffect(对应
 // animateFloatAsState)与内容 .transition 由同一 value 驱动 → 同拍。
 struct SettingsCard<Content: View>: View {
@@ -297,7 +292,7 @@ struct SettingsCard<Content: View>: View {
                 //   零行内距(卡已垫 16, 行不重复)。classic 不画行线, 与安卓一致。
                 .environment(\.settingsOptionRowInset, 0)
                 .environment(\.settingsGroupedSeparators, uiStyle == .liquidGlass)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,7 +300,7 @@ struct SettingsCard<Content: View>: View {
         .cornerRadius(SleepyShapes.large)
         // 高度展开 + 箭头旋转 + 内容淡入统一由 expanded 变化驱动(= 原实现
         // AnimatedVisibility/animateFloatAsState 的「谁切都动画」), 不依赖调用方包 withAnimation
-        .animation(reduceMotion ? nil : sleepySettingsExpand, value: expanded)
+        .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: expanded)
     }
 }
 

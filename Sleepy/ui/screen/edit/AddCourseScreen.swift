@@ -1393,6 +1393,7 @@ private struct SwitchRow: View {
 
 // ← MeetingBlockEditor (issue#23 逐卡: 卡内两个独立开关 — 非常规节次 / 非常规时间)
 private struct MeetingBlockEditor: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
     let title: String
@@ -1456,7 +1457,7 @@ private struct MeetingBlockEditor: View {
                     .accessibilityLabel(L10n.t("delete_slot"))
                     .accessibilityIdentifier("course_slot_\(block.id)_remove")
                 }
-                Button { withAnimation(.easeInOut(duration: 0.2)) { block.isExpanded.toggle() } } label: {
+                Button { withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) { block.isExpanded.toggle() } } label: {
                     AndroidSettingsIcon(name: .expandMore, size: 24)
                         .rotationEffect(.degrees(block.isExpanded ? 180 : 0))
                         .frame(width: style == .liquidGlass ? nil : 48,

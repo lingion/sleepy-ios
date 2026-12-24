@@ -137,6 +137,7 @@ func groupByLetter(_ schools: [JwSchoolInfo]) -> [SchoolSection] {
 }
 
 struct SchoolSelectScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.scenePhase) private var scenePhase
     let onSchoolSelected: (JwSchoolInfo) -> Void
@@ -415,7 +416,7 @@ struct SchoolSelectScreen: View {
                                         proxy.scrollTo("header_\(letter)", anchor: .top)
                                     } else {
                                         // Smooth spring animation on discrete tap or gesture end
-                                        withAnimation(.easeOut(duration: 0.2)) {
+                                        withAnimation(reduceMotion ? nil : SleepyMotionPolicy(reduceMotion: reduceMotion).defaultEffects) {
                                             proxy.scrollTo("header_\(letter)", anchor: .top)
                                         }
                                     }

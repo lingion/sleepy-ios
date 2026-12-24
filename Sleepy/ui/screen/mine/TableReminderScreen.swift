@@ -32,7 +32,7 @@ struct TableReminderCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(reduceMotion ? nil : sleepySettingsExpand) {
+                withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) {
                     expanded.toggle()
                 }
             } label: {
@@ -61,14 +61,14 @@ struct TableReminderCard: View {
                 )
                 .padding(.top, SettingsLayout.headerGap)
                 .padding(.bottom, SettingsLayout.cardInset)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)
             }
         }
         .padding(.horizontal, SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
-        .animation(reduceMotion ? nil : sleepySettingsExpand, value: expanded)
+        .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: expanded)
         .onAppear {
             tablesCancellable = repo.observeAllTables()
                 .catch { _ in Just<[TimeTableEntity]>([]) }
