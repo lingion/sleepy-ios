@@ -1338,3 +1338,4 @@
 "jw_update_group_changed" = "修改课程";
 "jw_update_group_removed" = "移除课程";
 "common_retry" = "重试";
+"write_failed" = "操作未完成，请重试";

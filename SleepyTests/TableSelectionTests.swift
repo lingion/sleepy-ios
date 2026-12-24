@@ -1,5 +1,6 @@
 import XCTest
 import Combine
+import GRDB
 @testable import Sleepy
 
 /// 测试与宿主 App 共用 AppPrefs.shared, 而内存库的课表 id 从 1 开始。
@@ -197,6 +198,41 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertEqual(try repo.getAllTables().count, 2)
         XCTAssertFalse(repo.canUndo, "放弃的空表不应进撤回栈")
         XCTAssertTrue(repo.canRedo, "建表前的重做记录应保留")
+    }
+
+    func testFailedTableInsertKeepsSelectionAndReportsIt() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let a = try repo.insertTable(TimeTableEntity(name: "A", startDate: "2026-09-07", isDefault: true))
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.selectedTableId == a }
+        var failures: [String] = []
+        let token = vm.writeFailures.sink { failures.append($0) }
+        defer { token.cancel() }
+        try await db.dbQueue.write {
+            try $0.execute(sql: "CREATE TRIGGER block_insert BEFORE INSERT ON time_tables BEGIN SELECT RAISE(ABORT, 'x'); END")
+        }
+
+        XCTAssertEqual(vm.createEmptyTable(), 0)
+        XCTAssertEqual(vm.state.selectedTableId, a)
+        XCTAssertEqual(failures.count, 1)
+    }
+
+    func testFailedUndoIsNotReportedAsEmptyHistory() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let a = try repo.insertTable(TimeTableEntity(name: "A", startDate: "2026-09-07", isDefault: true))
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.selectedTableId == a }
+        var failures: [String] = []
+        let token = vm.writeFailures.sink { failures.append($0) }
+        defer { token.cancel() }
+        try await db.dbQueue.write {
+            try $0.execute(sql: "CREATE TRIGGER block_delete BEFORE DELETE ON time_tables BEGIN SELECT RAISE(ABORT, 'x'); END")
+        }
+
+        XCTAssertTrue(vm.undoLastChange(), "写库失败不能当作没有可撤回的操作")
+        XCTAssertEqual(failures.count, 1)
     }
 
     func testWatchPayloadCarriesTheSelectionAndOlderPayloadsStillDecode() throws {

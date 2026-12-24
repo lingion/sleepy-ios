@@ -1337,3 +1337,4 @@
 "jw_update_group_changed" = "修改課程";
 "jw_update_group_removed" = "移除課程";
 "common_retry" = "重試";
+"write_failed" = "操作未完成，請重試";

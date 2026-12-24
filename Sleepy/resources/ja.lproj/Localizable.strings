@@ -1337,3 +1337,4 @@
 "jw_update_group_changed" = "変更";
 "jw_update_group_removed" = "削除";
 "common_retry" = "再試行";
+"write_failed" = "操作を完了できませんでした。もう一度お試しください。";

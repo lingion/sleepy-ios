@@ -564,6 +564,7 @@ struct AppRoot: View {
     @State private var importTargetTableId: Int64? = nil
     @State private var importInitialText: String?
     @State private var externalImportError: String?
+    @State private var writeFailureMessage: String?
     @State private var jwImportActive = false
     // 直接/外部草稿入口独立呈现，不伪造导入方式页作为返回目标。
     @State private var jwReturn = JwImportReturnState(origin: .direct)
@@ -576,6 +577,8 @@ struct AppRoot: View {
         // The native navigation host retains the tab root and each pushed page.
         mainContent
         .background(WindowGeometryProbe(onChange: { root.updateWindowSize($0) }))
+        .sleepySnackbar($writeFailureMessage, identifier: "write_failure_snackbar", bottomPadding: 80)
+        .onReceive(root.scheduleViewModel.writeFailures) { writeFailureMessage = $0 }
         // 挂在主题 modifier 内侧, 弹窗才能拿到当前配色与界面风格。
         .centeredDialog(isPresented: Binding(
             get: { externalImportError != nil },

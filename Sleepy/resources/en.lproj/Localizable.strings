@@ -1336,3 +1336,4 @@
 "jw_update_group_changed" = "Changed";
 "jw_update_group_removed" = "Removed";
 "common_retry" = "Retry";
+"write_failed" = "Could not complete the action. Please try again.";
