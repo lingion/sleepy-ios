@@ -374,10 +374,10 @@ struct HolidaySettingsScreen: View {
                         AndroidSettingsIcon(name: .edit, size: 24)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
-                    .frame(minHeight: 48)
+                    .frame(minHeight: SettingsLayout.minRowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SleepyButtonStyle())
                 .accessibilityIdentifier("holiday_date_edit_" + seg.id)
             }
             addEntryButton
@@ -533,10 +533,10 @@ private struct HolidayCollapsibleGroup<Content: View>: View {
                         .foregroundColor(colors.onSurfaceVariant)
                         .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
-                .frame(minHeight: 48)
+                .frame(minHeight: SettingsLayout.minRowHeight)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SleepyButtonStyle())
             .accessibilityIdentifier(identifier)
             .accessibilityValue(expanded ? "expanded" : "collapsed")
             if expanded { content() }

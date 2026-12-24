@@ -162,7 +162,7 @@ struct WidgetSettingsScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                AndroidMaterialIcon(name: .chevronRight, size: 20).foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainer).cornerRadius(SleepyShapes.large)
@@ -214,8 +214,7 @@ struct WidgetSettingsScreen: View {
                     .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
-                AndroidMaterialIcon(name: .chevronRight, size: 20)
-                    .foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

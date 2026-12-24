@@ -669,8 +669,7 @@ private struct MigrationSection: View {
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                AndroidMaterialIcon(name: .chevronRight, size: 20)
-                    .foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
             }
             .padding(16)
             .opacity(busy ? 0.5 : 1)

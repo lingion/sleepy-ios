@@ -21,6 +21,16 @@ enum SettingsLayout {
     static let descriptionStyle = Font.system(size: 12)
 }
 
+/// 进入下一级的箭头: 各设置页共用, 透明度一致。
+struct SettingsDisclosureIndicator: View {
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        AndroidMaterialIcon(name: .chevronRight, size: 20)
+            .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
+    }
+}
+
 struct SettingsSection<Content: View>: View {
     let title: String
     var first = false
@@ -174,8 +184,7 @@ struct SettingsListRow: View {
                         }
                     }
                     Spacer()
-                    AndroidMaterialIcon(name: .chevronRight, size: 20)
-                        .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
+                    SettingsDisclosureIndicator()
                         .accessibilityIdentifier("settings-disclosure")
                 }
                 .padding(.horizontal, SettingsLayout.cardInset)

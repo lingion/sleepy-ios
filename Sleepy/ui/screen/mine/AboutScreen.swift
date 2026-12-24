@@ -227,9 +227,8 @@ struct AboutScreen: View {
                                         .foregroundColor(colors.onSurfaceVariant)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                AndroidMaterialIcon(name: .chevronRight, size: 20)
+                                SettingsDisclosureIndicator()
                                     .frame(width: SettingsLayout.minRowHeight, height: SettingsLayout.minRowHeight)
-                                    .foregroundColor(colors.onSurfaceVariant)
                             }
                         }
                         .buttonStyle(SleepyButtonStyle())

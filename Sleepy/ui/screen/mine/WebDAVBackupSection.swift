@@ -84,13 +84,11 @@ struct WebDAVBackupSection: View {
             HStack(spacing: 12) {
                 Text(L10n.t(title)).foregroundColor(colors.onSurface)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 48)
+            .frame(minHeight: SettingsLayout.minRowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(SleepyButtonStyle())
