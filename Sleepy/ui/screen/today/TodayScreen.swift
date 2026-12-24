@@ -537,6 +537,5 @@ private struct TodayCourseCard: View {
         .background(bg)
         .cornerRadius(SleepyShapes.large)
         .accessibilityIdentifier("today_course_\(course.id)")
-        .accessibilityLabel(course.courseName)
     }
 }
