@@ -262,7 +262,7 @@ private struct TodayLaneRow: View {
                             .frame(width: TodayAgendaLayout.dividerWidth)
                     }
                     let laneCourses = coursesByLane[li] ?? []
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         ForEach(laneCourses) { laneCourse in
                             TodayCourseCard(course: laneCourse, timeJson: timeJson,
                                             groupRows: groupRowsById[laneCourse.groupId] ?? [laneCourse],
@@ -340,7 +340,7 @@ private struct TodayHeader: View {
                     .accessibilityIdentifier("today_jump_nearest_busy_day_button")
                 }
             }
-            Spacer().frame(height: 6)
+            Spacer().frame(height: SettingsLayout.descriptionGap)
             HStack(alignment: .bottom, spacing: 8) {
                 MainTabTitle(text: L10n.format("date_long_format", comps.month ?? 1, comps.day ?? 1),
                              color: colors.onSurface)
@@ -465,9 +465,9 @@ private struct TodayCourseCard: View {
             Group {
                 if showsSide {
                     HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(nodeLabel)
-                                .font(.system(size: textSize, weight: .bold))
+                                .font(.system(size: max(13, textSize * 14 / 16), weight: .semibold))
                                 .foregroundColor(fg)
                             if let time = time {
                                 Text(time)
@@ -495,10 +495,10 @@ private struct TodayCourseCard: View {
                         Spacer(minLength: 0)
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(nodeLabel)
-                                .font(.system(size: max(13, textSize * 14 / 16), weight: .bold))
+                                .font(.system(size: max(13, textSize * 14 / 16), weight: .semibold))
                                 .foregroundColor(fg)
                             if let time = time {
                                 Text(time)
@@ -524,7 +524,8 @@ private struct TodayCourseCard: View {
                 }
             }
             .multilineTextAlignment(.leading)
-            .padding(12)
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, SettingsLayout.rowInset)
         }
         .buttonStyle(SleepyButtonStyle())
         .background(bg)

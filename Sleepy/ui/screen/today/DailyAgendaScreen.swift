@@ -65,7 +65,7 @@ struct DailyAgendaScreen: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     Text(fullDateFormatter.string(from: date))
-                        .font(.system(size: 16, weight: .medium)) // ← titleMedium
+                        .font(SleepyTypography.titleMedium)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if failed {
@@ -77,7 +77,7 @@ struct DailyAgendaScreen: View {
                             SleepyStateCard(icon: .schedule, title: L10n.t("agenda_empty"))
                         } else {
                             Text(L10n.format("agenda_count", agenda.items.count, agenda.tableCount))
-                                .font(.system(size: 16))
+                                .font(SleepyTypography.bodyLarge)
                                 .foregroundColor(colors.onSurface)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             ForEach(Array(agenda.items.enumerated()), id: \.offset) { _, item in
@@ -120,16 +120,16 @@ private struct AgendaItemCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.timeText(unknownTime: L10n.t("agenda_time_unknown")))
-                .font(.system(size: 12, weight: .medium)) // ← labelLarge
+                .font(SleepyTypography.labelMedium)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(item.first.course.courseName)
-                .font(.system(size: 16, weight: .medium)) // ← titleMedium
+                .font(SettingsLayout.contentNameStyle)
                 .foregroundColor(colors.onSurface)
             Text(item.first.course.room.isBlank ? L10n.t("notif_room_unknown") : item.first.course.room)
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(item.sourceNames(unknownTable: L10n.t("agenda_table_unknown")))
-                .font(.system(size: 12)) // ← bodySmall
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
