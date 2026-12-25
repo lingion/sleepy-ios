@@ -510,7 +510,7 @@ struct AddCourseScreen: View {
                         let block = bindingForBlock(withId: first.id)
                         Text(quickAddSummary(slot, table: table))
                             .foregroundColor(colors.onSurfaceVariant)
-                            .font(SettingsLayout.itemStyle)
+                            .sleepyScaledFont(14, relativeTo: .subheadline)
                             .accessibilityIdentifier("course_quick_add_summary")
                         FieldTextField(text: $courseName, label: L10n.format("course_name_required"),
                                        isError: sameNameCourse != nil, focusTrigger: courseNameFocusTrigger)

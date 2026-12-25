@@ -38,7 +38,7 @@ struct DatePickerField: View {
                     .accessibilityIdentifier("field_\(label)")
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(label).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
+                        Text(label).sleepyScaledFont(12, relativeTo: .caption).foregroundColor(colors.onSurfaceVariant)
                         Button(action: openPicker) {
                             Label {
                                 Text(value.isEmpty ? L10n.format("select_date") : value)
@@ -225,7 +225,7 @@ struct TimePickerField: View {
                 .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
             } else if style == .liquidGlass {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(label).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
+                    Text(label).sleepyScaledFont(12, relativeTo: .caption).foregroundColor(colors.onSurfaceVariant)
                     Button(action: openPicker) {
                         Label(value.isEmpty
                               ? (showsPendingHint ? L10n.format("slot_pending") : L10n.format("select_time")) : value,

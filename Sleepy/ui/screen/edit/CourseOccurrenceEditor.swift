@@ -273,7 +273,7 @@ struct CourseOccurrenceEditor: View {
         if style == .liquidGlass {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.format("occurrence_date"))
-                    .font(SettingsLayout.descriptionStyle)
+                    .sleepyScaledFont(12, relativeTo: .caption)
                     .foregroundColor(colors.onSurfaceVariant)
                 Button {
                     pickerDate = date

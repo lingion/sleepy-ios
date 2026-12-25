@@ -1565,7 +1565,7 @@ struct JwImportFlow: View {
                     JwSourceSuggestions(importSourceJson: importSourceJson)
                     if !configComboScheduleJson.isEmpty {
                         Text(L10n.t("jw_combo_saved_with_new_timetable"))
-                            .font(SettingsLayout.descriptionStyle)
+                            .sleepyScaledFont(12, relativeTo: .footnote)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     TimeSlotEditor(rows: $configRows,
