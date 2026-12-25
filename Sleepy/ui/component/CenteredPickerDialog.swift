@@ -7,6 +7,8 @@ struct CenteredPickerDialog<Content: View>: View {
     let title: String
     var titleIdentifier: String? = nil
     var maxContentHeight: CGFloat = 360
+    /// 只有标题和按钮的弹窗传 false: 空正文测不出高度, 会按最大高度留出一块空白。
+    var showsContent = true
     let onDismiss: () -> Void
     var footer: AnyView? = nil
     @ViewBuilder let content: () -> Content
@@ -16,10 +18,11 @@ struct CenteredPickerDialog<Content: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let desiredContentHeight = min(measuredHeight > 0 ? measuredHeight : maxContentHeight,
-                                           maxContentHeight)
+            let desiredContentHeight = showsContent
+                ? min(measuredHeight > 0 ? measuredHeight : maxContentHeight, maxContentHeight)
+                : 0
             let minimumContentHeight = min(desiredContentHeight, 56)
-            let gapCount: CGFloat = footer == nil ? 1 : 2
+            let gapCount: CGFloat = (showsContent ? 1 : 0) + (footer == nil ? 0 : 1)
             // The keyboard can leave less height than the regular outer margin,
             // padding and gaps alone. Give those spaces up before clipping a
             // complete field; the title and fixed actions keep their own height.
@@ -46,17 +49,19 @@ struct CenteredPickerDialog<Content: View>: View {
                                 .onAppear { updateMeasured(&titleHeight, to: proxy.size.height) }
                                 .onChange(of: proxy.size.height) { updateMeasured(&titleHeight, to: $0) }
                         })
-                    ScrollView {
-                        content().frame(maxWidth: .infinity)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .background(GeometryReader { proxy in
-                                Color.clear
-                                    .onAppear { updateMeasured(&measuredHeight, to: proxy.size.height) }
-                                    .onChange(of: proxy.size.height) { updateMeasured(&measuredHeight, to: $0) }
-                            })
+                    if showsContent {
+                        ScrollView {
+                            content().frame(maxWidth: .infinity)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .background(GeometryReader { proxy in
+                                    Color.clear
+                                        .onAppear { updateMeasured(&measuredHeight, to: proxy.size.height) }
+                                        .onChange(of: proxy.size.height) { updateMeasured(&measuredHeight, to: $0) }
+                                })
+                        }
+                        .scrollDismissesKeyboardImmediatelyCompat()
+                        .frame(height: contentHeight)
                     }
-                    .scrollDismissesKeyboardImmediatelyCompat()
-                    .frame(height: contentHeight)
                     if let footer {
                         footer.fixedSize(horizontal: false, vertical: true)
                             .background(GeometryReader { proxy in
@@ -114,7 +119,8 @@ extension View {
                 isPresented.wrappedValue = false
                 onCancel()
             }
-            CenteredPickerDialog(title: title, titleIdentifier: titleIdentifier, onDismiss: cancel, footer: AnyView(
+            CenteredPickerDialog(title: title, titleIdentifier: titleIdentifier,
+                                 showsContent: message != nil, onDismiss: cancel, footer: AnyView(
                 DialogActionButtons(
                     confirmText: confirmText,
                     onConfirm: {
