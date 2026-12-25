@@ -770,7 +770,7 @@
 "reminder_date_rules_makeup_workday" = "补班日提醒";
 "reminder_date_rules_ordinary_weekend" = "普通周末提醒";
 "reminder_date_rules_public_holiday" = "法定节假日提醒";
-"reminder_date_rules_subtitle" = "关闭时所有日期照常发送提醒；开启后可分别设置日期类型，同时影响每日摘要、课前提醒、实况活动和「上课时静音本应用提醒」。";
+"reminder_date_rules_subtitle" = "开启后可按日期类型分别设置，对所有提醒和上课静音生效";
 "reminder_date_rules_title" = "按日期设置提醒";
 "reminder_date_rules_transfer_holiday" = "调休放假日提醒";
 "reminder_preview_date" = "%@（%@）";
@@ -1181,7 +1181,7 @@
 "schedule_previous_week" = "上一周";
 "schedule_next_week" = "下一周";
 
-"live_activity_limits" = "通知提醒与实况活动可分别开启。iOS 26 起可预约近期课程，到点由系统提醒；预约数量受限，再次打开 Sleepy 会补充。旧系统需在前台启动。卡片显示固定课程时间，下课后可能保留过期卡片，打开应用可清理。后台刷新不保证执行，不能覆盖整个学期。 两者同时开启时，后台可能出现两次提示。";
+"live_activity_limits" = "可预约的课程数量有限，再次打开 Sleepy 会补充；iOS 26 之前需在前台启动。下课后卡片可能停留，打开应用即可清理。与通知同时开启时可能提示两次。";
 "live_activity_scheduled_count" = "已预约 %d 次课前实况活动";
 "live_activity_scheduled_through" = "当前最远预约：%@";
 "live_activity_schedule_fallback" = "部分实况活动未能预约，已开启的通知提醒继续保留。";

@@ -269,7 +269,7 @@ struct ReminderScreen: View {
                     .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .tint(colors.secondaryContainer)
-                    .padding(.bottom, SettingsLayout.rowInset)
+                    .padding(.vertical, SettingsLayout.rowInset)
                     .accessibilityIdentifier("reminder_date_rules_advanced_button")
                 }
             }

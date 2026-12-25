@@ -769,7 +769,7 @@
 "reminder_date_rules_makeup_workday" = "振替出勤日のリマインダー";
 "reminder_date_rules_ordinary_weekend" = "通常の週末のリマインダー";
 "reminder_date_rules_public_holiday" = "祝日のリマインダー";
-"reminder_date_rules_subtitle" = "オフではすべての日に通知します。オンにすると日付の種類ごとに設定できます。日次概要、授業前通知、ライブアクティビティ、「授業中はアプリの通知を消音」に適用されます。";
+"reminder_date_rules_subtitle" = "オンにすると日付の種類ごとに設定できます。すべての通知と授業中の消音に適用されます。";
 "reminder_date_rules_title" = "日付ごとにリマインダーを設定";
 "reminder_date_rules_transfer_holiday" = "振替休日のリマインダー";
 "reminder_preview_date" = "%@（%@）";
@@ -1180,7 +1180,7 @@
 "schedule_previous_week" = "前の週";
 "schedule_next_week" = "次の週";
 
-"live_activity_limits" = "通知とライブアクティビティは個別に設定できます。iOS 26 以降では直近の授業を予約でき、時刻になるとシステムが通知します。予約数には制限があるため、Sleepy を開いて補充してください。旧システムでは前面での開始が必要です。授業時刻は固定表示され、終了後のカードは再度アプリを開くと削除されます。バックグラウンド更新や学期全体の自動表示は保証されません。 両方を有効にすると、バックグラウンドで通知が重複する場合があります。";
+"live_activity_limits" = "予約できる授業数には限りがあり、Sleepy を開くと補充されます。iOS 26 より前は前面での開始が必要です。終了後のカードはアプリを開くと消えます。通知と併用すると二重に表示される場合があります。";
 "live_activity_scheduled_count" = "授業前のライブアクティビティを %d 件予約済み";
 "live_activity_scheduled_through" = "予約済みの最終授業：%@";
 "live_activity_schedule_fallback" = "一部の予約に失敗しました。有効な通知リマインダーは維持されます。";

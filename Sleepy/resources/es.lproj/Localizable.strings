@@ -769,7 +769,7 @@
 "reminder_date_rules_makeup_workday" = "Recordatorios de días de recuperación";
 "reminder_date_rules_ordinary_weekend" = "Recordatorios de fines de semana normales";
 "reminder_date_rules_public_holiday" = "Recordatorios de festivos oficiales";
-"reminder_date_rules_subtitle" = "Desactivado, todas las fechas siguen enviando recordatorios. Activado, puedes configurar cada tipo. Afecta resúmenes diarios, avisos antes de clase, Actividades en directo y “Silenciar avisos en clase”.";
+"reminder_date_rules_subtitle" = "Configura cada tipo de fecha. Se aplica a todos los avisos y al silencio en clase.";
 "reminder_date_rules_title" = "Recordatorios por fecha";
 "reminder_date_rules_transfer_holiday" = "Recordatorios de festivos asignados";
 "reminder_preview_date" = "%@ (%@)";
@@ -1180,7 +1180,7 @@
 "schedule_previous_week" = "Semana anterior";
 "schedule_next_week" = "Semana siguiente";
 
-"live_activity_limits" = "Las notificaciones y las actividades en directo se activan por separado. iOS 26 permite programar un número limitado de próximas clases; abre Sleepy para reponerlas. Los sistemas anteriores requieren iniciar la actividad en primer plano. Las tarjetas muestran horarios fijos y pueden permanecer tras la clase hasta volver a abrir Sleepy. La actualización en segundo plano no garantiza cobertura de todo el semestre. Con ambos canales activados, los avisos en segundo plano pueden aparecer dos veces.";
+"live_activity_limits" = "Solo se puede programar un número limitado de clases; abre Sleepy para añadir más. Antes de iOS 26 hay que iniciarla en primer plano. Las tarjetas pueden quedar tras la clase hasta abrir Sleepy. Con las notificaciones activadas, los avisos pueden repetirse.";
 "live_activity_scheduled_count" = "%d actividades en directo programadas";
 "live_activity_scheduled_through" = "Última clase programada: %@";
 "live_activity_schedule_fallback" = "No se pudieron programar algunas actividades. Se conservan los avisos de notificación activados.";

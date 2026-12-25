@@ -769,7 +769,7 @@
 "reminder_date_rules_makeup_workday" = "Makeup workday reminders";
 "reminder_date_rules_ordinary_weekend" = "Ordinary weekend reminders";
 "reminder_date_rules_public_holiday" = "Legal holiday reminders";
-"reminder_date_rules_subtitle" = "When off, every date still sends reminders. When on, configure date types separately. This affects daily summaries, before-class reminders, Live Activities, and “Mute app alerts in class”.";
+"reminder_date_rules_subtitle" = "Set each date type separately. Applies to all reminders and class mute.";
 "reminder_date_rules_title" = "Date-based reminders";
 "reminder_date_rules_transfer_holiday" = "Mapped holiday reminders";
 "reminder_preview_date" = "%@ (%@)";
@@ -1180,7 +1180,7 @@
 "schedule_previous_week" = "Previous week";
 "schedule_next_week" = "Next week";
 
-"live_activity_limits" = "Notifications and Live Activities can be enabled separately. iOS 26 can schedule a limited number of upcoming classes; reopen Sleepy to replenish them. Older systems require a foreground start. Cards show fixed class times and may remain after class until Sleepy can clean them up. Background refresh is opportunistic; semester-long coverage is not guaranteed. With both channels enabled, background alerts may appear twice.";
+"live_activity_limits" = "Only a limited number of classes can be scheduled; reopen Sleepy to add more. Before iOS 26, start it in the foreground. Cards may stay after class until you open Sleepy. With notifications also on, alerts may appear twice.";
 "live_activity_scheduled_count" = "%d upcoming Live Activities scheduled";
 "live_activity_scheduled_through" = "Latest scheduled class: %@";
 "live_activity_schedule_fallback" = "Some activities could not be scheduled. Enabled notification reminders are retained.";
