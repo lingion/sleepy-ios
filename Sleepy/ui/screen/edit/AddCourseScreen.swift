@@ -1651,7 +1651,7 @@ private struct MeetingBlockEditor: View {
                 }
             }
         }
-        .padding(14)
+        .padding(SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         // 有 issue 或输入被夹紧时整卡变 errorContainer, 无描边
         .background(issues.isEmpty && !block.clamped ? colors.surfaceContainerHigh : colors.errorContainer)

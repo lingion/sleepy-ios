@@ -111,6 +111,7 @@ struct WidgetSettingsScreen: View {
                     if Self.supportsWatchTimeStrip {
                         // 独立于桌面小组件和最近有课日选项; 不改变现有开关语义。
                         SectionHeader(title: L10n.format("settings_watch_time_strip_section"))
+                            .padding(.horizontal, SettingsLayout.cardInset)
                         watchTimeStripCard
                     }
 

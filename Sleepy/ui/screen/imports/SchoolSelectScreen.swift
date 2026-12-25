@@ -742,8 +742,8 @@ private struct SchoolRow: View {
             }
             Spacer()
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 4)
+        // 行内不再加水平内距, 图标左边线与分组标题重合
+        .padding(.vertical, SettingsLayout.rowInset)
     }
 
     /// ← 原版本 SchoolRow: `if (school.status != STATUS_SUPPORTED && !school.isUnverified)`
@@ -814,8 +814,7 @@ private struct CustomUrlEntryRow: View {
                 }
                 Spacer()
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 4)
+            .padding(.vertical, SettingsLayout.rowInset)
         }
         .buttonStyle(SleepyButtonStyle())
         .accessibilityIdentifier("custom_url_entry_row")
@@ -876,8 +875,7 @@ private struct UrlDirectRow: View {
                 }
                 Spacer()
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 4)
+            .padding(.vertical, SettingsLayout.rowInset)
         }
         .buttonStyle(SleepyButtonStyle())
     }

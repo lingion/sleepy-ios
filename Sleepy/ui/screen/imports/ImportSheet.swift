@@ -312,7 +312,9 @@ struct ImportSheet: View {
 
                 // 支持的导入类型
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionHeader(title: L10n.format("import_supported_formats"))
+                    Text(L10n.format("import_supported_formats"))
+                        .font(SettingsLayout.cardTitleStyle)
+                        .foregroundColor(colors.onSurface)
                         .padding(.bottom, SettingsLayout.headerGap)
                     FormatRow(id: "format_help_plain", name: L10n.format("format_plain"), desc: L10n.format("format_plain_desc")) {
                         detailFormat = .plain
@@ -333,7 +335,7 @@ struct ImportSheet: View {
                         detailFormat = .html
                     }
                 }
-                .padding(14)
+                .padding(SettingsLayout.cardInset)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(colors.surfaceContainer)
                 .cornerRadius(SleepyShapes.large)
