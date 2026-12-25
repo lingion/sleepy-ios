@@ -161,7 +161,7 @@ struct GeneralSettingsScreen: View {
                         }
                         SettingsSection(title: L10n.format("settings_editing")) {
                             UndoDepthSettingsRow()
-                                .padding(.horizontal, 16)
+                                .padding(SettingsLayout.cardInset)
                                 .background(colors.surfaceContainer)
                                 .cornerRadius(SleepyShapes.large)
                         }
