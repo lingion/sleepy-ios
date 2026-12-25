@@ -766,8 +766,6 @@
 "reminder_daily_today_toggle_sub" = "Envía el resumen de hoy a la hora elegida";
 "reminder_daily_today_toggle_title" = "Resumen de hoy";
 "reminder_date_rules_advanced_button" = "Abrir ajustes de festivos";
-"reminder_date_rules_advanced_subtitle" = "Solo se aplican al activarlos. Las asignaciones son por horario, el fin de semana no equivale a festivo oficial y afectan las cuatro vías de recordatorio.";
-"reminder_date_rules_inactive" = "No está activo. Todas las fechas siguen enviando recordatorios y tus opciones se conservan.";
 "reminder_date_rules_makeup_workday" = "Recordatorios de días de recuperación";
 "reminder_date_rules_ordinary_weekend" = "Recordatorios de fines de semana normales";
 "reminder_date_rules_public_holiday" = "Recordatorios de festivos oficiales";

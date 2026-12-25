@@ -133,10 +133,13 @@ struct ReminderScreen: View {
                     }
 
                     ReminderCard {
-                        Text(L10n.t("settings_reminder_permissions"))
-                            .font(SettingsLayout.cardTitleStyle)
-                            .foregroundColor(colors.onSurface)
-                        reliabilityBlock
+                        VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
+                            Text(L10n.t("settings_reminder_permissions"))
+                                .font(SettingsLayout.cardTitleStyle)
+                                .foregroundColor(colors.onSurface)
+                            reliabilityBlock
+                        }
+                        .padding(.vertical, SettingsLayout.rowInset)
                     }
                     .id("reminder_permissions")
                 }
@@ -222,20 +225,10 @@ struct ReminderScreen: View {
                     .labelsHidden()
                     .accessibilityIdentifier("reminder_date_rules_toggle")
                 }
+                .padding(.vertical, SettingsLayout.rowInset)
                 .frame(minHeight: SettingsLayout.minRowHeight)
-                .padding(.vertical, 4)
-                if !dateRulesEnabled {
-                    Text(L10n.format("reminder_date_rules_inactive"))
-                        .font(SettingsLayout.descriptionStyle)
-                        .foregroundColor(colors.onSurfaceVariant)
-                        .padding(.vertical, 4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
+                if dateRulesEnabled {
                     SettingsRowDivider(inset: 0)
-                    Text(L10n.format("reminder_date_rules_advanced_subtitle"))
-                        .font(SettingsLayout.descriptionStyle)
-                        .foregroundColor(colors.onSurfaceVariant)
-                        .padding(4)
                     ReminderToggleRow(title: L10n.format("reminder_date_rules_public_holiday"),
                                       subtitle: "",
                                       checked: $publicHolidayReminder) {
@@ -276,7 +269,7 @@ struct ReminderScreen: View {
                     .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .tint(colors.secondaryContainer)
-                    .padding(.top, 4)
+                    .padding(.bottom, SettingsLayout.rowInset)
                     .accessibilityIdentifier("reminder_date_rules_advanced_button")
                 }
             }
@@ -322,10 +315,7 @@ struct ReminderScreen: View {
                 Text(todayPreviewText)
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.leading, 4)
-                    .padding(.top, 4)
-                    .padding(.bottom, 8)
-                    .padding(.trailing, 4)
+                    .padding(.bottom, SettingsLayout.rowInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_tomorrow_toggle_title"),
@@ -343,10 +333,7 @@ struct ReminderScreen: View {
                 Text(tomorrowPreviewText)
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.leading, 4)
-                    .padding(.top, 4)
-                    .padding(.bottom, 8)
-                    .padding(.trailing, 4)
+                    .padding(.bottom, SettingsLayout.rowInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -419,12 +406,11 @@ struct ReminderScreen: View {
                     .background(colors.surfaceContainerHighest)
                     .cornerRadius(SleepyTheme.fieldShape)
                 }
-                .padding(.vertical, 8)
-                SettingsRowDivider(inset: 0)
+                .padding(.vertical, SettingsLayout.rowInset)
                 Text(beforeClassPreviewText)
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.vertical, 8)
+                    .padding(.bottom, SettingsLayout.rowInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_mode_banner"),
@@ -449,8 +435,8 @@ struct ReminderScreen: View {
                     Text(L10n.t("live_activity_limits"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
-                        .padding(.horizontal, 4)
-                        .padding(.bottom, 8)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, SettingsLayout.rowInset)
                     if ClassDayActivityCore.supportsScheduledActivities, liveActivityEnabled {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L10n.format("live_activity_scheduled_count", activityScheduleStatus.scheduledCount))
@@ -465,13 +451,17 @@ struct ReminderScreen: View {
                         }
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
-                        .padding(.horizontal, 16)
+                        .padding(.bottom, SettingsLayout.rowInset)
                         .accessibilityIdentifier("reminder_live_activity_schedule_status")
                     }
                     if !liveActivitiesAllowed {
-                        Button(L10n.t("live_activity_permission")) { openNotificationSettings() }
-                            .font(SettingsLayout.descriptionStyle)
-                            .foregroundColor(colors.primary)
+                        Button { openNotificationSettings() } label: {
+                            Text(L10n.t("live_activity_permission"))
+                                .font(SettingsLayout.descriptionStyle)
+                                .foregroundColor(colors.primary)
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
                             .buttonStyle(SleepyButtonStyle())
                             .accessibilityIdentifier("reminder_live_activity_settings")
                     }
@@ -493,7 +483,8 @@ struct ReminderScreen: View {
                                      : L10n.format("reminder_reliability_missing")))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(snapshot.notificationPermissionGranted ? colors.onSurfaceVariant : colors.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: snapshot.notificationPermissionGranted ? nil : 48,
+                           alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         if !snapshot.notificationPermissionGranted {
@@ -508,7 +499,8 @@ struct ReminderScreen: View {
                                      exactAlarmStatusText(snapshot)))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(snapshot.timeSensitiveAllowed ? colors.onSurfaceVariant : colors.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: snapshot.timeSensitiveAllowed ? nil : 48,
+                               alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture {
                             // ← 原版本 openExactAlarmSettings: 未授权时跳系统通知设置
@@ -1008,7 +1000,7 @@ private struct MasterToggleRow: View {
             .labelsHidden()
             .accessibilityIdentifier("reminder_master_toggle")
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, SettingsLayout.rowInset)
     }
 }
 
@@ -1043,8 +1035,8 @@ private struct SubToggleRow: View {
             .labelsHidden()
             .modifier(OptionalToggleId(id: toggleId))
         }
+        .padding(.vertical, SettingsLayout.rowInset)
         .frame(minHeight: SettingsLayout.minRowHeight)
-        .padding(.vertical, 4)
     }
 }
 
@@ -1078,8 +1070,9 @@ private struct ReminderTimeRow: View {
                     .font(SleepyTypography.titleMedium)
                     .foregroundColor(colors.primary)
             }
-            .padding(.vertical, 12)
-                .contentShape(Rectangle())
+            .padding(.vertical, SettingsLayout.rowInset)
+            .frame(minHeight: SettingsLayout.minRowHeight)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SleepyButtonStyle())
         .modifier(OptionalToggleId(id: rowId))
@@ -1128,7 +1121,8 @@ private struct ReminderToggleRow: View {
                 toggle
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, SettingsLayout.rowInset)
+        .frame(minHeight: SettingsLayout.minRowHeight)
     }
 
     private var toggle: some View {
@@ -1171,8 +1165,7 @@ private struct NotifDeniedRow: View {
             .tint(colors.secondaryContainer)
             .accessibilityIdentifier("reminder_notif_open_settings")
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 4)
+        .padding(.vertical, SettingsLayout.rowInset)
         .accessibilityIdentifier("reminder_notif_denied_row")
     }
 }
@@ -1204,7 +1197,8 @@ private struct ReminderCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             content()
         }
-        .padding(16)
+        // 上下内距只由行(或卡内文字段)提供, 卡片不再叠加一层。
+        .padding(.horizontal, SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)

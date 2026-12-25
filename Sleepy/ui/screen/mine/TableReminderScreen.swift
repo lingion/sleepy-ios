@@ -59,8 +59,6 @@ struct TableReminderCard: View {
                     pendingIds: pendingIds,
                     onToggle: { id, enabled in setEnabled(id, enabled) }
                 )
-                .padding(.top, SettingsLayout.headerGap)
-                .padding(.bottom, SettingsLayout.cardInset)
                 .transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)
             }
         }
@@ -98,19 +96,22 @@ struct TableReminderContent: View {
     let tables: [TimeTableEntity]
     let pendingIds: Set<Int64>
     let onToggle: (Int64, Bool) -> Void
+    /// nil = 嵌在卡片里: 卡面与左右内距由外层卡片提供, 行不再套一层。
     var rowBackground: Color? = nil
+    private var embedded: Bool { rowBackground == nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: embedded ? 0 : SettingsLayout.cardGap) {
             Text(L10n.format(masterEnabled ? "table_reminder_subtitle" : "table_reminder_master_off"))
-                .font(SettingsLayout.itemStyle)
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
 
             if tables.isEmpty {
                 Text(L10n.format("table_reminder_empty"))
-                    .font(SettingsLayout.itemStyle)
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
+                    .padding(.vertical, embedded ? SettingsLayout.rowInset : 0)
             }
             ForEach(tables) { table in
                 let enabled = !pendingIds.contains(table.id)
@@ -128,9 +129,11 @@ struct TableReminderContent: View {
                     .tint(colors.primary)
                     .disabled(!enabled)
                 }
-                .padding(16)
-                .background(rowBackground ?? colors.surfaceContainerLow)
-                .cornerRadius(SleepyShapes.large)
+                .padding(.vertical, SettingsLayout.rowInset)
+                .padding(.horizontal, embedded ? 0 : SettingsLayout.cardInset)
+                .frame(minHeight: SettingsLayout.minRowHeight)
+                .background(rowBackground ?? Color.clear)
+                .cornerRadius(embedded ? 0 : SleepyShapes.large)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     guard enabled else { return }

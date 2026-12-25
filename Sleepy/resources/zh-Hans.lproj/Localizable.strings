@@ -767,8 +767,6 @@
 "reminder_daily_today_toggle_sub" = "在设定时间推送今日课程摘要";
 "reminder_daily_today_toggle_title" = "今日摘要";
 "reminder_date_rules_advanced_button" = "打开节假日调休设置";
-"reminder_date_rules_advanced_subtitle" = "仅在开启时生效。映射按当前课表区分，周末不等于法定节假日，并影响四类提醒。";
-"reminder_date_rules_inactive" = "当前未生效。关闭时所有日期照常提醒，子选项会保留。";
 "reminder_date_rules_makeup_workday" = "补班日提醒";
 "reminder_date_rules_ordinary_weekend" = "普通周末提醒";
 "reminder_date_rules_public_holiday" = "法定节假日提醒";
