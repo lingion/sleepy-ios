@@ -146,7 +146,7 @@ struct DialogActionButtons: View {
                              identifier: String? = nil) -> some View {
         Button(action: onClick) {
             Text(text)
-                .font(.system(size: 14, weight: .medium))   // ← labelLarge 14 Medium
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(content)
                 .lineLimit(1)
                 .frame(minWidth: style == .liquidGlass ? nil : width,

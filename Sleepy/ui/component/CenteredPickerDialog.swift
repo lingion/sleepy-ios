@@ -361,7 +361,7 @@ struct CopyNameDialog: View {
             confirmIdentifier: "\(identifierPrefix)_confirm", dismissIdentifier: "\(identifierPrefix)_cancel")
         return CenteredPickerDialog(title: title, titleIdentifier: titleIdentifier,
                                     onDismiss: dismissIfIdle, footer: AnyView(actions)) {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: SettingsLayout.cardInset) {
                 FieldTextField(text: $copyName, label: fieldLabel,
                                identifier: "\(identifierPrefix)_name", isError: !valid)
                     .disableAutocorrection(true)

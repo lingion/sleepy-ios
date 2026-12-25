@@ -14,6 +14,8 @@ struct SegmentedSwitcher<T: Hashable>: View {
     var containerColor: Color? = nil
     var height: CGFloat = 42
     var accessibilityTitle: String = ""
+    /// 设置与编辑页传 true: 原生分段也用 14 号字(选中半粗、未选中中等)。
+    var usesSettingsType: Bool = false
 
     private var selectedIndex: Int { options.firstIndex(where: { $0.0 == selected }) ?? 0 }
 
@@ -22,7 +24,8 @@ struct SegmentedSwitcher<T: Hashable>: View {
             if style == .liquidGlass {
                 NativeSegmentedSwitcher(options: options, selected: selected, onSelect: onSelect,
                                         colors: colors, direction: direction, isEnabled: isEnabled,
-                                        accessibilityTitle: accessibilityTitle)
+                                        accessibilityTitle: accessibilityTitle,
+                                        usesSettingsType: usesSettingsType)
                 .frame(maxWidth: .infinity, minHeight: height)
             } else {
                 materialSwitcher
@@ -54,7 +57,6 @@ struct SegmentedSwitcher<T: Hashable>: View {
                         } label: {
                             Text(pair.1)
                                 .font(.system(size: 14, weight: index == selectedIndex ? .semibold : .medium))
-                                .tracking(0.1)
                                 .foregroundColor(index == selectedIndex ? colors.onSecondaryContainer : colors.onSurfaceVariant)
                                 .lineLimit(1).minimumScaleFactor(0.75).allowsTightening(true)
                                 .frame(width: slot, height: trackHeight)
@@ -86,6 +88,7 @@ private struct NativeSegmentedSwitcher<T: Hashable>: UIViewRepresentable {
     let direction: LayoutDirection
     let isEnabled: Bool
     let accessibilityTitle: String
+    let usesSettingsType: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -126,7 +129,8 @@ private struct NativeSegmentedSwitcher<T: Hashable>: UIViewRepresentable {
         control.applyThemeIfNeeded(
             selectedTint: colors.secondaryContainer,
             selectedText: colors.onSecondaryContainer,
-            normalText: colors.onSurfaceVariant
+            normalText: colors.onSurfaceVariant,
+            usesSettingsType: usesSettingsType
         )
         let targetLabel = accessibilityTitle.isEmpty ? nil : accessibilityTitle
         if control.accessibilityLabel != targetLabel {
@@ -173,19 +177,29 @@ private final class NativeThemedSegmentedControl: UISegmentedControl {
     }
     private var lastAccessibilitySignature: AccessibilitySignature?
 
-    func applyThemeIfNeeded(selectedTint: Color, selectedText: Color, normalText: Color) {
+    func applyThemeIfNeeded(selectedTint: Color, selectedText: Color, normalText: Color,
+                            usesSettingsType: Bool) {
         if appliedSelectedTint != selectedTint {
             appliedSelectedTint = selectedTint
             selectedSegmentTintColor = UIColor(selectedTint)
         }
         if appliedSelectedText != selectedText {
             appliedSelectedText = selectedText
-            setTitleTextAttributes([.foregroundColor: UIColor(selectedText)], for: .selected)
+            setTitleTextAttributes(titleAttributes(selectedText, weight: .semibold,
+                                                   usesSettingsType: usesSettingsType), for: .selected)
         }
         if appliedNormalText != normalText {
             appliedNormalText = normalText
-            setTitleTextAttributes([.foregroundColor: UIColor(normalText)], for: .normal)
+            setTitleTextAttributes(titleAttributes(normalText, weight: .medium,
+                                                   usesSettingsType: usesSettingsType), for: .normal)
         }
+    }
+
+    private func titleAttributes(_ color: Color, weight: UIFont.Weight,
+                                 usesSettingsType: Bool) -> [NSAttributedString.Key: Any] {
+        var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor(color)]
+        if usesSettingsType { attributes[.font] = UIFont.systemFont(ofSize: 14, weight: weight) }
+        return attributes
     }
 
     override var intrinsicContentSize: CGSize {

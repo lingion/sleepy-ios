@@ -38,7 +38,7 @@ struct DatePickerField: View {
                     .accessibilityIdentifier("field_\(label)")
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(label).font(.caption).foregroundColor(colors.onSurfaceVariant)
+                        Text(label).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                         Button(action: openPicker) {
                             Label {
                                 Text(value.isEmpty ? L10n.format("select_date") : value)
@@ -73,7 +73,7 @@ struct DatePickerField: View {
             VStack(alignment: .leading, spacing: 2) {
                 if !value.isEmpty {
                     Text(label)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(isError ? colors.error : colors.onSurfaceVariant)
                 }
                 TextField(value.isEmpty ? label : "", text: Binding(
@@ -82,7 +82,7 @@ struct DatePickerField: View {
                 ))
                 .textFieldStyle(.plain)
                 // ← 原版本 M3 TextField 默认 bodyLarge 16sp
-                .font(.system(size: 16))
+                .font(SleepyTypography.bodyLarge)
                 // ← 原版本 TextField(isError = isError) — M3 错误态 label/文字/error 色
                 .foregroundColor(isError ? colors.error : colors.onSurface)
                 // ← G5: 字段锚点(label 原文) — 镜像 HEAD EditTableScreen.FieldTextField
@@ -225,7 +225,7 @@ struct TimePickerField: View {
                 .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
             } else if style == .liquidGlass {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(label).font(.caption).foregroundColor(colors.onSurfaceVariant)
+                    Text(label).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     Button(action: openPicker) {
                         Label(value.isEmpty
                               ? (showsPendingHint ? L10n.format("slot_pending") : L10n.format("select_time")) : value,
@@ -261,19 +261,19 @@ struct TimePickerField: View {
             VStack(alignment: .leading, spacing: 2) {
                 if value.isEmpty {
                     Text(label)
-                        .font(.system(size: 16))
+                        .font(SleepyTypography.bodyLarge)
                         .foregroundColor(colors.onSurfaceVariant)
                     if showsPendingHint {
                         Text(L10n.format("slot_pending"))
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                 } else {
                     Text(label)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     Text(value)
-                        .font(.system(size: 16))
+                        .font(SleepyTypography.bodyLarge)
                         .foregroundColor(colors.onSurface)
                 }
             }

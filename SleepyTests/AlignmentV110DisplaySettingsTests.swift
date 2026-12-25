@@ -272,7 +272,7 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         XCTAssertFalse(text.contains(".move(edge: .top)"))
         XCTAssertFalse(text.contains("sleepySettingsExpand"))
         // richContent 20/16
-        XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: 20, verticalInset: 16"))
+        XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: SettingsLayout.cardInset, verticalInset: 16"))
     }
 
     // MARK: - 整行点击契约(glasmio SettingsPreferenceEntry onClick + visibleDays 旧通路)
