@@ -1605,7 +1605,7 @@ struct JwImportFlow: View {
                     confirmEnabled: diagnosticExport.canConfirmImport(isApplying: isApplying),
                     confirmIdentifier: "jw_config_confirm")
             }
-            .padding(20)
+            .padding(16)
         }
         .background(colors.background)
     }

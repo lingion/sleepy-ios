@@ -74,7 +74,7 @@ struct ExportScreen: View {
                                     .font(SettingsLayout.descriptionStyle)
                                     .foregroundColor(colors.onPrimaryContainer)
                             }
-                            .padding(20)
+                            .padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(colors.primaryContainer)
                             .cornerRadius(SleepyShapes.large)

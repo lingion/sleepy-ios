@@ -117,7 +117,7 @@ struct CourseOccurrenceEditor: View {
                 }
                 Spacer().frame(height: 16)
             }
-            .padding(20)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .disabled(busy)
             .accessibilityElement(children: .contain)
@@ -188,7 +188,7 @@ struct CourseOccurrenceEditor: View {
                         actionButton("occurrence_save", container: colors.primary, content: colors.onPrimary) { prepare(delete: false) }
                         Spacer().frame(height: 16)
                     }
-                    .padding(20)
+                    .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
@@ -337,7 +337,7 @@ struct CourseOccurrenceEditor: View {
                     dismissText: L10n.format("cancel"), onDismiss: { showDatePicker = false },
                     confirmEnabled: isSelectableOccurrenceDate(pickerDate),
                     confirmIdentifier: "date_picker_confirm", dismissIdentifier: "date_picker_cancel")
-            }.padding(20)
+            }.padding(16)
         }.tint(colors.primary).background(colors.surface.ignoresSafeArea()).sheetDetents([.large])
     }
     private var datePickerBounds: ClosedRange<Date> {

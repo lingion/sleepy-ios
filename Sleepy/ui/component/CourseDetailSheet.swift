@@ -89,7 +89,7 @@ struct CourseDetailSheet: View {
                             .accessibilityIdentifier("detail_edit")
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .padding(.bottom, 24)   // ← 原 外层 Column padding(bottom = 24.dp),此前 12 少了 12pt
                 }
@@ -140,7 +140,7 @@ struct SheetHeader: View {
             .accessibilityLabel(L10n.format("action_close"))
             .accessibilityIdentifier(closeIdentifier)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.top, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
