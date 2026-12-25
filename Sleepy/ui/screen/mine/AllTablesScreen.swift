@@ -108,9 +108,9 @@ struct AllTablesScreen: View {
     private func tableCard(_ table: TimeTableEntity, availableWidth: CGFloat) -> some View {
         let isCurrent = table.id == viewModel.state.selectedTableId
         let titleWidth = min(56, (table.name as NSString).size(withAttributes: [
-            .font: UIFont.systemFont(ofSize: 14, weight: .semibold)
+            .font: UIFont.systemFont(ofSize: 16, weight: .semibold)
         ]).width)
-        let contentWidth = availableWidth - 28
+        let contentWidth = availableWidth - SettingsLayout.cardInset * 2
         let actionsWidth: CGFloat = JwImportDraftCodec.authorizedUpdate(for: table, catalog: jwCatalog.schools) == nil
             ? 48 * 2 : 48 * 3
         let regularFits = contentWidth >= 24 + 12 + titleWidth + actionsWidth
@@ -139,7 +139,7 @@ struct AllTablesScreen: View {
                     .accessibilityIdentifier("table_created_at_\(table.id)")
             }
         }
-        .padding(14)
+        .padding(SettingsLayout.cardInset)
         .frame(maxWidth: .infinity)
         .background(isCurrent ? colors.primaryContainer : colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
