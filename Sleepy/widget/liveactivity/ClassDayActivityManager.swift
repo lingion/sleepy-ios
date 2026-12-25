@@ -107,11 +107,15 @@ enum ClassDayActivityManager {
                 await end(activity)
                 existing = nil
             }
+            // 尚未开课时系统要在开课时刻重绘一次, 见 systemStaleDate。
+            let staleDate = state.systemStaleDate(at: max(Date(), fire)) ?? course.end
             if let existing {
-                if content(of: existing) != state {
-                    if #available(iOS 16.2, *) {
-                        await existing.update(ActivityContent(state: state, staleDate: course.end))
-                    } else { await existing.update(using: state) }
+                if #available(iOS 16.2, *) {
+                    if content(of: existing) != state || existing.content.staleDate != staleDate {
+                        await existing.update(ActivityContent(state: state, staleDate: staleDate))
+                    }
+                } else if content(of: existing) != state {
+                    await existing.update(using: state)
                 }
                 observe(existing)
                 continue
@@ -127,16 +131,16 @@ enum ClassDayActivityManager {
                     // scheduled starts require an explicit alert configuration.
                     // https://developer.apple.com/documentation/activitykit/activity/request(attributes:content:pushtype:style:alertconfiguration:start:)
                     activity = try Activity.request(attributes: SleepyClassActivityAttributes(),
-                        content: ActivityContent(state: state, staleDate: course.end), pushType: nil,
+                        content: ActivityContent(state: state, staleDate: staleDate), pushType: nil,
                         style: .standard,
                         alertConfiguration: AlertConfiguration(title: "\(course.name)",
                             body: "\(TimeTableUtils.formatTime(course.start)) · \(course.room)", sound: .default),
                         start: fire)
                 } else {
-                    activity = try startImmediately(state: state, end: course.end)
+                    activity = try startImmediately(state: state, staleDate: staleDate)
                 }
                 #else
-                activity = try startImmediately(state: state, end: course.end)
+                activity = try startImmediately(state: state, staleDate: staleDate)
                 #endif
                 observe(activity)
             } catch {
@@ -155,10 +159,10 @@ enum ClassDayActivityManager {
                         : boundary ?? CourseOccurrences.calendar.startOfDay(for: now).addingTimeInterval(86400))
     }
 
-    private static func startImmediately(state: SleepyClassActivityAttributes.ContentState, end: Date) throws -> Activity<SleepyClassActivityAttributes> {
+    private static func startImmediately(state: SleepyClassActivityAttributes.ContentState, staleDate: Date) throws -> Activity<SleepyClassActivityAttributes> {
         if #available(iOS 16.2, *) {
             return try Activity.request(attributes: SleepyClassActivityAttributes(),
-                content: ActivityContent(state: state, staleDate: end), pushType: nil)
+                content: ActivityContent(state: state, staleDate: staleDate), pushType: nil)
         }
         return try Activity.request(attributes: SleepyClassActivityAttributes(), contentState: state, pushType: nil)
     }

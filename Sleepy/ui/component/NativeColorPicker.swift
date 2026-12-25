@@ -33,7 +33,7 @@ struct NativeColorPicker: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if requiresConfirmation {
-                        Button(L10n.format("action_confirm")) {
+                        Button(L10n.format("ok")) {
                             commit(draftHex ?? initialColor(initialHex).hexString)
                         }
                             .accessibilityIdentifier("theme_color_confirm")

@@ -4,6 +4,7 @@
 
 import Foundation
 import Combine
+import UIKit
 import GRDB
 
 struct ScheduleState {
@@ -77,11 +78,6 @@ struct ScheduleState {
         return list.map { $0.normalizeNode(timeJson: tj) }
     }
 
-    /// issue#44: 给定日期实际应"按星期几取课"; 命中映射=targetDate 星期, 未命中=自然星期
-    func transferDayFor(_ date: Date) -> Int {
-        HolidayTransferOps.effectiveDayOfWeek(date, transfers)
-    }
-
     /// v1.0.62 B5b: 给定日期实际取课日 — 补班日=sourceDate, 放假日=nil(无课), 未命中=原日期
     /// ← 原版本 ScheduleState.courseDateFor → HolidayTransferOps.courseDateForDate
     func courseDateFor(_ date: Date) -> Date? {
@@ -97,6 +93,10 @@ struct ScheduleState {
 @MainActor
 final class ScheduleViewModel: ObservableObject {
     @Published private(set) var state = ScheduleState()
+    /// 写库失败的提示文案, 由根视图以 snackbar 呈现。
+    let writeFailures = PassthroughSubject<String, Never>()
+    /// 尚未保存的新建课表; 放弃时按它把撤回栈放回建表之前。
+    private var draftCheckpoint: (tableId: Int64, history: UndoCheckpoint)?
     @Published private(set) var pendingCourseMove: CourseDragMoveRequest?
     @Published private(set) var courseMovePromptPresented = false
 
@@ -114,6 +114,7 @@ final class ScheduleViewModel: ObservableObject {
     private var tablesCancellable: AnyCancellable?
     private var coursesCancellable: AnyCancellable?
     private var periodTablesCancellable: AnyCancellable?
+    private var dateContextCancellable: AnyCancellable?
 
     /// ← coursesJob: 切换表时取消上一个课程观察, 避免多订阅互相覆盖 state.courses
     /// (iOS 侧用单一 coursesCancellable + loadCourses 先 cancel, 同名守卫见 sink 内 tableId 比对)
@@ -128,6 +129,19 @@ final class ScheduleViewModel: ObservableObject {
         self.onWidgetsNeedReload = onWidgetsNeedReload
         loadTables()
         observePeriodTables()
+        observeDateContext()
+    }
+
+    /// 跨日、改时区或回到前台后重算本周与今天。即使周次没变也会重新发布状态,
+    /// 让以构建时刻取"今天"的视图一并刷新。
+    private func observeDateContext() {
+        let center = NotificationCenter.default
+        dateContextCancellable = Publishers.MergeMany(
+            [NSNotification.Name.NSSystemTimeZoneDidChange,
+             UIApplication.significantTimeChangeNotification,
+             UIApplication.didBecomeActiveNotification].map { center.publisher(for: $0) })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.recalculateWeekDisplay() }
     }
 
     // ← allPeriodTables = observeAllPeriodTables().stateIn(...): 管理页列表实时刷新
@@ -397,7 +411,7 @@ final class ScheduleViewModel: ObservableObject {
         state = next
         loadCourses(id)
         Task {
-            try? repo.setDefault(id)
+            do { try repo.setDefault(id) } catch { reportWriteFailure() }
             onWidgetsNeedReload()
         }
     }
@@ -406,9 +420,11 @@ final class ScheduleViewModel: ObservableObject {
     /// 返回 false = 没有可撤回的操作(调用方 toast 提示)。
     @discardableResult
     func undoLastChange() -> Bool {
-        let ok = (try? repo.restoreLastSnapshot()) ?? false
+        let ok: Bool
+        // 返回 false 只表示没有可撤回的操作; 写库失败另行提示。
+        do { ok = try repo.restoreLastSnapshot() } catch { reportWriteFailure(); return true }
         if ok {
-            manualSelectDone = false   // 恢复后选中态交回 default 表
+            manualSelectDone = false   // 恢复后按选中记录落定, 记录的表已不存在时回到默认表
             onWidgetsNeedReload()
         }
         return ok
@@ -418,12 +434,25 @@ final class ScheduleViewModel: ObservableObject {
     /// 返回 false = 没有可取消的撤回(调用方 toast 提示)。
     @discardableResult
     func redoLastUndo() -> Bool {
-        let ok = (try? repo.redoLastUndo()) ?? false
+        let ok: Bool
+        do { ok = try repo.redoLastUndo() } catch { reportWriteFailure(); return true }
         if ok {
-            manualSelectDone = false   // 恢复后选中态交回 default 表(与 undo 同语义)
+            manualSelectDone = false   // 与 undo 同语义
             onWidgetsNeedReload()
         }
         return ok
+    }
+
+    private func reportWriteFailure() {
+        writeFailures.send(L10n.format("write_failed"))
+    }
+
+    /// 新课表默认开学日: 上周一, 固定按公历输出, 不受设备历法影响。
+    nonisolated static func newTableStartDate(now: Date) -> String {
+        let today = DateUtils.civilDay(now)
+        let offset = DateUtils.todayDayOfWeek(today: today) - 1 + 7
+        let monday = DateUtils.civilCalendar.date(byAdding: .day, value: -offset, to: today) ?? today
+        return DateUtils.fullDate(monday)
     }
 
     /// Create a new empty table with auto-generated name. ← createEmptyTable
@@ -437,24 +466,25 @@ final class ScheduleViewModel: ObservableObject {
             index += 1
             name = L10n.format("default_table_with_num", index)
         }
-        // 上周一(本周一往前 7 天 — iOS weekday 数学)
-        let cal = DateUtils.isoCalendar
-        let now = AppClock.now
-        let todayDow = DateUtils.todayDayOfWeek(today: now)
-        let lastWeekMonday = cal.date(byAdding: .day, value: -(todayDow - 1 + 7), to: now) ?? now
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.timeZone = DateUtils.isoCalendar.timeZone
         // 没有任何表时,新表自动 isDefault = true,避免"无默认表"
         let isFirstTable = state.tables.isEmpty
         let table = TimeTableEntity(
             name: name,
-            startDate: f.string(from: lastWeekMonday),
+            startDate: Self.newTableStartDate(now: AppClock.now),
             isDefault: isFirstTable)
-        let id = (try? repo.insertTable(table)) ?? 0
+        let history = commitSelection ? nil : UndoManager.shared.checkpoint()
+        let id: Int64
+        do { id = try repo.insertTable(table) } catch {
+            reportWriteFailure()
+            return 0
+        }
+        if var draftHistory = history {
+            draftHistory.revision = UndoManager.shared.revision
+            draftCheckpoint = (id, draftHistory)
+        }
         if isFirstTable {
             // 数据库侧 isDefault 唯一性保证
-            try? repo.setDefault(id)
+            do { try repo.setDefault(id) } catch { reportWriteFailure() }
         }
         // observeAllTables 在 receive(on: DispatchQueue.main) 后异步回调。
         // 先同步补入内存状态,让立即打开的 EditTableScreen 能解析新表。
@@ -474,7 +504,9 @@ final class ScheduleViewModel: ObservableObject {
     }
 
     func updateTable(_ table: TimeTableEntity) {
-        Task { try? repo.updateTable(table) }
+        Task {
+            do { try repo.updateTable(table) } catch { reportWriteFailure() }
+        }
     }
 
     /// v7.10.15 创建课表副本 — 全量复制表配置+课程, 新副本不接管默认表也不切选中,
@@ -488,8 +520,16 @@ final class ScheduleViewModel: ObservableObject {
     func deleteTable(_ id: Int64) {
         editStates.removeValue(forKey: id)
         Task {
-            try? repo.deleteTable(id)
+            let selectedId = self.state.selectedTableId
+            do { try repo.deleteTable(id) } catch {
+                self.reportWriteFailure()
+                return
+            }
             self.manualSelectDone = false
+            // 删的是当前课表时落定新的默认表并写回选中记录
+            if selectedId == id, let def = try? repo.getDefaultTable(), def.id != id {
+                self.selectTable(def.id)
+            }
             // 成就：首次删除课表
             AchievementTracker.shared.checkDeleteOnce()
         }
@@ -499,7 +539,7 @@ final class ScheduleViewModel: ObservableObject {
     func discardNewTable(_ newId: Int64, fallbackId: Int64?) {
         editStates.removeValue(forKey: newId)
         Task {
-            try? self.repo.deleteTable(newId)
+            do { try self.removeDraftTable(newId) } catch { self.reportWriteFailure() }
             self.manualSelectDone = false
             let remaining = ((try? self.repo.getAllTables()) ?? []).filter { $0.id != newId }
             let targetId: Int64?
@@ -514,6 +554,21 @@ final class ScheduleViewModel: ObservableObject {
                 self.selectTable(targetId)
             }
         }
+    }
+
+    /// 放弃草稿表。期间没有别的改动时, 建表与删表都不进撤回栈, 原有的撤回与重做保持不变。
+    private func removeDraftTable(_ id: Int64) throws {
+        let history = UndoManager.shared
+        guard let draft = draftCheckpoint, draft.tableId == id,
+              draft.history.revision == history.revision else {
+            try repo.deleteTable(id)
+            return
+        }
+        history.restoring = true
+        defer { history.restoring = false }
+        try repo.deleteTable(id)
+        history.restore(draft.history)
+        draftCheckpoint = nil
     }
 
     func changeWeek(_ week: Int) {
@@ -760,6 +815,7 @@ final class ScheduleViewModel: ObservableObject {
     // ← addEmptyCourse: 没课表就先生成一张,再加课
     func addEmptyCourse() {
         let tableId = state.selectedTableId ?? createEmptyTable()
+        guard tableId != 0 else { return }
         let empty = CourseEntity(
             groupId: UUID().uuidString,
             tableId: tableId,
@@ -772,17 +828,18 @@ final class ScheduleViewModel: ObservableObject {
             startWeek: state.currentWeek,
             endWeek: state.currentWeek + 16,
             color: "#FF6750A4")
-        let id = (try? repo.insertCourse(empty)) ?? 0
-        openCourse(id)
+        do { openCourse(try repo.insertCourse(empty)) } catch { reportWriteFailure() }
     }
 
     func updateCourse(_ course: CourseEntity) {
-        Task { try? repo.updateCourse(course) }
+        Task {
+            do { try repo.updateCourse(course) } catch { reportWriteFailure() }
+        }
     }
 
     func deleteCourse(_ id: Int64) {
         Task {
-            try? repo.deleteCourse(id)
+            do { try repo.deleteCourse(id) } catch { self.reportWriteFailure() }
             self.dismissCourseDialog()
         }
     }
@@ -934,6 +991,11 @@ extension ScheduleViewModel {
     /// Editing a nonselected table still needs its complete course spans for reorder validation.
     func getCoursesForEditing(_ tableId: Int64) throws -> [CourseEntity] {
         try repo.getCourses(tableId)
+    }
+
+    /// 删表确认要告知会一并删除多少课程: 按被删课表查库, 与主页当前选中哪张表无关。
+    func courseCountForDeletion(tableId: Int64) -> Int {
+        (try? repo.getCourses(tableId))?.count ?? 0
     }
 
     /// v1.0.56 T9: 全局唯一名预填用 — 课表名 + 作息表名。

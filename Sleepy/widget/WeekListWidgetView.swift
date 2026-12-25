@@ -20,7 +20,6 @@
 //     预习 / NEAREST_BUSY_DAY 跳周都随 display 走);
 //  5. 取课走 source.coursesOn(调休按日期反向查, 审计 [A]-1 修复): AFTER_END 清空仅当
 //     非补班日, 任一列有课 → 状态改写 IN_RANGE (原版本 L205);
-//     旧 effectiveDayOfWeek 正向映射为错位口径, 已弃用;
 //  6. isGrey = HolidayManager.shouldGrey(date, tableId) 灰显 0.6 alpha +
 //     「strikethrough」样式 (原 renderWeekListRegular L871-920);
 //  7. compactWindow = WidgetCompactWindow.build(...) 三天真实日期窗口 (2026-09-15 用户令,
@@ -45,7 +44,7 @@ struct WeekListWidgetEntry: TimelineEntry {
 /// WeekList 专用装载器 — 逐行对齐 原版本 companion:
 /// WidgetWeekDataLoader.resolve(kind) → 展示周=display.targetWeek、日期=source.dateFor
 /// (学期前钳制周=1 预习 / NEAREST_BUSY_DAY 跳周都随 display 走) → AFTER_END 课程清空
-/// (L188) → 调休映射 effectiveDayOfWeek 取课 (L187) → isGrey (L195) →
+/// (L188) → 调休映射取课 (L187) → isGrey (L195) →
 /// compactWindow 三天真实日期窗口 (L199-205) → weekDisplayStatus (L206)。
 /// 原 runBlocking → iOS async (TimelineProvider completion 允许异步回调),
 /// 与 TwoDayWidgetDataLoader 同模式; WeekView 共用本装载器
@@ -73,7 +72,7 @@ enum WeekListWidgetDataLoader {
         // ← 原版本 L183-197: 日期=source.dateFor(周1预习/跳周随 display), 取课=source.coursesOn
         // (调休按日期反向查 — 补班日=source 星期的课并按 source 日反解周次, 放假日=无课;
         // AFTER_END 清空且保留补班日列, 任一列有课 → 状态改写 IN_RANGE 不画状态行)。
-        // 旧版 effectiveDayOfWeek 正向映射为错位口径 (审计发现 [A]-1): 放假日列被填上
+        // 正向映射会错位 (审计发现 [A]-1): 放假日列被填上
         // "挪走那天该上的课", 补班日列显示自己星期的课, 周次也不随 source 日反解。
         var days: [DayData] = []
         for dayOfWeek in 1...7 {
@@ -174,9 +173,6 @@ struct WeekListIntentWidget: Widget {
     }
 }
 #endif
-
-// 星期标题(英缩写 — 原 dayLabels arrayOf("", "Mon"...))
-let weekDayLabels = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 /// 列数过滤(决策 D5-12, 对齐 renderWeekList L238-240): visibleDays 空集回退全周防御
 func shownDays(_ data: WeekData) -> [DayData] {
@@ -311,7 +307,7 @@ private struct WeekListDayColumn: View {
 
         return VStack(alignment: .center, spacing: 0) {
             // 星期标题
-            Text(weekDayLabels[day.dayOfWeek])
+            Text(DateUtils.localizedDay(day.dayOfWeek))
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(isToday ? s.onPrimaryContainer : s.onSurface)
                 .opacity(greyAlpha)

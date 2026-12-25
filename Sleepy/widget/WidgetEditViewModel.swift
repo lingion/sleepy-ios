@@ -10,7 +10,7 @@
 // ★ 平台差异: 原版本 用 ViewModel+StateFlow; iOS SwiftUI 端无 ViewModel 抽象,
 //   状态由 WidgetEditScreen (@State + onAppear 拉数) 直接管理 → 纯逻辑归
 //   WidgetEditCore (本文件 enum), UI state 变更的副作用(setBinding/setUseAlias/
-//   setScrollEnabled/setCompactTodayFirst) 走 WidgetEditScreen.swift 调 facade 函数。
+//   setCompactTodayFirst) 走 WidgetEditScreen.swift 调 facade 函数。
 
 import Foundation
 import WidgetKit
@@ -75,17 +75,6 @@ func setWidgetBinding(_ kind: String, _ tableId: Int64?) {
 
 /// ← vm.setUseAlias: 写 AppPrefs(内部已 reloadAllTimelines) + reload
 ///   这里复用 AppPrefs.shared.setWidgetUseAlias, 不重复刷新
-
-/// ← vm.setScrollEnabled: 写 WidgetScrollStore + 全量刷 widget
-///   平台差异: iOS 无 RemoteViews 滚动条带, FIXED 为唯一渲染路径 → 开关仅作迁移语义载体;
-///   写入仅保留 trace, 不影响当前渲染行为
-func setWidgetScrollEnabled(_ kind: String, _ enabled: Bool) {
-    // 旧 原版本 facade: WidgetScrollStore.setScrollEnabled(ctx, kind, enabled)
-    // iOS 端不落盘 (iOS 无 RemoteViews 滚动条带, 实际不可观察);
-    // 改 pref 也不动 (本字段是迁移兜底, 不再写入)。保留为 no-op 供 UI 同位调用。
-    _ = enabled
-    _ = kind
-}
 
 /// ← vm.setCompactTodayFirst: 写 WidgetCompactWindowStore + 全量刷 widget
 func setWidgetCompactTodayFirst(_ kind: String, _ todayFirst: Bool) {

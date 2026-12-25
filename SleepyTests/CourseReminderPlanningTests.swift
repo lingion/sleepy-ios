@@ -67,6 +67,23 @@ final class CourseReminderPlanningTests: XCTestCase {
     }
 
     @available(iOS 16.1, *)
+    func testFixedTimeStateIsUpcomingUntilClassStarts() {
+        let item = course(1, startsIn: 60)
+        for scheduled in [true, false] {
+            let state = SleepyClassActivityAttributes.ContentState(course: item,
+                reminderStart: item.reminderDate(leadMinutes: 10), scheduled: scheduled)
+            let before = item.start.addingTimeInterval(-1)
+            XCTAssertTrue(state.isUpcoming(at: before))
+            XCTAssertFalse(state.isUpcoming(at: item.start))
+            XCTAssertEqual(state.systemStaleDate(at: before), item.start)
+            XCTAssertEqual(state.systemStaleDate(at: item.start), item.end)
+            // 开课时刻的系统过期标记不能把进行中的课显示成过期
+            XCTAssertFalse(state.isExpired(at: item.start, systemStale: true))
+            XCTAssertTrue(state.isExpired(at: item.end, systemStale: false))
+        }
+    }
+
+    @available(iOS 16.1, *)
     func testScheduledStateUsesFixedTimesAndFitsPayloadLimit() throws {
         var item = course(1, startsIn: 60)
         item.teacher = String(repeating: "很长的教师名", count: 2000)

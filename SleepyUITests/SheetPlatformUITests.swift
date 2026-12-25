@@ -655,8 +655,8 @@ final class SheetPlatformUITests: XCTestCase {
         makeHittable(delete)
         assertInteractiveInWindow(delete)
         delete.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Delete must ask for confirmation")
+        let prompt = app.staticTexts["occurrence_prompt_title"].firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10), "Delete must ask for confirmation")
         capture("landscape-occurrence-delete-confirmation")
         let cancelPrompt = app.buttons["occurrence_prompt_cancel"].firstMatch
         XCTAssertTrue(cancelPrompt.waitForExistence(timeout: 10))

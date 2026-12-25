@@ -1,3 +1,5 @@
+> 归档说明: 本文是早期从 v1.0.34 移植到 iOS 时的规格, 其中的版本号、验收方式和构建流程已过期, 仅供查阅历史。现状以 README.md 与 project.yml 为准。
+
 # Spec: Sleepy iOS — sleepy 课程表 100% 移植 (original → iOS)
 
 **源项目**: `~/Desktop/sleepy` (Kotlin + Compose, 87 文件 / 18,242 行, v1.0.34, GPL-3.0)

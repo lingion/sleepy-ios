@@ -79,10 +79,10 @@ struct WidgetSettingsScreen: View {
                             refreshWidgets()
                         }
                         // ← 安卓: classic HorizontalDivider, glasmio 走 SettingToggleRow
-                        //   自带顶分隔线(SettingsCard 内容 grouped 环境)。显式 SubDivider
+                        //   自带顶分隔线(SettingsCard 内容 grouped 环境)。显式分隔线
                         //   只保留 classic, 防玻璃态双线。
                         if style == .classic {
-                            SubDivider()
+                            SettingsRowDivider()
                         }
                         SettingToggleRow(label: L10n.format("settings_widget_separator"),
                                          subtitle: L10n.format("settings_widget_separator_sub"),
@@ -129,29 +129,8 @@ struct WidgetSettingsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)
         .navigationBarHidden(true)
-        // ← SnackbarHost: 底部胶囊浮层(仓库同款, 与 MineScreen 同式读 DockSpec)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                    .accessibilityIdentifier("widget_settings_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, DockSpec.capsuleHeight + DockSpec.bottomFloat + 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: msg) {
-                        // ← 2.5s: 与 MineScreen 镜像同族页统一停留时长
-                        let life: Double = ProcessInfo.processInfo.arguments
-                            .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 2.5
-                        try? await Task.sleep(nanoseconds: UInt64(life * 1_000_000_000))
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "widget_settings_snackbar",
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4)
         // ← 首次进入取已放置实例(等价 原版本 首帧 collect)
         .task { reloadPlaced() }
         .onChange(of: scenePhase) { phase in
@@ -182,7 +161,7 @@ struct WidgetSettingsScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                AndroidMaterialIcon(name: .chevronRight, size: 20).foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainer).cornerRadius(SleepyShapes.large)
@@ -202,7 +181,7 @@ struct WidgetSettingsScreen: View {
                 }
             )) {
                 Text(L10n.format("settings_watch_time_strip_tomorrow"))
-                    .font(.body)
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -212,11 +191,11 @@ struct WidgetSettingsScreen: View {
             .accessibilityIdentifier("watch_time_strip_tomorrow_toggle")
 
             Text(L10n.format("settings_watch_time_strip_overview"))
-                .font(.footnote)
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
             Text(L10n.format("settings_watch_time_strip_preview_details"))
-                .font(.footnote)
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -234,8 +213,7 @@ struct WidgetSettingsScreen: View {
                     .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
-                AndroidMaterialIcon(name: .chevronRight, size: 20)
-                    .foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -260,21 +238,11 @@ struct WidgetSettingsScreen: View {
             .foregroundColor(colors.onSecondaryContainer)
             .frame(maxWidth: .infinity)
             .frame(height: style == .liquidGlass ? nil : 48)   // ← SleepyTheme.Buttons.regularHeight
-            .sleepyControlSurface(cornerRadius: 24, tint: colors.secondaryContainer)
+            .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.secondaryContainer, prominent: true)
         }
-        .sleepyPlatformButtonStyle(shape: .capsule)
+        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
         .frame(maxWidth: .infinity, minHeight: 48)
         .tint(colors.secondaryContainer)
         .accessibilityIdentifier("widget_settings_refresh")
-    }
-}
-
-// ← HorizontalDivider(hairline) — 卡内开关行分隔(GeneralSettingsScreen 同款私有件)
-private struct SubDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
     }
 }

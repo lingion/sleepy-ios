@@ -37,11 +37,6 @@ private actor NotificationScheduleGate {
 final class NotificationScheduler {
     static let shared = NotificationScheduler()
 
-    // ← companion object 常量
-    static let CHANNEL_DAILY = "sleepy_daily"
-    static let CHANNEL_BEFORE_CLASS = "sleepy_before_class"
-    static let CHANNEL_FLUID = "sleepy_fluid_v2"
-
     // Notification identifiers(= 原 request codes 语义:按 id 撤销)
     static let NOTIFY_DAILY = "sleepy_daily_1001"
     static let NOTIFY_TOMORROW_DAILY = "sleepy_daily_1002"
@@ -145,7 +140,7 @@ final class NotificationScheduler {
             }
             return ids
         }
-        /// v1.0.62: effectiveDayOfWeek(正向查遗留) → courseDateForDate(反向查取课语义)
+        /// v1.0.62: 按反向查取课语义
         func courseDateForDate(tableId: Int64?, date: Date) -> Date? {
             return HolidayTransferHelper.courseDateForDate(tableId, date)
         }
@@ -785,8 +780,7 @@ protocol NotificationSchedulerBeforeClassDataSource {
     func allCourseIds() -> [Int64]
     /// v1.0.62 取课语义反向查 (← BeforeClassDataSource.courseDateForDate):
     /// 补班日=sourceDate(上被挪走那天的课), 放假日=nil(无课), 未映射=原日期。
-    /// (替换 v1.0.60 的 effectiveDayOfWeek 正向查遗留语义 — 实际取课一律走反向查,
-    /// 保留来源周次; 列映射兼容口径归 HolidayTransferHelper.effectiveDayOfWeek)
+    /// (实际取课一律走反向查, 保留来源周次)
     func courseDateForDate(tableId: Int64?, date: Date) -> Date?
     func allowsReminder(tableId: Int64, date: Date) async -> Bool
 }

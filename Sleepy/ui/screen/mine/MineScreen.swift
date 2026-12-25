@@ -218,8 +218,7 @@ private struct SettingsItem: View {
                 }
                 Spacer()
                 // ← disclosure = KeyboardArrowRight 20pt, secondaryContent@inactive 0.6
-                AndroidMaterialIcon(name: .chevronRight, size: 20)
-                    .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
+                SettingsDisclosureIndicator()
                     .accessibilityIdentifier("settings-disclosure")
             }
             .padding(.horizontal, SettingsLayout.cardInset)

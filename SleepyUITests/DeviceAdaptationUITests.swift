@@ -143,22 +143,23 @@ final class DeviceAdaptationUITests: XCTestCase {
                                                         file: StaticString = #filePath, line: UInt = #line) {
         let visible = waitFor {
             let keyboard = self.app.keyboards.firstMatch
-            let editor = self.app.descendants(matching: .any)["occurrence_editor"].firstMatch
-            let navigation = editor.navigationBars.firstMatch
-            guard field.exists && field.isHittable && keyboard.exists && navigation.exists else { return false }
+            let cancel = self.app.buttons["occurrence_cancel"].firstMatch
+            guard field.exists && field.isHittable && keyboard.exists && cancel.exists else { return false }
+            // The editor draws its own 64pt top bar with the close button
+            // vertically centered, so there is no system navigation bar.
+            let topBarBottom = cancel.frame.midY + 32
             // TextField's AX frame can include only its glyphs. Check the whole
             // 56pt outlined control without a manual scroll after rotation.
             let height = max(56, field.frame.height)
             let outline = CGRect(x: field.frame.minX, y: field.frame.midY - height / 2,
                                  width: field.frame.width, height: height)
-            return outline.minY >= navigation.frame.maxY + 4
+            return outline.minY >= topBarBottom + 4
                 && outline.maxY <= keyboard.frame.minY - 44
         }
         if !visible {
             let keyboard = app.keyboards.firstMatch
-            let editor = app.descendants(matching: .any)["occurrence_editor"].firstMatch
-            let navigation = editor.navigationBars.firstMatch
-            let diag = XCTAttachment(string: "orient=\(XCUIDevice.shared.orientation.rawValue) field=(\(field.exists),\(field.isHittable),\(field.frame)) kb=(\(keyboard.exists),\(keyboard.exists ? "\(keyboard.frame)" : "-")) nav=(\(navigation.exists),\(navigation.exists ? "\(navigation.frame)" : "-"))\n\(app.debugDescription)")
+            let cancel = app.buttons["occurrence_cancel"].firstMatch
+            let diag = XCTAttachment(string: "orient=\(XCUIDevice.shared.orientation.rawValue) field=(\(field.exists),\(field.isHittable),\(field.frame)) kb=(\(keyboard.exists),\(keyboard.exists ? "\(keyboard.frame)" : "-")) close=(\(cancel.exists),\(cancel.exists ? "\(cancel.frame)" : "-"))\n\(app.debugDescription)")
             diag.name = "occurrence-rotation-visibility-diagnostic"
             diag.lifetime = .keepAlways
             add(diag)

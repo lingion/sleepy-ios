@@ -764,7 +764,7 @@ struct CardsGridView: View {
                         if showSeparators {
                             // ← drawBehind: outlineVariant α0.42, stroke 0.7; 长课间带断开竖线
                             Canvas { ctx, size in
-                                let lineColor = colors.outlineVariant.opacity(0.42)
+                                let lineColor = colors.outlineVariant.opacity(SleepyTheme.Alpha.gridLine)
                                 let stroke: CGFloat = 0.7
                                 let firstColumn = timeW + gapW / 2
                                 var breakBands: [GridSeparatorGeometry.Span] = []
@@ -1051,7 +1051,8 @@ struct GridConflictLayer: View {
                                       isDark: isDark,
                                       isGrey: greyDays.contains(course.day),
                                       groupRows: groupedById[course.groupId] ?? [course],
-                                      scale: scale, cornerRatio: cornerRatio) {
+                                      scale: scale, cornerRatio: cornerRatio,
+                                      timeJson: timeJson) {
                         onCourseClick(course)
                     }
                     .frame(width: colW, height: cardH)
@@ -1168,7 +1169,26 @@ struct CourseOverlayCard: View {
     /// issue#8: 网格缩放/圆角比例
     var scale: Double = 1.0
     var cornerRatio: Double = 1.0
+    /// 读屏时间取值用; 空串时只报星期与节次
+    var timeJson: String = ""
     let onClick: () -> Void
+
+    /// 网格卡片靠位置表达星期与节次, 读屏需要文字版本: 星期、节次、时间、教室。
+    static func accessibilitySchedule(course: CourseEntity, timeJson: String) -> String {
+        let customTime = (course.isIrregularTime || course.ownTime)
+            && !course.startTime.trimmingCharacters(in: .whitespaces).isEmpty
+            && !course.endTime.trimmingCharacters(in: .whitespaces).isEmpty
+        var parts = [DateUtils.localizedDay(course.day), course.nodeString()]
+        if let range = TimeTableUtils.effectiveCourseTime(isIrregularTime: customTime,
+            startTime: course.startTime, endTime: course.endTime,
+            startNode: course.startNode, step: course.step, timeJson: timeJson) {
+            let time = "\(range.0)-\(range.1)"
+            // ownTime 课的 nodeString 本身就是时间段, 不重复报
+            if !parts.contains(time) { parts.append(time) }
+        }
+        parts.append(course.room.trimmingCharacters(in: .whitespacesAndNewlines))
+        return parts.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
 
     var body: some View {
         let effRows = groupRows.isEmpty ? [course] : groupRows
@@ -1237,6 +1257,7 @@ struct CourseOverlayCard: View {
             onClick()
         }
         .accessibilityIdentifier("gridcell_\(course.id)")
+        .accessibilityValue(Text(Self.accessibilitySchedule(course: course, timeJson: timeJson)))
         .padding(4 * scale)
         .background(effectiveBg)
         .cornerRadius(12 * scale * cornerRatio)

@@ -63,6 +63,12 @@ enum WatchAgendaCore {
             .sorted { $0.startDate < $1.startDate }
     }
 
+    /// 手表视图传入的日期有两种: 设备时刻, 以及周视图分组、跳转目标日这类上海零点的民事日键。
+    /// 民事日键必须原样保留, 按设备时区再换算一次会在上海以西的时区退回前一天。
+    static func civilDay(for date: Date, deviceZone: TimeZone = NSTimeZone.default) -> Date {
+        DateUtils.civilDay(date, deviceZone: deviceZone)
+    }
+
     /// Keep fixed dates and holiday transfers consistent across the phone, Watch app and complications.
     static func coursesOnCivilDay(_ day: Date, table: TimeTableEntity, courses: [CourseEntity],
                                   transfers: [HolidayTransferEntry], previewBeforeStart: Bool = false) -> [CourseEntity] {
@@ -85,6 +91,16 @@ enum WatchAgendaCore {
 
     static func currentClass(in items: [ClassItem], now: Date) -> ClassItem? {
         items.first { $0.startDate <= now && now < $0.endDate }
+    }
+
+    /// 「下一节」时间线节点: 当前时刻一条, 之后每个开课时刻各一条, 各带该时刻的下一节。
+    /// items 须按开课时刻升序 (dayItems 的返回顺序)。
+    static func nextClassTimeline(items: [ClassItem], now: Date) -> [(date: Date, next: ClassItem?)] {
+        var dates = [now]
+        for item in items where item.startDate > (dates.last ?? now) {
+            dates.append(item.startDate)
+        }
+        return dates.map { ($0, nextClass(in: items, now: $0)) }
     }
 
     // MARK: - 学期 / 周信息

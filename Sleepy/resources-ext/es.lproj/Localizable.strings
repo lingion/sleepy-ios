@@ -46,7 +46,7 @@
 "reminder_before_class_title" = "Recordatorio antes de clase";
 "reminder_before_minutes_label" = "Adelantar";
 "reminder_daily_title" = "Recordatorio diario";
-"reminder_fluid_title" = "Nube Fluida / Súper Isla";
+"reminder_fluid_title" = "Actividades en directo";
 "reminder_master_title" = "Activar recordatorios";
 "unit_minutes" = "minutos";
 "unit_periods" = "períodos";
@@ -71,7 +71,7 @@
 "notif_tomorrow_text_no_course" = "Mañana no hay clases. ¡Descansa!";
 "notif_tomorrow_title" = "Mañana · Clases: %1$d";
 "notif_tomorrow_title_no_course" = "Mañana no hay clases";
-"reminder_class_dnd_title" = "No molestar en clase";
+"reminder_class_dnd_title" = "Silenciar avisos en clase";
 "reminder_daily_today_toggle_title" = "Resumen de hoy";
 "reminder_tomorrow_toggle_title" = "Vista previa de mañana";
 "schedule_nearest_busy_day" = "Próximo día con clases";

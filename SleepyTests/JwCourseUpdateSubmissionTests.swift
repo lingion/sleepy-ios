@@ -57,6 +57,14 @@ final class JwCourseUpdateSubmissionTests: XCTestCase {
         XCTAssertFalse(repository.canUndo)
     }
 
+    // 有跳过提示时不能直接结束流程, 否则提示随页面一起消失。
+    func testImportNoticeIsShownBeforeFlowContinues() {
+        XCTAssertEqual(JwImportInteraction.postImportStep(hasNotice: true, needsReport: false), .showNotice)
+        XCTAssertEqual(JwImportInteraction.postImportStep(hasNotice: true, needsReport: true), .showNotice)
+        XCTAssertEqual(JwImportInteraction.postImportStep(hasNotice: false, needsReport: true), .showReport)
+        XCTAssertEqual(JwImportInteraction.postImportStep(hasNotice: false, needsReport: false), .complete)
+    }
+
     func testTargetImportDismissalLocksOnlyForSubmissionOrReport() {
         XCTAssertFalse(JwImportInteraction.locksDismissal(activeImport: false, isApplying: false, reportVisible: false))
         XCTAssertTrue(JwImportInteraction.locksDismissal(activeImport: false, isApplying: true, reportVisible: false),

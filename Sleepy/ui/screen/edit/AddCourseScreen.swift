@@ -4,6 +4,7 @@
 // groupId)+删除组。HSV 调色盘(SV 面板+色相条)。边缘槽位暂存串接(pendingEdgeInserts/Edits)。
 
 import SwiftUI
+import Combine
 
 // ← MeetingBlockDraft(SnapshotStateList → 值类型 + Binding 回写)
 // 2026-10 对齐: 删除遗留 `mode: MeetingInputMode` — 原版本 1.0.61 在旧 ByClock 并入
@@ -103,6 +104,54 @@ struct ValidationIssue {
     let message: String
 }
 
+/// 课程编辑页与根导航之间的未保存状态: 深链要关掉编辑页时, 把跳转暂存在这里等确认。
+final class CourseEditorLeaveGuard: ObservableObject {
+    var isDirty = false
+    @Published var pendingLeave: (() -> Void)?
+
+    func reset() {
+        isDirty = false
+        pendingLeave = nil
+    }
+}
+
+/// 有未保存改动时拦住侧滑返回与下滑关闭, 并统一承接返回和深链的放弃确认。
+private struct CourseDiscardGuard: ViewModifier {
+    let isDirty: Bool
+    let leaveGuard: CourseEditorLeaveGuard?
+    @Binding var isConfirming: Bool
+    let onDismiss: () -> Void
+
+    private var externalLeaveRequests: AnyPublisher<Void, Never> {
+        guard let leaveGuard else { return Empty().eraseToAnyPublisher() }
+        return leaveGuard.$pendingLeave.filter { $0 != nil }.map { _ in () }.eraseToAnyPublisher()
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { leaveGuard?.isDirty = isDirty }
+            .onChange(of: isDirty) { leaveGuard?.isDirty = $0 }
+            .onReceive(externalLeaveRequests) { isConfirming = true }
+            .interactiveDismissDisabled(isDirty)
+            .sleepyNavigationBackDisabled(isDirty)
+            .sleepyConfirmDialog(
+                isPresented: $isConfirming,
+                title: L10n.format("theme_editor_discard_confirm"),
+                titleIdentifier: "confirm_course_discard",
+                message: nil,
+                confirmText: L10n.format("theme_editor_discard"),
+                destructive: true,
+                onCancel: { leaveGuard?.pendingLeave = nil },
+                onConfirm: discard)
+    }
+
+    private func discard() {
+        guard let leave = leaveGuard?.pendingLeave else { return onDismiss() }
+        leaveGuard?.reset()
+        leave()
+    }
+}
+
 struct AddCourseScreen: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
@@ -112,8 +161,12 @@ struct AddCourseScreen: View {
     var editingCourse: CourseEntity? = nil
     var initialSlot: CourseAddSlot? = nil
     var targetTableId: Int64? = nil
+    var leaveGuard: CourseEditorLeaveGuard? = nil
 
     @State private var loadedForId: Int64 = -1
+    /// 载入完成时的表单快照, 用来判断有没有未保存的改动。
+    @State private var baselineSignature: String? = nil
+    @State private var showDiscardConfirm = false
     @State private var adoptedEditingCourse: CourseEntity? = nil
     @State private var courseNameFocusTrigger = 0
     @State private var showsFullQuickAdd = false
@@ -151,6 +204,28 @@ struct AddCourseScreen: View {
 
     private var effectiveEditingCourse: CourseEntity? { editingCourse ?? adoptedEditingCourse }
 
+    private var draftSignature: String {
+        Self.draftSignature(name: courseName, alias: courseAlias, startWeek: startWeek, endWeek: endWeek,
+                            blocks: meetingBlocks, groupColor: draftGroupColorHex,
+                            edgeInserts: pendingEdgeInserts, edgeEdits: pendingEdgeEdits)
+    }
+
+    private var isDirty: Bool { baselineSignature.map { $0 != draftSignature } ?? false }
+
+    static func draftSignature(name: String, alias: String, startWeek: Int, endWeek: Int,
+                               blocks: [MeetingBlockDraft], groupColor: String?,
+                               edgeInserts: [PendingEdgeInsert] = [], edgeEdits: [EdgeSlotEdit] = []) -> String {
+        var parts = [name, alias, String(startWeek), String(endWeek), groupColor ?? "-"]
+        parts += blocks.map { $0.savedSignature() }
+        parts += edgeInserts.map { "insert|\($0.node)|\($0.start)|\($0.end)" }
+        parts += edgeEdits.map { "edit|\($0.node)|\($0.start)|\($0.end)" }
+        return parts.joined(separator: "\u{1F}")
+    }
+
+    private func requestBack() {
+        if isDirty { showDiscardConfirm = true } else { onDismiss() }
+    }
+
     private var sameNameCourse: CourseEntity? {
         guard effectiveEditingCourse == nil else { return nil }
         return Self.findSameNameCourse(viewModel.state.courses, courseName: courseName)
@@ -169,6 +244,13 @@ struct AddCourseScreen: View {
             lines.append(L10n.format("more_unexpanded", pendingConflictDetails.count - 6))
         }
         return lines.joined(separator: "\n")
+    }
+
+    private var groupColorConfirmMessage: String {
+        let note = L10n.format("group_color_confirm_msg")
+        guard let hex = pendingGroupColorHex else { return note }
+        let label = CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
+        return label + "\n" + note
     }
 
     /// issue#9/issue#23: 生效时间表 = 课表 timeJson + 本次会话暂存的新建槽位 + 槽位时间编辑。
@@ -195,7 +277,7 @@ struct AddCourseScreen: View {
         VStack(spacing: 0) {
             SettingsTopBar(title: L10n.format(compactSlot != nil ? "occurrence_add_title" :
                                                (editingCourse != nil ? "edit_course" : "create_course")),
-                           onBack: onDismiss)
+                           onBack: requestBack)
             if let slot = compactSlot {
                 compactCourseForm(slot)
             } else {
@@ -204,6 +286,8 @@ struct AddCourseScreen: View {
         }
         .background(colors.background)
         .onAppear { loadIfNeeded(state: state) }
+        .modifier(CourseDiscardGuard(isDirty: isDirty, leaveGuard: leaveGuard,
+                                     isConfirming: $showDiscardConfirm, onDismiss: onDismiss))
         .onChange(of: editingCourse?.id) { _ in loadIfNeeded(state: viewModel.state) }
         .onChange(of: targetTableId) { _ in
             loadedForId = -1
@@ -221,23 +305,26 @@ struct AddCourseScreen: View {
                 pendingGroupColorHex = hex
             }
         }
-        .alert(L10n.format("group_color_confirm_title"), isPresented: Binding(
-            get: { pendingGroupColorHex != nil },
-            set: { if !$0 { pendingGroupColorHex = nil } }
-        )) {
-            Button(L10n.format("action_confirm")) { confirmGroupColor() }
-            Button(L10n.format("cancel"), role: .cancel) { pendingGroupColorHex = nil }
-        } message: {
-            if let hex = pendingGroupColorHex {
-                let label = CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
-                Text(label + "\n" + L10n.format("group_color_confirm_msg"))
-            } else {
-                Text(L10n.format("group_color_confirm_msg"))
-            }
-        }
-        .alert(L10n.format("confirm_delete"), isPresented: $showDeleteConfirm) {
-            Button(L10n.format("delete"), role: .destructive) {
-                showDeleteConfirm = false
+        .sleepyConfirmDialog(
+            isPresented: Binding(
+                get: { pendingGroupColorHex != nil },
+                set: { if !$0 { pendingGroupColorHex = nil } }),
+            title: L10n.format("group_color_confirm_title"),
+            titleIdentifier: "confirm_group_color",
+            message: groupColorConfirmMessage,
+            confirmText: L10n.format("ok"),
+            // 弹窗关闭会先清掉暂存值, 这里在构建弹窗时取走本次选中的颜色
+            onConfirm: { [hex = pendingGroupColorHex] in
+                if let hex { confirmGroupColor(hex) }
+            })
+        .sleepyConfirmDialog(
+            isPresented: $showDeleteConfirm,
+            title: L10n.format("confirm_delete"),
+            titleIdentifier: "confirm_course_delete",
+            message: L10n.format("delete_course_confirm", effectiveEditingCourse?.courseName ?? ""),
+            confirmText: L10n.format("delete"),
+            destructive: true,
+            onConfirm: {
                 do {
                     guard let editorContext else { throw ScheduleRepository.TableEditSaveError.invalidCourseDraft }
                     try editorContext.deleteGroup(repository: ScheduleRepository(AppDatabase.getShared()))
@@ -245,22 +332,15 @@ struct AddCourseScreen: View {
                 } catch {
                     validationIssues = [ValidationIssue(blockId: nil, message: L10n.t("table_reminder_save_failed"))]
                 }
-            }
-            Button(L10n.format("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("delete_course_confirm", effectiveEditingCourse?.courseName ?? ""))
-        }
-        .alert(L10n.format("conflict_detail_title"), isPresented: $showConflictConfirm) {
-            Button(L10n.format("conflict_detail_save_anyway")) {
-                showConflictConfirm = false
-                save(forceAfterConflict: true)
-            }
-            Button(L10n.format("conflict_detail_go_back"), role: .cancel) {
-                showConflictConfirm = false
-            }
-        } message: {
-            Text(conflictDetailMessage)
-        }
+            })
+        .sleepyConfirmDialog(
+            isPresented: $showConflictConfirm,
+            title: L10n.format("conflict_detail_title"),
+            titleIdentifier: "confirm_course_conflict",
+            message: conflictDetailMessage,
+            confirmText: L10n.format("conflict_detail_save_anyway"),
+            cancelText: L10n.format("conflict_detail_go_back"),
+            onConfirm: { save(forceAfterConflict: true) })
         // A single presenter keeps the candidate → new-slot transition inside the same dialog.
         .centeredDialog(isPresented: Binding(
             get: { edgePickTargetIndex != nil || newSlotTarget != nil || slotEditTarget != nil },
@@ -391,7 +471,7 @@ struct AddCourseScreen: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(colors.onPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: style == .liquidGlass ? nil : 56)
+                    .frame(height: style == .liquidGlass ? nil : 48)
                     .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
                 }
                 .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
@@ -611,6 +691,7 @@ struct AddCourseScreen: View {
         let key = editingCourse?.id ?? 0
         guard loadedForId != key else { return }
         loadedForId = key
+        defer { baselineSignature = draftSignature }
         adoptedEditingCourse = nil
         showsFullQuickAdd = false
         groupLoaded = false
@@ -718,8 +799,7 @@ struct AddCourseScreen: View {
     // ← 保存: 校验 → 冲突报告 → 编辑行级 diff / 新建共享 groupId + 槽位暂存写回
     /// 改组色确认: 只进编辑页草稿并在页面预览, 保存课程时随同一事务落库 (与安卓 #487 草稿语义一致);
     /// 不保存直接退出即丢弃。
-    private func confirmGroupColor() {
-        guard let hex = pendingGroupColorHex else { return }
+    private func confirmGroupColor(_ hex: String) {
         pendingGroupColorHex = nil
         groupSourceColorHex = hex
         draftGroupColorHex = hex
@@ -1391,6 +1471,7 @@ private struct SwitchRow: View {
 
 // ← MeetingBlockEditor (issue#23 逐卡: 卡内两个独立开关 — 非常规节次 / 非常规时间)
 private struct MeetingBlockEditor: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
     let title: String
@@ -1454,7 +1535,7 @@ private struct MeetingBlockEditor: View {
                     .accessibilityLabel(L10n.t("delete_slot"))
                     .accessibilityIdentifier("course_slot_\(block.id)_remove")
                 }
-                Button { withAnimation(.easeInOut(duration: 0.2)) { block.isExpanded.toggle() } } label: {
+                Button { withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) { block.isExpanded.toggle() } } label: {
                     AndroidSettingsIcon(name: .expandMore, size: 24)
                         .rotationEffect(.degrees(block.isExpanded ? 180 : 0))
                         .frame(width: style == .liquidGlass ? nil : 48,

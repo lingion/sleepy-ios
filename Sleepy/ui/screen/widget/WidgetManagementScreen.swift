@@ -72,10 +72,12 @@ struct WidgetManagementScreen: View {
     // v1.0.62 B4: 标题栏右上「＋」进画廊页直接添加(设计 §3)
     @SleepyNavigationState private var showGallery = false
 
+    @State private var topScrolled = false
+
     var body: some View {
         VStack(spacing: 0) {
             // ← TopAppBar + actions{ IconButton(Add) }: 48pt触控槽与 Android 同源。
-            SettingsTopBar(title: L10n.format("widget_manage_title"), onBack: onDismiss) {
+            SettingsTopBar(title: L10n.format("widget_manage_title"), scrolled: topScrolled, onBack: onDismiss) {
                 Button(action: { showGallery = true }) {
                     AndroidMaterialIcon(name: .add, size: 24)   // ← 原 Icon 默认 24dp
                         .frame(width: uiStyle == .classic ? 48 : 34, height: uiStyle == .classic ? 48 : 34)
@@ -99,12 +101,12 @@ struct WidgetManagementScreen: View {
                             .font(.system(size: 14, weight: .medium))
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 24)
-                            .frame(height: uiStyle == .liquidGlass ? nil : 40)
+                            .frame(height: uiStyle == .liquidGlass ? nil : 48)
                             .sleepyControlSurface(cornerRadius: SleepyShapes.large,
                                                   tint: colors.secondaryContainer, prominent: true)
                     }
                     .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-                    .frame(minHeight: 40)
+                    .frame(minHeight: 48)
                     .tint(colors.secondaryContainer)
                     .accessibilityIdentifier("widget_empty_gallery")
                 }
@@ -119,7 +121,9 @@ struct WidgetManagementScreen: View {
                     }
                     .padding(.horizontal, 16)
                     // ← 原版本 WidgetManagementScreen.kt L97 仅 horizontal 16, 无纵向 padding
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -149,7 +153,7 @@ struct WidgetManagementScreen: View {
     }
 }
 
-// ← v1.0.63 Material3 1.5.0-beta02 默认 Card: surfaceContainerHighest + medium(12), padding 12dp
+// 已放置小组件行: 与其他列表卡片同一套底色、圆角与内边距
 private struct PlacedWidgetRow: View {
     @Environment(\.localWakeUpColors) private var colors
     let item: PlacedWidgetItem
@@ -171,10 +175,10 @@ private struct PlacedWidgetRow: View {
                 }
                 Spacer()
             }
-            .padding(12)
+            .padding(SettingsLayout.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainerHighest)
-            .cornerRadius(SleepyShapes.medium)
+            .background(colors.surfaceContainer)
+            .cornerRadius(SleepyShapes.large)
         }
         .buttonStyle(SleepyButtonStyle())
         .accessibilityIdentifier("widget_manage_row_\(item.kind)")

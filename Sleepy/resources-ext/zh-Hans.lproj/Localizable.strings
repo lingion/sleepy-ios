@@ -35,7 +35,7 @@
 "reminder_daily_title" = "每日提醒";
 "reminder_before_class_title" = "每节课前提醒";
 "reminder_before_minutes_label" = "提前";
-"reminder_fluid_title" = "流体云 / 超级岛";
+"reminder_fluid_title" = "实况活动";
 "notif_daily_title" = "今天有 %1$d 次课";
 "notif_daily_title_no_course" = "今天没有课";
 "notif_daily_text_no_course" = "好好休息，享受一天！";
@@ -71,7 +71,7 @@
 "notif_tomorrow_text_no_course" = "明日无课,好好休息!";
 "notif_tomorrow_title" = "明天有 %1$d 次课";
 "notif_tomorrow_title_no_course" = "明天没有课";
-"reminder_class_dnd_title" = "上课自动勿扰";
+"reminder_class_dnd_title" = "上课时静音本应用提醒";
 "reminder_daily_today_toggle_title" = "今日摘要";
 "reminder_tomorrow_toggle_title" = "明日预告";
 "schedule_nearest_busy_day" = "最近有课的一天";

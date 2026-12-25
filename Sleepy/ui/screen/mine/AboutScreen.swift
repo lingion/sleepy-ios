@@ -13,9 +13,11 @@ struct AboutScreen: View {
 
     @State private var snackMessage: String? = nil
 
+    @State private var topScrolled = false
+
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("about_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("about_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(spacing: 0) {
                     // ← 原版本 无横幅恒有 Spacer(24)(名字上方 8+24=32); 1.0.64 更新横幅随功能移除
@@ -26,7 +28,7 @@ struct AboutScreen: View {
                     Group {
                     // Version info card — 安卓 #523: 关于页不再渲染「版本信息」标题,
                     // 卡内只剩图标 + about_version_detail 单条文本(v1.1.0 AboutScreen.kt 版本卡)。
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         HStack(spacing: 12) {
                             AndroidSettingsIcon(name: .newReleases, size: 24)
                                 .foregroundColor(colors.primary)
@@ -40,7 +42,7 @@ struct AboutScreen: View {
 
                     // Feedback card — ← 1.0.51 反馈卡: GitHub Issue / 邮件两个入口
                     //   (FeedbackComposer 已 1:1 移植, 这里只是接上 UI)
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         HStack(spacing: 12) {
                             AndroidSettingsIcon(name: .bugReport, size: 24)
                                 .foregroundColor(colors.primary)
@@ -76,7 +78,7 @@ struct AboutScreen: View {
                     Spacer().frame(height: 12)
 
                     // QQ 群入口: 点卡复制群号并拉起 QQ(群资料卡 → ALT → TIM → QQ 首页 → 加群页 五级降级) ← AboutScreen.kt joinQqGroup
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         HStack(spacing: 0) {
                             Button(action: joinQqGroup) {
                                 HStack(spacing: 12) {
@@ -112,7 +114,7 @@ struct AboutScreen: View {
                     }
                     Group {
                     // Author card
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         HStack(spacing: 12) {
                             AndroidSettingsIcon(name: .person, size: 24)
                                 .foregroundColor(colors.primary)
@@ -141,7 +143,7 @@ struct AboutScreen: View {
                     Spacer().frame(height: 12)
 
                     // Source code card
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         HStack(spacing: 12) {
                             AndroidSettingsIcon(name: .code, size: 24)
                                 .foregroundColor(colors.primary)
@@ -177,7 +179,7 @@ struct AboutScreen: View {
 
                     // Privacy policy card — ← v1.0.62 商店审核要求: 应用内可达
                     //   https://sleepy.qdp.qzz.io/privacy (与 web 关于页同源) ← AboutScreen.kt 隐私卡
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         HStack(spacing: 12) {
                             AndroidSettingsIcon(name: .shield, size: 24) // ← Icons.Outlined.Shield 24dp
                                 .foregroundColor(colors.primary)
@@ -212,7 +214,7 @@ struct AboutScreen: View {
                     Spacer().frame(height: 12)
 
                     // License 入口行(v1.0.46 用户令): 长卡拆独立二级页, 这里只留入口
-                    InfoCard(inset: 20) {
+                    InfoCard {
                         Button(action: onOpenLicense) {
                             // ← 原版本 无前导图标: 标题+副题+尾随 ChevronRight(20dp)
                             HStack(spacing: 0) {
@@ -225,9 +227,8 @@ struct AboutScreen: View {
                                         .foregroundColor(colors.onSurfaceVariant)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                AndroidMaterialIcon(name: .chevronRight, size: 20)
+                                SettingsDisclosureIndicator()
                                     .frame(width: SettingsLayout.minRowHeight, height: SettingsLayout.minRowHeight)
-                                    .foregroundColor(colors.onSurfaceVariant)
                             }
                         }
                         .buttonStyle(SleepyButtonStyle())
@@ -237,30 +238,13 @@ struct AboutScreen: View {
                     Spacer().frame(height: 32)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, SettingsLayout.pageInset)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(SettingsLayout.descriptionStyle) // ← 原 Snackbar bodyMedium 14
-                    // ← G5: 稳定锚点 — QQ 群复制/无邮件客户端提示的结果信号,
-                    //   无 id 时 UI 测试无法断言该分支。
-                    .accessibilityIdentifier("about_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "about_snackbar")
     }
 
     private var buildCode: Int {
@@ -343,7 +327,7 @@ struct AboutScreen: View {
     private func openGitHubFeedback() {
         openURL(FeedbackComposer.githubIssueUrl(
             title: "[Sleepy] ",
-            body: "请描述你遇到的问题或建议：",
+            body: L10n.format("about_feedback_issue_body"),
             diag: diagnostic(),
             template: "bug_report.yml"))
     }

@@ -1,7 +1,7 @@
 // TodayView.swift — 手表今日课表 (2026-10 watch 伴侣 App)
 // ← TodayScreen 语义的手表重设计: 头卡 (日期 + 周次/节数两枚 Stat) +
 // 「进行中/下一节」角标 + 冲突分栏行 (ConflictLayoutEngine.weekLaneRows 同源)。
-// 数据口径与 TodayWidgetLoader 同源 (调休 effectiveDayOfWeek + 当前周过滤 + 节次排序);
+// 数据口径与 TodayWidgetLoader 同源 (调休反向查取课日 + 当前周过滤 + 节次排序);
 // ownTime 课渲染前 normalizeNode (← TodayScreen 用户报障 2026-09-10 同口径)。
 //
 // 手表独创交互 (数据源仍来自手机镜像, 仅交互方式利用手表硬件):
@@ -135,7 +135,7 @@ struct TodayView: View {
     @ViewBuilder
     private func headerRow(status: DateUtils.SemesterStatus, table: TimeTableEntity,
                            count: Int, scheme: WidgetScheme, today: Date) -> some View {
-        let comps = DateUtils.isoCalendar.dateComponents([.month, .day, .weekday], from: today)
+        let comps = DateUtils.civilCalendar.dateComponents([.month, .day, .weekday], from: DateUtils.civilDay(today))
         VStack(alignment: .leading, spacing: 0) {
             // ★ 日期行 = 全屏倒计时入口 (双击/单击进入沉浸式大字倒计时)
             NavigationLink {

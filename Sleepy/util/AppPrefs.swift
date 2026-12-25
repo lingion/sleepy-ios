@@ -82,9 +82,9 @@ final class AppPrefs {
     static let THEME_MODE_LIGHT = "light"
     static let THEME_MODE_DARK = "dark"
     static let THEME_MODE_SYSTEM = "system"
-    // ★ v1.0.45 画面分组: 底栏样式(默认贴底 ← 原版本 b0f8280)
+    // ★ v1.0.45 画面分组: 底栏样式(未写入按悬浮处理, 见 NavStyleResolver.isFloatingRequested)
     // (KEY_HIGH_REFRESH 已随 no-op 桩删除 — iOS 无公开刷率 API,2026-09-10 原生化审计)
-    static let KEY_NAV_DOCK = "nav_dock"              // bool default false (false=贴底, true=悬浮药丸 ← 原版本)
+    static let KEY_NAV_DOCK = "nav_dock"              // bool (false=贴底, true=悬浮药丸), 未写入按悬浮
     // ★ issue#8 主页显示 pill 组: 网格/周视图缩放 + 圆角比例 + 周视图两栏 (AppPrefs.kt 65-72)
     static let KEY_GRID_SCALE = "grid_scale"          // Float 0.7~1.3 default 1.0 — 网格整体缩放(字号/行高/间距/圆角联动)
     static let KEY_WEEK_SCALE = "week_scale"          // Float 0.7~1.3 default 1.0 — 周视图整体缩放
@@ -146,8 +146,6 @@ final class AppPrefs {
         cachedDefaults.set(value, forKey: Self.KEY_UI_STYLE)
         uiStyleSubject.send(value)
     }
-    func getDockTheme() -> String { getUiStyle() }
-    func setDockTheme(_ style: String) { setUiStyle(style) }
 
     var recentJwSchoolKeys: [String] {
         guard let raw = sp().string(forKey: Self.KEY_RECENT_JW_SCHOOL_KEYS) else { return [] }
@@ -413,6 +411,8 @@ final class AppPrefs {
                 self?.cachedDefaults.invalidateAll()
             }
         )
+        // 内存真相源启动时为空, 必须先装载磁盘值, 否则第一次写入会把旧记录整表覆盖掉。
+        primeConflictDefaultTop()
         // Publish existing installations' saved settings without requiring another toggle.
         syncWidgetPreferences()
         themeKeySubject.send(getThemeKey())
@@ -482,6 +482,18 @@ final class AppPrefs {
         if Self.isWidgetPreference(key) { widgetSharedDefaults?.set(value, forKey: key) }
     }
 
+    /// 节假日开关、区间、调休映射或年度数据变化; 主 App 据此刷新小组件、手表与提醒。
+    static let holidayDataDidChange = Notification.Name("sleepy.holiday.dataDidChange")
+
+    func notifyHolidayDataChanged() {
+        NotificationCenter.default.post(name: Self.holidayDataDidChange, object: self)
+    }
+
+    private func setHolidayPreference(_ value: Any?, forKey key: String) {
+        setPreference(value, forKey: key)
+        notifyHolidayDataChanged()
+    }
+
     /// Only the application publishes. An extension never overwrites valid shared
     /// settings with defaults from its separate standard domain. Missing App Group
     /// access retains the previous process-local fallback.
@@ -528,15 +540,10 @@ final class AppPrefs {
 
     // ===== 画面 =====
 
-    /// 底栏样式 — false=贴底(默认), true=悬浮药丸(v1.0.45 AppPrefs.KEY_NAV_DOCK 一字对齐)。
-    /// API 名沿用 isNavDocked()/setNavDocked(_:) 以保留调用方,但语义已校正:
-    /// 传入 true 意味着"是悬浮药丸"(写入 KEY_NAV_DOCK=true),返回 true 同义。
-    /// 关键修复(2026-09-08): 早期实现方向反转 → 新装用户看不到悬浮形态。
-    func isNavDocked() -> Bool {
-        // 反向兼容: 旧版本以「false=悬浮」存值。新版本「true=悬浮」,
-        // 因此首读时一旦读到旧值 false 还要再判一次是否从未写入过。
-        guard sp().object(forKey: Self.KEY_NAV_DOCK) != nil else { return false }
-        return sp().bool(forKey: Self.KEY_NAV_DOCK)
+    /// 底栏样式的存储值 — false=贴底, true=悬浮药丸。
+    /// 未写入时返回 false, 但界面按悬浮处理, 须配合 hasExplicitNavStyle() 判断。
+    func isNavFloating() -> Bool {
+        sp().bool(forKey: Self.KEY_NAV_DOCK)
     }
 
     /// 用户是否显式选过底栏样式(2026-10-26 两项制)。
@@ -546,7 +553,7 @@ final class AppPrefs {
         sp().object(forKey: Self.KEY_NAV_DOCK) != nil
     }
 
-    func setNavDocked(_ floating: Bool) {
+    func setNavFloating(_ floating: Bool) {
         sp().set(floating, forKey: Self.KEY_NAV_DOCK)
     }
 
@@ -614,19 +621,6 @@ final class AppPrefs {
 
     // MARK: - v1.0.61 系统日历导入 (对齐)
 
-    /// 未写过模式时，从旧 fluid 键推导；读取不改写存量偏好。
-    func getBeforeClassMode() -> String {
-        isBeforeClassFluidEnabled() ? Self.BEFORE_CLASS_MODE_FLUID : Self.BEFORE_CLASS_MODE_BANNER
-    }
-
-    func setBeforeClassMode(_ mode: String) {
-        sp().set(mode, forKey: Self.KEY_BEFORE_CLASS_MODE)
-        // Compatibility for old importers that explicitly select one mode.
-        // The settings screen uses the independent setters below.
-        sp().set(mode == Self.BEFORE_CLASS_MODE_FLUID, forKey: Self.KEY_BEFORE_CLASS_LIVE_ACTIVITY)
-        sp().set(mode != Self.BEFORE_CLASS_MODE_FLUID, forKey: Self.KEY_BEFORE_CLASS_BANNER)
-    }
-
     func isBeforeClassBannerEnabled() -> Bool {
         // 保留独立投递闸，兼容旧版显式关闭及手表快照。
         // Selecting fluid in an older version did not explicitly disable this
@@ -645,26 +639,6 @@ final class AppPrefs {
     }
     func setBeforeClassFluidEnabled(_ v: Bool) {
         sp().set(v, forKey: Self.KEY_BEFORE_CLASS_LIVE_ACTIVITY)
-    }
-
-    /// legacy multi-select 读取(死写路径已删 — setBeforeClassFluidFields 全库零调用,读取仅通知组件用旧数据)
-    @available(*, deprecated, message: "仅供旧偏好迁移与同步；v1.0.64 起实况活动接通此模式(见 ClassDayActivityManager)")
-    func getBeforeClassFluidFields() -> Set<String> {
-        let raw = sp().string(forKey: Self.KEY_BEFORE_CLASS_FLUID_FIELDS) ?? "name,time,room,teacher"
-        return Set(raw.split(separator: ",").filter { !$0.isEmpty }.map(String.init))
-    }
-
-    @available(*, deprecated, message: "仅供旧偏好迁移与同步；v1.0.64 起实况活动接通此模式(见 ClassDayActivityManager)")
-    func getBeforeClassFluidPrimary() -> String {
-        sp().string(forKey: Self.KEY_BEFORE_CLASS_FLUID_PRIMARY) ?? "room"
-    }
-
-    @available(*, deprecated, message: "仅供旧偏好迁移与同步；v1.0.64 起实况活动接通此模式(见 ClassDayActivityManager)")
-    func setBeforeClassFluidPrimary(_ value: String) {
-        // ← 原版本 require(name|time|room|countdown) v1.0.61: countdown 是合法主字段
-        precondition(value == "name" || value == "time" || value == "room" || value == "countdown")
-        // ★ 只写 PRIMARY;不再覆盖 FIELDS(多选字段集),否则用户配置的多字段组合被冲掉。
-        sp().set(value, forKey: Self.KEY_BEFORE_CLASS_FLUID_PRIMARY)
     }
 
     // ===== 语言 =====
@@ -1018,16 +992,6 @@ final class AppPrefs {
     func isCompactWindowTodayFirst() -> Bool {
         sp().object(forKey: Self.KEY_COMPACT_WINDOW_TODAY_FIRST) as? Bool ?? true
     }
-    func setCompactWindowTodayFirst(_ v: Bool) {
-        setPreference(v, forKey: Self.KEY_COMPACT_WINDOW_TODAY_FIRST)
-        WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    /// 强制滚动(实验)全局旧值 — 默认 false = FIXED 固定窗口
-    /// (← KEY_WIDGET_SCROLL_ENABLED; WidgetScrollStore 迁移默认)
-    /// ★ 平台差异: iOS 无 RemoteViews 滚动条带, 开关仅作迁移语义载体 + 未来
-    ///   ScrollView 扩展位, FIXED 窗口为 iOS 唯一渲染路径。
-    func isWidgetScrollEnabled() -> Bool { sp().bool(forKey: Self.KEY_WIDGET_SCROLL_ENABLED) }
 
     // ===== WeekView 纯文字组件:课程间分隔线 — 默认 true =====
 
@@ -1042,13 +1006,13 @@ final class AppPrefs {
     func isHolidayGreyHoliday() -> Bool {
         sp().object(forKey: Self.KEY_HOLIDAY_GREY_HOLIDAY) as? Bool ?? true
     }
-    func setHolidayGreyHoliday(_ v: Bool) { setPreference(v, forKey: Self.KEY_HOLIDAY_GREY_HOLIDAY) }
+    func setHolidayGreyHoliday(_ v: Bool) { setHolidayPreference(v, forKey: Self.KEY_HOLIDAY_GREY_HOLIDAY) }
 
     /// 周末灰显开关 — 默认 true ← isHolidayGreyWeekend
     func isHolidayGreyWeekend() -> Bool {
         sp().object(forKey: Self.KEY_HOLIDAY_GREY_WEEKEND) as? Bool ?? true
     }
-    func setHolidayGreyWeekend(_ v: Bool) { setPreference(v, forKey: Self.KEY_HOLIDAY_GREY_WEEKEND) }
+    func setHolidayGreyWeekend(_ v: Bool) { setHolidayPreference(v, forKey: Self.KEY_HOLIDAY_GREY_WEEKEND) }
 
     /// 灰显样式 — 默认 "grey" ← getHolidayStyle/setHolidayStyle
     func getHolidayStyle() -> String {
@@ -1056,14 +1020,14 @@ final class AppPrefs {
     }
     func setHolidayStyle(_ style: String) {
         precondition(style == "grey" || style == "strikethrough")
-        setPreference(style, forKey: Self.KEY_HOLIDAY_STYLE)
+        setHolidayPreference(style, forKey: Self.KEY_HOLIDAY_STYLE)
     }
 
     /// 忽略补班日 — 默认 true ← isHolidayIgnoreWorkday
     func isHolidayIgnoreWorkday() -> Bool {
         sp().object(forKey: Self.KEY_HOLIDAY_IGNORE_WORKDAY) as? Bool ?? true
     }
-    func setHolidayIgnoreWorkday(_ v: Bool) { setPreference(v, forKey: Self.KEY_HOLIDAY_IGNORE_WORKDAY) }
+    func setHolidayIgnoreWorkday(_ v: Bool) { setHolidayPreference(v, forKey: Self.KEY_HOLIDAY_IGNORE_WORKDAY) }
 
     /// 用户范围化覆盖段: 编辑/新增/删除节日段 ← getHolidayRanges/setHolidayRanges
     func getHolidayRanges() -> [HolidayRange] {
@@ -1081,7 +1045,7 @@ final class AppPrefs {
         return decoded
     }
     func setHolidayRanges(_ ranges: [HolidayRange]) {
-        setPreference(HolidayRangeOps.encodeOverrides(ranges), forKey: Self.KEY_HOLIDAY_OVERRIDES)
+        setHolidayPreference(HolidayRangeOps.encodeOverrides(ranges), forKey: Self.KEY_HOLIDAY_OVERRIDES)
     }
 
     // ===== 节假日提醒规则开关 (v1.0.60 对齐) =====
@@ -1180,7 +1144,7 @@ final class AppPrefs {
     }
 
     func setHolidayTransfers(_ tableId: Int64, _ transfers: [HolidayTransferEntry]) {
-        setPreference(HolidayTransferOps.encodeTransfers(transfers), forKey: Self.transferKey(tableId))
+        setHolidayPreference(HolidayTransferOps.encodeTransfers(transfers), forKey: Self.transferKey(tableId))
     }
 
     /// 设/改某放假日的映射; targetDate = nil → 清除该放假日(回到自然星期)。

@@ -1,6 +1,6 @@
 // ImportReceiverActivityTests.swift — ← ImportReceiverActivity.kt 外部打开读取逻辑
 // (原版本 侧无对应单测; 此处锁定可测纯逻辑: file:// 复制读删 / 空白判定分支)
-// 覆盖: readText 正常文本 / UTF-8 非法字节→nil(≙ 原版本 抛错→catch) / 空文件→""
+// 覆盖: readText 正常文本 / GBK、UTF-16、BOM / 二进制与超大文件拒绝 / 失败原因上报 / 空文件→""
 //       + 消费闸的 isNullOrBlank 等价判定(trim 后空 → finishWithError("empty") 路径)
 
 import XCTest
@@ -49,18 +49,66 @@ final class ImportReceiverActivityTests: XCTestCase {
         XCTAssertTrue(blank)
     }
 
-    // ≙ 原版本: 非法 UTF-8 字节 → readText 抛错 → catch → finishWithError(msg);
-    //   iOS String(contentsOf:.utf8) 抛/返回 nil → blank 判定成立, 可见结果一致
-    func testInvalidUTF8DoesNotProduceNonBlankText() throws {
-        let bad = Data([0xFF, 0xFE, 0x00, 0x80])
-        let url = try makeTempFile(named: "ri_bad.json", bytes: bad)
-        let got: String?
-        do {
-            got = try ImportReceiverActivity.readText(from: url)
-        } catch {
-            got = nil // 原同路径: 异常外抛 → catch → finishWithError
+    // 二进制内容不得被任何编码解成可导入文本。
+    func testBinaryContentIsRejected() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
+        let url = try makeTempFile(named: "ri_bad.json", bytes: png)
+        XCTAssertThrowsError(try ImportReceiverActivity.readText(from: url)) { error in
+            XCTAssertEqual(error as? ImportTextFile.ReadError, .unsupportedEncoding)
         }
-        let blank = (got ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        XCTAssertTrue(blank, "非法编码不得产生可导入文本 (got=\(got ?? "nil"))")
+    }
+
+    func testReadTextDecodesGBK() throws {
+        // "课程,教师" 的 GBK 字节
+        let gbk = Data([0xBF, 0xCE, 0xB3, 0xCC, 0x2C, 0xBD, 0xCC, 0xCA, 0xA6])
+        let url = try makeTempFile(named: "ri_gbk.csv", bytes: gbk)
+        XCTAssertEqual(try ImportReceiverActivity.readText(from: url), "课程,教师")
+    }
+
+    func testReadTextDecodesUTF16AndStripsUTF8BOM() throws {
+        let utf16 = Data([0xFF, 0xFE, 0xFE, 0x8B, 0x0B, 0x7A])
+        let url = try makeTempFile(named: "ri_utf16.csv", bytes: utf16)
+        XCTAssertEqual(try ImportReceiverActivity.readText(from: url), "课程")
+        XCTAssertEqual(try ImportTextFile.decode(Data([0xEF, 0xBB, 0xBF, 0x61])), "a")
+    }
+
+    func testOversizedFileIsRejected() throws {
+        let url = try makeTempFile(named: "ri_big.csv",
+                                   bytes: Data(repeating: 0x61, count: ImportTextFile.maxBytes + 1))
+        XCTAssertThrowsError(try ImportReceiverActivity.readText(from: url)) { error in
+            XCTAssertEqual(error as? ImportTextFile.ReadError, .tooLarge)
+        }
+    }
+
+    @MainActor
+    func testExternalReadFailureIsReported() async throws {
+        _ = ImportReceiverActivity.takeFailure()
+        let url = try makeTempFile(named: "ri_report.json", bytes: Data())
+        // 宿主应用的主壳也订阅了这条通知, 并在下一轮主循环取走失败原因。
+        // queue 为 nil 的观察者在 post 内同步执行, 能赶在它之前读到。
+        let reported = expectation(description: "external import failure")
+        final class Taken: @unchecked Sendable { var values: [String?] = [] }
+        let taken = Taken()
+        let observer = NotificationCenter.default.addObserver(
+            forName: ImportReceiverActivity.failureNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated {
+                taken.values.append(ImportReceiverActivity.takeFailure())
+                taken.values.append(ImportReceiverActivity.takeFailure())
+            }
+            reported.fulfill()
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        ImportReceiverActivity.receive(url: url)
+        await fulfillment(of: [reported], timeout: 5)
+        XCTAssertEqual(taken.values, [L10n.format("import_content_empty"), nil])
+    }
+
+    // 导入页的读取与解析走后台入口, 结果与同步路径一致。
+    func testBackgroundReadAndParse() async throws {
+        let url = try makeTempFile(named: "ri_bg.txt",
+                                   bytes: Data("#sleepy-v1\nTSource|2026-11-02|16|12\nCMath|1|1-2|1-16".utf8))
+        let text = try await ImportSheet.readInBackground(url)
+        let parsed = await ImportSheet.parseInBackground(text, defaultTableId: 0)
+        XCTAssertEqual(try parsed.get().courses.map(\.courseName), ["Math"])
     }
 }

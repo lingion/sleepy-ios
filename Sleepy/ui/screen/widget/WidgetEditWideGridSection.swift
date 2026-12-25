@@ -79,11 +79,11 @@ struct WidgetEditWideGridSection: View {
                 // ← v1.1.0 WidgetEditWideGridSection.kt titleRes = widget_wide_grid_preview
                 //   ("Widget preview"/组件预览): 分区标题对齐安卓; 下方 Picker 是 iOS
                 //   liquidGlass 侧布局选择器专属语义, 保留 widget_wide_grid_layout。
-                Text(L10n.format("widget_wide_grid_preview")).font(.system(size: 14, weight: .semibold))
+                Text(L10n.format("widget_wide_grid_preview")).font(SettingsLayout.headingStyle)
                     .accessibilityIdentifier("widget_edit_wide_heading")
                 VStack(alignment: .leading, spacing: 12) {
                     if let message = statusMessage {
-                        Text(message).font(.footnote).foregroundColor(colors.onSurfaceVariant)
+                        Text(message).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                             .accessibilityIdentifier("wide-preview-status")
                     }
                     previewCard(for: scope.wideGridSettings.mode)
@@ -170,8 +170,8 @@ struct WidgetEditWideGridSection: View {
                 .accessibilityIdentifier("wide-preview-\(mode.rawValue)")
         } else {
             ZStack {
-                if previews.status == .loading { ProgressView() }
-                else { Text(statusMessage ?? L10n.format("widget_wide_grid_preview_error")).font(.footnote) }
+                if previews.status == .loading { SleepyLoadingIndicator() }
+                else { Text(statusMessage ?? L10n.format("widget_wide_grid_preview_error")).font(SettingsLayout.descriptionStyle) }
             }
             .frame(maxWidth: .infinity).aspectRatio(329.0 / 158.0, contentMode: .fit)
         }

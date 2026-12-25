@@ -16,10 +16,12 @@ struct WidgetAddGuideSheet: View {
     private var displayName: String { L10n.format(card.variant.displayNameKey) }
     private let searchName = "Sleepy"
 
+    @State private var topScrolled = false
+
     var body: some View {
         VStack(spacing: 0) {
             SettingsTopBar(title: L10n.format("widget_guide_title"),
-                           leadingStyle: .close, titleIdentifier: "widget_guide_title", onBack: onDismiss)
+                           leadingStyle: .close, titleIdentifier: "widget_guide_title", scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     // 组件名行: 名称 + 复制按钮(搜桌面小组件库用)
@@ -33,8 +35,7 @@ struct WidgetAddGuideSheet: View {
                             withAnimation { copied = true }
                         } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: "doc.on.doc")
-                                    .font(.system(size: 16))
+                                AndroidSettingsIcon(name: .contentCopy, size: 20)
                                 Text(copied ? L10n.format("copied")
                                             : L10n.format("widget_guide_copy_name"))
                                     .font(.system(size: 14, weight: .medium))
@@ -49,7 +50,8 @@ struct WidgetAddGuideSheet: View {
                     .padding(.bottom, 20)
 
                     Text(displayName)
-                        .font(.headline)
+                        .font(SettingsLayout.headingStyle)
+                        .foregroundColor(colors.onSurface)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                     WidgetGalleryPreview(card: card)
@@ -57,7 +59,7 @@ struct WidgetAddGuideSheet: View {
                                      contentMode: .fit)
                         .frame(maxWidth: .infinity)
                         .background(colors.surfaceContainerHighest)
-                        .cornerRadius(8)
+                        .cornerRadius(SleepyShapes.small)
                         .padding(.horizontal, 40)
                         .padding(.bottom, 24)
 
@@ -67,7 +69,9 @@ struct WidgetAddGuideSheet: View {
                     }
                     Spacer().frame(height: 32)
                 }
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
     }

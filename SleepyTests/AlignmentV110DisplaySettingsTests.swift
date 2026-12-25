@@ -263,7 +263,14 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         // 分隔线只在玻璃 grouped-list 绘制
         XCTAssertTrue(text.contains("showTopSeparator && groupedSeparators && uiStyle == .liquidGlass"))
         // 行分隔线水平内距 dividerInset
-        XCTAssertTrue(text.contains(".padding(.horizontal, SettingsLayout.dividerInset)"))
+        XCTAssertTrue(text.contains("var inset: CGFloat = SettingsLayout.dividerInset"))
+        // 三种行组件共用一个分隔线视图, 颜色不叠透明度
+        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider()").count - 1, 3)
+        XCTAssertFalse(text.contains("colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline)"))
+        // 展开动效走 SleepyMotionPolicy, 减少动态效果时不做位移
+        XCTAssertTrue(text.contains(".transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)"))
+        XCTAssertFalse(text.contains(".move(edge: .top)"))
+        XCTAssertFalse(text.contains("sleepySettingsExpand"))
         // richContent 20/16
         XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: 20, verticalInset: 16"))
     }

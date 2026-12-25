@@ -30,6 +30,8 @@ struct ExportScreen: View {
     @State private var showTablePicker = false
     @State private var showCalendarImport = false
 
+    @State private var topScrolled = false
+
     var body: some View {
         let state = viewModel.state
         // ← 原版本: effectiveId = if (exportPeriodTableId != null) null else (exportTableId ?: selectedTableId)
@@ -40,7 +42,7 @@ struct ExportScreen: View {
             (pinnedCourseCount?.id == effectiveId ? pinnedCourseCount?.count : nil)
 
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("export_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("export_title"), scrolled: topScrolled, onBack: onDismiss)
             // 空态只在课表与作息表都不存在时成立; 无课表但有作息表时正常渲染,
             // 用户经顶部展开框选作息表导出(原生 + JSON) — 用户反馈 bug, 见契约测试(L184)。
             if state.tables.isEmpty && allPeriodTables.isEmpty {
@@ -91,7 +93,7 @@ struct ExportScreen: View {
                                                ext: "sleepy", mime: "text/plain",
                                                content: SleepyNativeExporter.exportPeriodTableShareText(pt))
                                 }
-                                RowDivider()
+                                SettingsRowDivider()
                                 ExportItem(icon: "curlybraces",
                                            title: L10n.format("period_table_share_json_title"),
                                            subtitle: L10n.format("period_table_share_json_sub"),
@@ -131,7 +133,7 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format("export_failed")
                                         }
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "star",
                                                title: L10n.format("settings_export_native_file_title"),
                                                subtitle: L10n.format("settings_export_native_file_sub"),
@@ -153,7 +155,7 @@ struct ExportScreen: View {
                                                        }, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson))
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "square.and.arrow.up",
                                                title: L10n.format("export_share_title"),
                                                subtitle: L10n.format("export_share_subtitle"),
@@ -173,7 +175,7 @@ struct ExportScreen: View {
                                                     subject: effective.name, url: nil)
                                         snackMessage = L10n.format("export_copied_hint")
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "curlybraces",
                                                title: L10n.format("export_json_title"),
                                                subtitle: L10n.format("export_json_subtitle"),
@@ -195,7 +197,7 @@ struct ExportScreen: View {
                                                id: "export_calendar_import_row") {
                                         openCalendarImport(tableId: table.id)
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "calendar",
                                                title: L10n.format("export_ics_title"),
                                                subtitle: L10n.format("export_ics_subtitle"),
@@ -213,7 +215,7 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format("export_failed")
                                         }
                                     }
-                                    RowDivider()
+                                    SettingsRowDivider()
                                     ExportItem(icon: "sparkles",
                                                title: L10n.format("export_xiaoai_title"),
                                                subtitle: L10n.format("export_xiaoai_subtitle"),
@@ -229,36 +231,25 @@ struct ExportScreen: View {
                         }
                     }
                     .padding(16)
+                    .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
                 }
+                .coordinateSpace(name: SettingsTopBarScrollProbe.space)
             }
         }
         .background(colors.background)
-        // ← snackbar 等价
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                    .accessibilityIdentifier("export_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        // snackbar 2s(LENGTH_SHORT)。UI 测试态延到 6s:
-                        // 批量跑套件时模拟器负载高, 单次 XCUITest 快照可能 >2s,
-                        // 负载尖峰会错过 snackbar 存活窗口造成批量 flake(单跑全绿)。
-                        let life: Double = ProcessInfo.processInfo.arguments
-                            .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 2
-                        try? await Task.sleep(nanoseconds: UInt64(life * 1_000_000_000))
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        // UI 测试态延到 6 秒: 模拟器负载高时单次快照可能超过默认停留时长。
+        .sleepySnackbar($snackMessage, identifier: "export_snackbar",
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4)
         .sheet(item: $shareSheet) { item in
-            ShareSheet(text: item.text, subject: item.subject, url: item.url)
+            ShareSheet(text: item.text, subject: item.subject, url: item.url) { completed, error in
+                // 文件导出以系统分享面板的结果为准; 文本分享的提示在调起时已经给出。
+                guard let fileName = item.url?.lastPathComponent,
+                      let message = Self.fileShareOutcome(
+                        fileName: fileName, completed: completed, error: error,
+                        recordBackup: { AchievementTracker.shared.checkExportBackup() })
+                else { return }
+                snackMessage = message
+            }
         }
         .onAppear {
             allPeriodTables = viewModel.loadAllPeriodTables()
@@ -373,16 +364,21 @@ struct ExportScreen: View {
     // ← exportAndShare: 写临时文件 + 分享(课表/作息表共用, 文件名 sleepy_<目标名>_<stamp>_<ext>)
     private func exportFile(displayName: String, ext: String, mime: String, content: String) {
         let url = Self.temporaryExportURL(displayName: displayName, ext: ext)
-        let fileName = url.lastPathComponent
         do {
             try content.data(using: .utf8)?.write(to: url)
             shareSheet = ShareItem(text: nil, subject: displayName, url: url)
-            snackMessage = L10n.format("export_saved_to", fileName)
-            // 成就：导出备份
-            AchievementTracker.shared.checkExportBackup()
         } catch {
             snackMessage = L10n.format("export_failed")
         }
+    }
+
+    /// 分享面板结束后的处理: 出错报失败; 取消不提示也不记备份; 完成才提示并记一次备份。
+    static func fileShareOutcome(fileName: String, completed: Bool, error: Error?,
+                                 recordBackup: () -> Void) -> String? {
+        if error != nil { return L10n.format("export_failed") }
+        guard completed else { return nil }
+        recordBackup()
+        return L10n.format("export_saved_to", fileName)
     }
 
     static func temporaryExportURL(displayName: String, ext: String,
@@ -434,9 +430,7 @@ private struct ExportTablePickerSheet: View {
                     }
                     // ---- 横向分隔线(仅存在作息表时) ----
                     if !periodTables.isEmpty {
-                        Rectangle()
-                            .fill(colors.outlineVariant)
-                            .frame(height: 0.5) // ← 原 HorizontalDivider thickness 0.5dp
+                        SettingsRowDivider(inset: 0)
                             .padding(.vertical, 8)
                     }
                     // ---- 下半: 全部作息表 ----
@@ -509,6 +503,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
     let text: String?
     let subject: String
     let url: URL?
+    let onFinish: (Bool, Error?) -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         var items: [Any] = []
@@ -516,6 +511,9 @@ private struct ShareSheet: UIViewControllerRepresentable {
         if let url = url { items.append(url) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         vc.setValue(subject, forKey: "subject")
+        vc.completionWithItemsHandler = { _, completed, _, error in
+            DispatchQueue.main.async { onFinish(completed, error) }
+        }
         return vc
     }
 
@@ -577,15 +575,5 @@ private struct OptionalIdentifier: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-private struct RowDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 0.5)
-            .padding(.horizontal, 16)
     }
 }

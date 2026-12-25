@@ -22,6 +22,55 @@
 
 import Foundation
 
+/// 外部文本文件的统一读取: 先限体积, 再按 BOM、UTF-8、GB18030 顺序解码。
+/// 国内教务导出的 csv/html 常见 GBK, 记事本另存常见 UTF-16。
+enum ImportTextFile {
+    static let maxBytes = 10 * 1024 * 1024
+
+    enum ReadError: LocalizedError, Equatable {
+        case tooLarge
+        case unsupportedEncoding
+
+        var errorDescription: String? {
+            switch self {
+            case .tooLarge:
+                return L10n.format("import_file_too_large", ImportTextFile.maxBytes / (1024 * 1024))
+            case .unsupportedEncoding:
+                return L10n.format("import_file_encoding")
+            }
+        }
+    }
+
+    /// 复制或读入内存之前先看文件大小, 避免超大文件占满内存。
+    static func checkSize(of url: URL) throws {
+        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > maxBytes {
+            throw ReadError.tooLarge
+        }
+    }
+
+    static func read(_ url: URL) throws -> String {
+        try checkSize(of: url)
+        return try decode(Data(contentsOf: url))
+    }
+
+    static func decode(_ data: Data) throws -> String {
+        guard data.count <= maxBytes else { throw ReadError.tooLarge }
+        let text: String?
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            text = String(data: data, encoding: .utf16)
+        } else if data.starts(with: [0xEF, 0xBB, 0xBF]) {
+            text = String(data: data.dropFirst(3), encoding: .utf8)
+        } else {
+            let gb18030 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(
+                CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
+            text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: gb18030)
+        }
+        // NUL 只会出现在二进制内容里, 宽松编码解出来也不能当课表文本。
+        guard let text, !text.contains("\0") else { throw ReadError.unsupportedEncoding }
+        return text
+    }
+}
+
 enum ImportReceiverActivity {
 
     /// 系统文档打开先于 sleepy:// 深链分派；网络 URL 不进入文件读取通路。
@@ -32,7 +81,16 @@ enum ImportReceiverActivity {
         return true
     }
 
-    /// 入口(← onCreate): 读 URI → 空/失败静默回主界面 → 成功写 PendingImportText。
+    static let failureNotification = Notification.Name("sleepy.import.external.failed")
+    /// 冷启动时主壳可能还没订阅通知, 失败原因先留在这里等它来取。
+    @MainActor private(set) static var pendingFailure: String?
+
+    @MainActor static func takeFailure() -> String? {
+        defer { pendingFailure = nil }
+        return pendingFailure
+    }
+
+    /// 入口(← onCreate): 读 URI → 空/失败报出原因 → 成功写 PendingImportText。
     static func receive(url: URL, onReceived: @escaping @MainActor () -> Void = {}) {
         // ← lifecycleScope.launch { withContext(Dispatchers.IO) { ... } }
         Task.detached(priority: .userInitiated) {
@@ -41,7 +99,7 @@ enum ImportReceiverActivity {
                 // ← text.isNullOrBlank() → finishWithError("empty")
                 let blank = text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
                 if blank {
-                    finishWithError("empty")
+                    await finishWithError(L10n.format("import_content_empty"))
                     return
                 }
                 await MainActor.run {
@@ -58,7 +116,7 @@ enum ImportReceiverActivity {
                 // ← android.util.Log.e("Sleepy", "external import failed", e)
                 NSLog("Sleepy: external import failed: %@", error.localizedDescription)
                 // ← finishWithError(e.message ?: "unknown")
-                finishWithError(error.localizedDescription)
+                await finishWithError(L10n.format("read_failed", error.localizedDescription))
             }
         }
     }
@@ -74,6 +132,7 @@ enum ImportReceiverActivity {
         if url.isFileURL {
             let secured = url.startAccessingSecurityScopedResource()
             defer { if secured { url.stopAccessingSecurityScopedResource() } }
+            try ImportTextFile.checkSize(of: url)
             // 同时收到多个文档也使用独立临时副本。
             let cacheFile = FileManager.default.temporaryDirectory
                 .appendingPathComponent("shared_import_\(UUID().uuidString).json")
@@ -81,21 +140,16 @@ enum ImportReceiverActivity {
             try FileManager.default.copyItem(at: url, to: cacheFile)
             // ← cacheFile.readText().also { cacheFile.delete() }
             defer { try? FileManager.default.removeItem(at: cacheFile) }
-            return try String(contentsOf: cacheFile, encoding: .utf8)
+            return try ImportTextFile.read(cacheFile)
         }
         // ← contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        //   iOS 无 ContentResolver: 通用 Data(contentsOf:) 直读; UTF-8 解码失败
-        //   原版本 走抛文本异常→catch, iOS String(data:encoding:) 返回 nil→"empty"
-        //   分支, 用户可见结果一致(静默回主界面)。
-        let data = try Data(contentsOf: url)
-        return String(data: data, encoding: .utf8)
+        //   iOS 无 ContentResolver: 通用 Data(contentsOf:) 直读, 解码规则同上。
+        return try ImportTextFile.decode(Data(contentsOf: url))
     }
 
-    /// ← finishWithError(msg): 跳回 MainActivity 让用户看到主界面,
-    /// 不弹任何 dialog(避免惊吓)。iOS: 不写 PendingImportText 即不弹任何浮层,
-    /// 主壳本就停在当前页 = 同一"静默回主界面"体验; 外层 catch 已负责打日志
-    /// (原版本 no_uri/empty 两分支同样不打日志)。
-    private static func finishWithError(_ msg: String) {
-        // 无操作即正确行为; msg 对齐 原版本 签名便于断点排障。
+    /// ← finishWithError(msg): 停在当前页, 由主壳弹窗说明为什么没有导入。
+    @MainActor private static func finishWithError(_ message: String) {
+        pendingFailure = message
+        NotificationCenter.default.post(name: failureNotification, object: nil)
     }
 }

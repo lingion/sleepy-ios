@@ -46,7 +46,7 @@
 "reminder_before_class_title" = "授業前リマインダー";
 "reminder_before_minutes_label" = "事前";
 "reminder_daily_title" = "毎日リマインダー";
-"reminder_fluid_title" = "Fluid Cloud / Super Island";
+"reminder_fluid_title" = "ライブアクティビティ";
 "reminder_master_title" = "リマインダーを有効化";
 "unit_minutes" = "分";
 "unit_periods" = "コマ";
@@ -71,7 +71,7 @@
 "notif_tomorrow_text_no_course" = "明日は授業がありません。ゆっくり休んでください!";
 "notif_tomorrow_title" = "明日の授業 · %1$d 件";
 "notif_tomorrow_title_no_course" = "明日は授業なし";
-"reminder_class_dnd_title" = "授業中はおやすみモード";
+"reminder_class_dnd_title" = "授業中はアプリの通知を消音";
 "reminder_daily_today_toggle_title" = "今日のサマリー";
 "reminder_tomorrow_toggle_title" = "明日のプレビュー";
 "schedule_nearest_busy_day" = "直近の授業日";

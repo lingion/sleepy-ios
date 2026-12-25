@@ -200,14 +200,16 @@ struct PeriodConflictBanner: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            AndroidSettingsIcon(name: .notifications, size: 20)
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 16))
+                .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
             Text(message).font(SleepyTypography.bodySmall)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundColor(colors.onErrorContainer)
         .padding(12)
-        .background(colors.errorContainer.opacity(0.4))
+        .background(colors.errorContainer)
         .cornerRadius(SleepyShapes.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("period_conflict_banner")
@@ -301,49 +303,51 @@ private struct TodayHeader: View {
     var onShowNearestBusyDay: () -> Void = {}
 
     var body: some View {
-        let comps = DateUtils.isoCalendar.dateComponents([.month, .day, .weekday], from: date)
+        let comps = DateUtils.civilCalendar.dateComponents([.month, .day, .weekday], from: DateUtils.civilDay(date))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text(isNearestBusyDay
                      ? L10n.format("today_nearest_busy_day_banner", comps.month ?? 1, comps.day ?? 1)
                      : L10n.format("today_today"))
-                    .font(.system(size: 12, weight: .medium))
+                    .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
                     .foregroundColor(isNearestBusyDay ? colors.primary : colors.onSurfaceVariant)
                 Spacer()
                 if isNearestBusyDay {
                     Button(action: onBackToToday) {
                         Text(L10n.t("today_back_to_today"))
-                            .font(.system(size: 11, weight: .medium))
+                            .sleepyScaledFont(11, weight: .medium, relativeTo: .caption)
                             .foregroundColor(colors.onPrimaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(colors.primaryContainer)
                             .clipShape(Capsule())
                     }
-                    .buttonStyle(SleepyButtonStyle())
+                    // 胶囊约 21 点高, 上下各扩 12 点热区。
+                    .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0)))
                     .accessibilityIdentifier("today_back_to_today_button")
                 } else if canJumpToNearestBusyDay {
                     Button(action: onShowNearestBusyDay) {
                         Text(L10n.t("schedule_nearest_busy_day"))
-                            .font(.system(size: 11, weight: .medium))
+                            .sleepyScaledFont(11, weight: .medium, relativeTo: .caption)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(colors.secondaryContainer)
                             .clipShape(Capsule())
                     }
-                    .buttonStyle(SleepyButtonStyle())
+                    // 胶囊约 21 点高, 上下各扩 12 点热区。
+                    .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0)))
                     .accessibilityIdentifier("today_jump_nearest_busy_day_button")
                 }
             }
             Spacer().frame(height: 6)
             HStack(alignment: .bottom, spacing: 8) {
                 Text(L10n.format("date_long_format", comps.month ?? 1, comps.day ?? 1))
-                    .font(.system(size: 28))
+                    .sleepyScaledFont(28, relativeTo: .title)
                     .foregroundColor(colors.onSurface)
                 // ISO weekday (周一=1)
                 Text(DateUtils.localizedDay(((comps.weekday ?? 2) + 5) % 7 + 1))
-                    .font(.system(size: 16, weight: .medium))
+                    .sleepyScaledFont(16, weight: .medium, relativeTo: .body)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.bottom, 4)
             }
@@ -381,7 +385,7 @@ private struct Stat: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 12, weight: .medium))
+            .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
             .foregroundColor(fg)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -392,36 +396,21 @@ private struct Stat: View {
 
 // ← EmptyToday
 private struct EmptyToday: View {
-    @Environment(\.localWakeUpColors) private var colors
     var semesterStatus: DateUtils.SemesterStatus = .inRange
 
     var body: some View {
-        VStack(spacing: 12) {
-            AndroidSettingsIcon(name: .schedule, size: 48)
-                .foregroundColor(colors.onSurfaceVariant)
-            // ★ 学期外: 主副文案换学期状态(不是"今天没课")
-            if semesterStatus != .inRange {
-                Text(semesterStatus == .beforeStart
-                     ? L10n.format("semester_not_started")
-                     : L10n.format("semester_ended"))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                Text(L10n.format("today_semester_out_hint"))
-                    .font(.system(size: 14))
-                    .foregroundColor(colors.onSurfaceVariant)
-            } else {
-                Text(L10n.format("schedule_no_course_today"))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                Text(L10n.format("today_no_course"))
-                    .font(.system(size: 14))
-                    .foregroundColor(colors.onSurfaceVariant)
-            }
+        // ★ 学期外: 主副文案换学期状态(不是"今天没课")
+        if semesterStatus != .inRange {
+            SleepyStateCard(icon: .schedule,
+                            title: semesterStatus == .beforeStart
+                                ? L10n.format("semester_not_started")
+                                : L10n.format("semester_ended"),
+                            message: L10n.format("today_semester_out_hint"))
+        } else {
+            SleepyStateCard(icon: .schedule,
+                            title: L10n.format("schedule_no_course_today"),
+                            message: L10n.format("today_no_course"))
         }
-        .padding(32)
-        .frame(maxWidth: .infinity)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.large)
     }
 }
 
@@ -537,6 +526,5 @@ private struct TodayCourseCard: View {
         .background(bg)
         .cornerRadius(SleepyShapes.large)
         .accessibilityIdentifier("today_course_\(course.id)")
-        .accessibilityLabel(course.courseName)
     }
 }

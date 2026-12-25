@@ -7,8 +7,7 @@
 //     锁的是 companion @Volatile 可变字段; iOS 无系统级 DND 快照, 该状态不存在,
 //     契约收敛为静态常量 ClassDndScheduler.savedFilterDefault(=INTERRUPTION_FILTER_ALL),
 //     下面两条用例改锁此常量与"无可变残留"语义。
-//   - 原破损 ownTime(空白串)回落节点表 → 本文件新增 1 条回落契约用例
-//     (对应 courseInterval 的 isNotBlank 语义修复)。
+//   - 课程区间用例直接测生产实现 intervalsForDate, 含空白自定义时间回落节点表。
 
 import XCTest
 @testable import Sleepy
@@ -38,12 +37,22 @@ final class ClassDndSchedulerTests: XCTestCase {
         return ts(day, p[0], p[1])
     }
 
-    private func nodesOf(_ spec: [(node: Int, start: String, end: String)]) -> [TimeTableUtils.NodeTime] {
-        spec.map {
-            TimeTableUtils.NodeTime(node: $0.node,
-                                    start: t(d0, $0.start),
-                                    end: t(d0, $0.end))
-        }
+    private func nodesOf(_ spec: [(node: Int, start: String, end: String)]) -> String {
+        let rows = spec.map { "{\"node\":\($0.node),\"start\":\"\($0.start)\",\"end\":\"\($0.end)\"}" }
+        return "[\(rows.joined(separator: ","))]"
+    }
+
+    /// 基准日 2026-10-07 是第 1 周周三。
+    private func intervals(_ course: CourseEntity, nodes: String) -> [(Date, Date)] {
+        let table = TimeTableEntity(name: "t", startDate: "2026-10-05", maxWeek: 20,
+                                    timeJson: nodes, id: 1)
+        return ClassDndScheduler.intervalsForDate(CourseOccurrences.parseDate("2026-10-07")!,
+                                                  table: table, courses: [course], transfers: [])
+    }
+
+    private func clockTime(_ hour: Int, _ minute: Int) -> Date {
+        CourseOccurrences.calendar.date(bySettingHour: hour, minute: minute, second: 0,
+                                        of: CourseOccurrences.parseDate("2026-10-07")!)!
     }
 
     private func ownCourse(_ start: String, _ end: String) -> CourseEntity {
@@ -107,62 +116,89 @@ final class ClassDndSchedulerTests: XCTestCase {
         XCTAssertEqual(b.nextEnd, t(d0, "09:40"))
     }
 
-    // MARK: - courseInterval
+    // MARK: - intervalsForDate
 
     /// ← `ownTime 课 直接用自定义时间`
-    func testCourseInterval_OwnTime_UsesCustomTimes() {
-        let iv = ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0),
-            course: ownCourse("09:30", "11:00"),
-            nodes: nodesOf([(node: 1, start: "08:00", end: "08:45")]))
-        XCTAssertEqual(iv?.0, t(d0, "09:30"))
-        XCTAssertEqual(iv?.1, t(d0, "11:00"))
+    func testInterval_OwnTime_UsesCustomTimes() {
+        let result = intervals(ownCourse("09:30", "11:00"),
+                               nodes: nodesOf([(node: 1, start: "08:00", end: "08:45")]))
+        XCTAssertEqual(result.first?.0, clockTime(9, 30))
+        XCTAssertEqual(result.first?.1, clockTime(11, 0))
     }
 
     /// ← `节次课 按节点表换算 step 跨多节`
-    func testCourseInterval_NodeCourse_StepSpansNodes() {
-        let nodes = nodesOf([(node: 1, start: "08:00", end: "08:45"),
-                             (node: 2, start: "08:55", end: "09:40")])
-        let iv = ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0), course: nodeCourse(startNode: 1, step: 2), nodes: nodes)
-        XCTAssertEqual(iv?.0, t(d0, "08:00"))
-        XCTAssertEqual(iv?.1, t(d0, "09:40"))
+    func testInterval_NodeCourse_StepSpansNodes() {
+        let result = intervals(nodeCourse(startNode: 1, step: 2),
+                               nodes: nodesOf([(node: 1, start: "08:00", end: "08:45"),
+                                               (node: 2, start: "08:55", end: "09:40")]))
+        XCTAssertEqual(result.first?.0, clockTime(8, 0))
+        XCTAssertEqual(result.first?.1, clockTime(9, 40))
     }
 
     /// ← `破损 ownTime 跳过`
-    func testCourseInterval_BrokenOwnTime_Skipped() {
-        XCTAssertNil(ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0), course: ownCourse("25:00", "11:00"), nodes: []))
-        XCTAssertNil(ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0), course: ownCourse("09:00", "99:99"), nodes: []))
+    func testInterval_BrokenOwnTime_Skipped() {
+        XCTAssertTrue(intervals(ownCourse("25:00", "11:00"), nodes: "[]").isEmpty)
+        XCTAssertTrue(intervals(ownCourse("09:00", "99:99"), nodes: "[]").isEmpty)
     }
 
-    /// ownTime 但时间串纯空白 → 回落节点表 (isNotBlank 语义; 修复前 iOS 用
-    /// isEmpty 判定会把 " " 当有效时间直接解析失败丢课, 而非回落)。
-    func testCourseInterval_BlankOwnTime_FallsBackToNodes() {
-        let nodes = nodesOf([(node: 1, start: "08:00", end: "08:45"),
-                             (node: 2, start: "08:55", end: "09:40")])
+    /// ownTime 但时间串纯空白 → 回落节点表, 不当成破损课程跳过。
+    func testInterval_BlankOwnTime_FallsBackToNodes() {
         var c = ownCourse(" ", "  ")
         c.startNode = 1; c.step = 2
-        let iv = ClassDndScheduler.courseInterval(date: ts(d0, 0, 0), course: c, nodes: nodes)
-        XCTAssertEqual(iv?.0, t(d0, "08:00"))
-        XCTAssertEqual(iv?.1, t(d0, "09:40"))
+        let result = intervals(c, nodes: nodesOf([(node: 1, start: "08:00", end: "08:45"),
+                                                  (node: 2, start: "08:55", end: "09:40")]))
+        XCTAssertEqual(result.first?.0, clockTime(8, 0))
+        XCTAssertEqual(result.first?.1, clockTime(9, 40))
     }
 
     /// ← `找不到节点表 跳过`
-    func testCourseInterval_MissingNode_Skipped() {
-        XCTAssertNil(ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0),
-            course: nodeCourse(startNode: 9, step: 1),
-            nodes: nodesOf([(node: 1, start: "08:00", end: "08:45")])))
+    func testInterval_MissingNode_Skipped() {
+        XCTAssertTrue(intervals(nodeCourse(startNode: 9, step: 1),
+                                nodes: nodesOf([(node: 1, start: "08:00", end: "08:45")])).isEmpty)
     }
 
     /// ← `结束不晚于开始 跳过`
-    func testCourseInterval_EndNotAfterStart_Skipped() {
-        XCTAssertNil(ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0), course: ownCourse("10:00", "10:00"), nodes: []))
-        XCTAssertNil(ClassDndScheduler.courseInterval(
-            date: ts(d0, 0, 0), course: ownCourse("10:00", "09:00"), nodes: []))
+    func testInterval_EndNotAfterStart_Skipped() {
+        XCTAssertTrue(intervals(ownCourse("10:00", "10:00"), nodes: "[]").isEmpty)
+        XCTAssertTrue(intervals(ownCourse("10:00", "09:00"), nodes: "[]").isEmpty)
+    }
+
+    // MARK: - 投放闸课表范围
+
+    /// 课前提醒覆盖全部开启提醒的课表, 上课勿扰须按同一范围判断, 不只看当前表。
+    func testIsInClass_CoversEveryReminderEnabledTable() async throws {
+        let previous = AppPrefs.shared.getCurrentTableId()
+        defer {
+            if let previous { AppPrefs.shared.setCurrentTableId(previous) }
+            else { AppPrefs.shared.clearCurrentTableId() }
+        }
+        let repo = ScheduleRepository(try AppDatabase.inMemory())
+        func makeTable(_ name: String, from start: String, to end: String) throws -> Int64 {
+            let id = try repo.insertTable(TimeTableEntity(name: name, startDate: "2026-11-02"))
+            _ = try repo.insertCourse(CourseEntity(
+                groupId: name, tableId: id, courseName: name, day: 1, startNode: 1, step: 1,
+                startWeek: 1, endWeek: 20, color: "#FF6750A4",
+                ownTime: true, startTime: start, endTime: end))
+            return id
+        }
+        let current = try makeTable("甲", from: "08:00", to: "09:00")
+        AppPrefs.shared.setCurrentTableId(current)
+        let other = try makeTable("乙", from: "10:00", to: "11:00")
+        try repo.setTableReminderEnabled(id: other, enabled: true)
+        _ = try makeTable("丙", from: "14:00", to: "15:00")
+
+        let monday = try XCTUnwrap(CourseOccurrences.parseDate("2026-11-02"))
+        let clock = CourseReminderCalendar(timeZone: .current)
+        func inClass(hour: Int) async throws -> Bool {
+            let now = try XCTUnwrap(clock.instant(on: monday, wallSeconds: hour * 3600 + 1800))
+            return await ClassDndScheduler.isInClass(repo: repo, now: now) { _, _ in true }
+        }
+        let inCurrent = try await inClass(hour: 8)
+        let inOther = try await inClass(hour: 10)
+        let inDisabled = try await inClass(hour: 14)
+        XCTAssertTrue(inCurrent)
+        XCTAssertTrue(inOther)
+        XCTAssertFalse(inDisabled)
     }
 
     // MARK: - savedFilter 契约 (applyDnd 离开恢复依赖; iOS 退化为常量语义)

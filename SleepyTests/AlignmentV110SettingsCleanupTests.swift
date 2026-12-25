@@ -41,7 +41,7 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
         XCTAssertTrue(text.contains("accessibilityIdentifier(\"settings_migration_import_row\")")
                       || text.contains("identifier: \"settings_migration_import_row\""))
         // busy 行内容半透明语义保留
-        XCTAssertTrue(text.contains(".opacity(busy ? 0.5 : 1)"))
+        XCTAssertTrue(text.contains(".opacity(busy ? SleepyTheme.Alpha.disabled : 1)"))
     }
 
     // MARK: - undo 编辑卡文案入 strings(撤内联英文兜底)
@@ -150,8 +150,8 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
         XCTAssertTrue(text.contains("struct SettingsTopBarScrollProbe: View"))
         XCTAssertTrue(text.contains("geometry.frame(in: .named(space)).minY < -0.5"))
         // 接线锁(Important 复审): 全部非排除 SettingsTopBar 调用页三件套齐 —
-        // @State topScrolled + scrolled: 传参 + 内容根探针。排除页(widget 域/
-        // About/Export/AddCourse)归其他任务, scrolled 缺省 nil 行为不变。
+        // @State topScrolled + scrolled: 传参 + 内容根探针。排除页(AddCourse)
+        // scrolled 缺省 nil 行为不变。
         let wiredPages = [
             "mine/AllTablesScreen", "mine/GeneralSettingsScreen", "mine/AppearanceScreen",
             "mine/ReminderScreen", "mine/HolidaySettingsScreen", "mine/PeriodHeaderSettingsScreen",
@@ -160,6 +160,8 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
             "mine/TableReminderScreen", "mine/CustomThemeEditorScreen", "mine/LicenseScreen",
             "imports/WakeUpShareImportSheet", "imports/ImportSheet", "imports/SchoolSelectScreen",
             "today/DailyAgendaScreen",
+            "mine/AboutScreen", "mine/ExportScreen", "widget/WidgetManagementScreen",
+            "widget/WidgetGalleryScreen", "widget/WidgetEditScreen", "widget/WidgetAddGuideSheet",
         ]
         for page in wiredPages {
             let pageText = try source("Sleepy/ui/screen/\(page).swift")
@@ -185,5 +187,22 @@ final class AlignmentV110SettingsCleanupTests: XCTestCase {
         XCTAssertTrue(edit.contains("accessibilityIdentifier(\"period_table_copy\")"))
         // 新建未保存页标题判据保留(#525: isNewUnsaved 而非 unsavedNew)
         XCTAssertTrue(edit.contains("isNewUnsaved ? \"period_tables_title\" : \"period_table_edit_title\""))
+    }
+
+    // MARK: - widget / watch 裁剪资源与主资源取值一致
+
+    func testTrimmedExtensionStringsMatchMainResources() throws {
+        for locale in ["zh-Hans", "zh-Hant", "en", "es", "ja"] {
+            func table(_ dir: String) throws -> [String: String] {
+                let path = "Sleepy/\(dir)/\(locale).lproj/Localizable.strings"
+                _ = try source(path)
+                let url = repoRoot.appendingPathComponent(path)
+                return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], "无法解析: \(path)")
+            }
+            let main = try table("resources")
+            for (key, value) in try table("resources-ext") {
+                XCTAssertEqual(value, main[key], "\(locale) 的 \(key) 与主资源不一致, 需重新生成 resources-ext")
+            }
+        }
     }
 }

@@ -563,7 +563,33 @@ final class WidgetSemanticsTests: XCTestCase {
         future.isToday = false
         XCTAssertEqual(LockScreenCourseWidget.visibleCourses(data: future, nowMin: 1_000, limit: 10)
             .map(\.course.id), [1, 2, 3, 4])
-        XCTAssertEqual(LockScreenCourseWidget.title(for: future), "\(L10n.format("tomorrow")) · \(future.dayName)")
+        XCTAssertEqual(LockScreenCourseWidget.title(for: future, at: now),
+                       "\(L10n.format("tomorrow")) · \(future.dayName)")
+
+        // 两天后不是「明天」
+        var later = future
+        later.date = try XCTUnwrap(calendar.date(byAdding: .day, value: 2, to: now))
+        XCTAssertEqual(LockScreenCourseWidget.title(for: later, at: now), "\(later.dateLabel) · \(later.dayName)")
+
+        var holiday = today
+        holiday.isGrey = true
+        XCTAssertEqual(LockScreenCourseWidget.title(for: holiday, at: now),
+                       "\(L10n.format("today_today")) · \(holiday.dayName) · \(L10n.format("watch_holiday"))")
+    }
+
+    func testTwoDayTimelineReloadsWhenItsEntriesRunOut() throws {
+        let midnight = try XCTUnwrap(DateUtils.parseDate("2026-11-09"))
+        let morning = midnight.addingTimeInterval(8 * 3600)
+        XCTAssertEqual(TwoDayWidgetProvider.reloadDate(after: morning), morning.addingTimeInterval(6 * 3600))
+    }
+
+    @available(iOS 16.0, *)
+    func testLockScreenCircularCountIsNotTruncatedToThreeRows() throws {
+        let now = try XCTUnwrap(DateUtils.parseDate("2026-11-09"))
+        let data = WidgetData(date: now, courses: (1...5).map {
+            course(Int64($0), start: "1\($0):00", end: "1\($0):45")
+        }, timeJson: "", hasTable: true)
+        XCTAssertEqual(LockScreenCourseWidget.remainingCount(data: data, nowMin: 480), 5)
     }
 
     @available(iOS 16.0, *)
@@ -944,8 +970,8 @@ final class WidgetSemanticsTests: XCTestCase {
 
         let nextURL = TodayDateNavStore.navURL(delta: 1, widgetKey: baseKey)
         XCTAssertEqual(TodayDateNavStore.applyDeepLink(nextURL, now: today), baseKey)
-        XCTAssertTrue(TodayDateNavStore.hasNavigation(baseKey))
-        XCTAssertFalse(TodayDateNavStore.hasNavigation(secondaryKey))
+        XCTAssertTrue(TodayDateNavStore.hasNavigation(baseKey, today))
+        XCTAssertFalse(TodayDateNavStore.hasNavigation(secondaryKey, today))
         XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(baseKey, today)),
                        Calendar.epochDay(today) + 1)
 
@@ -958,9 +984,19 @@ final class WidgetSemanticsTests: XCTestCase {
 
         let resetURL = TodayDateNavStore.navURL(delta: 0, widgetKey: baseKey)
         XCTAssertEqual(TodayDateNavStore.applyDeepLink(resetURL, now: today), baseKey)
-        XCTAssertFalse(TodayDateNavStore.hasNavigation(baseKey))
-        XCTAssertTrue(TodayDateNavStore.hasNavigation(secondaryKey))
+        // 回到今天是一次显式选择, 当天不再自动跳日; 跨天后失效
+        XCTAssertTrue(TodayDateNavStore.hasNavigation(baseKey, today))
+        XCTAssertTrue(TodayDateNavStore.hasNavigation(secondaryKey, today))
+        XCTAssertFalse(TodayDateNavStore.hasNavigation(baseKey, today.addingTimeInterval(86_400)))
         XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(baseKey, today)),
                        Calendar.epochDay(today))
+
+        // 画面已自动跳到三天后时, 翻页从画面日期起算
+        let shown = today.addingTimeInterval(3 * 86_400)
+        let fromShown = TodayDateNavStore.navURL(delta: 1, widgetKey: baseKey,
+                                                 shownDay: TodayDateNavStore.localEpochDay(shown))
+        XCTAssertEqual(TodayDateNavStore.applyDeepLink(fromShown, now: today), baseKey)
+        XCTAssertEqual(Calendar.epochDay(TodayDateNavStore.target(baseKey, today)),
+                       Calendar.epochDay(today) + 4)
     }
 }

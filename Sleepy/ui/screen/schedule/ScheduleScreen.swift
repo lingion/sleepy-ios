@@ -283,26 +283,8 @@ struct ScheduleScreen: View {
             }
         }
         // ← 原版本 Toast schedule_undo_none / schedule_redo_none(同一浮层位, 文案随触发源变)
-        .overlay(alignment: .bottom) {
-            if let toastMessage {
-                Text(toastMessage)
-                    .font(.system(size: 14, weight: .medium)) // ← 原 Snackbar bodyMedium 14
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHigh)
-                    .cornerRadius(SleepyShapes.large)
-                    .padding(.bottom, 24)
-                    .transition(.opacity)
-                    // 原生并发取消语义: id 变化自动取消旧计时,连发不误杀(← asyncAfter)。
-                    // id=toastToken(单调递增)而非文案: 连点撤回两次同款文案也要重起计时
-                    .task(id: toastToken) {
-                        try? await Task.sleep(nanoseconds: 1_800_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { self.toastMessage = nil }
-                    }
-            }
-        }
+        // restartToken 单调递增: 连点撤回两次同款文案也要重起计时
+        .sleepySnackbar($toastMessage, identifier: "schedule_snackbar", restartToken: toastToken)
         // ← 原版本 remember(state.selectedTableId) { AppPrefs.getGridRowScale }:
         // 切表回到持久确认值(会话未落盘捏合不跨表携带)
         .onChange(of: state.selectedTableId) { _ in
@@ -402,15 +384,17 @@ private struct UndoRedoCapsule: View {
     }
 
     private func buttons(halfSize: CGFloat) -> some View {
-        HStack(spacing: 0) {
+        // 热区补到 44 点高; 水平方向只向胶囊外侧扩, 避免两半互相抢占。
+        let outset = max((44 - halfSize) / 2, 0)
+        return HStack(spacing: 0) {
             // 左半: 撤回 — 无可撤回时半透明禁用(占位保形, 双侧共存才像一体胶囊)
             Button(action: onUndo) {
                 AndroidMaterialIcon(name: .undo, size: 20 * scale)
-                    .foregroundColor(colors.onSurfaceVariant.opacity(showUndo ? 1 : 0.38))
+                    .foregroundColor(colors.onSurfaceVariant.opacity(showUndo ? 1 : SleepyTheme.Alpha.disabled))
                     .frame(width: halfSize, height: halfSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(SleepyButtonStyle())
+            .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: outset, leading: outset, bottom: outset, trailing: 0)))
             .frame(width: style == .classic ? halfSize : nil, height: style == .classic ? halfSize : nil)
             .disabled(!showUndo)
             .accessibilityLabel(L10n.format("schedule_undo"))
@@ -428,11 +412,11 @@ private struct UndoRedoCapsule: View {
             // 右半: 取消撤回 — 无可重做时半透明禁用
             Button(action: onRedo) {
                 AndroidMaterialIcon(name: .redo, size: 20 * scale)
-                    .foregroundColor(colors.onSurfaceVariant.opacity(showRedo ? 1 : 0.38))
+                    .foregroundColor(colors.onSurfaceVariant.opacity(showRedo ? 1 : SleepyTheme.Alpha.disabled))
                     .frame(width: halfSize, height: halfSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(SleepyButtonStyle())
+            .buttonStyle(SleepyButtonStyle(hitOutsets: EdgeInsets(top: outset, leading: 0, bottom: outset, trailing: outset)))
             .frame(width: style == .classic ? halfSize : nil, height: style == .classic ? halfSize : nil)
             .disabled(!showRedo)
             .accessibilityLabel(L10n.format("schedule_redo"))
@@ -1308,20 +1292,18 @@ struct WeekJumpMenu: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let panelWidth = min(320, max(geometry.size.width - 48, 0))
+            let panelWidth = min(360, max(geometry.size.width - 48, 0))
             let stride = chipDiameter + 8
             let columns = max(Int((panelWidth - 48 + 8) / stride), 1)
             let rows = (max(maxWeek, 1) - 1) / columns + 1
             let gridHeight = CGFloat(rows) * stride - 8
             ZStack {
-                Color.black.opacity(0.32)
+                SleepyScrim()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onDismiss)
                 menuPanel(gridHeight: min(gridHeight, min(400, max(geometry.size.height - 176, 40))))
                     .frame(width: panelWidth, alignment: .leading)
-                    .background(colors.surfaceContainerHigh)
-                    .cornerRadius(28)
-                    .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                    .sleepyDialogCard(colors)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("week_jump_dialog")
             }
@@ -1356,7 +1338,7 @@ struct WeekJumpMenu: View {
         .padding(24)
     }
 
-    // Keep the familiar five-column menu, allowing fewer columns in narrow panes.
+    // 面板与 CenteredPickerDialog 同宽, 列数按可用宽度自适应。
     private var chipGrid: some View {
         let clampedMax = max(maxWeek, 1)
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: chipDiameter, maximum: chipDiameter), spacing: 8)],
@@ -1409,95 +1391,32 @@ struct WeekJumpMenu: View {
 
 // ← NoCourseState
 private struct NoCourseState: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
     let tableName: String
     let onAddCourse: () -> Void
     let onImport: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(L10n.format("schedule_empty_name", tableName))
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(colors.onSurface)
-            Text(L10n.format("schedule_empty_name_hint"))
-                .font(.system(size: 14))
-                .foregroundColor(colors.onSurfaceVariant)
-            Button(action: onAddCourse) {
-                Text(L10n.format("schedule_manual_first"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.primary)
-            Button(action: onImport) {
-                Text(L10n.format("schedule_go_manage"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSecondaryContainer)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.secondaryContainer, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.secondaryContainer)
+        SleepyStateCard(title: L10n.format("schedule_empty_name", tableName),
+                        message: L10n.format("schedule_empty_name_hint")) {
+            SleepyBlockActionButton(title: L10n.format("schedule_manual_first"), action: onAddCourse)
+            SleepyBlockActionButton(title: L10n.format("schedule_go_manage"), secondary: true, action: onImport)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 24)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 // ← EmptyState — 主按钮=导入第一张课表, 副按钮=建表流(无表载体时"加课"无从谈起, ← 原版本)
 private struct EmptyState: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
     let onGoImport: () -> Void
     var onCreateTable: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(L10n.format("schedule_empty"))
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(colors.onSurface)
-            Text(L10n.format("schedule_empty_hint"))
-                .font(.system(size: 14))
-                .foregroundColor(colors.onSurfaceVariant)
-            Button(action: onGoImport) {
-                Text(L10n.format("schedule_empty_import"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.primary)
-            Button(action: onCreateTable) {
-                Text(L10n.format("schedule_empty_create_table"))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSecondaryContainer)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style == .classic ? 56 : nil)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.secondaryContainer, prominent: true)
-            }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-            .frame(minHeight: 56)
-            .tint(colors.secondaryContainer)
+        SleepyStateCard(title: L10n.format("schedule_empty"),
+                        message: L10n.format("schedule_empty_hint")) {
+            SleepyBlockActionButton(title: L10n.format("schedule_empty_import"), action: onGoImport)
+            SleepyBlockActionButton(title: L10n.format("schedule_empty_create_table"), secondary: true,
+                                    action: onCreateTable)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 24)
-        .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
-        // ← 原版本 EmptyState Column 链首 .padding(horizontal = 22.dp)(clip/background 之前 = 卡片外水平边距)
-        .padding(.horizontal, 22)
-        // ← 原版本 外层 Box .align(Alignment.Center): 空态卡在剩余空间垂直/水平居中
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

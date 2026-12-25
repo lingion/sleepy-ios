@@ -121,27 +121,12 @@ struct ExitDraftConfirmationDialog: View {
 
     var body: some View {
         // ↔ AlertDialog scrim 轻点关闭: 遮罩层命中 = onContinue; 卡片本身吞掉点击.
-        ZStack {
-            Color.black.opacity(0.4)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onContinue)
-            VStack(alignment: .leading, spacing: 20) {
-                // ↔ AlertDialog title
-                Text(L10n.t("jw_import_exit_title"))
-                    .font(.headline)
-                    .foregroundColor(colors.onSurface)
-                ExitDraftConfirmationCard(
-                    onContinue: onContinue,
-                    onKeepDraft: onKeepDraft,
-                    onDeleteDraft: onDeleteDraft)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // ↔ M3 AlertDialog: surfaceContainerHigh + 官方 dialog 圆角 extraLarge(28)
-            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
-                .fill(colors.surfaceContainerHigh))
-            .padding(.horizontal, 24)   // ↔ iOS 弹窗左右 padding 24 (DialogActionButtons 兜底同源)
+        CenteredPickerDialog(title: L10n.t("jw_import_exit_title"), onDismiss: onContinue) {
+            ExitDraftConfirmationCard(
+                onContinue: onContinue,
+                onKeepDraft: onKeepDraft,
+                onDeleteDraft: onDeleteDraft)
+                .foregroundColor(colors.onSurface)
         }
     }
 }

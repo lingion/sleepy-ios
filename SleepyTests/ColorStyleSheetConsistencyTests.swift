@@ -75,6 +75,8 @@ final class ColorStyleSheetConsistencyTests: XCTestCase {
         XCTAssertEqual(SleepyTheme.Alpha.hairline, 0.3, accuracy: 0.0001)
         XCTAssertEqual(SleepyTheme.Alpha.tinted, 0.12, accuracy: 0.0001)
         XCTAssertEqual(SleepyTheme.Alpha.inactive, 0.6, accuracy: 0.0001)
+        XCTAssertEqual(SleepyTheme.Alpha.disabled, 0.38, accuracy: 0.0001)
+        XCTAssertEqual(SleepyTheme.Alpha.disabledContainer, 0.12, accuracy: 0.0001)
         // 档位序关系: tinted < hairline < inactive < highContent(误换值时双保险)
         XCTAssertLessThan(SleepyTheme.Alpha.tinted, SleepyTheme.Alpha.hairline)
         XCTAssertLessThan(SleepyTheme.Alpha.hairline, SleepyTheme.Alpha.inactive)

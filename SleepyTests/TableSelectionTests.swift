@@ -1,5 +1,6 @@
 import XCTest
 import Combine
+import GRDB
 @testable import Sleepy
 
 /// 测试与宿主 App 共用 AppPrefs.shared, 而内存库的课表 id 从 1 开始。
@@ -142,6 +143,17 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertEqual(try repo.getReminderTables().filter(\.reminderEnabled).map(\.id), [b])
     }
 
+    func testDeletingTheSelectedDefaultTableHandsOverDefaultAndSelection() async throws {
+        let (repo, a, b) = try makeRepo()
+        AppPrefs.shared.setCurrentTableId(a)
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+        vm.deleteTable(a)
+        await wait(vm) { $0.tables.count == 1 && $0.selectedTableId == b }
+        XCTAssertEqual(try repo.getDefaultTable()?.id, b)
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), b)
+    }
+
     func testWidgetFollowsTheSelectedTableBeforeDefaultAndCourseCount() throws {
         let (repo, a, b) = try makeRepo()
         _ = try repo.insertCourse(CourseEntity(groupId: "g", tableId: a, courseName: "课", day: 1,
@@ -169,6 +181,65 @@ final class TableSelectionPersistenceTests: XCTestCase {
         XCTAssertNil(widget.getCurrentTableId())
     }
 
+    func testDiscardingDraftTableKeepsUndoAndRedoHistory() async throws {
+        let (repo, a, _) = try makeRepo()
+        Sleepy.UndoManager.shared.clear()
+        var edited = try XCTUnwrap(repo.getTable(a))
+        edited.name = "A 改名"
+        try repo.updateTable(edited)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.tables.count == 2 }
+
+        let draft = vm.createEmptyTable(commitSelection: false)
+        vm.discardNewTable(draft, fallbackId: a)
+        await wait(vm) { $0.tables.count == 2 }
+
+        XCTAssertEqual(try repo.getAllTables().count, 2)
+        XCTAssertFalse(repo.canUndo, "放弃的空表不应进撤回栈")
+        XCTAssertTrue(repo.canRedo, "建表前的重做记录应保留")
+    }
+
+    func testFailedTableInsertKeepsSelectionAndReportsIt() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let a = try repo.insertTable(TimeTableEntity(name: "A", startDate: "2026-09-07", isDefault: true))
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.selectedTableId == a }
+        var failures: [String] = []
+        let token = vm.writeFailures.sink { failures.append($0) }
+        defer { token.cancel() }
+        try await db.dbQueue.write {
+            try $0.execute(sql: "CREATE TRIGGER block_insert BEFORE INSERT ON time_tables BEGIN SELECT RAISE(ABORT, 'x'); END")
+        }
+
+        XCTAssertEqual(vm.createEmptyTable(), 0)
+        XCTAssertEqual(vm.state.selectedTableId, a)
+        XCTAssertEqual(failures.count, 1)
+    }
+
+    func testFailedUndoIsNotReportedAsEmptyHistory() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let a = try repo.insertTable(TimeTableEntity(name: "A", startDate: "2026-09-07", isDefault: true))
+        let vm = ScheduleViewModel(repo: repo)
+        await wait(vm) { $0.selectedTableId == a }
+        var failures: [String] = []
+        let token = vm.writeFailures.sink { failures.append($0) }
+        defer { token.cancel() }
+        try await db.dbQueue.write {
+            try $0.execute(sql: "CREATE TRIGGER block_delete BEFORE DELETE ON time_tables BEGIN SELECT RAISE(ABORT, 'x'); END")
+        }
+
+        XCTAssertTrue(vm.undoLastChange(), "写库失败不能当作没有可撤回的操作")
+        XCTAssertEqual(failures.count, 1)
+    }
+
+    func testNewTableStartDateIsGregorianLastMonday() throws {
+        let wednesday = try XCTUnwrap(DateUtils.parseDate("2026-12-23"))
+        XCTAssertEqual(ScheduleViewModel.newTableStartDate(now: wednesday), "2026-12-14")
+    }
+
     func testWatchPayloadCarriesTheSelectionAndOlderPayloadsStillDecode() throws {
         let (repo, _, b) = try makeRepo()
         AppPrefs.shared.setCurrentTableId(b)
@@ -184,5 +255,39 @@ final class TableSelectionPersistenceTests: XCTestCase {
         let decoded = try XCTUnwrap(WatchSyncSnapshot.decode(from: older))
         XCTAssertNotNil(decoded.prefs)
         XCTAssertNil(decoded.prefs?.selectedTableId)
+    }
+}
+
+/// 审计回归: 删表确认的课程数取被编辑课表, 不取主页当前选中课表。
+@MainActor
+final class TableDeletionCourseCountTests: XCTestCase {
+    private var selection: SavedTableSelection!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        selection = SavedTableSelection()
+    }
+
+    override func tearDown() async throws {
+        selection.restore()
+        try await super.tearDown()
+    }
+
+    func testCountFollowsEditedTableNotSelectedTable() throws {
+        let db = try AppDatabase.inMemory()
+        let repo = ScheduleRepository(db)
+        let selected = try db.timeTableDao.insert(
+            TimeTableEntity(name: "当前课表", startDate: "2026-09-07", isDefault: true))
+        let edited = try db.timeTableDao.insert(
+            TimeTableEntity(name: "另一张课表", startDate: "2026-09-07"))
+        for day in 1...3 {
+            _ = try db.courseDao.insert(CourseEntity(
+                groupId: UUID().uuidString, tableId: edited, courseName: "课程\(day)",
+                day: day, startNode: 1, step: 1, startWeek: 1, endWeek: 16, color: "#FF123456"))
+        }
+        let vm = ScheduleViewModel(repo: repo)
+
+        XCTAssertEqual(vm.courseCountForDeletion(tableId: edited), 3)
+        XCTAssertEqual(vm.courseCountForDeletion(tableId: selected), 0)
     }
 }

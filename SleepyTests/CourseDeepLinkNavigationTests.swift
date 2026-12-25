@@ -45,6 +45,39 @@ final class CourseDeepLinkNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testDeepLinksWaitForConfirmationWhileTheEditorHasUnsavedChanges() async throws {
+        let (root, _, course, _) = try await makeRoot()
+        root.overlayScreen = .addCourse
+        root.courseEditorLeaveGuard.isDirty = true
+
+        XCTAssertTrue(root.handleDeepLinkCourse(course.id))
+        XCTAssertNil(root.editingCourse)
+        XCTAssertNotNil(root.courseEditorLeaveGuard.pendingLeave)
+        root.openDailyAgenda(Date())
+        XCTAssertEqual(root.overlayScreen, .addCourse)
+
+        let leave = try XCTUnwrap(root.courseEditorLeaveGuard.pendingLeave)
+        root.courseEditorLeaveGuard.reset()
+        leave()
+        XCTAssertEqual(root.overlayScreen, .dailyAgenda)
+    }
+
+    @MainActor
+    func testCourseDraftSignatureTracksEditedFields() {
+        let block = AddCourseScreen.initialMeetingBlock(nil)
+        func signature(_ name: String, _ blocks: [MeetingBlockDraft]) -> String {
+            AddCourseScreen.draftSignature(name: name, alias: "", startWeek: 1, endWeek: 16,
+                                           blocks: blocks, groupColor: nil)
+        }
+        var moved = block
+        moved.room = "A101"
+        XCTAssertEqual(signature("", [block]), signature("", [block]))
+        XCTAssertNotEqual(signature("", [block]), signature("Math", [block]))
+        XCTAssertNotEqual(signature("", [block]), signature("", [moved]))
+        XCTAssertNotEqual(signature("", [block]), signature("", [block, block]))
+    }
+
+    @MainActor
     func testCourseDeepLinkInvalidatesThePreviousDismissalCompletion() async throws {
         let (root, _, course, currentTableID) = try await makeRoot()
         root.overlayScreen = .general

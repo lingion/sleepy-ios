@@ -59,7 +59,8 @@ final class ScheduleRepository {
     /// 普通写入口：同一事务读取旧状态并写入，COMMIT 后才发布撤回快照。
     /// 闭包只使用传入的 Database / InDb 方法，不能重入 DAO 的队列包装。
     /// 批次仍由 UndoManager 保留首个成功写入前的快照；失败与 no-op 不占首拍。
-    private func writeWithUndo<T>(_ updates: (Database) throws -> T) throws -> T {
+    private func writeWithUndo<T>(holidayTransfers: [Int64: [HolidayTransferEntry]] = [:],
+                                  _ updates: (Database) throws -> T) throws -> T {
         try db.dbQueue.write { db in
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db),
@@ -70,7 +71,8 @@ final class ScheduleRepository {
             if try Int.fetchOne(db, sql: "SELECT total_changes()") != before {
                 db.afterNextTransaction { _ in
                     UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                        defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                        defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                        holidayTransfers: holidayTransfers)
                 }
             }
             return result
@@ -93,15 +95,38 @@ final class ScheduleRepository {
             // 插入按 period_tables → time_tables → courses。
             // time_tables.periodTableId 指向 period_tables.id — 先插 periodTables
             // 保证引用目标先存在; 先课程后课表会触发外键约束闪退。
+            let current = try TimeTableEntity.fetchAll(db)
             try courseDao.deleteAllInDb(db)
             try db.execute(sql: "DELETE FROM time_tables")
             try db.execute(sql: "DELETE FROM period_tables")
             for t in snap.periodTables { var t = t; try t.insert(db, onConflict: .replace) }
-            for t in snap.tables { var t = t; try t.insert(db, onConflict: .replace) }
+            // 提醒开关不属于撤回内容, 仍存在的课表保留当前值。
+            let currentById = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+            for t in snap.tables {
+                var t = t
+                if let now = currentById[t.id] {
+                    t.reminderEnabled = now.reminderEnabled
+                    t.reminderOverride = now.reminderOverride
+                }
+                try t.insert(db, onConflict: .replace)
+            }
             for c in snap.courses { var c = c; try c.insert(db, onConflict: .replace) }
             if let defId = snap.defaultTableId {
                 try db.execute(sql: "UPDATE time_tables SET isDefault = (id = ?)", arguments: [defId])
             }
+        }
+    }
+
+    private func currentTransfers(matching snap: UndoSnapshot) -> [Int64: [HolidayTransferEntry]] {
+        Dictionary(uniqueKeysWithValues: snap.holidayTransfers.keys.map {
+            ($0, AppPrefs.shared.getHolidayTransfers($0))
+        })
+    }
+
+    private func restoreTransfers(_ snap: UndoSnapshot) {
+        for (id, transfers) in snap.holidayTransfers {
+            if transfers.isEmpty { AppPrefs.shared.clearHolidayTransfers(id) }
+            else { AppPrefs.shared.setHolidayTransfers(id, transfers) }
         }
     }
 
@@ -112,8 +137,9 @@ final class ScheduleRepository {
         let history = UndoManager.shared
         guard history.hasSnapshot else { return false }
         // 当前态读取失败不动两栈。
-        let redoSnap = try snapshotCurrent()
+        var redoSnap = try snapshotCurrent()
         guard let undoSnap = history.poll() else { return false }
+        redoSnap.holidayTransfers = currentTransfers(matching: undoSnap)
         history.restoring = true
         defer { history.restoring = false }
         do {
@@ -123,6 +149,7 @@ final class ScheduleRepository {
             history.reinsertForRedoSymmetry(undoSnap)
             throw error
         }
+        restoreTransfers(undoSnap)
         history.recordRedo(redoSnap)
         onDataChanged()
         pruneDefaultTopPrefs()
@@ -134,8 +161,9 @@ final class ScheduleRepository {
     func redoLastUndo() throws -> Bool {
         let history = UndoManager.shared
         guard history.hasRedoSnapshot else { return false }
-        let undoSnap = try snapshotCurrent()
+        var undoSnap = try snapshotCurrent()
         guard let redoSnap = history.pollRedo() else { return false }
+        undoSnap.holidayTransfers = currentTransfers(matching: redoSnap)
         history.restoring = true
         defer { history.restoring = false }
         do {
@@ -144,6 +172,7 @@ final class ScheduleRepository {
             history.recordRedo(redoSnap)
             throw error
         }
+        restoreTransfers(redoSnap)
         history.reinsertForRedoSymmetry(undoSnap)
         onDataChanged()
         pruneDefaultTopPrefs()
@@ -295,7 +324,8 @@ final class ScheduleRepository {
     #if !WIDGET_EXT && !WATCH_APP
     /// The first manual toggle freezes the complete effective selection atomically.
     func setTableReminderEnabled(id: Int64, enabled: Bool) throws {
-        let changed = try writeWithUndo { db -> Bool in
+        // 提醒开关属于设置项, 不进撤回栈, 也不清重做记录。
+        let changed = try db.dbQueue.write { db -> Bool in
             let tables = try TimeTableEntity.fetchAll(db)
             let resolved = resolveReminderTableScope(tables: tables, selectedTableId: AppPrefs.shared.getCurrentTableId())
             guard let current = resolved.first(where: { $0.id == id }), current.reminderEnabled != enabled else { return false }
@@ -658,9 +688,18 @@ final class ScheduleRepository {
         // ★ 删除前先取该表全部课程 id:外键 CASCADE 级联删课程,
         //   删完后这些 id 已不在库里,当天的课前闹钟会残留到点继续响。
         //   因此必须在删除前捕获 id 列表,删除后对这些"孤儿 id"显式取消通知。
-        let orphanCourseIds = try writeWithUndo { db in
+        let transfers = AppPrefs.shared.getHolidayTransfers(id)
+        let orphanCourseIds = try writeWithUndo(holidayTransfers: transfers.isEmpty ? [:] : [id: transfers]) { db in
             let ids = try Int64.fetchAll(db, sql: "SELECT id FROM courses WHERE tableId = ?", arguments: [id])
+            let wasDefault = try TimeTableEntity.fetchOne(db, key: id)?.isDefault == true
             try TimeTableEntity.deleteOne(db, key: id)
+            // 删的是默认表: 交给剩余课程最多的一张, 应用与小组件的回退结果一致。
+            if wasDefault, let next = try Int64.fetchOne(db, sql: """
+                SELECT t.id FROM time_tables t
+                ORDER BY (SELECT COUNT(*) FROM courses c WHERE c.tableId = t.id) DESC, t.id LIMIT 1
+                """) {
+                try tableDao.setDefaultInDb(db, next)
+            }
             return ids
         }
         // issue#44: 同步清该表调休映射(UserDefaults 孤儿 key 防残留)
@@ -672,7 +711,11 @@ final class ScheduleRepository {
     }
 
     func setDefault(_ id: Int64) throws {
+        let previous = try tableDao.getDefault()?.id
         try tableDao.setDefault(id)
+        if previous != id {
+            UndoManager.shared.retargetDefault(to: id, existingTableIds: Set(try tableDao.getAll().map(\.id)))
+        }
         onDataChanged()
     }
     #endif
@@ -1045,6 +1088,8 @@ final class ScheduleRepository {
                 try CourseEntity.deleteOne(db, key: source.id)
             }
             try courseDao.insertInDb(db, moved)
+            // 移出边缘节次后回收空行, 与单次保存一致; 仍在同一事务和撤回步内。
+            try reclaimUnusedEdgeNodes(source.tableId, in: db)
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
                                            defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
@@ -1297,9 +1342,23 @@ final class ScheduleRepository {
             if maxWeek > 0 { table.maxWeek = maxWeek }
             if let periodId = table.periodTableId {
                 guard var period = try PeriodTableEntity.fetchOne(db, key: periodId) else { throw ImportMutationError.periodMissing }
+                let previous = period
                 period.timeJson = timeJson
                 if nodesPerDay > 0 { period.nodesPerDay = nodesPerDay }
-                try period.update(db)
+                let sharers = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM time_tables WHERE periodTableId = ? AND id != ?",
+                                               arguments: [periodId, tableId]) ?? 0
+                if sharers == 0 {
+                    try period.update(db)
+                } else if period != previous {
+                    // 作息表被其他课表共用: 另建一张给本课表, 原表一字不改。
+                    period.id = 0
+                    period.name = TimeTableUtils.suggestUniqueName(previous.name,
+                        courseTableNames: try TimeTableEntity.fetchAll(db).map(\.name),
+                        periodTableNames: try PeriodTableEntity.fetchAll(db).map(\.name), defaultName: previous.name)
+                    period.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
+                    period.updatedAt = period.createdAt
+                    table.periodTableId = try periodTableDao.insertInDb(db, period)
+                }
             } else {
                 table.timeJson = timeJson
                 if nodesPerDay > 0 { table.nodesPerDay = nodesPerDay }

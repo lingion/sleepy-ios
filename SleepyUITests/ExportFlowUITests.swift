@@ -36,39 +36,30 @@ final class ExportFlowUITests: XCTestCase {
                       "导出页应显示 JSON 行")
     }
 
-    /// 点导出行 → snackbar 出现(含期望片段) → 分享面板弹出 → 关闭
-    private func tapExportRow(_ id: String, snackContains: String, fileSuffix: String) {
+    /// 点导出行 → 分享面板弹出 → 直接关闭(取消)时不得提示已生成。
+    private func tapExportRowAndCancel(_ id: String) {
         app.descendants(matching: .any)[id].tap()
 
-        // snackbar: Saved to Download/Sleepy/sleepy_我的课表_*.json
-        let snack = app.descendants(matching: .any)["export_snackbar"]
-        XCTAssertTrue(snack.waitForExistence(timeout: 5), "\(id) 点击后应弹 snackbar")
-        let text = snack.label
-        XCTAssertTrue(text.contains(snackContains), "snackbar 应含 '\(snackContains)', 实际: \(text)")
-        XCTAssertTrue(text.contains(fileSuffix), "snackbar 文件名应含 \(fileSuffix), 实际: \(text)")
-
-        // 分享面板(UIActivityViewController, 独立进程层级但 XCUITest 可见)
         let doneBtn = app.buttons["Done"].firstMatch
-        let shareAppeared = doneBtn.waitForExistence(timeout: 6)
-        if shareAppeared {
+        if doneBtn.waitForExistence(timeout: 6) {
             doneBtn.tap()
-        } else {
-            // 空数据/无活动时面板可能不弹, 但导出页必须仍可达
-            XCTAssertTrue(app.descendants(matching: .any)["export_json_row"].exists,
-                          "\(id) 操作后导出页应仍可达")
+            XCTAssertFalse(app.descendants(matching: .any)["export_snackbar"].waitForExistence(timeout: 2),
+                           "\(id) 取消分享后不应提示已生成")
         }
+        XCTAssertTrue(app.descendants(matching: .any)["export_json_row"].waitForExistence(timeout: 5),
+                      "\(id) 操作后导出页应仍可达")
     }
 
-    // MARK: JSON 导出 → 文件分享 + snackbar
+    // MARK: JSON 导出 → 文件分享, 取消不提示
 
-    func testJsonExportShowsSnackbarAndShareSheet() throws {
-        tapExportRow("export_json_row", snackContains: "我的课表", fileSuffix: ".json")
+    func testCancelledJsonExportShowsNoSnackbar() throws {
+        tapExportRowAndCancel("export_json_row")
     }
 
-    // MARK: ICS 导出 → 文件分享 + snackbar
+    // MARK: ICS 导出 → 文件分享, 取消不提示
 
-    func testIcsExportShowsSnackbarAndShareSheet() throws {
-        tapExportRow("export_ics_row", snackContains: "我的课表", fileSuffix: ".ics")
+    func testCancelledIcsExportShowsNoSnackbar() throws {
+        tapExportRowAndCancel("export_ics_row")
     }
 
     // MARK: 分享文本 → "Share sheet opened" snackbar

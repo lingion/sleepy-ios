@@ -13,7 +13,7 @@ import WidgetKit
 //   issue#26: useAlias/onUseAliasChange — widget 场景 课程名显示 原名/别名 (全局一档);
 //   默认参数兜底, 旧构造点(未传)不破编译。
 //   设计 §6 (v1.0.60 对齐): receiverSimpleName → iOS 无 receiver, 等价族信息 =
-//   WidgetKit family (小/中/大); scrollEnabled / compactTodayFirst — per-kind 一档
+//   WidgetKit family (小/中/大); compactTodayFirst — per-kind 一档
 //   (差异表#8: 原版本 per-widgetId → iOS per-kind)。
 struct WidgetEditScope {
     let kind: String
@@ -24,9 +24,6 @@ struct WidgetEditScope {
     var onUseAliasChange: (Bool) -> Void = { _ in }
     // ← 设计 §6: family = 族判断依据(系统小=原版本「· 小」变体); nil = 未知
     var family: WidgetFamily? = nil
-    // ← 强制滚动(实验) — 本 kind 一档, 默认 false = FIXED 固定窗口
-    var scrollEnabled: Bool = false
-    var onScrollEnabledChange: (Bool) -> Void = { _ in }
     // ← 最小档三天窗口 — 本 kind 一档 (仅系统小 family 显示); true = 今日居第一位
     var compactTodayFirst: Bool = true
     var onCompactTodayFirstChange: (Bool) -> Void = { _ in }
@@ -35,6 +32,8 @@ struct WidgetEditScope {
     // ← v1.1.0 #510: 逐 kind 外观 + 全局自定义色板 (回调写 WidgetAppearanceStore + reload)
     var appearance: WidgetAppearance = WidgetAppearance()
     var onAppearanceChange: (WidgetAppearance) -> Void = { _ in }
+    // 拖动中只更新页内预览, 不落库也不刷新桌面
+    var onAppearancePreview: (WidgetAppearance) -> Void = { _ in }
     var customBackgroundColors: [String] = []
     var onAddCustomBackgroundColor: (String) -> Void = { _ in }
     var onRemoveCustomBackgroundColor: (String) -> Void = { _ in }
@@ -55,10 +54,10 @@ func makeWidgetEditScope(kind: String,
                          family: WidgetFamily? = nil,
                          onSelect: @escaping (Int64?) -> Void,
                          onUseAliasChange: @escaping (Bool) -> Void = { _ in },
-                         onScrollEnabledChange: @escaping (Bool) -> Void = { _ in },
                          onCompactTodayFirstChange: @escaping (Bool) -> Void = { _ in },
                          onWideGridSettingsChange: @escaping (WeekGridWideSettings) -> Void = { _ in },
                          onAppearanceChange: @escaping (WidgetAppearance) -> Void = { _ in },
+                         onAppearancePreview: @escaping (WidgetAppearance) -> Void = { _ in },
                          onAddCustomBackgroundColor: @escaping (String) -> Void = { _ in },
                          onRemoveCustomBackgroundColor: @escaping (String) -> Void = { _ in }) -> WidgetEditScope {
     let repo = WidgetLoader.makeRepo()
@@ -78,18 +77,14 @@ func makeWidgetEditScope(kind: String,
         useAlias: AppPrefs.shared.isWidgetUseAlias(),
         onUseAliasChange: onUseAliasChange,
         family: family,
-        // ← 迁移语义: 显式值 ?: 旧全局 — 显式值由 per-kind store 持有, 旧全局
-        //   走 AppPrefs (compact 默认 true, scroll 默认 false, 与原实现一致)。
-        //   三天窗口 (WidgetCompactWindow.swift) + 滚动 (WidgetScrollStore.swift)
-        //   已在 v1.0.60 落位, 本节仅接 store 接口。
-        scrollEnabled: WidgetScrollStore.isScrollEnabled(kind: kind),
-        onScrollEnabledChange: onScrollEnabledChange,
+        // ← 迁移语义: 显式值 ?: 旧全局 (compact 默认 true, 走 AppPrefs)
         compactTodayFirst: WidgetCompactWindowStore.isTodayFirst(kind),
         onCompactTodayFirstChange: onCompactTodayFirstChange,
         wideGridSettings: WeekGridWideSettingsStore.read(kind: kind),
         onWideGridSettingsChange: onWideGridSettingsChange,
         appearance: WidgetAppearanceStore.read(kind),
         onAppearanceChange: onAppearanceChange,
+        onAppearancePreview: onAppearancePreview,
         customBackgroundColors: WidgetAppearanceStore.readCustomColors(),
         onAddCustomBackgroundColor: onAddCustomBackgroundColor,
         onRemoveCustomBackgroundColor: onRemoveCustomBackgroundColor
@@ -117,10 +112,12 @@ struct WidgetEditScreen: View {
     // ← state: currentBinding + availableTables (选完 reload, 选中态即时切换)
     @State private var scope: WidgetEditScope?
 
+    @State private var topScrolled = false
+
     // ← sections: 后续 per-widget 见本文件头注 (SwiftUI 扩展点等价物)
     var body: some View {
         VStack(spacing: 0) {
-            SettingsTopBar(title: L10n.format("widget_edit_title"), onBack: onDismiss)
+            SettingsTopBar(title: L10n.format("widget_edit_title"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
                 LazyVStack(spacing: SettingsLayout.sectionGap) {
                     if let s = scope {
@@ -139,7 +136,9 @@ struct WidgetEditScreen: View {
                 }
                 .padding(SettingsLayout.pageInset)
                 .padding(.bottom, navExtra)
+                .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             }
+            .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.background)
@@ -164,15 +163,8 @@ struct WidgetEditScreen: View {
                 AppPrefs.shared.setWidgetUseAlias(v)
                 reloadScope()
             },
-            onScrollEnabledChange: { v in
-                // ← vm.setScrollEnabled: 写 per-kind store + reload + 全量重推
-                //   (评审 #25: 否则「看着没生效」)
-                WidgetScrollStore.setScrollEnabled(kind: kind, enabled: v)
-                WidgetCenter.shared.reloadAllTimelines()
-                reloadScope()
-            },
             onCompactTodayFirstChange: { v in
-                // ← vm.setCompactTodayFirst: 与 setScrollEnabled 同管线
+                // ← vm.setCompactTodayFirst: 写 per-kind store + reload + 全量重推
                 WidgetCompactWindowStore.setTodayFirst(kind, v)
                 WidgetCenter.shared.reloadAllTimelines()
                 reloadScope()
@@ -183,10 +175,13 @@ struct WidgetEditScreen: View {
                 reloadScope()
             },
             onAppearanceChange: { appearance in
-                // ← vm.setAppearance: 写 Store + 全量刷 widget + 重读
+                // 外观按 kind 存储: 只刷新本 kind, 页内状态原地更新, 不必重读全部课表。
                 WidgetAppearanceStore.write(kind, appearance)
-                WidgetCenter.shared.reloadAllTimelines()
-                reloadScope()
+                WidgetCenter.shared.reloadTimelines(ofKind: kind)
+                scope?.appearance = appearance
+            },
+            onAppearancePreview: { appearance in
+                scope?.appearance = appearance
             },
             onAddCustomBackgroundColor: { hex in
                 // ← vm.addCustomBackgroundColor: normalize → 入色板 → 选中该色
@@ -254,7 +249,7 @@ struct WidgetEditAppearanceSection: View {
         if Self.appliesTo(kind: scope.kind) {
             VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
                 Text(L10n.format("widget_appearance_section_title"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("widget_appearance_heading")
 
@@ -264,10 +259,10 @@ struct WidgetEditAppearanceSection: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     opacityControl
-                    Divider().padding(.horizontal, 16)
+                    SettingsRowDivider()
                     backgroundColorControl
                     if standardPreview {
-                        Divider().padding(.horizontal, 16)
+                        SettingsRowDivider()
                         toggleRow(label: L10n.format("widget_course_color_marker"),
                                   isOn: scope.appearance.courseColorMarker,
                                   identifier: "widget_course_marker") { checked in
@@ -275,7 +270,7 @@ struct WidgetEditAppearanceSection: View {
                             next.courseColorMarker = checked
                             scope.onAppearanceChange(next)
                         }
-                        Divider().padding(.horizontal, 16)
+                        SettingsRowDivider()
                         toggleRow(label: L10n.format("widget_show_remaining_course_capsule"),
                                   isOn: scope.appearance.showRemainingCourseCapsule,
                                   identifier: "widget_capsule") { checked in
@@ -284,14 +279,14 @@ struct WidgetEditAppearanceSection: View {
                             scope.onAppearanceChange(next)
                         }
                     }
-                    Divider().padding(.horizontal, 16)
+                    SettingsRowDivider()
                     Button {
                         // ← 重置按钮: write 默认值 (色板全局共享, 不随单 kind 重置清空)
                         liveOpacity = 100
                         scope.onAppearanceChange(WidgetAppearance())
                     } label: {
                         Text(L10n.format("widget_reset_appearance"))
-                            .font(.system(size: 16))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16)
@@ -303,7 +298,7 @@ struct WidgetEditAppearanceSection: View {
                 }
                 .padding(.vertical, 8)
                 .background(colors.surfaceContainer)
-                .cornerRadius(16)
+                .cornerRadius(SleepyShapes.large)
             }
             .onAppear {
                 // ← remember(widgetId) 随 composable 销毁重采: push/pop 不销毁
@@ -322,13 +317,13 @@ struct WidgetEditAppearanceSection: View {
         }
     }
 
-    // MARK: 不透明度滑杆 (← GlassSlider: 0..100 整数, 拖动实时落库, 幽灵基线 0.5 容差)
+    // MARK: 不透明度滑杆 (← GlassSlider: 0..100 整数, 拖动只改预览, 松手落库, 幽灵基线 0.5 容差)
 
     private var opacityControl: some View {
         let value = liveAppearance.opacity
         return VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("widget_background_opacity", value))
-                .font(.system(size: 16))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
             NativeBaselineSlider(
                 value: Double(value), range: 0...100,
@@ -338,12 +333,9 @@ struct WidgetEditAppearanceSection: View {
                 onValueChange: { raw in
                     let rounded = min(max(Int(raw.rounded()), 0), 100)
                     liveOpacity = rounded
-                    // ← onValueChange: 拖动期间实时写 Store + reload (幽灵基线不受影响)
-                    if rounded != scope.appearance.opacity {
-                        var next = scope.appearance
-                        next.opacity = rounded
-                        scope.onAppearanceChange(next)
-                    }
+                    var next = scope.appearance
+                    next.opacity = rounded
+                    scope.onAppearancePreview(next)
                 },
                 onFinished: {},
                 step: 1,
@@ -351,11 +343,10 @@ struct WidgetEditAppearanceSection: View {
                 onValueCommit: { raw in
                     let committed = min(max(Int(raw.rounded()), 0), 100)
                     liveOpacity = committed
-                    if committed != scope.appearance.opacity {
-                        var next = scope.appearance
-                        next.opacity = committed
-                        scope.onAppearanceChange(next)
-                    }
+                    // 拖动中页内值已跟到终点, 这里不能再用它判断是否需要落库。
+                    var next = scope.appearance
+                    next.opacity = committed
+                    scope.onAppearanceChange(next)
                 },
                 identifier: "widget_opacity_slider",
                 // 液态玻璃样式沿用连续滑杆的 40 段触感; Material 样式逐 1% 触感。
@@ -377,11 +368,11 @@ struct WidgetEditAppearanceSection: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(L10n.format("widget_background_color"))
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 Text(selectedHex ?? L10n.format("widget_background_color_default"))
-                    .font(.footnote)
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 if let removable {
                     Button {
@@ -484,9 +475,9 @@ struct WidgetEditAppearanceSection: View {
     private func toggleRow(label: String, isOn: Bool, identifier: String,
                            onChange: @escaping (Bool) -> Void) -> some View {
         Toggle(label, isOn: Binding(get: { isOn }, set: onChange))
-            .toggleStyle(.switch)
+            .toggleStyle(SleepyToggleStyle(showsLabel: true))
             .tint(colors.primary)
-            .font(.system(size: 16))
+            .font(SettingsLayout.itemStyle)
             .padding(.horizontal, 16)
             .accessibilityIdentifier(identifier)
     }
@@ -508,7 +499,7 @@ struct WidgetEditAppearanceSection: View {
                                                         cardWidth: previewCardWidth)
         return ZStack {
             // ← 预览衬底 0xFF30362E (半透明/全透明外观下可辨)
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: SleepyShapes.large)
                 .fill(Color(.sRGB, red: 0x30 / 255.0, green: 0x36 / 255.0, blue: 0x2E / 255.0))
             // 按该档位的真实尺寸排版再整体缩小, 大档内容不会被压扁或裁掉。
             previewFace
@@ -544,7 +535,7 @@ struct WidgetEditAppearanceSection: View {
         } else if let week = previewWeek {
             weekPreviewFace(week)
         } else {
-            ProgressView()
+            SleepyLoadingIndicator()
         }
     }
 
@@ -747,7 +738,7 @@ private struct WidgetEditScheduleSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.format("widget_edit_section_schedule"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.headingStyle)
                 .foregroundColor(colors.onSurface)
                 .accessibilityIdentifier("widget_edit_schedule_heading")
             Spacer().frame(height: 8)
@@ -789,7 +780,7 @@ private struct WidgetEditScheduleSection: View {
             }
             .padding(.vertical, 4)
             .background(colors.surfaceContainer)
-            .cornerRadius(16)
+            .cornerRadius(SleepyShapes.large)
         }
     }
 
@@ -800,7 +791,7 @@ private struct WidgetEditScheduleSection: View {
         Button(action: onTap) {
             HStack {
                 Text(label)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 if selected {
@@ -833,7 +824,7 @@ private struct WidgetEditAliasSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.format("widget_edit_section_alias"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.headingStyle)
                 .foregroundColor(colors.onSurface)
                 .accessibilityIdentifier("widget_edit_alias_heading")
             Spacer().frame(height: 8)
@@ -844,11 +835,12 @@ private struct WidgetEditAliasSection: View {
                         Toggle(L10n.format("settings_name_alias"), isOn: Binding(
                             get: { scope.useAlias }, set: scope.onUseAliasChange
                         ))
-                        .toggleStyle(.switch)
+                        .toggleStyle(SleepyToggleStyle(showsLabel: true))
                         .tint(colors.primary)
+                        .font(SettingsLayout.itemStyle)
                         .accessibilityIdentifier("widget_use_alias")
                         Text(L10n.format(scope.useAlias ? "settings_name_alias" : "settings_name_original"))
-                            .font(.footnote)
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     .padding(16)
@@ -869,7 +861,7 @@ private struct WidgetEditAliasSection: View {
             }
             .padding(.vertical, 4)
             .background(colors.surfaceContainer)
-            .cornerRadius(16)
+            .cornerRadius(SleepyShapes.large)
         }
     }
 
@@ -879,7 +871,7 @@ private struct WidgetEditAliasSection: View {
         Button(action: onTap) {
             HStack {
                 Text(label)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 if selected {
@@ -920,7 +912,7 @@ struct WidgetEditCompactWindowSection: View {
         if Self.appliesTo(kind: scope.kind, family: scope.family) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L10n.format("widget_edit_compact_title"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.headingStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer().frame(height: 8)
                 VStack(spacing: 0) {
@@ -929,12 +921,13 @@ struct WidgetEditCompactWindowSection: View {
                             Toggle(L10n.format("widget_edit_compact_today_first"), isOn: Binding(
                                 get: { scope.compactTodayFirst }, set: scope.onCompactTodayFirstChange
                             ))
-                            .toggleStyle(.switch)
+                            .toggleStyle(SleepyToggleStyle(showsLabel: true))
                             .tint(colors.primary)
+                            .font(SettingsLayout.itemStyle)
                             .accessibilityIdentifier("widget_compact_today_first")
                             Text(L10n.format(scope.compactTodayFirst
                                 ? "widget_edit_compact_today_first" : "widget_edit_compact_today_second"))
-                                .font(.footnote)
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onSurfaceVariant)
                         }
                         .padding(16)
@@ -954,7 +947,7 @@ struct WidgetEditCompactWindowSection: View {
                     }
                 }
                 .background(colors.surfaceContainer)
-                .cornerRadius(16)
+                .cornerRadius(SleepyShapes.large)
             }
         }
     }
@@ -967,7 +960,7 @@ struct WidgetEditCompactWindowSection: View {
                 MaterialSelectionIndicator(kind: .radio, selected: selected)
                     .frame(width: 48, height: 48)
                 Text(label)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .padding(.leading, SettingsLayout.controlGap)
                 Spacer()

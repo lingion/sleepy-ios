@@ -114,15 +114,6 @@ enum HolidayTransferOps {
     }
 
     /**
-     * 某天应"按星期几取课": 命中映射 → targetDate 的自然星期; 未命中 → 当天自然星期。
-     * 补班日(如 1/4 周日)上的是被调走那天的课, 网格该列排 sourceDate 星期几的课。
-     */
-    static func effectiveDayOfWeek(_ date: Date, _ transfers: [HolidayTransferEntry]) -> Int {
-        guard let hit = transferFor(date, transfers) else { return dayOfWeek(date) }
-        return dayOfWeek(hit.targetDate)
-    }
-
-    /**
      * 互斥写(核心不变量): 一个 targetDate 一天只能上一次课 —
      * 写入 newEntry 前先移除同 targetDate 的既有条目(后选覆盖前选),
      * 同 sourceDate 的旧条目也一并替换。返回可直接落盘的新列表。

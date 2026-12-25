@@ -17,7 +17,6 @@ enum SleepyButtonShape {
 /// Small glass actions delegate behavior and rendering to the platform button style.
 struct SleepyActionButtonStyle: PrimitiveButtonStyle {
     @Environment(\.sleepyUIStyle) private var style
-    @Environment(\.isEnabled) private var isEnabled
     var prominent = false
     var cornerRadius: CGFloat = 12
     var compact = false
@@ -26,27 +25,8 @@ struct SleepyActionButtonStyle: PrimitiveButtonStyle {
     @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
         if style == .liquidGlass {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                if prominent {
-                    Button(role: configuration.role, action: configuration.trigger) { nativeLabel(configuration) }
-                        .buttonStyle(GlassProminentButtonStyle())
-                        .buttonBorderShape(shape.nativeBorder)
-                        .modifier(SleepyNativeButtonSizing(compact: compact || shape == .circle))
-                        .environment(\.sleepyNativeButtonSurface, true)
-                } else {
-                    Button(role: configuration.role, action: configuration.trigger) { nativeLabel(configuration) }
-                        .buttonStyle(GlassButtonStyle())
-                        .buttonBorderShape(shape.nativeBorder)
-                        .modifier(SleepyNativeButtonSizing(compact: compact || shape == .circle))
-                        .environment(\.sleepyNativeButtonSurface, true)
-                }
-            } else {
-                nativeFallback(configuration: configuration)
-            }
-            #else
-            nativeFallback(configuration: configuration)
-            #endif
+            Button(role: configuration.role, action: configuration.trigger) { nativeLabel(configuration) }
+                .sleepyPlatformButtonStyle(prominent: prominent, compact: compact, shape: shape)
         } else {
             Button(role: configuration.role, action: configuration.trigger) { configuration.label }
                 .buttonStyle(ClassicSleepyActionButtonStyle(prominent: prominent, cornerRadius: cornerRadius))
@@ -61,41 +41,6 @@ struct SleepyActionButtonStyle: PrimitiveButtonStyle {
             configuration.label.frame(minWidth: 34, minHeight: 34)
         } else {
             configuration.label
-        }
-    }
-
-    @ViewBuilder
-    private func nativeFallback(configuration: Configuration) -> some View {
-        if #unavailable(iOS 17.0), shape == .circle {
-            // Circular button borders are unavailable before iOS 17. Draw an
-            // explicit disc so system insets cannot stretch this shape.
-            Button(role: configuration.role, action: configuration.trigger) {
-                configuration.label
-                    .frame(width: 44, height: 44)
-                    .background {
-                        if prominent {
-                            Circle().fill(.tint)
-                        } else {
-                            Circle().fill(.ultraThinMaterial)
-                        }
-                    }
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .opacity(isEnabled ? 1 : 0.45)
-            .environment(\.sleepyNativeButtonSurface, true)
-        } else if prominent {
-            Button(role: configuration.role, action: configuration.trigger) { nativeLabel(configuration) }
-                .buttonStyle(BorderedProminentButtonStyle())
-                .buttonBorderShape(shape.nativeBorder)
-                .modifier(SleepyNativeButtonSizing(compact: compact || shape == .circle))
-                .environment(\.sleepyNativeButtonSurface, true)
-        } else {
-            Button(role: configuration.role, action: configuration.trigger) { nativeLabel(configuration) }
-                .buttonStyle(BorderedButtonStyle())
-                .buttonBorderShape(shape.nativeBorder)
-                .modifier(SleepyNativeButtonSizing(compact: compact || shape == .circle))
-                .environment(\.sleepyNativeButtonSurface, true)
         }
     }
 }
@@ -195,7 +140,7 @@ private struct NativeCircleMaterialButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(Circle())
-            .opacity(configuration.isPressed && isEnabled ? 0.7 : (isEnabled ? 1 : 0.45))
+            .opacity(configuration.isPressed && isEnabled ? 0.7 : (isEnabled ? 1 : SleepyTheme.Alpha.disabled))
     }
 }
 
@@ -241,8 +186,9 @@ private struct ClassicSleepyActionButtonStyle: ButtonStyle {
             .contentShape(Rectangle())
             .sleepyControlSurface(cornerRadius: cornerRadius,
                                   tint: prominent ? colors.primary : nil, prominent: prominent)
-            .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.96 : 1)
-            .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(SleepyMotionPolicy(reduceMotion: reduceMotion)
+                .pressScale(pressed: configuration.isPressed, enabled: isEnabled))
+            .opacity(isEnabled ? 1 : SleepyTheme.Alpha.disabled)
             .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: configuration.isPressed)
     }
 }
@@ -251,7 +197,7 @@ private struct ClassicSleepyActionButtonStyle: ButtonStyle {
 struct SleepyToggleStyle: ToggleStyle {
     @Environment(\.sleepyUIStyle) private var style
     var showsLabel = false
-    var disabledUncheckedBorderOpacity: Double = 0.38
+    var disabledUncheckedBorderOpacity: Double = SleepyTheme.Alpha.disabled
     var uncheckedTrackColor: Color? = nil
 
     @ViewBuilder
@@ -316,7 +262,7 @@ private struct ClassicSleepyToggleButtonStyle: ButtonStyle {
 
     private var trackColor: Color {
         if isEnabled { return isOn ? colors.primary : uncheckedTrackColor ?? colors.surfaceContainerHighest }
-        return compositeOnSurface(isOn ? colors.onSurface : colors.surfaceContainerHighest, opacity: 0.12)
+        return compositeOnSurface(isOn ? colors.onSurface : colors.surfaceContainerHighest, opacity: SleepyTheme.Alpha.disabledContainer)
     }
 
     private var borderColor: Color {
@@ -326,7 +272,7 @@ private struct ClassicSleepyToggleButtonStyle: ButtonStyle {
 
     private var thumbColor: Color {
         if isEnabled { return isOn ? colors.onPrimary : colors.outline }
-        return isOn ? colors.surface : compositeOnSurface(colors.onSurface, opacity: 0.38)
+        return isOn ? colors.surface : compositeOnSurface(colors.onSurface, opacity: SleepyTheme.Alpha.disabled)
     }
 
     /// Material's disabled colors are made opaque over surface before drawing the component.

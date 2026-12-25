@@ -82,7 +82,7 @@ enum TwoDayWidgetDataLoader {
         }
         let status = source.semesterStatus(onDisplayDate: dates.first ?? today, usesTransfer: true)
         // ← 原版本 L210-219: 取课 source.coursesOn(date) (调休按日期反向查, 学期外
-        // 由 coursesForDate 内部清空; 审计 [A]-2 修复 — 旧 effectiveDayOfWeek 正向
+        // 由 coursesForDate 内部清空; 审计 [A]-2 修复 — 旧正向
         // 映射周次不随 source 日反解、补班日取错课), dayOfWeek 取自然星期。
         var days: [DayData] = []
         for date in dates {
@@ -132,11 +132,7 @@ struct TwoDayWidgetProvider: TimelineProvider {
         let now = Date()
         let data = await TwoDayWidgetDataLoader.loadData(kind: "TwoDayWidgetRV", now: now,
                                                          overrideTableId: overrideTableId)
-        // 次日 00:05 换日 (今天/明天窗口滚动)
-        let cal = DateUtils.isoCalendar
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(3600)
-        let refresh = cal.date(bySettingHour: 0, minute: 5, second: 0, of: tomorrow) ?? tomorrow
-        let rolloverLimit = WidgetBoundaryScheduler.nextRefresh(after: now)
+        let rolloverLimit = reloadDate(after: now)
         let rollover = WidgetBoundaryScheduler.nearestBusyRolloverDate(days: data.days, from: now)
             .flatMap { $0 < rolloverLimit ? $0 : nil }
         let nextData: TwoDayData?
@@ -149,7 +145,12 @@ struct TwoDayWidgetProvider: TimelineProvider {
         let entries = timelineEntries(data: data, nextData: nextData, rollover: rollover,
                                       from: now, refresh: rolloverLimit)
         WidgetArchiveLog.append(kind: "TwoDayWidgetRV", family: familyDescription, result: "success")
-        return Timeline(entries: entries, policy: .after(refresh))
+        return Timeline(entries: entries, policy: .after(rolloverLimit))
+    }
+
+    /// 条目只生成到这一刻, 重载时间必须与之一致, 否则之后的画面停住不动。
+    static func reloadDate(after now: Date, calendar: Calendar = .current) -> Date {
+        WidgetBoundaryScheduler.nextRefresh(after: now, calendar: calendar)
     }
 
     static func timelineEntries(data: TwoDayData, from now: Date,

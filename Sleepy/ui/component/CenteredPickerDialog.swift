@@ -34,7 +34,7 @@ struct CenteredPickerDialog<Content: View>: View {
                                     max(min(minimumContentHeight, availableContentHeight), availableContentHeight
                                         - verticalPadding * 2 - gapCount * spacing - outerMargin))
             ZStack {
-                Color.black.opacity(0.32).ignoresSafeArea()
+                SleepyScrim().ignoresSafeArea()
                     .contentShape(Rectangle()).onTapGesture(perform: onDismiss)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: spacing) {
@@ -69,9 +69,7 @@ struct CenteredPickerDialog<Content: View>: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, verticalPadding)
                 .frame(width: min(360, max(0, geometry.size.width - 48)), alignment: .leading)
-                .background(colors.surfaceContainerHigh)
-                .cornerRadius(28)
-                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+                .sleepyDialogCard(colors)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("centered_picker_dialog")
                 .accessibilityAction(.escape, onDismiss)
@@ -91,6 +89,69 @@ extension View {
     /// Present relative to the owning window, including layouts with a sidebar or bottom bar.
     func centeredDialog<Dialog: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Dialog) -> some View {
         modifier(CenteredDialogModifier(isPresented: isPresented, dialog: content))
+    }
+}
+
+extension View {
+    /// 删除与确认类弹窗的统一入口: 居中对话框加共享按钮行。点遮罩等同取消。
+    func sleepyConfirmDialog(isPresented: Binding<Bool>,
+                             title: String,
+                             titleIdentifier: String,
+                             message: String?,
+                             confirmText: String,
+                             cancelText: String? = nil,
+                             confirmIdentifier: String = "confirm_dialog_confirm",
+                             dismissIdentifier: String = "confirm_dialog_cancel",
+                             destructive: Bool = false,
+                             confirmEnabled: Bool = true,
+                             thirdText: String? = nil,
+                             thirdDestructive: Bool = false,
+                             onThird: @escaping () -> Void = {},
+                             onCancel: @escaping () -> Void = {},
+                             onConfirm: @escaping () -> Void) -> some View {
+        centeredDialog(isPresented: isPresented) {
+            let cancel: () -> Void = {
+                isPresented.wrappedValue = false
+                onCancel()
+            }
+            CenteredPickerDialog(title: title, titleIdentifier: titleIdentifier, onDismiss: cancel, footer: AnyView(
+                DialogActionButtons(
+                    confirmText: confirmText,
+                    onConfirm: {
+                        isPresented.wrappedValue = false
+                        onConfirm()
+                    },
+                    dismissText: cancelText ?? L10n.t("cancel"),
+                    onDismiss: cancel,
+                    thirdText: thirdText,
+                    onThird: {
+                        isPresented.wrappedValue = false
+                        onThird()
+                    },
+                    destructive: destructive,
+                    thirdDestructive: thirdDestructive,
+                    confirmEnabled: confirmEnabled,
+                    confirmIdentifier: confirmIdentifier,
+                    dismissIdentifier: dismissIdentifier)
+            )) {
+                if let message {
+                    ConfirmDialogMessage(text: message)
+                }
+            }
+        }
+    }
+}
+
+private struct ConfirmDialogMessage: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(SleepyTypography.bodyMedium)
+            .foregroundColor(colors.onSurfaceVariant)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -226,5 +287,100 @@ private final class DialogPresenterController: UIViewController {
             self.retryScheduled = false
             self.reconcile()
         }
+    }
+}
+
+/// 居中对话框与弹层共用的遮罩: 取主题 scrim 色, 深色下加深以拉开层次。
+struct SleepyScrim: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        colors.scrim.opacity(colorScheme == .dark ? 0.5 : 0.32)
+    }
+}
+
+extension View {
+    /// 居中对话框卡片的统一底色、圆角与阴影。
+    func sleepyDialogCard(_ colors: WakeUpColorScheme) -> some View {
+        background(colors.surfaceContainerHigh)
+            .cornerRadius(SleepyShapes.extraLarge)
+            .shadow(color: colors.scrim.opacity(0.2), radius: 8, y: 4)
+    }
+}
+
+/// 复制命名弹窗: 课表与节次表复制共用。输入状态留在弹窗内,
+/// 打字时不触发父级页面重算。
+struct CopyNameDialog: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let title: String
+    var titleIdentifier: String? = nil
+    let fieldLabel: String
+    /// 控件标识前缀: _name / _confirm / _cancel / _name_error / _save_error。
+    let identifierPrefix: String
+    let duplicateMessage: String
+    let isNameTaken: (String) -> Bool
+    /// 返回 true 表示已保存并关闭弹窗; 失败原因经回调给出。
+    let onSave: (String, @escaping (String) -> Void) -> Bool
+    let onDismiss: () -> Void
+    @State private var copyName: String
+    @State private var copying = false
+    @State private var saveError: String? = nil
+
+    init(title: String, titleIdentifier: String? = nil, fieldLabel: String,
+         identifierPrefix: String, duplicateMessage: String, initialName: String,
+         isNameTaken: @escaping (String) -> Bool,
+         onSave: @escaping (String, @escaping (String) -> Void) -> Bool,
+         onDismiss: @escaping () -> Void) {
+        self.title = title
+        self.titleIdentifier = titleIdentifier
+        self.fieldLabel = fieldLabel
+        self.identifierPrefix = identifierPrefix
+        self.duplicateMessage = duplicateMessage
+        self.isNameTaken = isNameTaken
+        self.onSave = onSave
+        self.onDismiss = onDismiss
+        _copyName = State(initialValue: initialName)
+    }
+
+    var body: some View {
+        let candidate = copyName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let valid = !candidate.isEmpty && !isNameTaken(candidate)
+        let dismissIfIdle: () -> Void = {
+            guard !copying else { return }
+            onDismiss()
+        }
+        let actions = DialogActionButtons(confirmText: L10n.t("ok"), onConfirm: {
+            guard valid, !copying else { return }
+            copying = true
+            if onSave(candidate, { saveError = $0 }) {
+                onDismiss()
+            }
+            copying = false
+        }, dismissText: L10n.t("cancel"), onDismiss: dismissIfIdle, confirmEnabled: valid && !copying,
+            confirmIdentifier: "\(identifierPrefix)_confirm", dismissIdentifier: "\(identifierPrefix)_cancel")
+        return CenteredPickerDialog(title: title, titleIdentifier: titleIdentifier,
+                                    onDismiss: dismissIfIdle, footer: AnyView(actions)) {
+            VStack(alignment: .leading, spacing: 20) {
+                FieldTextField(text: $copyName, label: fieldLabel,
+                               identifier: "\(identifierPrefix)_name", isError: !valid)
+                    .disableAutocorrection(true)
+                    .textInputAutocapitalization(.never)
+                    .disabled(copying)
+                if !candidate.isEmpty && !valid {
+                    Text(duplicateMessage)
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.error)
+                        .accessibilityIdentifier("\(identifierPrefix)_name_error")
+                }
+                if let saveError {
+                    Text(saveError)
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.error)
+                        .accessibilityIdentifier("\(identifierPrefix)_save_error")
+                }
+            }
+        }
+        .foregroundColor(colors.onSurface)
     }
 }

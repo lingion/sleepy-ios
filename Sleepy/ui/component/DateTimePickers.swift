@@ -38,7 +38,7 @@ struct DatePickerField: View {
                     .accessibilityIdentifier("field_\(label)")
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(label).font(.caption).foregroundStyle(.secondary)
+                        Text(label).font(.caption).foregroundColor(colors.onSurfaceVariant)
                         Button(action: openPicker) {
                             Label {
                                 Text(value.isEmpty ? L10n.format("select_date") : value)
@@ -124,6 +124,10 @@ struct DatePickerField: View {
         //   确认/取消在框架 confirm/dismiss 槽 → 内容区 spacing:0, 按钮行独立。
         ScrollView {
             VStack(spacing: 0) {
+                Text(L10n.format("select_date"))
+                    .font(SleepyTypography.titleLarge)
+                    .foregroundColor(colors.onSurface)
+                    .padding([.horizontal, .top])
                 DatePicker("",
                            selection: Binding(
                             get: { pickerDate },
@@ -155,7 +159,10 @@ struct DatePickerField: View {
                 .padding(.bottom)
             }
         }
-        .sheetDetents([.height(420), .large])
+        .frame(maxWidth: .infinity)
+        .tint(colors.primary)
+        .background(colors.surface.ignoresSafeArea())
+        .sheetDetents([.height(480), .large])
     }
 
     // 原版本: Instant.atZone(ZoneId.of("Asia/Shanghai")) — iOS 用同目标时区格式化
@@ -218,7 +225,7 @@ struct TimePickerField: View {
                 .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
             } else if style == .liquidGlass {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(label).font(.caption).foregroundStyle(.secondary)
+                    Text(label).font(.caption).foregroundColor(colors.onSurfaceVariant)
                     Button(action: openPicker) {
                         Label(value.isEmpty
                               ? (showsPendingHint ? L10n.format("slot_pending") : L10n.format("select_time")) : value,
@@ -310,7 +317,6 @@ private struct TimePickerSession: Identifiable {
 // The wheel and Confirm read the same sheet-local state. Cancel/swipe dismiss
 // discard it; only Confirm publishes a value to the field.
 private struct TimePickerDialog: View {
-    @Environment(\.localWakeUpColors) private var colors
     @Environment(\.dismiss) private var dismiss
     @State private var pickerTime: Date
     let onConfirm: (String) -> Void
@@ -321,38 +327,61 @@ private struct TimePickerDialog: View {
     }
 
     var body: some View {
+        WheelPickerSheet(
+            title: L10n.format("select_time"),
+            confirmText: L10n.format("ok"),
+            dismissText: L10n.format("cancel"),
+            confirmIdentifier: "time_picker_confirm",
+            dismissIdentifier: "time_picker_cancel",
+            onConfirm: {
+                let components = Calendar.current.dateComponents([.hour, .minute], from: pickerTime)
+                onConfirm(String(format: "%02d:%02d", components.hour ?? 0, components.minute ?? 0))
+                dismiss()
+            },
+            onDismiss: { dismiss() }
+        ) {
+            DatePicker("", selection: $pickerTime, displayedComponents: .hourAndMinute)
+                .environment(\.locale, Locale(identifier: "en_GB"))
+                .environment(\.calendar, Calendar.current)
+                .environment(\.timeZone, TimeZone.current)
+        }
+    }
+}
+
+/// 滚轮底部弹层外壳: 标题、滚轮、取消与确认按钮行, 主题底色和高度档位一致。
+struct WheelPickerSheet<Wheel: View>: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let title: String
+    let confirmText: String
+    let dismissText: String
+    var confirmIdentifier: String? = nil
+    var dismissIdentifier: String? = nil
+    let onConfirm: () -> Void
+    let onDismiss: () -> Void
+    @ViewBuilder let wheel: () -> Wheel
+
+    var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
-                Text(L10n.format("select_time"))
-                    .font(.system(size: 24))
+            VStack(spacing: 0) {
+                Text(title)
+                    .font(SleepyTypography.titleLarge)
                     .foregroundColor(colors.onSurface)
-                    .padding(.horizontal)
-                    .padding(.top, 20)
-                    .padding(.bottom, 4)
-                DatePicker("", selection: $pickerTime, displayedComponents: .hourAndMinute)
+                    .padding()
+                wheel()
                     .datePickerStyle(.wheel)
                     .labelsHidden()
                     .fixedSize(horizontal: false, vertical: true)
-                    .environment(\.locale, Locale(identifier: "en_GB"))
-                    .environment(\.calendar, Calendar.current)
-                    .environment(\.timeZone, TimeZone.current)
-                Spacer().frame(height: 12)
-                DialogActionButtons(
-                    confirmText: L10n.format("ok"),
-                    onConfirm: {
-                        let components = Calendar.current.dateComponents([.hour, .minute], from: pickerTime)
-                        onConfirm(String(format: "%02d:%02d", components.hour ?? 0, components.minute ?? 0))
-                        dismiss()
-                    },
-                    dismissText: L10n.format("cancel"),
-                    onDismiss: { dismiss() },
-                    confirmIdentifier: "time_picker_confirm",
-                    dismissIdentifier: "time_picker_cancel"
-                )
-                .padding(.horizontal)
-                .padding(.bottom, 16)
+                DialogActionButtons(confirmText: confirmText,
+                                    onConfirm: onConfirm,
+                                    dismissText: dismissText,
+                                    onDismiss: onDismiss,
+                                    confirmIdentifier: confirmIdentifier,
+                                    dismissIdentifier: dismissIdentifier)
+                    .padding()
             }
         }
+        .frame(maxWidth: .infinity)
+        .background(colors.surface.ignoresSafeArea())
         .sheetDetents([.height(400), .large])
     }
 }

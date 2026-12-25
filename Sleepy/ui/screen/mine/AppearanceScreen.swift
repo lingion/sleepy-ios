@@ -119,21 +119,18 @@ struct AppearanceScreen: View {
                                      options: [L10n.format("settings_nav_style_docked"),
                                                L10n.format("settings_nav_style_floating")],
                                      selectedIndex: Binding(get: { navStyleIndex }, set: {
-                                         navStyleIndex = $0; prefs.setNavDocked($0 == 1)
+                                         navStyleIndex = $0; prefs.setNavFloating($0 == 1)
                                      }))
                         .accessibilityIdentifier("appearance_navigation_shape")
                     }
                     if SleepyUIStyle.supportsLiquidGlass {
-                        VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
-                            Text(L10n.format("appearance_section_dock_theme")).font(SettingsLayout.headingStyle).foregroundColor(colors.onSurface)
-                        SettingsFlatCard(title: L10n.format("appearance_section_dock_theme")) {
+                        SettingsSection(title: L10n.format("appearance_section_dock_theme")) {
                             SegmentedSwitcher(options: [("classic", L10n.format("dock_theme_classic")),
                                                         ("liquid_glass", L10n.format("dock_theme_liquid_glass"))],
                                               selected: uiStyle, onSelect: { value in
                                                   uiStyle = value; prefs.setUiStyle(value)
                                               }, containerColor: colors.surfaceContainerHighest)
                                 .accessibilityIdentifier("appearance_ui_style")
-                        }
                         }
                     }
                     SettingsSection(title: L10n.format("appearance_section_course_color")) {
@@ -166,24 +163,7 @@ struct AppearanceScreen: View {
             .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14))
-                    .accessibilityIdentifier("appearance_recalc_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: snackToken) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "appearance_recalc_snackbar", restartToken: snackToken)
         .onReceive(prefs.themeKeyPublisher.receive(on: DispatchQueue.main)) { _ in
             let stored = prefs.getThemeKey()
             guard currentKey != stored else { return }
@@ -377,10 +357,10 @@ private struct SystemThemeCard: View {
                     .cornerRadius(SleepyShapes.large)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.format("theme_system"))
-                        .font(.body.weight(.medium))
+                        .font(SleepyTypography.titleSmall)
                         .foregroundColor(colors.onSurface)
                     Text(systemSourceDescription)
-                        .font(.caption)
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .accessibilityIdentifier("system_color_source")
                 }
@@ -488,7 +468,7 @@ private struct ThemePaletteCardLabel: View {
 
             HStack(spacing: 4) {
                 Text(name)
-                    .font(.subheadline.weight(.medium))
+                    .font(SleepyTypography.titleSmall)
                     .foregroundColor(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

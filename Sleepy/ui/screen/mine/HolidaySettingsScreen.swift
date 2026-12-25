@@ -6,7 +6,6 @@
 // 网络段+用户覆盖段合并逻辑在 HolidayRangeOps(纯函数, ← HolidayRange.kt)。
 
 import SwiftUI
-import WidgetKit
 
 private enum HolidayUiState {
     case loading
@@ -26,6 +25,7 @@ private let MIN_YEAR = 2005
 private let MAX_YEAR = 2049
 
 struct HolidaySettingsScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
     let onDismiss: () -> Void
@@ -53,8 +53,10 @@ struct HolidaySettingsScreen: View {
     @State private var topScrolled = false
 
     private func toggleGroup(_ key: String) {
-        if expandedGroups.contains(key) { expandedGroups.remove(key) }
-        else { expandedGroups.insert(key) }
+        withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) {
+            if expandedGroups.contains(key) { expandedGroups.remove(key) }
+            else { expandedGroups.insert(key) }
+        }
     }
 
     private func reload() { overrides = prefs.getHolidayRanges() }
@@ -79,13 +81,9 @@ struct HolidaySettingsScreen: View {
         prefs.updateHolidayTransfer(id, sourceDate: sourceDate, targetDate: targetDate, segmentId: segmentId)
         transfers = prefs.getHolidayTransfers(id)
         // Only the foreground timetable refresh is scoped to its current table.
-        // Widgets and reminders may use another table selected in this page.
+        // Widgets, watch and reminders follow the holiday change notification.
         if id == tableId {
             refreshTransfer?()
-        }
-        Task.detached(priority: .background) {
-            WidgetCenter.shared.reloadAllTimelines()
-            ReminderRescheduler.shared.request()
         }
     }
 
@@ -95,7 +93,6 @@ struct HolidaySettingsScreen: View {
         next.append(range)
         prefs.setHolidayRanges(next)
         reload()
-        ReminderRescheduler.shared.request()
     }
 
     /**
@@ -115,14 +112,12 @@ struct HolidaySettingsScreen: View {
         }
         prefs.setHolidayRanges(next)
         reload()
-        ReminderRescheduler.shared.request()
     }
 
     /// 恢复默认: 移除该 id 的覆盖(含 REMOVED 型), 网络段随之回来 ← restoreRange
     private func restoreRange(_ range: HolidayRange) {
         prefs.setHolidayRanges(overrides.filter { $0.id != range.id })
         reload()
-        ReminderRescheduler.shared.request()
     }
 
     private func load(_ targetYear: Int, force: Bool = false) {
@@ -143,7 +138,7 @@ struct HolidaySettingsScreen: View {
                 } else {
                     state = .loaded(entries)
                 }
-                if force { ReminderRescheduler.shared.request() }
+                if force { prefs.notifyHolidayDataChanged() }
             }
         }
     }
@@ -257,10 +252,7 @@ struct HolidaySettingsScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if case .loading = state {
                     // 图标位转圈占位 — 行高稳定
-                    ProgressView()
-                        .tint(colors.primary)
-                        .controlSize(.small)
-                        .frame(width: 48, height: 48)
+                    SleepyLoadingIndicator()
                 } else {
                     // 刷新=图标(与 原版本 Icons.Outlined.Refresh 同位): failed/empty/loaded 均可点
                     Button {
@@ -372,6 +364,7 @@ struct HolidaySettingsScreen: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(seg.name.isBlank ? segmentDateLabel(seg) : seg.name)
+                                .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
                             Text(segmentDateLabel(seg))
                                 .font(.system(size: 12))
@@ -381,10 +374,10 @@ struct HolidaySettingsScreen: View {
                         AndroidSettingsIcon(name: .edit, size: 24)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
-                    .frame(minHeight: 48)
+                    .frame(minHeight: SettingsLayout.minRowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SleepyButtonStyle())
                 .accessibilityIdentifier("holiday_date_edit_" + seg.id)
             }
             addEntryButton
@@ -536,13 +529,14 @@ private struct HolidayCollapsibleGroup<Content: View>: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    AndroidSettingsIcon(name: .expandMore, size: 20)
                         .foregroundColor(colors.onSurfaceVariant)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
-                .frame(minHeight: 48)
+                .frame(minHeight: SettingsLayout.minRowHeight)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SleepyButtonStyle())
             .accessibilityIdentifier(identifier)
             .accessibilityValue(expanded ? "expanded" : "collapsed")
             if expanded { content() }
@@ -615,7 +609,6 @@ private struct HolidayOrphanCard: View {
  * ← HolidayTransferRow
  */
 private struct HolidayTransferRow: View {
-    @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
     let date: Date
     let targetDate: Date?
@@ -672,8 +665,7 @@ private struct HolidayTransferRow: View {
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(chipContentColor)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
+                    AndroidSettingsIcon(name: .expandMore, size: 18)
                         .foregroundColor(chipContentColor)
                 }
                 .padding(.horizontal, 14)
@@ -695,59 +687,18 @@ private struct HolidayTransferRow: View {
     }
 
     private var makeupDatePicker: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                DatePicker(
-                    "",
-                    selection: $pickedOther,
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .fixedSize(horizontal: false, vertical: true)
+        WheelPickerSheet(title: L10n.format("holiday_makeup_title"),
+                         confirmText: L10n.format("ok"),
+                         dismissText: L10n.format("cancel"),
+                         confirmIdentifier: "holiday_date_confirm",
+                         onConfirm: {
+                             showDatePicker = false
+                             onPick(pickedOther)
+                         },
+                         onDismiss: { showDatePicker = false }) {
+            DatePicker("", selection: $pickedOther, displayedComponents: .date)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                HStack(spacing: 8) {
-                    Button {
-                        showDatePicker = false
-                    } label: {
-                        Text(L10n.format("cancel"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.onSecondaryContainer)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: uiStyle == .liquidGlass ? nil : 40)
-                            .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.secondaryContainer, prominent: true)
-                            .contentShape(Rectangle())
-                    }
-                    .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-                    .frame(maxWidth: .infinity, minHeight: uiStyle == .liquidGlass ? 44 : 40)
-                    .tint(colors.secondaryContainer)
-                    Button {
-                        showDatePicker = false
-                        onPick(pickedOther)
-                    } label: {
-                        Text(L10n.format("ok"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.onPrimary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: uiStyle == .liquidGlass ? nil : 40)
-                            .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.primary, prominent: true)
-                            .contentShape(Rectangle())
-                    }
-                    .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-                    .frame(maxWidth: .infinity, minHeight: uiStyle == .liquidGlass ? 44 : 40)
-                    .tint(colors.primary)
-                    .accessibilityIdentifier("holiday_date_confirm")
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
-            }
         }
-        .frame(maxWidth: .infinity)
-        .background(colors.surface)
-        .cornerRadius(SleepyShapes.large)
-        // iOS 15 无自定义 sheet detent, .large 全高 = 系统滚轮弹窗原生形态(兼容层同 GeneralSettingsScreen 用法)
-        .sheetDetents([.large])
     }
 }
 
@@ -789,9 +740,7 @@ private struct HolidayRemovedCard: View {
                 .padding(.vertical, 6)
                 // ← 原版本 HorizontalDivider: outlineVariant @ hairline
                 if index != segments.count - 1 {
-                    Rectangle()
-                        .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                        .frame(height: 1)
+                    SettingsRowDivider(inset: 0)
                 }
             }
         }
@@ -874,6 +823,7 @@ private struct HolidayRangeEditDialog: View {
                         DatePicker("", selection: $startDate, displayedComponents: .date)
                             .labelsHidden()
                             .datePickerStyle(.compact)
+                            .tint(colors.primary)
                     }
                     HStack {
                         Text(L10n.format("holiday_name_label_end"))
@@ -883,6 +833,7 @@ private struct HolidayRangeEditDialog: View {
                         DatePicker("", selection: $endDate, displayedComponents: .date)
                             .labelsHidden()
                             .datePickerStyle(.compact)
+                            .tint(colors.primary)
                     }
                 }
                 .padding(.vertical, 4)

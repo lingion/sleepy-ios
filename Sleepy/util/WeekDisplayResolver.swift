@@ -56,7 +56,7 @@ enum WeekDisplayResolver {
     ) -> WeekDisplayContext {
         let safeMaxWeek = max(maxWeek, 1)
         let today = civilTimeZone.flatMap { CourseReminderCalendar(timeZone: $0).civilDay(containing: now) }
-            ?? DateUtils.dayStart(now)
+            ?? DateUtils.civilDay(now)
         func status(on day: Date) -> DateUtils.SemesterStatus {
             civilTimeZone == nil
                 ? DateUtils.semesterStatus(startDate: startDate, maxWeek: safeMaxWeek, today: day)
@@ -170,7 +170,7 @@ enum WeekDisplayResolver {
             return status == .inRange ? $0.targetDate : nil
         }.max().map { $0 > semesterEnd ? $0 : semesterEnd } ?? semesterEnd
         var result: [Date] = []
-        let cal = civilDates ? CourseOccurrences.calendar : DateUtils.isoCalendar
+        let cal = CourseOccurrences.calendar
         var cursor = cal.date(byAdding: .day, value: 1, to: today) ?? today
         while cursor <= endDate && result.count < count {
             if !HolidayTransferOps.coursesForDate(

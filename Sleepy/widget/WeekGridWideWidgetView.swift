@@ -228,6 +228,11 @@ struct WeekGridWideWidgetEntryView: View {
                             Text(L10n.format(WidgetEmptyState.titleKey(for: entry.data)))
                                 .font(.system(size: 12)).foregroundColor(scheme.onSurface)
                                 .frame(width: proxy.size.width, height: proxy.size.height)
+                        } else if let key = WidgetEmptyState.noCourseKey(for: entry.data) {
+                            Text(L10n.format(key))
+                                .font(.system(size: 12)).foregroundColor(scheme.onSurfaceVariant)
+                                .frame(width: geometry.body.width, height: geometry.body.height)
+                                .offset(x: geometry.body.minX, y: geometry.body.minY)
                         }
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)

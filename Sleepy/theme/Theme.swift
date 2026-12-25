@@ -223,7 +223,29 @@ enum SleepyTypography {
     static let labelSmall = Font.system(size: 11, weight: .medium)
 }
 
-// MARK: - Material You 形状系统 ← SleepyShapes(card 16 / panel 18-20 / sheet 24-28 / segment 12 / pill full)
+/// 指定基准字号并跟随系统大字号缩放。
+private struct SleepyScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight))
+    }
+}
+
+extension View {
+    func sleepyScaledFont(_ size: CGFloat, weight: Font.Weight = .regular,
+                          relativeTo style: Font.TextStyle = .body) -> some View {
+        modifier(SleepyScaledFont(size: size, weight: weight, relativeTo: style))
+    }
+}
+
+// MARK: - Material You 形状系统 ← SleepyShapes(4 / 8 / segment 12 / card 16 / sheet 28; 胶囊形用 Capsule)
 
 enum SleepyShapes {
     static let extraSmall = CGFloat(4)
@@ -243,20 +265,33 @@ struct SleepyButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     var dragSource = false
+    /// 只扩大点击热区、不改布局: 视觉尺寸小于 44 点的按钮按边向外扩。
+    var hitOutsets = EdgeInsets()
 
     func makeBody(configuration: Configuration) -> some View {
         #if os(iOS) && !WIDGET_EXT && !WATCH_APP
         let motion = SleepyMotionPolicy(reduceMotion: reduceMotion)
         configuration.label
-            .contentShape(Rectangle())
+            .contentShape(SleepyHitShape(outsets: hitOutsets))
             .scaleEffect(motion.pressScale(pressed: configuration.isPressed, enabled: isEnabled, dragSource: dragSource))
             .opacity(configuration.isPressed && isEnabled && !dragSource ? 0.7 : 1.0)
             .animation(motion.fastEffects, value: configuration.isPressed)
         #else
         configuration.label
-            .contentShape(Rectangle())
+            .contentShape(SleepyHitShape(outsets: hitOutsets))
             .opacity(configuration.isPressed && isEnabled && !dragSource ? 0.7 : 1.0)
         #endif
+    }
+}
+
+/// 比视图边界向外扩 outsets 的矩形, 仅用于命中测试。
+struct SleepyHitShape: Shape {
+    var outsets = EdgeInsets()
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - outsets.leading, y: rect.minY - outsets.top,
+                    width: rect.width + outsets.leading + outsets.trailing,
+                    height: rect.height + outsets.top + outsets.bottom))
     }
 }
 
@@ -285,6 +320,8 @@ enum SleepyTheme {
         static let highContent: Double = 0.8
         /** 微弱边界(divider/卡片描边) */
         static let hairline: Double = 0.3
+        /** 课表网格分隔线(outlineVariant), 比 hairline 略实 */
+        static let gridLine: Double = 0.42
         /** 着色背景(选中态底色/色块背景) */
         static let tinted: Double = 0.12
         /** 未选中态强调减弱(按钮/文字提示) */
@@ -292,6 +329,10 @@ enum SleepyTheme {
         /** 拖拽置灰 — 被拖起课程的原占位卡在拖拽期间的纯不透明度。
          *  取 Material 3 disabled-content 档(同 原版本 Theme.kt Alpha.dragDim = 0.38)。 */
         static let dragDim: Double = 0.38
+        /** 禁用态的内容与整控件不透明度(Material 3 disabled-content 档) */
+        static let disabled: Double = 0.38
+        /** 禁用态的容器底色不透明度(Material 3 disabled-container 档) */
+        static let disabledContainer: Double = 0.12
     }
 }
 

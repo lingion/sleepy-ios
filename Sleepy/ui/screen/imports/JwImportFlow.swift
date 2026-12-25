@@ -77,6 +77,14 @@ enum JwImportInteraction {
     static func locksDismissal(activeImport: Bool, isApplying: Bool, reportVisible: Bool) -> Bool {
         activeImport || isApplying || reportVisible
     }
+
+    /// 落库成功后的下一步。跳过课程等提示必须先给用户看完, 再进报告弹窗或结束流程。
+    enum PostImportStep: Equatable { case showNotice, showReport, complete }
+
+    static func postImportStep(hasNotice: Bool, needsReport: Bool) -> PostImportStep {
+        if hasNotice { return .showNotice }
+        return needsReport ? .showReport : .complete
+    }
 }
 
 /// Surface existing parser diagnostics without changing the parsed course contract.
@@ -195,6 +203,7 @@ private let jwDateRegex = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}
 private let jwHmRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
 
 struct JwImportFlow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
     @Environment(\.dismiss) private var dismiss
@@ -287,6 +296,8 @@ struct JwImportFlow: View {
     // ← reportDialogSchool: 未验证学校导入成功后的报告弹窗(2026-10-18 离线回路)
     //   ← 原 `var reportDialogSchool by remember { mutableStateOf<JwSchoolInfo?>(null) }`
     @State private var reportDialogSchool: JwSchoolInfo? = nil
+    // 导入已落库但有课程被跳过或超层时的提示, 关闭后才继续后续步骤。
+    @State private var importNotice: String? = nil
 
     private var requiresDraftExitConfirmation: Bool {
         incomingDraftId != nil
@@ -294,7 +305,7 @@ struct JwImportFlow: View {
 
     private var locksDismissal: Bool {
         JwImportInteraction.locksDismissal(activeImport: exitDraftState.activeImport,
-            isApplying: isApplying, reportVisible: reportDialogSchool != nil)
+            isApplying: isApplying, reportVisible: reportDialogSchool != nil || importNotice != nil)
     }
 
     // Each native page owns the shared dialogs so they remain above the visible
@@ -374,21 +385,48 @@ struct JwImportFlow: View {
                     onExport: { exportDiagnosticDump(diagnosticEntry.school ?? parsedSchool ?? selectedSchool) })
                     .zIndex(3)
             }
+            if let notice = importNotice {
+                ImportErrorDialog(message: notice, onDismiss: { closeImportNotice() })
+                    .zIndex(4)
+            }
             // 状态提示(底部)
             if let msg = statusMsg ?? diagnosticExport.pageNotice(sectionVisible: diagnosticSectionVisible) {
                 VStack {
                     Spacer()
-                    Text(msg)
-                        .font(.system(size: 14)) // ← 原 Snackbar bodyMedium 14
-                        .foregroundColor(colors.onSurface)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(colors.surfaceContainerHighest)
-                        .cornerRadius(8)
+                    // 解析进行中和打包进行中的进度提示要一直保留, 结果类提示定时消失。
+                    SleepySnackbar(message: msg,
+                                   duration: msg == L10n.format("import_parsing") || diagnosticExport.isExporting
+                                       ? nil : 4) {
+                        if statusMsg == msg { statusMsg = nil } else { diagnosticExport.clearStatus() }
+                    }
                         .padding(.bottom, 16)
                 }
                 .zIndex(1)
             }
+        }
+    }
+
+    private var datedCalendarDialog: some View {
+        CenteredPickerDialog(title: L10n.t("import_week_start"),
+                             onDismiss: { showDatedCalendar = false },
+                             footer: AnyView(DialogActionButtons(
+                                confirmText: L10n.t("import_confirm"),
+                                onConfirm: { confirmDatedCapture() },
+                                dismissText: L10n.t("cancel"),
+                                onDismiss: { showDatedCalendar = false }))) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.t("jw_dated_calendar_required"))
+                    .font(.system(size: 14))
+                    .foregroundColor(colors.onSurfaceVariant)
+                DatePickerField(value: datedFirstWeek, onValueChange: { datedFirstWeek = $0; datedCalendarError = nil },
+                                label: L10n.t("import_week_start"), isError: datedCalendarError != nil, fillsWidth: true)
+                if let datedCalendarError {
+                    Text(datedCalendarError)
+                        .font(.system(size: 12))
+                        .foregroundColor(colors.error)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -401,19 +439,9 @@ struct JwImportFlow: View {
         .onSheetDismissAttempt {
             handleDismissAttempt()
         }
-        .sheet(isPresented: $showDatedCalendar, onDismiss: { pendingDatedCapture = nil; statusMsg = nil }) {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(L10n.t("import_week_start")).font(.title2)
-                Text(L10n.t("jw_dated_calendar_required"))
-                DatePickerField(value: datedFirstWeek, onValueChange: { datedFirstWeek = $0; datedCalendarError = nil },
-                                label: L10n.t("import_week_start"), isError: datedCalendarError != nil, fillsWidth: true)
-                if let datedCalendarError { Text(datedCalendarError).foregroundColor(colors.error) }
-                HStack {
-                    Button(L10n.t("cancel")) { showDatedCalendar = false }
-                    Spacer()
-                    Button(L10n.t("import_confirm")) { confirmDatedCapture() }
-                }
-            }.padding(24)
+        .centeredDialog(isPresented: $showDatedCalendar) { datedCalendarDialog }
+        .onChange(of: showDatedCalendar) { shown in
+            if !shown { pendingDatedCapture = nil; statusMsg = nil }
         }
         .onAppear {
             guard !didStartFlow else { return }
@@ -494,7 +522,8 @@ struct JwImportFlow: View {
     /// 报错弹窗和导入报告会盖住确认页，抓取页、选课页和更新预览没有这个区域。
     private var diagnosticSectionVisible: Bool {
         if diagnosticCapture != nil { return true }
-        guard errorMsg == nil, reportDialogSchool == nil, hasDiagnosticCapture else { return false }
+        guard errorMsg == nil, reportDialogSchool == nil, importNotice == nil,
+              hasDiagnosticCapture else { return false }
         switch stage {
         case .selectSchool, .webViewLogin: return false
         case .preview:
@@ -516,6 +545,10 @@ struct JwImportFlow: View {
     }
 
     private func handleDismissAttempt() {
+        if importNotice != nil {
+            closeImportNotice()
+            return
+        }
         if reportDialogSchool != nil {
             closeReportDialog()
             return
@@ -563,7 +596,8 @@ struct JwImportFlow: View {
 
     private func nativeBackDisabled(for pageStage: JwStage) -> Bool {
         if isApplying || exitDraftState.confirmationVisible || catalogNotice != nil ||
-            reportDialogSchool != nil || errorMsg != nil || diagnosticCapture != nil {
+            reportDialogSchool != nil || importNotice != nil || errorMsg != nil ||
+            diagnosticCapture != nil {
             return true
         }
         if pageStage == .configureConfirm && configurationReturnsToPreview { return false }
@@ -717,14 +751,15 @@ struct JwImportFlow: View {
                             }, onDismiss: { requestExit() })
                         }
                     } else {
-                        JwImportPreviewDialog(preview: preview,
-                                              isApplying: isApplying,
-                                              diagnosticExport: diagnosticExport,
-                                              onExportDiagnostics: hasDiagnosticCapture
-                                                  ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
-                                                  : nil,
-                                              onDismiss: { requestExit() },
-                                              onApply: onPreviewApply)
+                        ImportPreviewDialog(preview: preview,
+                                            isApplying: isApplying,
+                                            diagnosticExport: diagnosticExport,
+                                            onExportDiagnostics: hasDiagnosticCapture
+                                                ? { exportDiagnosticDump(parsedSchool ?? selectedSchool) }
+                                                : nil,
+                                            prominentParserWarnings: true,
+                                            onDismiss: { requestExit() },
+                                            onApply: onPreviewApply)
                     }
                 } else {
                     ProgressView()
@@ -842,11 +877,21 @@ struct JwImportFlow: View {
         exitDraftState.activeImport = false
         // 成就：导入成功
         AchievementTracker.shared.checkImportSuccess()
-        if let school, school.isUnverified {
-            reportDialogSchool = school
-        } else {
-            completeImport()
+        continueAfterImport(school, hasNotice: importNotice != nil)
+    }
+
+    private func continueAfterImport(_ school: JwSchoolInfo?, hasNotice: Bool) {
+        switch JwImportInteraction.postImportStep(hasNotice: hasNotice,
+                                                  needsReport: school?.isUnverified == true) {
+        case .showNotice: break
+        case .showReport: reportDialogSchool = school
+        case .complete: completeImport()
         }
+    }
+
+    private func closeImportNotice() {
+        importNotice = nil
+        continueAfterImport(selectedSchool ?? parsedSchool, hasNotice: false)
     }
 
     /// 只写剪贴板, 不拉起任何应用 — 与 launchQqGroupJoin 的剪贴板边界互斥。
@@ -1258,7 +1303,7 @@ struct JwImportFlow: View {
                 }
                 guard !didFinishFlow, previewGeneration == generation else { return }
                 if targetTableId != nil { try AddCoursesImport.validate(preview.parseResult) }
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial) {
                     importPreview = preview
                 }
                 loadPeriodTables()
@@ -1301,31 +1346,59 @@ struct JwImportFlow: View {
         }
     }
 
+    private func updateGroupTitle(_ key: String, color: Color) -> some View {
+        Text(L10n.t(key))
+            .font(.system(size: 14, weight: .medium))
+            .foregroundColor(color)
+    }
+
     @ViewBuilder private var manualUpdatePreview: some View {
         if let diff = courseUpdateDiff {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(L10n.t("jw_update_preview_title")).font(.title2)
+                    Text(L10n.t("jw_update_preview_title"))
+                        .font(SleepyTypography.titleLarge)
+                        .foregroundColor(colors.onSurface)
                     JwParserWarningCard(warnings: parserWarnings)
                     Text(L10n.format("jw_update_preview_counts", diff.added.count, diff.changed.count, diff.removed.count))
-                    ForEach(Array(diff.added.enumerated()), id: \.offset) { _, course in
-                        Text("+ \(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
-                    }
-                    ForEach(Array(diff.changed.enumerated()), id: \.offset) { _, pair in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("↻ \(pair.0.courseName)")
-                            Text("\(pair.0.room) · \(pair.0.teacher) → \(pair.1.room) · \(pair.1.teacher)").font(.caption)
+                        .font(.system(size: 14))
+                        .foregroundColor(colors.onSurfaceVariant)
+                    if !diff.added.isEmpty {
+                        updateGroupTitle("jw_update_group_added", color: colors.primary)
+                        ForEach(Array(diff.added.enumerated()), id: \.offset) { _, course in
+                            Text("\(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
+                                .font(.system(size: 14))
+                                .foregroundColor(colors.onSurface)
                         }
                     }
-                    ForEach(Array(diff.removed.enumerated()), id: \.offset) { _, course in
-                        Text("− \(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
+                    if !diff.changed.isEmpty {
+                        updateGroupTitle("jw_update_group_changed", color: colors.tertiary)
+                        ForEach(Array(diff.changed.enumerated()), id: \.offset) { _, pair in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(pair.0.courseName)
+                                    .font(.system(size: 14))
+                                    .foregroundColor(colors.onSurface)
+                                Text("\(pair.0.room) · \(pair.0.teacher) → \(pair.1.room) · \(pair.1.teacher)")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(colors.onSurfaceVariant)
+                            }
+                        }
                     }
-                    JwApplyButton(title: L10n.t("jw_update_apply"), danger: false,
-                                  enabled: diagnosticExport.canConfirmImport(isApplying: isApplying)
-                                    && JwCourseUpdateCommit.hasChanges(diff)) { applyCourseUpdate(diff) }
-                    Button(L10n.t("cancel")) { requestExit() }
-                        .sleepyPlatformButtonStyle(cornerRadius: 20)
-                        .disabled(isApplying)
+                    if !diff.removed.isEmpty {
+                        updateGroupTitle("jw_update_group_removed", color: colors.error)
+                        ForEach(Array(diff.removed.enumerated()), id: \.offset) { _, course in
+                            Text("\(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
+                                .font(.system(size: 14))
+                                .foregroundColor(colors.onSurface)
+                        }
+                    }
+                    DialogActionButtons(
+                        confirmText: L10n.t("jw_update_apply"),
+                        onConfirm: { applyCourseUpdate(diff) },
+                        dismissText: L10n.t("cancel"),
+                        onDismiss: { if !isApplying { requestExit() } },
+                        confirmEnabled: diagnosticExport.canConfirmImport(isApplying: isApplying)
+                            && JwCourseUpdateCommit.hasChanges(diff))
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }.accessibilityIdentifier("jw_course_update_preview")
         } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -1411,8 +1484,10 @@ struct JwImportFlow: View {
             parseResult: varResult,
             existingCourses: preview.existingCourses,
             conflicts: preview.conflicts,
-            multiLocationWarnings: preview.multiLocationWarnings)
+            multiLocationWarnings: preview.multiLocationWarnings,
+            effectiveTimeJson: preview.effectiveTimeJson)
         var imported = false
+        var notes: [String] = []
         _ = ImportSheet.applyImportPreview(
             preview: adjusted,
             mode: mode,
@@ -1420,27 +1495,37 @@ struct JwImportFlow: View {
             confirmedTableName: configTableName,
             confirmedTimeJson: configTimeJson,
             onImported: { imported = true },
-            onError: { msg in errorMsg = msg },
+            onError: { notes.append($0) },
             bindPeriodTableId: (configBindPeriodTableId ?? 0) > 0 ? configBindPeriodTableId : nil)
         // A rejected append must keep the preview and its recoverable draft.
         // ← 原版本: `if (imported) finishOrReport(selectedSchool ?: parsedSchool)`
-        if imported { finishOrReport(selectedSchool ?? parsedSchool) }
+        // 同一回调既报失败也报成功后的提示, 按是否落库分别呈现。
+        let message = notes.isEmpty ? nil : notes.joined(separator: "\n")
+        if imported {
+            importNotice = message
+            finishOrReport(selectedSchool ?? parsedSchool)
+        } else if let message {
+            errorMsg = message
+        }
     }
 
     // MARK: - 配置确认 (← Stage.ConfigureConfirm AlertDialog)
 
     private var configureConfirmSheet: some View {
+        VStack(spacing: 0) {
+            SettingsTopBar(title: L10n.format("jw_config_title"), onBack: handleBackFromConfiguration)
+            configureConfirmForm
+        }
+        .background(colors.background)
+    }
+
+    private var configureConfirmForm: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Group {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.format("jw_config_title"))
-                            .font(.system(size: 24))   // ← M3 AlertDialog title = headlineSmall 24sp 常规
-                            .foregroundColor(colors.onSurface)
-                        Text("\(parsedCourses.count) \(L10n.format("import_courses"))")
-                            .font(.system(size: 12))
-                            .foregroundColor(colors.onSurfaceVariant)
-                    }
+                    Text(L10n.format("export_course_count", parsedCourses.count))
+                        .font(.system(size: 12))
+                        .foregroundColor(colors.onSurfaceVariant)
                     JwParserWarningCard(warnings: parserWarnings)
                     // ← 固定 Android ConfigureConfirm 字段序: 日期 → dated 说明 → 周数 → 课表名;
                     // 名默认 jw_import_title(校名), 用户可改; 提交时空字符串 fallback 回模板。
@@ -1460,23 +1545,17 @@ struct JwImportFlow: View {
                             .font(.system(size: 12))
                             .foregroundColor(colors.onSurfaceVariant)
                     }
-                    TextField(L10n.t("jw_semester_weeks_label"), text: $configTermWeekText)
-                        .keyboardType(.numberPad)
+                    FieldTextField(text: $configTermWeekText,
+                                   label: L10n.t("jw_semester_weeks_label"),
+                                   keyboardType: .numberPad,
+                                   identifier: "jw_config_term_weeks")
                         .onChange(of: configTermWeekText) { _ in checkpointDraft() }
-                        .padding(12)
-                        .background(colors.surfaceContainer)
-                        .cornerRadius(SleepyTheme.fieldShape)
-                        .accessibilityIdentifier("jw_config_term_weeks")
                 }
                 Group {
-                    TextField(L10n.format("jw_table_name_label"), text: $configTableName)
+                    FieldTextField(text: $configTableName,
+                                   label: L10n.format("jw_table_name_label"),
+                                   identifier: "jw_config_table_name")
                         .onChange(of: configTableName) { _ in checkpointDraft() }
-                        .frame(maxWidth: .infinity)   // ← 原 fillMaxWidth()
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(colors.surfaceContainer)
-                        .cornerRadius(SleepyTheme.fieldShape)
-                        .accessibilityIdentifier("jw_config_table_name")
                     // ← confirmError 内联展示(不上全局横幅): error 色 bodySmall
                     if let confirmError = confirmError {
                         Text(confirmError)
@@ -1518,35 +1597,17 @@ struct JwImportFlow: View {
                     }
                 }
 
-                SleepyNativeGlassGroup(spacing: 8) {
-                    HStack {
-                        Button(L10n.format(configurationReturnsToPreview ? "back" : "cancel")) {
-                            handleBackFromConfiguration()
-                        }
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(colors.primary)
-                        .frame(height: style == .liquidGlass ? nil : 40)
-                        .sleepyPlatformButtonStyle(cornerRadius: 20)
-                        .frame(minHeight: style == .liquidGlass ? 44 : nil)
-                        .disabled(isApplying)
-                        Spacer()
-                        Button(L10n.format("jw_config_confirm")) {
-                            confirmAndImport()
-                        }
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(colors.primary)
-                        .frame(height: style == .liquidGlass ? nil : 40)
-                        .sleepyPlatformButtonStyle(cornerRadius: 20)
-                        .frame(minHeight: style == .liquidGlass ? 44 : nil)
-                        .disabled(!diagnosticExport.canConfirmImport(isApplying: isApplying))
-                        .accessibilityIdentifier("jw_config_confirm")
-                    }
-                }
-                .buttonStyle(SleepyButtonStyle())
+                DialogActionButtons(
+                    confirmText: L10n.format("jw_config_confirm"),
+                    onConfirm: { confirmAndImport() },
+                    dismissText: L10n.format(configurationReturnsToPreview ? "back" : "cancel"),
+                    onDismiss: { handleBackFromConfiguration() },
+                    confirmEnabled: diagnosticExport.canConfirmImport(isApplying: isApplying),
+                    confirmIdentifier: "jw_config_confirm")
             }
             .padding(20)
         }
-        .background(colors.surface)
+        .background(colors.background)
     }
 
     /// v1.0.56 T6/T10: configRows 非空时合成 id=-1「本次导入自动建作息表」置顶,
@@ -1701,7 +1762,7 @@ struct JwImportFlow: View {
         let snapshot = lastDiagnosticSnapshot
         guard let result = snapshot?.result ?? lastCaptureResult else {
             // ← 原版本: statusMsg = jw_diag_export_failed("无抓取记录")
-            diagnosticExport.reject(L10n.format("jw_diag_export_failed", "无抓取记录"))
+            diagnosticExport.reject(L10n.format("jw_diag_export_failed", L10n.t("jw_diag_no_capture")))
             return
         }
         if let snapshot = snapshot {
@@ -1721,7 +1782,7 @@ struct JwImportFlow: View {
                             networkLiveJson: snapshot.networkLiveJson)
                     }.value
                 } else {
-                    dumpResult = .fail(reason: "未选择学校")
+                    dumpResult = .fail(reason: L10n.t("jw_diag_no_school"))
                 }
                 switch dumpResult {
                 case .ok(let zipName, let url):
@@ -1801,7 +1862,7 @@ struct JwImportFlow: View {
                         JwCaptureDump.share(url: url)
                     }
                 },
-                noCaptureMsg: "无抓取记录",
+                noCaptureMsg: L10n.t("jw_diag_no_capture"),
                 failFmt: { reason in L10n.format("jw_diag_export_failed", reason) },
                 savedFmt: { zipName in L10n.format("jw_diag_export_saved", zipName) })
         }
@@ -1874,7 +1935,7 @@ extension HTTPCookie {
 // MARK: - 错误弹窗 (errorMsg AlertDialog + dumpProgress Card)
 
 /// 报错统一弹窗: 标题 jw_error_dialog_title, 文本可滚(≤320pt),
-/// DialogActionButtons: 确定位 = jw_err_dismiss(只关窗不退页 #27)、
+/// DialogActionButtons: 确定位 = action_close(只关窗不退页 #27)、
 /// 第三位 = jw_diag_export_btn → 导出排查全量包; 导出后同窗内展开进度卡。
 struct JwErrorDialog: View {
     @Environment(\.localWakeUpColors) private var colors
@@ -1884,48 +1945,30 @@ struct JwErrorDialog: View {
     let onExport: () -> Void
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.4)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onDismiss)
-            VStack(alignment: .leading, spacing: 0) {
-                // ← AlertDialog title
-                Text(L10n.format("jw_error_dialog_title"))
-                    .font(.system(size: 24))   // ← headlineSmall 24sp
-                    .foregroundColor(colors.onSurface)
-                    .padding(.bottom, 12)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(message)
-                            .font(.system(size: 14))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        // ← Spacer(20.dp)
-                        Spacer().frame(height: 20)
-                        // 导出(第三位 secondary) / 确定(confirm 位 primary)
-                        DialogActionButtons(
-                            confirmText: L10n.format("jw_err_dismiss"),
-                            onConfirm: onDismiss,
-                            thirdText: L10n.format("jw_diag_export_btn"),
-                            onThird: onExport)
-                        // 点击导出后在同一个错误弹窗内向下展开进度区 — 用户不离开
-                        // 当前问题上下文即可看到步骤、阶段文案和百分比。
-                        if let progress = dumpProgress {
-                            Spacer().frame(height: 12)
-                            DiagDumpProgressCard(progress: progress)
-                        }
-                    }
-                }
-                .frame(maxHeight: 320)   // ← heightIn(max = 320.dp)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
-                .fill(colors.surfaceContainerHigh))
-            .padding(.horizontal, 24)
+        CenteredPickerDialog(title: L10n.format("jw_error_dialog_title"), maxContentHeight: 320,
+                             onDismiss: onDismiss, footer: AnyView(footer)) {
+            Text(message)
+                .font(.system(size: 14))
+                .foregroundColor(colors.onSurfaceVariant)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jw_error_dialog")
+    }
+
+    // 进度与按钮固定在底部, 长错误文本滚动时仍然可见; 导出进行中不可重复触发。
+    private var footer: some View {
+        VStack(spacing: 12) {
+            if let progress = dumpProgress {
+                DiagDumpProgressCard(progress: progress)
+            }
+            DialogActionButtons(
+                confirmText: L10n.format("action_close"),
+                onConfirm: onDismiss,
+                thirdText: L10n.format("jw_diag_export_btn"),
+                onThird: onExport,
+                thirdEnabled: dumpProgress == nil)
+        }
     }
 }
 
@@ -1959,53 +2002,42 @@ struct JwDiagnosticResultDialog: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.4)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onClose)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.t("jw_diag_result_title"))
-                    .font(.system(size: 24))
-                    .foregroundColor(colors.onSurface)
-                    .padding(.bottom, 12)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(L10n.format("jw_diag_result_summary", capture.courses.count, capture.periodCount))
-                        .font(.system(size: 14))
-                        .foregroundColor(colors.onSurfaceVariant)
-                    ScrollView {
-                        Text(detailsText)
-                            .font(.system(size: 12))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("jw_diag_result")
-                    }
-                    .frame(maxHeight: 280)
-                    if exporting { ProgressView().frame(maxWidth: .infinity) }
-                    if let status {
-                        Text(status)
-                            .font(.system(size: 12))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .accessibilityIdentifier("jw_diag_result_status")
-                    }
-                    DialogActionButtons(
-                        confirmText: L10n.t("jw_diag_export_btn"),
-                        onConfirm: onExport,
-                        dismissText: L10n.t("jw_pending_close"),
-                        onDismiss: onClose,
-                        confirmEnabled: !exporting,
-                        confirmIdentifier: "jw_diag_result_export",
-                        dismissIdentifier: "jw_diag_result_close")
-                }
+        CenteredPickerDialog(title: L10n.t("jw_diag_result_title"), onDismiss: onClose,
+                             footer: AnyView(footer)) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.format("jw_diag_result_summary", capture.courses.count, capture.periodCount))
+                    .font(.system(size: 14))
+                    .foregroundColor(colors.onSurfaceVariant)
+                Text(detailsText)
+                    .font(.system(size: 12))
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("jw_diag_result")
             }
-            .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
-                .fill(colors.surfaceContainerHigh))
-            .padding(.horizontal, 24)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jw_diag_result_dialog")
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if exporting { ProgressView().frame(maxWidth: .infinity) }
+            if let status {
+                Text(status)
+                    .font(.system(size: 12))
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .accessibilityIdentifier("jw_diag_result_status")
+            }
+            DialogActionButtons(
+                confirmText: L10n.t("jw_diag_export_btn"),
+                onConfirm: onExport,
+                dismissText: L10n.t("action_close"),
+                onDismiss: onClose,
+                confirmEnabled: !exporting,
+                confirmIdentifier: "jw_diag_result_export",
+                dismissIdentifier: "jw_diag_result_close")
+        }
     }
 }
 
@@ -2056,7 +2088,7 @@ struct JwConfirmDiagnostics: View {
 
 // MARK: - 预览弹窗 (← ImportPreviewDialog + isApplying)
 
-private struct JwParserWarningCard: View {
+struct JwParserWarningCard: View {
     @Environment(\.localWakeUpColors) private var colors
     let warnings: [String]
 
@@ -2073,252 +2105,6 @@ private struct JwParserWarningCard: View {
             .background(colors.errorContainer)
             .cornerRadius(SleepyShapes.large)
             .accessibilityIdentifier("jw_parser_warning")
-        }
-    }
-}
-
-/// JW 导入专用预览面 — 与共享 ImportSheet 的 ImportPreviewDialog 同一内容契约
-/// (指标卡/信息区/冲突/提示/五模式按钮), 差异: 共享组件为 private 且 JW 流需要
-/// isApplying 防重复提交闸(ImportPreviewDialog(isApplying) 1.0.61)。
-struct JwImportPreviewDialog: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
-    let preview: ImportPreview
-    let isApplying: Bool
-    var diagnosticExport = JwDiagnosticExport()
-    var onExportDiagnostics: (() -> Void)? = nil
-    let onDismiss: () -> Void
-    let onApply: (ImportApplyMode) -> Void
-
-    private var canApply: Bool { diagnosticExport.canConfirmImport(isApplying: isApplying) }
-    private var targetIsCurrent: Bool { preview.targetTableId != 0 }
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.4)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onDismiss)
-            VStack(alignment: .leading, spacing: 14) {
-                // ← title Column(spacedBy 6)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.format("import_preview_title"))
-                        .font(.system(size: 22, weight: .semibold))   // ← titleLarge
-                        .foregroundColor(colors.onSurface)
-                    if !targetIsCurrent {
-                        Text(L10n.format("import_new_table_hint"))
-                            .font(.system(size: 12))                  // ← bodySmall
-                            .foregroundColor(colors.primary)
-                    } else {
-                        Text(L10n.format("import_target_table", preview.targetTableName))
-                            .font(.system(size: 12))
-                            .foregroundColor(colors.onSurfaceVariant)
-                    }
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        JwParserWarningCard(warnings: preview.parseResult.warnings)
-                        HStack(spacing: 8) {
-                            JwPreviewMetricCard(label: L10n.format("import_courses"),
-                                                value: "\(preview.incomingCount)",
-                                                bg: colors.primaryContainer,
-                                                fg: colors.onPrimaryContainer)
-                            if targetIsCurrent {
-                                JwPreviewMetricCard(label: L10n.format("import_conflicts"),
-                                                    value: "\(preview.conflictCount)",
-                                                    bg: preview.conflictCount > 0 ? colors.errorContainer : colors.secondaryContainer,
-                                                    fg: preview.conflictCount > 0 ? colors.onErrorContainer : colors.onSecondaryContainer)
-                                JwPreviewMetricCard(label: L10n.format("import_appendable"),
-                                                    value: "\(preview.cleanCount)",
-                                                    bg: colors.tertiaryContainer,
-                                                    fg: colors.onTertiaryContainer)
-                            }
-                        }
-                        // ← 信息区 surfaceContainer clip large padding14 spaced8
-                        VStack(alignment: .leading, spacing: 8) {
-                            JwPreviewInfoRow(label: L10n.format("import_table_name"),
-                                             value: preview.parseResult.tableName)
-                            JwPreviewInfoRow(label: L10n.format("import_start_date"),
-                                             value: preview.parseResult.startDate)
-                            if targetIsCurrent {
-                                JwPreviewInfoRow(
-                                    label: L10n.format("import_suggestion"),
-                                    value: preview.conflictCount == 0
-                                        ? L10n.format("import_no_conflict")
-                                        : L10n.format("import_conflict_count", preview.conflictCount))
-                            }
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(colors.surfaceContainer)
-                        .cornerRadius(SleepyShapes.large)
-                        // issue#22 同名课程多地点提示(secondaryContainer, 不阻塞)
-                        if !preview.multiLocationWarnings.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(L10n.format("import_multi_location_warning"))
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(colors.onSecondaryContainer)
-                                ForEach(preview.multiLocationWarnings.prefix(5), id: \.self) { warning in
-                                    Text("• \(warning)")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(colors.onSecondaryContainer)
-                                }
-                                if preview.multiLocationWarnings.count > 5 {
-                                    Text(L10n.format("more_unexpanded", preview.multiLocationWarnings.count - 5))
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundColor(colors.onSecondaryContainer)
-                                }
-                            }
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(colors.secondaryContainer)
-                            .cornerRadius(SleepyShapes.large)
-                        }
-                        // 冲突明细(前 3 条)
-                        if !preview.conflicts.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(L10n.format("import_conflicts"))
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(colors.onSurface)
-                                ForEach(preview.conflicts.prefix(3)) { conflict in
-                                    Text("• \(conflict.incoming.courseName) ↔ \(conflict.existing.courseName)（\(DateUtils.localizedDay(conflict.incoming.day)) \(conflict.incoming.nodeString(isShort: true))）")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(colors.onSurfaceVariant)
-                                }
-                                if preview.conflicts.count > 3 {
-                                    Text(L10n.format("import_conflict_more", preview.conflicts.count - 3))
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundColor(colors.onSurfaceVariant)
-                                }
-                            }
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(colors.surfaceContainer)
-                            .cornerRadius(SleepyShapes.large)
-                        }
-                        if let exportDiagnostics = onExportDiagnostics {
-                            JwConfirmDiagnostics(idPrefix: "import_preview_diagnostics",
-                                                 exporting: diagnosticExport.isExporting,
-                                                 enabled: !isApplying,
-                                                 status: diagnosticExport.status,
-                                                 onExport: exportDiagnostics)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 320)
-                // ← confirmButton Column(spacedBy 8), 导入中或打包排查包时全部不可点
-                SleepyNativeGlassGroup(spacing: 8) {
-                    VStack(spacing: 8) {
-                    if !targetIsCurrent {
-                        // 没有任何课表时只允许「作为新课表导入」
-                        JwApplyButton(title: L10n.format("import_as_new"), danger: false,
-                                      enabled: canApply) { onApply(.importAsNew) }
-                    } else {
-                        HStack(spacing: 8) {
-                            JwApplyButton(title: L10n.format("import_append_only"), danger: false,
-                                          enabled: canApply) { onApply(.appendNonConflict) }
-                            JwApplyButton(title: L10n.format("import_as_new"), danger: false,
-                                          enabled: canApply) { onApply(.importAsNew) }
-                        }
-                        HStack(spacing: 8) {
-                            // 追加冲突课表 — 危险动作(同格多层), errorContainer 色块底
-                            JwApplyButton(title: L10n.format("import_append_conflict"), danger: true,
-                                          enabled: canApply) { onApply(.appendAll) }
-                            JwApplyButton(title: L10n.format("import_append_as_new"), danger: false,
-                                          enabled: canApply) { onApply(.appendAsNew) }
-                        }
-                        // 覆盖课表为危险动作: errorContainer 色块底 + onErrorContainer 文字
-                        JwApplyButton(title: L10n.format("import_overwrite"), danger: true,
-                                      enabled: canApply) { onApply(.replaceCurrent) }
-                    }
-                    // ← 原版本 TextButton: 纯文字 40dp, onSurfaceVariant
-                    Button(action: onDismiss) {
-                        Text(L10n.format("cancel"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: style == .liquidGlass ? nil : 40)
-                    }
-                    .sleepyPlatformButtonStyle(cornerRadius: 20)
-                    .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
-                    .disabled(isApplying)
-                    }
-                }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
-                .fill(colors.surface))
-            .padding(.horizontal, 24)
-        }
-        .accessibilityIdentifier("import_preview_dialog")
-    }
-}
-
-private struct JwApplyButton: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var style
-    let title: String
-    let danger: Bool
-    let enabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 14, weight: .medium))
-                .lineLimit(1)   // ← 原 maxLines = 1
-                .foregroundColor(danger ? colors.onErrorContainer : colors.onPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: style == .liquidGlass ? nil : 40)
-                .sleepyControlSurface(cornerRadius: SleepyShapes.medium,
-                                      tint: danger ? colors.errorContainer : colors.primary, prominent: true)
-        }
-        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
-        .tint(danger ? colors.errorContainer : colors.primary)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.5)
-    }
-}
-
-private struct JwPreviewMetricCard: View {
-    let label: String
-    let value: String
-    let bg: Color
-    let fg: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 11, weight: .medium))   // ← labelSmall 11sp Medium
-                .foregroundColor(fg.opacity(SleepyTheme.Alpha.highContent))
-            Text(value)
-                .font(.system(size: 22, weight: .bold))     // ← titleLarge 22sp Bold
-                .foregroundColor(fg)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(bg)
-        .cornerRadius(SleepyShapes.large)
-    }
-}
-
-private struct JwPreviewInfoRow: View {
-    @Environment(\.localWakeUpColors) private var colors
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(colors.onSurfaceVariant)
-            Text(value)
-                .font(.system(size: 14))
-                .foregroundColor(colors.onSurface)
         }
     }
 }
@@ -2614,7 +2400,6 @@ enum DiagMapper {
 }
 struct JwCatalogNoticeDialog: View {
     @Environment(\.localWakeUpColors) private var colors
-    @State private var measuredContentHeight: CGFloat = 1
     let school: JwSchoolInfo
     var onDismiss: () -> Void
     var onConfirm: () -> Void
@@ -2623,51 +2408,21 @@ struct JwCatalogNoticeDialog: View {
     private var mayTry: Bool { school.isUnverified && school.canImport }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.4)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onDismiss)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(school.name)
-                    .font(.system(size: 24))   // ← headlineSmall 24sp
-                    .foregroundColor(colors.onSurface)
-                    .padding(.bottom, 12)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(L10n.t(mayTry ? "jw_catalog_unverified_message" : "jw_catalog_pending_message"))
-                            .font(.system(size: 14))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Spacer().frame(height: 20)
-                        DialogActionButtons(
-                            confirmText: L10n.t(mayTry ? "jw_catalog_try" : "jw_pending_close"),
-                            onConfirm: onConfirm,
-                            // ← 原 dismissButton 仅在 mayTry 时存在
-                            dismissText: mayTry ? L10n.t("jw_pending_close") : nil,
-                            onDismiss: onDismiss)
-                    }
-                    .background(GeometryReader { geometry in
-                        Color.clear.preference(key: CatalogNoticeContentHeight.self, value: geometry.size.height)
-                    })
-                }
-                .frame(height: min(320, measuredContentHeight))
-                .onPreferenceChange(CatalogNoticeContentHeight.self) { measuredContentHeight = max(1, $0) }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
-                .fill(colors.surfaceContainerHigh))
-            .padding(.horizontal, 24)
+        CenteredPickerDialog(title: school.name, maxContentHeight: 320, onDismiss: onDismiss,
+                             footer: AnyView(DialogActionButtons(
+                                confirmText: L10n.t(mayTry ? "jw_catalog_try" : "action_close"),
+                                onConfirm: onConfirm,
+                                // ← 原 dismissButton 仅在 mayTry 时存在
+                                dismissText: mayTry ? L10n.t("action_close") : nil,
+                                onDismiss: onDismiss))) {
+            Text(L10n.t(mayTry ? "jw_catalog_unverified_message" : "jw_catalog_pending_message"))
+                .font(.system(size: 14))
+                .foregroundColor(colors.onSurfaceVariant)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jw_catalog_notice_dialog")
     }
-}
-
-private struct CatalogNoticeContentHeight: PreferenceKey {
-    static var defaultValue: CGFloat = 1
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 // MARK: - 导入成功报告弹窗 (reportDialogSchool?.let { AlertDialog(...) })
@@ -2699,76 +2454,54 @@ struct JwImportReportDialog: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.4)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onDismiss)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.t("jw_import_report_title"))
-                    .font(.system(size: 24))   // ← headlineSmall 24sp
+        CenteredPickerDialog(title: L10n.t("jw_import_report_title"), maxContentHeight: 420,
+                             onDismiss: onDismiss,
+                             footer: AnyView(DialogActionButtons(
+                                confirmText: L10n.t("jw_import_report_done"),
+                                onConfirm: onDismiss,
+                                dismissText: L10n.t("jw_import_report_copy"),
+                                onDismiss: onCopyReport,
+                                thirdText: L10n.t("jw_import_report_join_qq"),
+                                onThird: onJoinQq))) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L10n.format("jw_import_report_hint", qqGroup))
+                    .font(.system(size: 14))   // ← bodyMedium 14sp
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // 报告正文: 等宽感用 surfaceVariant 底色块(全app纯色块禁描线 2026-08-25), 随弹窗整体滚动
+                Text(reportText)
+                    .font(.system(size: 12))   // ← bodySmall 12sp
                     .foregroundColor(colors.onSurface)
-                    .padding(.bottom, 12)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(L10n.format("jw_import_report_hint", qqGroup))
-                            .font(.system(size: 14))   // ← bodyMedium 14sp
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Spacer().frame(height: 10)
-                        // 报告正文: 等宽感用 surfaceVariant 底色块(全app纯色块禁描线 2026-08-25)
-                        ScrollView {
-                            Text(reportText)
-                                .font(.system(size: 12))   // ← bodySmall 12sp
-                                .foregroundColor(colors.onSurface)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: SleepyShapes.large)
+                        .fill(colors.surfaceVariant))
+                if let exportDiagnostics = onExportDiagnostics {
+                    VStack(spacing: 4) {
+                        Button(action: { diagnosticsExpanded.toggle() }) {
+                            Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(colors.primary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
                         }
-                        .frame(maxHeight: 220)
-                        .background(RoundedRectangle(cornerRadius: SleepyShapes.large)
-                            .fill(colors.surfaceVariant))
-                        if let exportDiagnostics = onExportDiagnostics {
-                            Spacer().frame(height: 10)
-                            VStack(spacing: 4) {
-                                Button(action: { diagnosticsExpanded.toggle() }) {
-                                    Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(colors.primary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 6)
-                                }
-                                .accessibilityIdentifier("jw_report_diagnostics_toggle")
-                                if diagnosticsExpanded {
-                                    Button(action: exportDiagnostics) {
-                                        Text(L10n.t("jw_diag_export_btn"))
-                                            .font(.system(size: 14, weight: .medium))
-                                            .foregroundColor(colors.primary)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 6)
-                                    }
-                                    .disabled(dumpProgress != nil)
-                                    .accessibilityIdentifier("jw_report_diagnostics_export")
-                                }
+                        .accessibilityIdentifier("jw_report_diagnostics_toggle")
+                        if diagnosticsExpanded {
+                            Button(action: exportDiagnostics) {
+                                Text(L10n.t("jw_diag_export_btn"))
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(colors.primary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
                             }
+                            .disabled(dumpProgress != nil)
+                            .accessibilityIdentifier("jw_report_diagnostics_export")
                         }
-                        Spacer().frame(height: 20)
-                        DialogActionButtons(
-                            confirmText: L10n.t("jw_import_report_done"),
-                            onConfirm: onDismiss,
-                            dismissText: L10n.t("jw_import_report_copy"),
-                            onDismiss: onCopyReport,
-                            thirdText: L10n.t("jw_import_report_join_qq"),
-                            onThird: onJoinQq)
                     }
                 }
-                .frame(maxHeight: 420)   // ← heightIn(max = 420.dp)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: SleepyShapes.extraLarge)
-                .fill(colors.surfaceContainerHigh))
-            .padding(.horizontal, 24)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jw_import_report_dialog")
     }
 }

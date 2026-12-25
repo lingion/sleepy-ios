@@ -69,20 +69,12 @@ struct DailyAgendaScreen: View {
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if failed {
-                        Text(L10n.t("agenda_load_error"))
-                            .font(.system(size: 16))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button(L10n.t("holiday_data_retry")) { reloadToken += 1 }
-                            .sleepyPlatformButtonStyle(cornerRadius: 20)
-                            .foregroundColor(colors.primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        SleepyStateCard(icon: .info, title: L10n.t("agenda_load_error")) {
+                            SleepyBlockActionButton(title: L10n.t("common_retry")) { reloadToken += 1 }
+                        }
                     } else if let agenda {
                         if agenda.items.isEmpty {
-                            Text(L10n.t("agenda_empty"))
-                                .font(.system(size: 16))
-                                .foregroundColor(colors.onSurfaceVariant)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            SleepyStateCard(icon: .schedule, title: L10n.t("agenda_empty"))
                         } else {
                             Text(L10n.format("agenda_count", agenda.items.count, agenda.tableCount))
                                 .font(.system(size: 16))
@@ -93,10 +85,7 @@ struct DailyAgendaScreen: View {
                             }
                         }
                     } else {
-                        Text(L10n.t("loading"))
-                            .font(.system(size: 16))
-                            .foregroundColor(colors.onSurfaceVariant)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        SleepyLoadingIndicator(label: L10n.t("loading"))
                     }
                 }
                 .padding(.horizontal, 16)
@@ -146,9 +135,9 @@ private struct AgendaItemCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: SleepyShapes.medium)
                 .fill(colors.surfaceContainerLow)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: SleepyShapes.medium))
     }
 }

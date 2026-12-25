@@ -74,13 +74,25 @@ struct CourseOccurrenceEditor: View {
                 actionMenu
             }
         }
-        .background(colors.surface.ignoresSafeArea())
+        .background((editing ? colors.background : colors.surface).ignoresSafeArea())
         .accentColor(colors.primary)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("occurrence_editor")
-        .alert(promptTitle, isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } })) {
-            promptButtons
-        } message: { Text(promptMessage) }
+        .sleepyConfirmDialog(
+            isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } }),
+            title: promptTitle,
+            titleIdentifier: "occurrence_prompt_title",
+            message: promptMessage,
+            confirmText: promptConfirmText,
+            cancelText: L10n.format("conflict_detail_go_back"),
+            confirmIdentifier: prompt == .delete ? "occurrence_delete_confirm" : "confirm_dialog_confirm",
+            dismissIdentifier: "occurrence_prompt_cancel",
+            destructive: prompt == .hidden || prompt == .conflicts || prompt == .delete,
+            thirdText: prompt == .destination ? L10n.format("occurrence_direct") : nil,
+            onThird: { prompt = .hidden },
+            onCancel: { pending = nil },
+            // 弹窗关闭会先把 prompt 置空, 这里在构建弹窗时记下当前步骤
+            onConfirm: { [current = prompt] in confirmPrompt(current) })
         .sheet(isPresented: $showDatePicker) { datePickerSheet }
         .onAppear {
             guard startWithDelete, !didPrepareInitialDelete else { return }
@@ -116,13 +128,21 @@ struct CourseOccurrenceEditor: View {
     private var occurrenceHeading: some View {
         Group {
             Text(occurrence.course.courseName).font(.system(size: 22))
+                .foregroundColor(colors.onSurface)
             Text("\(HolidayTransferOps.dayKey(occurrence.displayDate)) · \(occurrence.course.nodeString())")
                 .font(.system(size: 16))
+                .foregroundColor(colors.onSurfaceVariant)
         }
     }
 
     private var editForm: some View {
-        NavigationView {
+        VStack(spacing: 0) {
+            SettingsTopBar(title: L10n.format("occurrence_title"), leadingStyle: .close,
+                           backIdentifier: "occurrence_cancel", onBack: {
+                lastFocusedKey = nil
+                rotationWindowUntil = .distantPast
+                onDismiss()
+            })
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -173,7 +193,7 @@ struct CourseOccurrenceEditor: View {
                     .contentShape(Rectangle())
                 }
                 .foregroundColor(colors.onSurface)
-                .background(colors.surface.ignoresSafeArea())
+                .background(colors.background.ignoresSafeArea())
                 .background(GeometryReader { geometry in
                     Color.clear
                         .onAppear { containerWidth = geometry.size.width }
@@ -214,21 +234,8 @@ struct CourseOccurrenceEditor: View {
                     await revealFocusedTime(using: proxy)
                 }
                 .disabled(busy)
-                .navigationTitle(L10n.format("occurrence_title"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.format("cancel")) {
-                            lastFocusedKey = nil
-                            rotationWindowUntil = .distantPast
-                            onDismiss()
-                        }
-                        .accessibilityIdentifier("occurrence_cancel")
-                    }
-                }
             }
         }
-        .navigationViewStyle(.stack)
     }
     private func markRotationWindow() {
         rotationWindowUntil = Date().addingTimeInterval(0.9)
@@ -267,7 +274,7 @@ struct CourseOccurrenceEditor: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.format("occurrence_date"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundColor(colors.onSurfaceVariant)
                 Button {
                     pickerDate = date
                     showDatePicker = true
@@ -314,6 +321,9 @@ struct CourseOccurrenceEditor: View {
     private var datePickerSheet: some View {
         ScrollView {
             VStack(spacing: 12) {
+                Text(L10n.format("select_date"))
+                    .font(SleepyTypography.titleLarge)
+                    .foregroundColor(colors.onSurface)
                 DatePicker(L10n.format("occurrence_date"), selection: $pickerDate,
                            in: datePickerBounds, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden()
@@ -328,7 +338,7 @@ struct CourseOccurrenceEditor: View {
                     confirmEnabled: isSelectableOccurrenceDate(pickerDate),
                     confirmIdentifier: "date_picker_confirm", dismissIdentifier: "date_picker_cancel")
             }.padding(20)
-        }.background(colors.surface).sheetDetents([.large])
+        }.tint(colors.primary).background(colors.surface.ignoresSafeArea()).sheetDetents([.large])
     }
     private var datePickerBounds: ClosedRange<Date> {
         let original = CourseOccurrences.calendar.startOfDay(for: occurrence.displayDate)
@@ -356,7 +366,7 @@ struct CourseOccurrenceEditor: View {
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(colors.outline, lineWidth: 1))
             .overlay(alignment: .topLeading) {
                 Text(L10n.format(key)).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
-                    .padding(.horizontal, 4).background(colors.surface).padding(.leading, 12).offset(y: -7).accessibilityHidden(true)
+                    .padding(.horizontal, 4).background(colors.background).padding(.leading, 12).offset(y: -7).accessibilityHidden(true)
             }
             .focused($focusedTime, equals: key)
             .accessibilityLabel(L10n.format(key)).accessibilityIdentifier(key).id(key)
@@ -409,24 +419,23 @@ struct CourseOccurrenceEditor: View {
         case nil: return ""
         }
     }
-    @ViewBuilder private var promptButtons: some View {
+    private var promptConfirmText: String {
         switch prompt {
-        case .destination:
-            Button(L10n.format("occurrence_follow_transfer")) { chooseDestination(follow: true) }
-            Button(L10n.format("occurrence_direct")) { present(.hidden) }
-        case .hidden:
-            Button(L10n.format("occurrence_direct_anyway"), role: .destructive) { checkConflicts() }
-        case .outgoing:
-            Button(L10n.format("occurrence_continue")) { checkConflicts() }
-        case .conflicts:
-            Button(L10n.format("conflict_detail_save_anyway"), role: .destructive) { commit() }
-        case .delete:
-            Button(L10n.format("occurrence_delete"), role: .destructive) { commit() }
-                .accessibilityIdentifier("occurrence_delete_confirm")
-        case nil: EmptyView()
+        case .destination: return L10n.format("occurrence_follow_transfer")
+        case .hidden: return L10n.format("occurrence_direct_anyway")
+        case .outgoing: return L10n.format("occurrence_continue")
+        case .conflicts: return L10n.format("conflict_detail_save_anyway")
+        case .delete: return L10n.format("occurrence_delete")
+        case nil: return ""
         }
-        Button(L10n.format("conflict_detail_go_back"), role: .cancel) { pending = nil; prompt = nil }
-            .accessibilityIdentifier("occurrence_prompt_cancel")
+    }
+    private func confirmPrompt(_ current: Prompt?) {
+        switch current {
+        case .destination: chooseDestination(follow: true)
+        case .hidden, .outgoing: checkConflicts()
+        case .conflicts, .delete: commit()
+        case nil: break
+        }
     }
 
     private func prepare(delete: Bool) {
@@ -489,7 +498,7 @@ struct CourseOccurrenceEditor: View {
                 stored: draft.courses.filter { $0.id != occurrence.course.id } + remaining,
                 table: draft.table, transfers: draft.transfers)
             pending = draft
-            if draft.conflicts.isEmpty { commit() } else { present(.conflicts) }
+            if draft.conflicts.isEmpty { commit() } else { prompt = .conflicts }
         } catch { self.error = error.localizedDescription; pending = nil }
     }
 
@@ -504,12 +513,6 @@ struct CourseOccurrenceEditor: View {
                 onDismiss()
             } else { error = L10n.format("occurrence_stale") }
         } catch { self.error = error.localizedDescription }
-    }
-
-    /// SwiftUI alert 按钮会自动关闭当前弹窗；下一步等关闭回写完成再呈现。
-    private func present(_ next: Prompt) {
-        prompt = nil
-        DispatchQueue.main.async { prompt = next }
     }
 }
 
@@ -546,7 +549,7 @@ private struct OccurrenceNodeInput: View {
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(colors.outline, lineWidth: 1))
         .overlay(alignment: .topLeading) {
             Text(label).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
-                .padding(.horizontal, 4).background(colors.surface).padding(.leading, 12).offset(y: -7)
+                .padding(.horizontal, 4).background(colors.background).padding(.leading, 12).offset(y: -7)
                 .accessibilityHidden(true)
         }
         .accessibilityLabel(label).accessibilityIdentifier(identifier)
@@ -601,6 +604,7 @@ private struct OccurrenceCheckboxStyle: ToggleStyle {
 
 /// 供详情页接入的完整入口；先按 id 取原行，拒绝使用网格投影副本进行写入。
 struct CourseOccurrenceActions: View {
+    @Environment(\.localWakeUpColors) private var colors
     let courseId: Int64
     let displayDate: Date
     let table: TimeTableEntity
@@ -624,7 +628,7 @@ struct CourseOccurrenceActions: View {
                 } catch { self.error = error.localizedDescription }
             }
             .accessibilityIdentifier("course_occurrence_actions")
-            if let error { Text(error).foregroundColor(.red) }
+            if let error { Text(error).foregroundColor(colors.error) }
         }
         .sheet(item: $target) { item in
             CourseOccurrenceEditor(occurrence: item.occurrence, table: item.table, repository: repository,

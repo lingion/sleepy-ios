@@ -41,6 +41,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     let repository: ScheduleRepository
     let notificationScheduler: NotificationScheduler
     let rootViewModel: AppRootViewModel
+    // 节假日开关、区间、调休映射变化 → 刷小组件、手表快照与提醒
+    private let holidayChangeRefresher = HolidayChangeRefresher()
 
     override init() {
         database = AppDatabase.getShared()
@@ -100,13 +102,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         ClassDndScheduler.shared.configure(repositoryProvider: { [weak self] in self?.repository })
         ReminderRescheduler.shared.init_(debounceMs: 300) {
             NotificationScheduler.shared.scheduleAll()
-            ClassDndScheduler.shared.reconcileReminderRules()
             await MainActor.run {
                 if #available(iOS 16.1, *) { ClassDayActivityManager.refresh() }
             }
         }
-        // ← 原版本 BootReceiver kt:808 冷启动无条件校准 (pref 关时 rebuildState 守卫 = 安全 no-op):
-        ClassDndScheduler.shared.syncFromPrefs()
         // v1.0.62 B1: 冷启动刷 course_colors 快照
         Task {
             await CourseHueStore.shared.refresh(
@@ -122,7 +121,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             // 原版本 侧此处 reconcileActiveFluidCloud(厂商 SDK 不可移植);
             // iOS 对应物 = ActivityKit 实况活动/灵动岛(v1.0.64 已实现, 能力上限见 SPEC 差异表#3)
             ReminderRescheduler.shared.request()
-            ClassDndScheduler.shared.syncFromPrefs()
             // watch 伴侣 App: 回前台兜底重推 (离线期间 onDataChanged 攒的改动追平)
             WatchSyncCoordinator.shared.syncNow()
         }
@@ -132,7 +130,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
                 guard self != nil else { return }
                 WidgetCenter.shared.reloadAllTimelines()
                 ReminderRescheduler.shared.request()
-                ClassDndScheduler.shared.syncFromPrefs()
                 if #available(iOS 16.1, *) { ClassDayActivityManager.refresh() }
                 WatchSyncCoordinator.shared.syncNow()
             }
@@ -244,6 +241,8 @@ final class AppRootViewModel: ObservableObject {
             }
         }
     }
+    /// 根浮层里课程编辑页的未保存状态。
+    let courseEditorLeaveGuard = CourseEditorLeaveGuard()
     private var overlayEntryID = UUID()
     private var overlayParents: [OverlayEntry] = []
 
@@ -426,6 +425,7 @@ final class AppRootViewModel: ObservableObject {
             pendingNewPeriodTableId = nil
             periodEditId = nil
         case .addCourse:
+            courseEditorLeaveGuard.reset()
             editingCourse = nil
             initialCourseSlot = nil
             addCourseTargetTableId = nil
@@ -477,11 +477,14 @@ final class AppRootViewModel: ObservableObject {
     @discardableResult
     func handleDeepLinkCourse(_ id: Int64) -> Bool {
         guard let course = try? repository.getCourse(id) else { return false }
-        // Use the existing discard path before replacing the route. Otherwise
-        // Back from this course could discard a previous unsaved table instead.
-        while overlayScreen != nil || editingCourse != nil { handleBack() }
-        navigator.session.beginEditCourse(course)
-        navigator.openAddCourse(courseId: course.id, editing: true)
+        leaveCourseEditor { [weak self] in
+            guard let self else { return }
+            // Use the existing discard path before replacing the route. Otherwise
+            // Back from this course could discard a previous unsaved table instead.
+            while self.overlayScreen != nil || self.editingCourse != nil { self.handleBack() }
+            self.navigator.session.beginEditCourse(course)
+            self.navigator.openAddCourse(courseId: course.id, editing: true)
+        }
         return true
     }
 
@@ -489,22 +492,36 @@ final class AppRootViewModel: ObservableObject {
     //   日期经 DailyAgendaRoute 严格解析后在此落位; 重复打开同日不重触发转场。
     func openDailyAgenda(_ date: Date) {
         if overlayScreen == .dailyAgenda && dailyAgendaDate == date { return }
-        while overlayScreen != nil || editingCourse != nil { handleBack() }
-        dailyAgendaDate = date
-        overlayScreen = .dailyAgenda
+        leaveCourseEditor { [weak self] in
+            guard let self else { return }
+            while self.overlayScreen != nil || self.editingCourse != nil { self.handleBack() }
+            self.dailyAgendaDate = date
+            self.overlayScreen = .dailyAgenda
+        }
+    }
+
+    /// 深链要关掉课程编辑页时, 有未保存内容先交给编辑页确认, 确认后再跳转。
+    private func leaveCourseEditor(then action: @escaping () -> Void) {
+        guard courseEditorLeaveGuard.isDirty,
+              overlayNavigationEntries.contains(where: { $0.screen == .addCourse }) else {
+            action()
+            return
+        }
+        // 编辑页上面盖着别的页面时先退回到编辑页, 确认框才看得见。
+        while overlayNavigationEntries.last?.screen != .addCourse { handleBack() }
+        courseEditorLeaveGuard.pendingLeave = action
     }
 
     // ← 原版本 MainActivity.kt:342-351 (observeAll + JwImportDraftCodec 映射)。
     //   getAll() = observeAll() 的同步等价; 解码失败的行直接跳过(原 mapNotNull 同义)。
     func refreshDrafts() {
         let entities = (try? draftRepository.getAll()) ?? []
-        let importCoursesLabel = L10n.t("import_courses")
         importDrafts = entities.compactMap { entity in
             guard let snapshot = JwImportDraftCodec.fromJson(entity.payloadJson) else { return nil }
             return ImportDraftRowModel(
                 id: entity.id,
                 name: snapshot.tableName.isEmpty ? snapshot.school.name : snapshot.tableName,
-                details: "\(snapshot.courses.count) \(importCoursesLabel)")
+                details: L10n.format("export_course_count", snapshot.courses.count))
         }
     }
 
@@ -541,6 +558,8 @@ struct AppRoot: View {
     @SleepyNavigationState private var showImportSheet = false
     @State private var importTargetTableId: Int64? = nil
     @State private var importInitialText: String?
+    @State private var externalImportError: String?
+    @State private var writeFailureMessage: String?
     @State private var jwImportActive = false
     // 直接/外部草稿入口独立呈现，不伪造导入方式页作为返回目标。
     @State private var jwReturn = JwImportReturnState(origin: .direct)
@@ -553,6 +572,15 @@ struct AppRoot: View {
         // The native navigation host retains the tab root and each pushed page.
         mainContent
         .background(WindowGeometryProbe(onChange: { root.updateWindowSize($0) }))
+        .sleepySnackbar($writeFailureMessage, identifier: "write_failure_snackbar", bottomPadding: 80)
+        .onReceive(root.scheduleViewModel.writeFailures) { writeFailureMessage = $0 }
+        // 挂在主题 modifier 内侧, 弹窗才能拿到当前配色与界面风格。
+        .centeredDialog(isPresented: Binding(
+            get: { externalImportError != nil },
+            set: { if !$0 { externalImportError = nil } }
+        )) {
+            ImportErrorDialog(message: externalImportError ?? "", onDismiss: { externalImportError = nil })
+        }
         // ← Activity.recreate(): 语言切换 → L10n.didChange → languageReload+1 → 全树重建
         .id(root.languageReload)
         .modifier(SleepyThemeProvider(darkTheme: isDark, themeKey: themeKey,
@@ -582,6 +610,7 @@ struct AppRoot: View {
             // ← 原版本 observeAll() 常驻订阅的等价: 进入即读一次草稿列表
             root.refreshDrafts()
             requestPendingExternalImport()
+            drainExternalImportFailure()
             presentRequestedDraft()
             presentRequestedImport()
             // 冷启兜底: onAppear 时窗口已就位, 重判一次(inset 判定不再可能 nil)
@@ -615,6 +644,10 @@ struct AppRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: PendingImportText.changedNotification)
             .receive(on: RunLoop.main)) { _ in
             requestPendingExternalImport()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ImportReceiverActivity.failureNotification)
+            .receive(on: RunLoop.main)) { _ in
+            drainExternalImportFailure()
         }
         .onChange(of: root.importRequested) { requested in
             if requested { presentRequestedImport() }
@@ -694,6 +727,10 @@ struct AppRoot: View {
             .interactiveDismissDisabled(jwActiveImport)
             .sheetDragIndicator(.visible)
         }
+    }
+
+    private func drainExternalImportFailure() {
+        if let message = ImportReceiverActivity.takeFailure() { externalImportError = message }
     }
 
     private func requestPendingExternalImport() {
@@ -798,6 +835,7 @@ struct AppRoot: View {
                     root.navigator.openPeriodEdit(periodId: periodId, isNew: isNew)
                 },
                 scheduleViewModel: root.scheduleViewModel,
+                courseEditorLeaveGuard: root.courseEditorLeaveGuard,
                 themeMode: themeMode,
                 onDismiss: { root.handleBack() },
                 onBack: { root.handleBack() },
@@ -1445,6 +1483,7 @@ private struct PresentOverlay: ViewModifier {
     let onSavedPeriod: () -> Void
     let onOpenPeriodEdit: (Int64, _ isNew: Bool) -> Void
     let scheduleViewModel: ScheduleViewModel
+    let courseEditorLeaveGuard: CourseEditorLeaveGuard
     let themeMode: String
     let onDismiss: () -> Void
     let onBack: () -> Void
@@ -1493,7 +1532,8 @@ private struct PresentOverlay: ViewModifier {
                 onSaved: onSavedAdd,
                 editingCourse: editingCourse,
                 initialSlot: initialCourseSlot,
-                targetTableId: addCourseTargetTableId)
+                targetTableId: addCourseTargetTableId,
+                leaveGuard: courseEditorLeaveGuard)
                 .id(CourseEditorIdentity(courseId: editingCourse?.id, initialSlot: initialCourseSlot,
                                          targetTableId: addCourseTargetTableId))
                 .themedOverlay(isDark: isDark, themeKey: themeKey, schemeOverride: schemeOverride,

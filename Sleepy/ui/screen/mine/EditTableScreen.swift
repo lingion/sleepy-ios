@@ -6,6 +6,7 @@
 import SwiftUI
 
 struct EditTableScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sleepyUIStyle) private var uiStyle
     @Environment(\.localWakeUpColors) private var colors
     @ObservedObject var viewModel: ScheduleViewModel
@@ -44,6 +45,8 @@ struct EditTableScreen: View {
     @State private var timeSlotsExpanded = false
     @State private var error: String? = nil
     @State private var showDeleteConfirm = false
+    // 删除确认里展示的课程数: 点删除时按被编辑课表查一次, 不借用主页当前选中表。
+    @State private var deleteCourseCount = 0
     @SleepyNavigationState private var showHolidaySettings = false
     @State private var slotRows: [TimeTableUtils.TimeSlotRow] = []
     @State private var smartConfig = SmartPeriodConfig()
@@ -120,7 +123,8 @@ struct EditTableScreen: View {
             VStack(spacing: 0) {
                 SettingsTopBar(title: L10n.format("edit_table_title"), onBack: handleBack)
                 Text(L10n.format("edit_table_not_found"))
-                    .foregroundColor(colors.onBackground)
+                    .font(SleepyTypography.bodyLarge)
+                    .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -185,7 +189,7 @@ struct EditTableScreen: View {
                     // 节次时间表(可折叠)
                     VStack(spacing: 0) {
                         Button {
-                            withAnimation { timeSlotsExpanded.toggle() }
+                            withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial) { timeSlotsExpanded.toggle() }
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {   // ← 原 Column 默认无间距
@@ -259,7 +263,7 @@ struct EditTableScreen: View {
                         }
                     }
                     .background(colors.surfaceContainer)
-                    .cornerRadius(SleepyShapes.extraLarge)
+                    .cornerRadius(SleepyShapes.large)
 
                     AppearanceNavigationRow(title: L10n.format("settings_holiday_title_rules"),
                                             onClick: { showHolidaySettings = true })
@@ -304,7 +308,10 @@ struct EditTableScreen: View {
 
                     // 删除(新建未保存的表不显示)
                     if pendingNewTableId == nil {
-                        Button(action: { showDeleteConfirm = true }) {
+                        Button(action: {
+                            deleteCourseCount = viewModel.courseCountForDeletion(tableId: table.id)
+                            showDeleteConfirm = true
+                        }) {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 24)   // ← 原 Delete Icon 默认 24dp
                                 Text(L10n.format("edit_table_delete"))
@@ -342,26 +349,26 @@ struct EditTableScreen: View {
                                   initialTableId: table.id,
                                   refreshTransfer: { viewModel.refreshTransfer() })
         }
-        .alert(L10n.format("edit_table_delete_confirm"), isPresented: $showDeleteConfirm) {
-            Button(L10n.format("delete"), role: .destructive) {
-                showDeleteConfirm = false
-                viewModel.deleteTable(table.id)
-                onDeleted()
-            }
-            Button(L10n.format("cancel"), role: .cancel) {}
-        } message: {
-            // 防呆: 删表=连带删全部课程, 明示数量让用户知道要失去多少数据
-            let courseCount = viewModel.state.courses.count
-            Text(courseCount == 0
-                 ? L10n.format("edit_table_delete_msg", table.name)
-                 : L10n.format("edit_table_delete_msg_count", table.name, courseCount))
+        // 防呆: 删表=连带删全部课程, 明示数量让用户知道要失去多少数据
+        .sleepyConfirmDialog(isPresented: $showDeleteConfirm,
+                             title: L10n.format("edit_table_delete_confirm"),
+                             titleIdentifier: "confirm_delete_table",
+                             message: deleteCourseCount == 0
+                                 ? L10n.format("edit_table_delete_msg", table.name)
+                                 : L10n.format("edit_table_delete_msg_count", table.name, deleteCourseCount),
+                             confirmText: L10n.format("delete"),
+                             destructive: true) {
+            viewModel.deleteTable(table.id)
+            onDeleted()
         }
         // issue#40 §5.3: 换绑确认 — 换绑后本课表按新节次表解释节次时间, 自定义时间课程不受影响
-        .alert(L10n.format("period_table_bind_preview_title"), isPresented: $showRebindConfirm) {
-            Button(L10n.format("period_table_preview_confirm")) { confirmRebind(table: table) }
-            Button(L10n.format("cancel"), role: .cancel) { pendingRebind = nil }
-        } message: {
-            Text(L10n.format("period_table_bind_preview_body"))
+        .sleepyConfirmDialog(isPresented: $showRebindConfirm,
+                             title: L10n.format("period_table_bind_preview_title"),
+                             titleIdentifier: "confirm_rebind",
+                             message: L10n.format("period_table_bind_preview_body"),
+                             confirmText: L10n.format("period_table_preview_confirm"),
+                             onCancel: { pendingRebind = nil }) {
+            confirmRebind(table: table)
         }
         // 甲案 §4.1: 三选项 BottomSheet — onSelect 只登记策略不写库(§2.2 invariant ③);
         // 「取消」/点外部 = 撤销本次作息改动, 其他字段草稿保留(§2.2 invariant ⑥):
@@ -646,7 +653,7 @@ private struct CardSection<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
-        .cornerRadius(SleepyShapes.extraLarge)
+        .cornerRadius(SleepyShapes.large)
     }
 }
 

@@ -205,4 +205,38 @@ final class DateUtilsMondayNormalizeTests: XCTestCase {
                            "currentWeek(2026-09-01, \(day))=1 但 semesterStatus 不在学期内 (D1 劈叉)")
         }
     }
+
+    // ==== 设备时区与课表民事日 ====
+
+    private func withDeviceZone(_ name: String, _ body: (TimeZone) -> Void) {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        let zone = TimeZone(identifier: name)!
+        NSTimeZone.default = zone
+        body(zone)
+    }
+
+    private func instant(_ zone: TimeZone, _ month: Int, _ day: Int, _ hour: Int) -> Date {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        return cal.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+    }
+
+    func testCivilDatesSurviveDeviceZonesOtherThanShanghai() {
+        for name in ["America/Los_Angeles", "Europe/London", "Asia/Tokyo"] {
+            withDeviceZone(name) { zone in
+                // 开学日前一天深夜仍属上一周, 不能按上海日期提前翻周
+                let sunday = instant(zone, 9, 13, 23)
+                XCTAssertEqual(7, DateUtils.todayDayOfWeek(today: sunday), name)
+                XCTAssertEqual(1, DateUtils.currentWeek(startDate: "2026-09-07", today: sunday), name)
+                let midnight = instant(zone, 9, 14, 0)
+                XCTAssertEqual(1, DateUtils.todayDayOfWeek(today: midnight), name)
+                XCTAssertEqual(2, DateUtils.currentWeek(startDate: "2026-09-07", today: midnight), name)
+                XCTAssertEqual("2026-09-07", DateUtils.normalizeStartDate("2026-09-07"), name)
+                XCTAssertEqual(d("2026-11-04"),
+                               DateUtils.dateOfWeek(startDate: "2026-09-07", week: 9, dayOfWeek: 3), name)
+                XCTAssertEqual("9/7", DateUtils.shortDateSlash(d("2026-09-07")), name)
+            }
+        }
+    }
 }

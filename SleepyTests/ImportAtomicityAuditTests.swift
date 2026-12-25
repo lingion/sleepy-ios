@@ -48,6 +48,20 @@ final class ImportAtomicityAuditTests: XCTestCase {
         XCTAssertNotEqual(try repo.getCourses(id).first?.id, 789)
     }
 
+    func testReplacementForksPeriodTableSharedWithOtherTables() throws {
+        let repo = ScheduleRepository(try AppDatabase.inMemory())
+        let shared = try repo.insertPeriodTable(PeriodTableEntity(name: "共用作息"))
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", periodTableId: shared))
+        let b = try repo.insertTable(TimeTableEntity(name: "乙", startDate: "2026-09-07", periodTableId: shared))
+        let imported = #"[{"node":1,"start":"07:00","end":"07:45"}]"#
+        try repo.replaceImportedTable(a, name: "甲", startDate: "2026-09-07", maxWeek: 16,
+            nodesPerDay: 1, timeJson: imported, courses: [], keepGroups: true)
+        XCTAssertEqual(try repo.getPeriodTable(shared)?.timeJson, TimeTableUtils.DEFAULT_TIME_JSON)
+        XCTAssertEqual(try repo.getTable(b)?.periodTableId, shared)
+        XCTAssertNotEqual(try repo.getTable(a)?.periodTableId, shared)
+        XCTAssertEqual(try repo.effectivePeriodTable(tableId: a)?.timeJson, imported)
+    }
+
     func testNewImportFailureLeavesRedoAvailable() throws {
         let db = try AppDatabase.inMemory()
         Sleepy.UndoManager.shared.recordRedo(UndoSnapshot(tables: [], courses: [], defaultTableId: nil))

@@ -46,7 +46,7 @@
 "reminder_before_class_title" = "Before-class Reminder";
 "reminder_before_minutes_label" = "Advance";
 "reminder_daily_title" = "Daily Reminder";
-"reminder_fluid_title" = "Fluid Cloud / Super Island";
+"reminder_fluid_title" = "Live Activities";
 "reminder_master_title" = "Enable Reminders";
 "unit_minutes" = "minutes";
 "unit_periods" = "periods";
@@ -71,7 +71,7 @@
 "notif_tomorrow_text_no_course" = "No classes tomorrow. Take a break!";
 "notif_tomorrow_title" = "Tomorrow · Classes: %1$d";
 "notif_tomorrow_title_no_course" = "No classes tomorrow";
-"reminder_class_dnd_title" = "Class-time Do Not Disturb";
+"reminder_class_dnd_title" = "Mute app alerts in class";
 "reminder_daily_today_toggle_title" = "Today summary";
 "reminder_tomorrow_toggle_title" = "Tomorrow preview";
 "schedule_nearest_busy_day" = "Next class day";

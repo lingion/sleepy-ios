@@ -51,8 +51,6 @@ final class AppPrefsTests: XCTestCase {
         XCTAssertEqual(10, prefs.getBeforeClassMinutes())
         XCTAssertTrue(prefs.isBeforeClassBannerEnabled())    // default true
         XCTAssertFalse(prefs.isBeforeClassFluidEnabled())    // default false
-        XCTAssertEqual(["name", "time", "room", "teacher"], prefs.getBeforeClassFluidFields())
-        XCTAssertEqual("room", prefs.getBeforeClassFluidPrimary())
         XCTAssertEqual("zh-CN", prefs.getLanguage())
         // ← 原版本 出厂默认: display_mode="time"(用户 2026-09-14 指令), show_date=true(用户反馈找不到开关)
         XCTAssertEqual("time", prefs.getDisplayMode())
@@ -121,20 +119,6 @@ final class AppPrefsTests: XCTestCase {
         XCTAssertEqual(["custom-2"], received2)
         _ = c
         _ = c2
-    }
-
-    func testPrimaryWriteDoesNotClobberFields() {
-        // ★ ← setBeforeClassFluidPrimary 注释的硬约束: 只写 PRIMARY,不覆盖 FIELDS
-        suite.set("name,time", forKey: AppPrefs.KEY_BEFORE_CLASS_FLUID_FIELDS)
-        prefs.setBeforeClassFluidPrimary("room")
-        XCTAssertEqual(["name", "time"], Array(prefs.getBeforeClassFluidFields()).sorted())
-        XCTAssertEqual("room", prefs.getBeforeClassFluidPrimary())
-    }
-
-    func testFluidPrimaryAcceptsCountdown() {
-        // ← 原版本 v1.0.61 require(name|time|room|countdown): countdown 合法且往返一致
-        prefs.setBeforeClassFluidPrimary("countdown")
-        XCTAssertEqual("countdown", prefs.getBeforeClassFluidPrimary())
     }
 
     func testFactoryDefaultsAlignOriginal1061() {

@@ -119,7 +119,7 @@ struct PeriodTableEditScreen: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(colors.surfaceContainer)
-                    .cornerRadius(SleepyShapes.extraLarge)
+                    .cornerRadius(SleepyShapes.large)
                     .onAppear { loadIfNeeded(periodTable: periodTable) }
 
                     // 节次时间表(可折叠, 与 EditTableScreen 同款交互)
@@ -150,7 +150,7 @@ struct PeriodTableEditScreen: View {
                         .accessibilityIdentifier("period_table_slots_header")
 
                         if timeSlotsExpanded && seededTableId != periodTable.id {
-                            ProgressView()
+                            SleepyLoadingIndicator()
                         } else if timeSlotsExpanded {
                             TimeSlotEditor(rows: $slotRows,
                                            onRowsChange: { newRows in
@@ -174,7 +174,7 @@ struct PeriodTableEditScreen: View {
                         }
                     }
                     .background(colors.surfaceContainer)
-                    .cornerRadius(SleepyShapes.extraLarge)
+                    .cornerRadius(SleepyShapes.large)
                     .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: timeSlotsExpanded)
                     .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial, value: slotRows.count)
 
@@ -207,7 +207,7 @@ struct PeriodTableEditScreen: View {
                         Button(action: { showDeleteConfirm = true }) {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 24)
-                                Text(L10n.format("period_table_delete_confirm"))
+                                Text(L10n.format("period_table_delete"))
                                     .font(.system(size: 14, weight: .medium))
                             }
                             .foregroundColor(colors.onErrorContainer)
@@ -466,52 +466,26 @@ struct PeriodTableEditScreen: View {
 
     // v1.0.56 T8: 复制命名弹窗
     private func copyDialog(periodTable: PeriodTableEntity) -> some View {
-        let candidate = copyName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let nameTaken = !candidate.isEmpty && TimeTableUtils.isTableNameTaken(
-            candidate,
-            courseTableNames: viewModel.state.tables.map { $0.name },
-            periodTableNames: allPeriodTables.map { $0.name })
-        return CenteredPickerDialog(title: L10n.t("period_table_copy_dialog_title"),
-                                    titleIdentifier: "period_table_copy_dialog",
-                                    onDismiss: { showCopyDialog = false }, footer: AnyView(
-                DialogActionButtons(
-                    confirmText: L10n.t("ok"),
-                    onConfirm: {
-                        let newId = viewModel.copyPeriodTableAs(sourceId: periodTable.id, newName: candidate)
-                        if newId > 0 {
-                            showCopyDialog = false
-                            unsavedNew = false
-                            (onSaved ?? onBack)()
-                        }
-                    },
-                    dismissText: L10n.t("cancel"),
-                    onDismiss: { showCopyDialog = false },
-                    confirmEnabled: !candidate.isEmpty && !nameTaken,
-                    confirmIdentifier: "period_table_copy_confirm",
-                    dismissIdentifier: "period_table_copy_cancel")
-        )) {
-            VStack(alignment: .leading, spacing: 8) {
-                FieldTextField(text: $copyName, label: L10n.t("period_table_name_label"),
-                               identifier: "period_table_copy_name")
-                    .disableAutocorrection(true)
-                    .textInputAutocapitalization(.never)
-                    // ← 原版本 TextField(isError = nameTaken) (ktl L494): 输入框本体错误态。
-                    //   在调用处补 M3 active indicator 底线，错误说明行紧随其下。
-                    .overlay(alignment: .bottom) {
-                        if nameTaken {
-                            Rectangle()
-                                .fill(colors.error)
-                                .frame(height: 1)
-                                .padding(.horizontal, 12)
-                        }
-                    }
-                if nameTaken {
-                    Text(L10n.t("period_table_name_taken"))
-                        .font(.system(size: 12))
-                        .foregroundColor(colors.error)
-                }
-
-            }
-        }
+        CopyNameDialog(
+            title: L10n.t("period_table_copy_dialog_title"),
+            titleIdentifier: "period_table_copy_dialog",
+            fieldLabel: L10n.t("period_table_name_label"),
+            identifierPrefix: "period_table_copy",
+            duplicateMessage: L10n.t("period_table_name_taken"),
+            initialName: copyName,
+            isNameTaken: {
+                TimeTableUtils.isTableNameTaken($0,
+                    courseTableNames: viewModel.state.tables.map { $0.name },
+                    periodTableNames: allPeriodTables.map { $0.name })
+            },
+            onSave: { name, _ in
+                guard viewModel.copyPeriodTableAs(sourceId: periodTable.id, newName: name) > 0 else { return false }
+                unsavedNew = false
+                showCopyDialog = false
+                (onSaved ?? onBack)()
+                return true
+            },
+            onDismiss: { showCopyDialog = false }
+        )
     }
 }

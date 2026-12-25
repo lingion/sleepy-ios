@@ -7,7 +7,7 @@ struct WidgetGalleryPreview: View {
     let card: WidgetGalleryCard
 
     var body: some View {
-        let sample = WidgetGallerySampleData.make()
+        let sample = WidgetGallerySampleData.make(themeKey: AppPrefs.shared.getThemeKey())
         let size = WidgetGalleryData.previewSize(of: card.previewFamily)
         GeometryReader { geometry in
             let scale = min(geometry.size.width / size.width, geometry.size.height / size.height)
@@ -48,7 +48,7 @@ struct WidgetGallerySampleData {
     let week: WeekData
     let twoDay: TwoDayData
 
-    static func make() -> WidgetGallerySampleData {
+    static func make(themeKey: String = ThemePresets.KEY_DEFAULT) -> WidgetGallerySampleData {
         let monday = DateUtils.parseDate("2026-10-19") ?? Date(timeIntervalSince1970: 1_792_368_000)
         let math = "widget_preview_calculus"
         let english = "widget_preview_english"
@@ -84,12 +84,15 @@ struct WidgetGallerySampleData {
             DayData(date: Calendar.isoAddDays(monday, day - 1), dayOfWeek: day,
                 courses: courses.filter { $0.day == day }, timeJson: TimeTableUtils.DEFAULT_TIME_JSON)
         }
-        let today = WidgetData(date: days[1].date, courses: days[1].courses,
+        var today = WidgetData(date: days[1].date, courses: days[1].courses,
             timeJson: TimeTableUtils.DEFAULT_TIME_JSON, hasTable: true,
             themeMode: "system", isToday: true)
-        let week = WeekData(days: days, hasTable: true, themeMode: "system", showDate: true,
+        var week = WeekData(days: days, hasTable: true, themeMode: "system", showDate: true,
             visibleDays: Set(1...7))
-        let twoDay = TwoDayData(days: Array(days[1...2]), hasTable: true, themeMode: "system")
+        var twoDay = TwoDayData(days: Array(days[1...2]), hasTable: true, themeMode: "system")
+        today.themeKey = themeKey
+        week.themeKey = themeKey
+        twoDay.themeKey = themeKey
         return WidgetGallerySampleData(today: today, week: week, twoDay: twoDay)
     }
 }

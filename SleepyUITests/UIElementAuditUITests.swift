@@ -829,15 +829,15 @@ final class UIElementAuditUITests: XCTestCase {
         XCTAssertTrue(waitForAuditCondition { !self.app.keyboards.firstMatch.exists })
         XCTAssertEqual(name.value as? String, savedName)
         tapAuditBack()
-        let discard = app.alerts["Discard unsaved changes?"].firstMatch
+        let discard = app.staticTexts["confirm_theme_discard"].firstMatch
         guard discard.waitForExistence(timeout: 10) else {
             XCTFail("Leaving a changed theme draft must ask before discarding it")
             return
         }
-        XCTAssertTrue(discard.buttons["Discard"].isHittable)
-        XCTAssertTrue(discard.buttons["Cancel"].isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_confirm"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_cancel"].firstMatch.isHittable)
         captureScreenshot("A8_custom-theme-discard-confirmation")
-        discard.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !discard.exists && name.exists })
         XCTAssertEqual(name.value as? String, savedName, "Cancel must preserve the unsaved theme name")
 
@@ -882,15 +882,15 @@ final class UIElementAuditUITests: XCTestCase {
         let deleteTheme = app.buttons["theme_editor_delete"].firstMatch
         revealAuditControl(deleteTheme)
         deleteTheme.tap()
-        let deleteConfirmation = app.alerts["Delete this custom theme?"].firstMatch
+        let deleteConfirmation = app.staticTexts["confirm_theme_delete"].firstMatch
         guard deleteConfirmation.waitForExistence(timeout: 10) else {
             XCTFail("Deleting a custom theme must ask for confirmation")
             return
         }
-        XCTAssertTrue(deleteConfirmation.buttons["Delete"].isHittable)
-        XCTAssertTrue(deleteConfirmation.buttons["Cancel"].isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_confirm"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_cancel"].firstMatch.isHittable)
         captureScreenshot("A8_custom-theme-delete-confirmation")
-        deleteConfirmation.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !deleteConfirmation.exists && deleteTheme.exists })
         XCTAssertEqual(name.value as? String, savedName, "Canceling deletion must preserve the saved theme name")
         tapAuditBack()
@@ -933,11 +933,11 @@ final class UIElementAuditUITests: XCTestCase {
         revealAuditControl(delete)
         captureScreenshot("A8_existing-course-editor-bottom")
         delete.tap()
-        let confirmation = app.alerts["Confirm Delete"].firstMatch
+        let confirmation = app.staticTexts["confirm_course_delete"].firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 10))
-        XCTAssertTrue(confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "高等数学")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["centered_picker_dialog"].staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "高等数学")).firstMatch.exists)
         captureScreenshot("A8_existing-course-delete-confirmation")
-        confirmation.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !confirmation.exists && delete.exists })
         tapAuditBack()
         XCTAssertTrue(course.waitForExistence(timeout: 10), "Canceling deletion must retain the existing course")
@@ -1019,15 +1019,15 @@ final class UIElementAuditUITests: XCTestCase {
         captureScreenshot("A7_calendar-import-preview")
         revealAuditControl(confirmImport)
         confirmImport.tap()
-        let finalConfirmation = app.alerts["Confirm calendar changes"].firstMatch
+        let finalConfirmation = app.staticTexts["confirm_calendar_import"].firstMatch
         guard finalConfirmation.waitForExistence(timeout: 10) else {
             XCTFail("The calendar preview must require final confirmation before writing events")
             return
         }
-        XCTAssertTrue(finalConfirmation.buttons["Add classes"].isHittable)
-        XCTAssertTrue(finalConfirmation.buttons["Cancel"].isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_confirm"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_cancel"].firstMatch.isHittable)
         captureScreenshot("A7_calendar-final-confirmation")
-        finalConfirmation.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !finalConfirmation.exists && confirmImport.isHittable })
         XCTAssertEqual(previewSummary.label, previewSummaryLabel, "Cancel must preserve the calendar preview")
         XCTAssertEqual(calendarTarget.label, selectedTarget, "Cancel must preserve the selected calendar")
@@ -1099,9 +1099,9 @@ final class UIElementAuditUITests: XCTestCase {
         let confirm = app.buttons["Confirm import"].firstMatch
         revealAuditControl(confirm)
         confirm.tap()
-        let final = app.alerts["Confirm calendar changes"].firstMatch
+        let final = app.staticTexts["confirm_calendar_import"].firstMatch
         XCTAssertTrue(final.waitForExistence(timeout: 10))
-        final.buttons["Add classes"].tap()
+        app.buttons["confirm_dialog_confirm"].firstMatch.tap()
         let result = app.staticTexts.matching(NSPredicate(
             format: "label BEGINSWITH 'Added ' AND label CONTAINS ', updated ' AND label CONTAINS ', unchanged '"
         )).firstMatch
@@ -1111,13 +1111,13 @@ final class UIElementAuditUITests: XCTestCase {
         revealAuditControl(delete)
         captureScreenshot("A7_calendar-managed-import-result")
         delete.tap()
-        let deletion = app.alerts["Delete Sleepy imports?"].firstMatch
+        let deletion = app.staticTexts["confirm_calendar_delete"].firstMatch
         XCTAssertTrue(deletion.waitForExistence(timeout: 10))
-        XCTAssertTrue(deletion.staticTexts["Sleepy will verify and delete imported events for this timetable. Events you edited will be kept."].exists)
-        XCTAssertTrue(deletion.buttons["Delete imported events"].isHittable)
-        XCTAssertTrue(deletion.buttons["Cancel"].isHittable)
+        XCTAssertTrue(app.staticTexts["Sleepy will verify and delete imported events for this timetable. Events you edited will be kept."].exists)
+        XCTAssertTrue(app.buttons["confirm_dialog_confirm"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["confirm_dialog_cancel"].firstMatch.isHittable)
         captureScreenshot("A7_calendar-managed-delete-confirmation")
-        deletion.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !deletion.exists && delete.isHittable })
         XCTAssertEqual(managed.count, 1)
         XCTAssertEqual(managed.firstMatch.label, "Delete Sleepy imports (\(count))")
@@ -1128,7 +1128,7 @@ final class UIElementAuditUITests: XCTestCase {
         // It neither queries nor deletes unrelated calendar events.
         delete.tap()
         XCTAssertTrue(deletion.waitForExistence(timeout: 10))
-        deletion.buttons["Delete imported events"].tap()
+        app.buttons["confirm_dialog_confirm"].firstMatch.tap()
         let cleaned = app.staticTexts["Deleted \(count), kept after edits 0, already missing 0"].firstMatch
         XCTAssertTrue(cleaned.waitForExistence(timeout: 20))
         XCTAssertTrue(waitForAuditCondition { managed.count == 0 })
@@ -1198,18 +1198,18 @@ final class UIElementAuditUITests: XCTestCase {
         let saveTable = app.buttons["edit_table_save"].firstMatch
         revealAuditControl(saveTable)
         saveTable.tap()
-        let rebind = app.alerts["Confirm rebind"].firstMatch
+        let rebind = app.staticTexts["confirm_rebind"].firstMatch
         XCTAssertTrue(rebind.waitForExistence(timeout: 10))
-        XCTAssertTrue(rebind.staticTexts.matching(NSPredicate(
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS 'custom-time courses are unaffected'")).firstMatch.exists)
         captureScreenshot("A7_bell-schedule-rebind-preview")
-        rebind.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !rebind.exists })
         revealAuditControl(saveTable)
         // A canceled rebind is still pending; saving again must ask before any commit.
         saveTable.tap()
         XCTAssertTrue(rebind.waitForExistence(timeout: 10), "A canceled rebind must ask again before saving")
-        rebind.buttons["Cancel"].tap()
+        app.buttons["confirm_dialog_cancel"].firstMatch.tap()
         XCTAssertTrue(waitForAuditCondition { !rebind.exists })
         tapAuditBack()
         XCTAssertTrue(edit.waitForExistence(timeout: 10))

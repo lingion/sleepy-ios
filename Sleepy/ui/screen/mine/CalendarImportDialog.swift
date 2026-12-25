@@ -37,12 +37,12 @@ struct CalendarImportDialog: View {
                 VStack(spacing: 10) {
                     if calendars.isEmpty {
                         Text(L10n.t("calendar_no_writable_calendar"))
-                            .font(.subheadline)
+                            .font(SleepyTypography.bodyMedium)
                             .foregroundColor(colors.onSurfaceVariant)
                             .padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(colors.surfaceContainer)
-                            .cornerRadius(12)
+                            .cornerRadius(SleepyShapes.medium)
                     } else {
                         Group {
                             targetPicker
@@ -62,31 +62,52 @@ struct CalendarImportDialog: View {
                         resultSection
                         deleteManagedButton
                     }
-                    if busy { ProgressView() }
+                    if busy { SleepyLoadingIndicator() }
                 }
         }
         .accessibilityIdentifier("calendar_import_dialog")
         .onAppear(perform: loadState)
-        .confirmationDialog(L10n.t("calendar_choose_target"), isPresented: $calendarMenu, titleVisibility: .visible) {
-            ForEach(calendars) { cal in
-                Button("\(cal.displayName) · \(cal.accountName)") {
-                    selectCalendar(cal.id)
+        .centeredDialog(isPresented: $calendarMenu) { targetCalendarDialog }
+        .sleepyConfirmDialog(isPresented: $showFinalConfirm,
+                             title: L10n.t("calendar_final_confirm_title"),
+                             titleIdentifier: "confirm_calendar_import",
+                             message: L10n.format("calendar_final_confirm_body", preview?.rows.count ?? 0),
+                             confirmText: L10n.t("calendar_final_import_action"),
+                             confirmEnabled: !busy,
+                             onConfirm: runImport)
+        .sleepyConfirmDialog(isPresented: $showDeleteConfirm,
+                             title: L10n.t("calendar_delete_confirm_title"),
+                             titleIdentifier: "confirm_calendar_delete",
+                             message: L10n.format("calendar_delete_confirm_body", managedCount),
+                             confirmText: L10n.t("calendar_delete_action"),
+                             destructive: true,
+                             confirmEnabled: !busy,
+                             onConfirm: runDelete)
+    }
+
+    private var targetCalendarDialog: some View {
+        CenteredPickerDialog(title: L10n.t("calendar_choose_target"),
+                             onDismiss: { calendarMenu = false }) {
+            VStack(spacing: 0) {
+                ForEach(calendars) { calendar in
+                    Button {
+                        selectCalendar(calendar.id)
+                        calendarMenu = false
+                    } label: {
+                        HStack(spacing: 0) {
+                            MaterialSelectionIndicator(kind: .radio, selected: selectedCalendarId == calendar.id)
+                                .frame(width: 48, height: 48)
+                            Text("\(calendar.displayName) · \(calendar.accountName)")
+                                .font(SleepyTypography.bodyLarge)
+                                .foregroundColor(colors.onSurface)
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SleepyButtonStyle())
+                    .accessibilityAddTraits(selectedCalendarId == calendar.id ? .isSelected : [])
                 }
             }
-        }
-        .alert(L10n.t("calendar_final_confirm_title"), isPresented: $showFinalConfirm) {
-            // ← 原版本 TextButton(enabled = !busy): iOS 15 alert 按钮无 disabled API,
-            //   busy 屏蔽下沉到动作本体 (runImport/runDelete 首行 guard !busy)。
-            Button(L10n.t("calendar_final_import_action")) { runImport() }
-            Button(L10n.t("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("calendar_final_confirm_body", preview?.rows.count ?? 0))
-        }
-        .alert(L10n.t("calendar_delete_confirm_title"), isPresented: $showDeleteConfirm) {
-            Button(L10n.t("calendar_delete_action"), role: .destructive) { runDelete() }
-            Button(L10n.t("cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.format("calendar_delete_confirm_body", managedCount))
         }
     }
 
@@ -124,10 +145,10 @@ struct CalendarImportDialog: View {
                         Text(calendars.first(where: { $0.id == selectedCalendarId })
                             .map { "\($0.displayName) · \($0.accountName)" }
                             ?? L10n.t("calendar_choose_target"))
-                            .foregroundColor(.primary)
+                            .font(SleepyTypography.bodyLarge)
+                            .foregroundColor(colors.onSurface)
                         Spacer()
-                        Image(systemName: "chevron.down")
-                            .font(.caption)
+                        AndroidSettingsIcon(name: .expandMore, size: 20)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     .contentShape(Rectangle())
@@ -141,7 +162,8 @@ struct CalendarImportDialog: View {
     private var rangePicker: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.t("calendar_range_label"))
-                .font(.subheadline.weight(.semibold))
+                .font(SleepyTypography.labelLarge)
+                .foregroundColor(colors.onSurface)
             if style == .liquidGlass {
                 Picker(L10n.t("calendar_range_label"), selection: Binding(
                     get: { range }, set: selectRange
@@ -162,6 +184,7 @@ struct CalendarImportDialog: View {
                             MaterialSelectionIndicator(kind: .radio, selected: range == candidate)
                                 .frame(width: 48, height: 48)
                             Text(rangeLabel(candidate))
+                                .font(SleepyTypography.bodyLarge)
                                 .foregroundColor(colors.onSurface)
                             Spacer()
                         }
@@ -175,7 +198,7 @@ struct CalendarImportDialog: View {
         }
         .padding(12)
         .background(colors.surfaceContainer)
-        .cornerRadius(12)
+        .cornerRadius(SleepyShapes.medium)
     }
 
     private func selectRange(_ candidate: CalendarImportRange) {
@@ -202,7 +225,7 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
     }
 
     private var reminderToggle: some View {
@@ -215,13 +238,12 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
     }
 
     private var reminderField: some View {
         HStack {
-            TextField(L10n.t("calendar_minutes_before"), text: $reminderMinutes)
-                .keyboardType(.numberPad)
+            FieldTextField(text: $reminderMinutes, label: L10n.t("calendar_minutes_before"), keyboardType: .numberPad)
                 .onChange(of: reminderMinutes) { v in
                     let filtered = String(v.filter { $0.isNumber }.prefix(3))
                     if filtered != v { reminderMinutes = filtered }
@@ -229,12 +251,9 @@ struct CalendarImportDialog: View {
                     preview = nil
                 }
             Text(L10n.t("reminder_before_minutes_unit"))
+                .font(SleepyTypography.bodyMedium)
                 .foregroundColor(colors.onSurfaceVariant)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(colors.surfaceContainer)
-        .cornerRadius(10)
     }
 
     private var alarmToggle: some View {
@@ -247,19 +266,18 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
     }
 
     private var alarmScope: some View {
         Text(L10n.t("calendar_first_period_scope"))
-            .font(.caption)
+            .font(SleepyTypography.bodySmall)
             .foregroundColor(colors.onSurfaceVariant)
     }
 
     private var alarmField: some View {
         HStack {
-            TextField(L10n.t("calendar_alarm_minutes_before"), text: $alarmMinutes)
-                .keyboardType(.numberPad)
+            FieldTextField(text: $alarmMinutes, label: L10n.t("calendar_alarm_minutes_before"), keyboardType: .numberPad)
                 .onChange(of: alarmMinutes) { v in
                     let filtered = String(v.filter { $0.isNumber }.prefix(3))
                     if filtered != v { alarmMinutes = filtered }
@@ -267,35 +285,21 @@ struct CalendarImportDialog: View {
                     preview = nil
                 }
             Text(L10n.t("reminder_before_minutes_unit"))
+                .font(SleepyTypography.bodyMedium)
                 .foregroundColor(colors.onSurfaceVariant)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(colors.surfaceContainer)
-        .cornerRadius(10)
     }
 
     private var alarmDisclaimer: some View {
         Text(L10n.t("calendar_alarm_disclaimer"))
-            .font(.caption)
+            .font(SleepyTypography.bodySmall)
             .foregroundColor(colors.error)
     }
 
-    @ViewBuilder
     private var previewButton: some View {
-        let button = Button {
+        SleepyBlockActionButton(title: L10n.t("calendar_preview_action"),
+                                enabled: !busy && !selectedCalendarId.isEmpty) {
             runPreview()
-        } label: {
-            Text(L10n.t("calendar_preview_action"))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, style == .liquidGlass ? 0 : 10)
-        }
-        .disabled(busy || selectedCalendarId.isEmpty)
-        if style == .liquidGlass {
-            button.sleepyPlatformButtonStyle(prominent: true)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        } else {
-            button.buttonStyle(.borderedProminent)
         }
     }
 
@@ -325,10 +329,11 @@ struct CalendarImportDialog: View {
             .disabled(p.rows.isEmpty || busy)
             VStack(alignment: .leading, spacing: 5) {
                 Text(L10n.format("calendar_preview_count", p.rows.count))
-                    .font(.subheadline.weight(.semibold))
+                    .font(SleepyTypography.labelLarge)
+                    .foregroundColor(colors.onSurface)
                 if p.skippedInvalidTime > 0 {
                     Text(L10n.format("calendar_invalid_skipped", p.skippedInvalidTime))
-                        .font(.caption)
+                        .font(SleepyTypography.bodySmall)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 // ← 原版本 p.rows.take(8).forEach 位置迭代。date 可重复(同日多课=常态),
@@ -336,15 +341,16 @@ struct CalendarImportDialog: View {
                 //   用 enumerated offset 作位置 id。
                 ForEach(Array(p.rows.prefix(8).enumerated()), id: \.offset) { _, row in
                     Text("\(Self.previewDateFormatter.string(from: row.date))  \(row.start)–\(row.end)  \(row.courseName)\(Self.marks(for: row))")
-                        .font(.caption)
+                        .font(SleepyTypography.bodySmall)
+                        .foregroundColor(colors.onSurface)
                 }
                 if p.rows.count > 8 {
                     Text(L10n.format("calendar_more_rows", p.rows.count - 8))
-                        .font(.caption)
+                        .font(SleepyTypography.bodySmall)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 Text(L10n.t("calendar_second_confirm_warning"))
-                    .font(.caption)
+                    .font(SleepyTypography.bodySmall)
                     .foregroundColor(colors.error)
                 if style == .liquidGlass {
                     confirmButton.sleepyPlatformButtonStyle(prominent: true)
@@ -355,7 +361,7 @@ struct CalendarImportDialog: View {
             }
             .padding(12)
             .background(colors.surfaceContainer)
-            .cornerRadius(12)
+            .cornerRadius(SleepyShapes.medium)
         }
     }
 
@@ -366,12 +372,18 @@ struct CalendarImportDialog: View {
                              outcome.inserted, outcome.updated, outcome.unchanged,
                              outcome.skippedEdited, outcome.skippedInvalidTime,
                              outcome.alarmFallback, outcome.errors))
-                .font(.caption)
+                .font(SleepyTypography.bodySmall)
                 .foregroundColor(colors.onSurfaceVariant)
+            if let failure = outcome.failure {
+                Text(L10n.t(failure.messageKey))
+                    .font(SleepyTypography.bodySmall)
+                    .foregroundColor(colors.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         if let dr = deleteResultText {
             Text(dr)
-                .font(.caption)
+                .font(SleepyTypography.bodySmall)
                 .foregroundColor(colors.onSurfaceVariant)
         }
     }
@@ -470,8 +482,7 @@ struct CalendarImportDialog: View {
     }
 
     private func runImport() {
-        // ← 原版本 TextButton(enabled = !busy): iOS 15 alert 按钮无法置灰,
-        //   busy 屏蔽落在动作入口 — busy 期间再次确认直接忽略。
+        // ← 原版本 TextButton(enabled = !busy): 确认键已置灰, 动作入口再挡一次。
         guard !busy else { return }
         busy = true
         let options = currentOptions()

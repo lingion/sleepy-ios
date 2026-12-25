@@ -9,7 +9,17 @@ struct UndoSnapshot {
     var periodTables: [PeriodTableEntity] = []
     let tables: [TimeTableEntity]
     let courses: [CourseEntity]
-    let defaultTableId: Int64?
+    var defaultTableId: Int64?
+    /// 本步改动过的调休映射(存在偏好里); 恢复时写回, 空数组表示清除。
+    var holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
+}
+
+/// 两栈在某一时刻的副本, 供放弃未保存草稿时原样放回。
+struct UndoCheckpoint {
+    fileprivate let undoStack: [UndoSnapshot]
+    fileprivate let redoStack: [UndoSnapshot]
+    /// 草稿写入完成后的版本号; 版本不再相同说明期间另有改动。
+    var revision: Int
 }
 
 /// 每个写动作压入一个起点; 复合动作(含嵌套批次)只记录最外层批次的首拍。
@@ -26,6 +36,28 @@ final class UndoManager: ObservableObject {
     private var batchDepth = 0
     private var batchCaptured = false
     private var isRestoring = false
+    private var changeCount = 0
+
+    /// 任一栈被改动即递增。
+    var revision: Int {
+        lock.lock(); defer { lock.unlock() }
+        return changeCount
+    }
+
+    func checkpoint() -> UndoCheckpoint {
+        lock.lock(); defer { lock.unlock() }
+        return UndoCheckpoint(undoStack: undoStack, redoStack: redoStack, revision: changeCount)
+    }
+
+    func restore(_ checkpoint: UndoCheckpoint) {
+        lock.lock()
+        undoStack = checkpoint.undoStack
+        redoStack = checkpoint.redoStack
+        Self.trim(&undoStack, to: depthLimit)
+        Self.trim(&redoStack, to: depthLimit)
+        lock.unlock()
+        notifyChange()
+    }
 
     /// 内部构造器供独立历史会话/测试使用, 不污染进程单例。
     init(maxDepth: Int = UndoManager.DEFAULT_MAX_DEPTH) {
@@ -77,7 +109,8 @@ final class UndoManager: ObservableObject {
         tables: [TimeTableEntity],
         courses: [CourseEntity],
         defaultTableId: Int64?,
-        periodTables: [PeriodTableEntity] = []
+        periodTables: [PeriodTableEntity] = [],
+        holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
     ) {
         lock.lock()
         guard !isRestoring, depthLimit != 0 else { lock.unlock(); return }
@@ -91,7 +124,8 @@ final class UndoManager: ObservableObject {
             batchCaptured = true
         }
         undoStack.append(UndoSnapshot(periodTables: periodTables, tables: tables,
-                                     courses: courses, defaultTableId: defaultTableId))
+                                     courses: courses, defaultTableId: defaultTableId,
+                                     holidayTransfers: holidayTransfers))
         Self.trim(&undoStack, to: depthLimit)
         lock.unlock()
         notifyChange()
@@ -137,6 +171,21 @@ final class UndoManager: ObservableObject {
         notifyChange()
     }
 
+    /// 单独切换默认表不占一步: 历史各步改记新选择, 撤回时不再改回旧默认表。
+    /// 快照里没有新默认表, 或快照的默认表已被删掉(撤回要把它带回来)时保持原样。
+    func retargetDefault(to id: Int64, existingTableIds: Set<Int64>) {
+        func retarget(_ snapshot: UndoSnapshot) -> UndoSnapshot {
+            guard let old = snapshot.defaultTableId, existingTableIds.contains(old),
+                  snapshot.tables.contains(where: { $0.id == id }) else { return snapshot }
+            var updated = snapshot
+            updated.defaultTableId = id
+            return updated
+        }
+        lock.lock(); defer { lock.unlock() }
+        undoStack = undoStack.map(retarget)
+        redoStack = redoStack.map(retarget)
+    }
+
     func applyMaxDepth(_ value: Int) {
         lock.lock()
         depthLimit = value
@@ -161,6 +210,9 @@ final class UndoManager: ObservableObject {
 
     /// 状态同步写入, SwiftUI 订阅通知在主线程发送。
     private func notifyChange() {
+        lock.lock()
+        changeCount += 1
+        lock.unlock()
         DispatchQueue.main.async { [weak self] in
             self?.objectWillChange.send()
         }

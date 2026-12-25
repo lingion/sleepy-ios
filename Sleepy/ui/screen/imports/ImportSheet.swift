@@ -85,6 +85,30 @@ enum PendingImportText {
     }
 }
 
+/// 导入链路的报错弹窗: 标题沿用 jw_error_dialog_title, 确认键为关闭。
+struct ImportErrorDialog: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        CenteredPickerDialog(title: L10n.format("jw_error_dialog_title"), maxContentHeight: 320,
+                             onDismiss: onDismiss,
+                             footer: AnyView(DialogActionButtons(
+                                 confirmText: L10n.format("action_close"),
+                                 onConfirm: onDismiss,
+                                 confirmIdentifier: "import_error_dismiss"))) {
+            Text(message)
+                .font(.system(size: 14))
+                .foregroundColor(colors.error)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("import_error_message")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("import_error_dialog")
+    }
+}
+
 /// 格式详情弹窗键(ImportFormat, sheet(item:) 驱动)
 enum ImportFormatKey: String, Identifiable, CaseIterable {
     case wakeupShare, wakeupJson, ics, csv, html, plain
@@ -174,6 +198,8 @@ struct ImportSheet: View {
     @FocusState private var fieldFocused: Bool
     @State private var editorFocused = false
     @State private var isLoading = false
+    // 读文件与解析在后台进行; 单独记状态, 被新的投递作废时一并复位。
+    @State private var isParsing = false
     @State private var topScrolled = false
     @State private var errorMsg: String? = nil
     @State private var previewSession = ImportPreviewSession()
@@ -239,25 +265,9 @@ struct ImportSheet: View {
                                 presentWakeUpShare(inputText)
                                 return
                             }
-                            isLoading = true
-                            invalidatePreparedImport()
-                            let p = ImportSheet.buildImportPreview(inputText, state, targetTableId: targetTableId) { msg in errorMsg = msg }
-                            isLoading = false
-                            guard let p else { return }
-                            let deliveryId = preparationId
-                            // ★ v1.0.62 对齐(根因修复): 原版本 的导入预览是 AlertDialog,
-                            //   以 dialog 形式弹出时系统会先收走键盘;iOS 用 .sheet 弹预览时,
-                            //   粘贴框仍是 first responder → 键盘不收 → UIKit 把预览 sheet
-                            //   的容器整体下移(内容容器 y=874),预览底部按钮落到屏幕外,
-                            //   XCUITest 拿到 {{inf,inf}/{0,0}} 的无效 frame 无法点击。
-                            //   对策: 先强制收键盘(与 DateTimePickers 同款),再延一小拍弹预览。
-                            ImportSheet.dismissKeyboard()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                guard preparationId == deliveryId else { return }
-                                acceptPreview(p)
-                            }
+                            prepareImport(inputText, presentationDelay: true)
                         } label: {
-                            Text(isLoading ? L10n.format("import_parsing") : L10n.format("import_preview"))
+                            Text(isParsing ? L10n.format("import_parsing") : L10n.format("import_preview"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(colors.onPrimary)
                                 .frame(maxWidth: .infinity)
@@ -268,7 +278,7 @@ struct ImportSheet: View {
                         .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
                         .tint(colors.primary)
                         .accessibilityIdentifier("import_preview_btn")
-                        .disabled(!canImport || inputText.isEmpty)
+                        .disabled(!canImport || inputText.isEmpty || isParsing)
                     }
                     .padding(.leading, 56)
                     .padding(.top, 4)
@@ -365,30 +375,10 @@ struct ImportSheet: View {
         }
         // ← 原版本 SnackbarHost + LaunchedEffect(importJustApplied):
         //   导入成功提示(不再跳编辑课表页), 底部胶囊浮层, 复用 JwImportFlow statusMsg 同款
-        .overlay(alignment: .bottom) {
-            if let msg = successMsg {
-                Text(msg)
-                    .font(.system(size: 14))   // ← 原 Snackbar bodyMedium 14
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 16)
-                    .transition(.opacity)
-                    .onAppear {
-                        // UI 测试态延到 6s(← ExportScreen/MineScreen 同款): 串行套件
-                        // 下确认 sheet dismiss + 快照延迟会错过 2.5s 存活窗口
-                        // (2026-10-24 串行 run: tap 确认→首查 snackbar 间隔 3.6s)。
-                        let life: Double = ProcessInfo.processInfo.arguments
-                            .contains("-SLEEPY_UI_TEST_SEED") ? 6 : 2.5
-                        DispatchQueue.main.asyncAfter(deadline: .now() + life) {
-                            if successMsg == msg { withAnimation { successMsg = nil } }
-                        }
-                    }
-                    .accessibilityIdentifier("import_success_snackbar")
-            }
-        }
+        // UI 测试态延到 6s(← ExportScreen/MineScreen 同款): 串行套件
+        // 下确认 sheet dismiss + 快照延迟会错过较短的存活窗口。
+        .sleepySnackbar($successMsg, identifier: "import_success_snackbar",
+                        duration: ProcessInfo.processInfo.arguments.contains("-SLEEPY_UI_TEST_SEED") ? 6 : 4)
         // The window queues later deliveries until this presentation dismisses,
         // preserving the current input, preview, target and any nested JW flow.
         .onAppear { consumePendingImportText() }
@@ -398,35 +388,17 @@ struct ImportSheet: View {
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
-                isLoading = true
-                do {
-                    let secured = url.startAccessingSecurityScopedResource()
-                    defer { if secured { url.stopAccessingSecurityScopedResource() } }
-                    let text = try String(contentsOf: url, encoding: .utf8)
-                    // 不要在这里 onDismiss() —— preview state 随 sheet 销毁, dialog 永远不弹
-                    if WakeUpShareClient.looksLikeShareCode(text) {
-                        presentWakeUpShare(text)
-                    } else {
-                        prepareImport(text)
-                    }
-                } catch {
-                    errorMsg = L10n.format("read_failed", error.localizedDescription)
-                }
-                isLoading = false
+                prepareImport(fileAt: url)
             case .failure(let e):
                 errorMsg = L10n.format("read_failed", e.localizedDescription)
             }
         }
-        // 错误反馈通道(AlertDialog 统一弹窗, 2026-09-18 用户: 报错必须
-        // 统一弹窗不再是 Snackbar 一闪即逝): 标题 jw_error_dialog_title「导入遇到问题」+
-        // 单按钮 jw_err_dismiss「知道了」+ 错误文本可滚动(heightIn max 320dp)
-        .alert(L10n.format("jw_error_dialog_title"), isPresented: Binding(
+        // 错误反馈通道: 与应用内其余弹窗同款的居中弹窗, 只关窗不退页。
+        .centeredDialog(isPresented: Binding(
             get: { errorMsg != nil && previewSession.preview == nil && !showExistingTables },
             set: { if !$0 { errorMsg = nil } }
         )) {
-            Button(L10n.format("jw_err_dismiss"), role: .cancel) {}
-        } message: {
-            Text(errorMsg ?? "")
+            ImportErrorDialog(message: errorMsg ?? "", onDismiss: { errorMsg = nil })
         }
         .centeredDialog(isPresented: $showExistingTables) {
             existingTablesDialog
@@ -557,13 +529,11 @@ struct ImportSheet: View {
             }
             }
             .id(box.id)
-            .alert(L10n.format("jw_error_dialog_title"), isPresented: Binding(
+            .centeredDialog(isPresented: Binding(
                 get: { errorMsg != nil },
                 set: { if !$0 { errorMsg = nil } }
             )) {
-                Button(L10n.format("jw_err_dismiss"), role: .cancel) {}
-            } message: {
-                Text(errorMsg ?? "")
+                ImportErrorDialog(message: errorMsg ?? "", onDismiss: { errorMsg = nil })
             }
             }
         }
@@ -783,6 +753,8 @@ struct ImportSheet: View {
             droppedLines: previewSession.confirmedPreview?.parseResult.droppedLines ?? [],
             warnings: previewSession.confirmedPreview?.parseResult.warnings ?? [],
             isApplying: isLoading,
+            // 从导入页直接新建时, 关掉确认框会丢弃本次解析; 其他入口回到预览。
+            dismissTitle: L10n.format(canCreateNewTable && targetTableId == nil ? "cancel" : "back"),
             // 仅"创建新课表"或"追加为新课表"需要命名; 覆盖课表不强制重命名
             showTableName: previewSession.pendingMode == .importAsNew || previewSession.pendingMode == .appendAsNew,
             onTableNameChange: { previewSession.confirmedTableName = $0 },
@@ -836,7 +808,6 @@ struct ImportSheet: View {
     private func consumePendingImportText() {
         guard !consumedInitialImport else { return }
         consumedInitialImport = true
-        let state = viewModel.state
         if let text = initialImportText,
            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // A new delivery invalidates every action and binding choice from the previous one,
@@ -847,23 +818,81 @@ struct ImportSheet: View {
                 presentWakeUpShare(text)
                 return
             }
-            isLoading = true
-            let p = ImportSheet.buildImportPreview(text, state, targetTableId: targetTableId) { msg in errorMsg = msg }
-            acceptPreview(p)
-            isLoading = false
+            prepareImport(text)
         }
     }
 
     private func invalidatePreparedImport() {
         preparationId = UUID()
+        isParsing = false
         pendingSelection = nil
         selectedPreview = nil
         previewSession.replacePreview(nil)
     }
 
-    private func prepareImport(_ text: String) {
+    private func prepareImport(_ text: String, presentationDelay: Bool = false) {
         invalidatePreparedImport()
-        acceptPreview(Self.buildImportPreview(text, viewModel.state, targetTableId: targetTableId) { errorMsg = $0 })
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMsg = L10n.format("import_content_empty")
+            return
+        }
+        let deliveryId = preparationId
+        let tableId = targetTableId ?? viewModel.state.selectedTableId ?? 0
+        isParsing = true
+        Task { @MainActor in
+            let parsed = await Self.parseInBackground(text, defaultTableId: tableId)
+            guard deliveryId == preparationId else { return }
+            switch parsed {
+            case .failure(let error):
+                errorMsg = L10n.format("import_failed", error.localizedDescription)
+            case .success(let result):
+                if presentationDelay {
+                    // 粘贴框仍占着键盘时弹预览, 预览底部按钮会落到屏幕外: 先收键盘再等一小拍。
+                    ImportSheet.dismissKeyboard()
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    guard deliveryId == preparationId else { return }
+                }
+                acceptPreview(Self.buildImportPreview(result, targetTableId: tableId))
+            }
+            isParsing = false
+        }
+    }
+
+    private func prepareImport(fileAt url: URL) {
+        invalidatePreparedImport()
+        let deliveryId = preparationId
+        isParsing = true
+        Task { @MainActor in
+            do {
+                let text = try await Self.readInBackground(url)
+                guard deliveryId == preparationId else { return }
+                isParsing = false
+                // 不要在这里 onDismiss() —— preview state 随 sheet 销毁, dialog 永远不弹
+                if WakeUpShareClient.looksLikeShareCode(text) {
+                    presentWakeUpShare(text)
+                } else {
+                    prepareImport(text)
+                }
+            } catch {
+                guard deliveryId == preparationId else { return }
+                isParsing = false
+                errorMsg = L10n.format("read_failed", error.localizedDescription)
+            }
+        }
+    }
+
+    static func readInBackground(_ url: URL) async throws -> String {
+        try await Task.detached(priority: .userInitiated) { () throws -> String in
+            let secured = url.startAccessingSecurityScopedResource()
+            defer { if secured { url.stopAccessingSecurityScopedResource() } }
+            return try ImportTextFile.read(url)
+        }.value
+    }
+
+    static func parseInBackground(_ text: String, defaultTableId: Int64) async -> Result<ScheduleParser.ParseResult, Error> {
+        await Task.detached(priority: .userInitiated) {
+            ScheduleParser.parse(text, defaultTableId: defaultTableId)
+        }.value
     }
 
     private func acceptPreview(_ preview: ImportPreview?) {
@@ -920,16 +949,10 @@ struct ImportSheet: View {
     private var existingTablesDialog: some View {
         CenteredPickerDialog(title: L10n.format("add_course_from_existing"), maxContentHeight: 320,
                              onDismiss: dismissExistingTables,
-                             footer: AnyView(HStack {
-            Spacer()
-            Button(L10n.format("cancel"), action: dismissExistingTables)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(colors.primary)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 40)
-                .buttonStyle(SleepyButtonStyle())
+                             footer: AnyView(
+            SleepyBlockActionButton(title: L10n.format("cancel"), secondary: true, action: dismissExistingTables)
                 .accessibilityIdentifier("import_source_cancel")
-        })) {
+        )) {
             VStack(alignment: .leading, spacing: 8) {
                 let sources = viewModel.state.tables.filter { $0.id != targetTableId }
                 if sources.isEmpty {
@@ -1186,14 +1209,8 @@ private struct FormatDetailDialog: View {
     var body: some View {
         CenteredPickerDialog(title: L10n.format("format_\(format.l10nKey)"), maxContentHeight: 440,
                              onDismiss: onDismiss, footer: AnyView(
-            Button(action: onDismiss) {
-                Text(L10n.format("format_help_close"))
-                    .foregroundColor(style == .liquidGlass ? colors.onPrimary : colors.primary)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .sleepyPlatformButtonStyle(prominent: true)
-            .tint(colors.primary)
-            .accessibilityIdentifier("format_help_close")
+            SleepyBlockActionButton(title: L10n.format("action_close"), action: onDismiss)
+                .accessibilityIdentifier("format_help_close")
         )) {
             VStack(alignment: .leading, spacing: 16) {
                     Text(format.whenText)
@@ -1275,6 +1292,8 @@ struct ImportPreviewDialog: View {
     var diagnosticExport = JwDiagnosticExport()
     var onExportDiagnostics: (() -> Void)? = nil
     var onCourseApply: (CourseImportDecision) -> Void = { _ in }
+    /// 教务导入的解析警告需要全量显示并用错误色强调。
+    var prominentParserWarnings = false
     @State private var decision = CourseImportDecision()
     var showConfirm: Bool = false
     var onConfirmDismiss: () -> Void = {}
@@ -1292,6 +1311,9 @@ struct ImportPreviewDialog: View {
                                      onDismiss: { if !isApplying { onDismiss() } },
                                      footer: AnyView(previewActions.disabled(isApplying))) {
                 VStack(alignment: .leading, spacing: 14) {
+                    if prominentParserWarnings {
+                        JwParserWarningCard(warnings: preview.parseResult.warnings)
+                    }
                     Text(preview.targetTableId == 0
                          ? L10n.format("import_new_table_hint")
                          : L10n.format("import_target_table", preview.targetTableName))
@@ -1335,7 +1357,8 @@ struct ImportPreviewDialog: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L10n.format("import_conflicts")).font(.system(size: 14, weight: .medium))
                             ForEach(preview.conflicts.prefix(3)) { conflict in
-                                Text("• \(conflict.incoming.courseName) ↔ \(conflict.existing.courseName)（\(DateUtils.localizedDay(conflict.incoming.day)) \(conflict.incoming.nodeString(isShort: true))）")
+                                Text(L10n.format("import_conflict_line", conflict.incoming.courseName, conflict.existing.courseName,
+                                                 DateUtils.localizedDay(conflict.incoming.day), conflict.incoming.nodeString(isShort: true)))
                                     .font(.system(size: 12))
                             }
                             if preview.conflicts.count > 3 {
@@ -1359,7 +1382,7 @@ struct ImportPreviewDialog: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12).background(colors.errorContainer).cornerRadius(SleepyShapes.large)
                     }
-                    if !preview.parseResult.warnings.isEmpty {
+                    if !prominentParserWarnings && !preview.parseResult.warnings.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L10n.format("import_warnings_title")).font(.system(size: 14, weight: .medium))
                             ForEach(preview.parseResult.warnings.prefix(4), id: \.self) { Text("• \($0)").font(.system(size: 12)) }
@@ -1412,6 +1435,7 @@ struct ImportPreviewDialog: View {
                     .disabled(diagnosticExport.isExporting)
                 }
             } else {
+                VStack(spacing: 12) {
         HStack(spacing: 8) {
             if preview.targetTableId == 0 {
                 PrimaryDialogButton(L10n.format("import_as_new"), identifier: "import_mode_as_new") {
@@ -1436,11 +1460,11 @@ struct ImportPreviewDialog: View {
                         .lineLimit(1)   // ← 原 maxLines = 1
                         .foregroundColor(colors.onErrorContainer)
                         .frame(maxWidth: .infinity)
-                        .frame(height: style == .liquidGlass ? nil : 40)
-                        .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.errorContainer, prominent: true)
+                        .frame(height: style == .liquidGlass ? nil : 48)
+                        .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.errorContainer, prominent: true)
                 }
-                .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-                .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+                .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+                .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
                 .tint(colors.errorContainer)
                 .accessibilityIdentifier("import_mode_append_conflict")
                 PrimaryDialogButton(L10n.format("import_append_as_new"), identifier: "import_mode_append_as_new") {
@@ -1454,14 +1478,16 @@ struct ImportPreviewDialog: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(colors.onErrorContainer)
                     .frame(maxWidth: .infinity)
-                    .frame(height: style == .liquidGlass ? nil : 40)
-                    .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.errorContainer, prominent: true)
+                    .frame(height: style == .liquidGlass ? nil : 48)
+                    .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.errorContainer, prominent: true)
             }
-            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-            .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+            .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
             .tint(colors.errorContainer)
             .accessibilityIdentifier("import_mode_overwrite")
         }
+                }
+                .disabled(diagnosticExport.isExporting)
                 cancelButton
             }
             }
@@ -1470,16 +1496,8 @@ struct ImportPreviewDialog: View {
     }
 
     private var cancelButton: some View {
-        Button(action: onDismiss) {
-            Text(L10n.format("cancel"))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(colors.onSurfaceVariant)
-                .frame(maxWidth: .infinity)
-                .frame(height: style == .classic ? 40 : nil)
-        }
-        .sleepyPlatformButtonStyle(cornerRadius: SleepyShapes.medium)
-        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
-        .accessibilityIdentifier("import_preview_cancel")
+        SleepyBlockActionButton(title: L10n.format("cancel"), secondary: true, action: onDismiss)
+            .accessibilityIdentifier("import_preview_cancel")
     }
 }
 
@@ -1490,6 +1508,7 @@ extension CourseConflict: Identifiable {
 private struct PrimaryDialogButton: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
+    @Environment(\.isEnabled) private var isEnabled
     let title: String
     var identifier: String? = nil
     let action: () -> Void
@@ -1507,12 +1526,13 @@ private struct PrimaryDialogButton: View {
                 .foregroundColor(colors.onPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .frame(height: style == .liquidGlass ? nil : 40)
-                .sleepyControlSurface(cornerRadius: SleepyShapes.medium, tint: colors.primary, prominent: true)
+                .frame(height: style == .liquidGlass ? nil : 48)
+                .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
         }
-        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.medium)
-        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+        .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
         .tint(colors.primary)
+        .opacity(isEnabled ? 1 : SleepyTheme.Alpha.inactive)
         // 稳定标识: 预览底部按钮浮在 List 之上, XCUITest 按 label 找元素时偶发拿到
         // 无效 frame({inf, inf}/{0.0,0.0}) → "Failed to compute hit point"。给显式
         // identifier 后 UI 测试可按 id 精确定位, 不依赖本地化文案。
@@ -1585,6 +1605,7 @@ private struct ImportConfirmDialog: View {
     var droppedLines: [String] = []
     var warnings: [String] = []
     var isApplying = false
+    let dismissTitle: String
     var showTableName: Bool = true
     let onTableNameChange: (String) -> Void
     let onStartDateChange: (String) -> Void
@@ -1616,7 +1637,7 @@ private struct ImportConfirmDialog: View {
                              footer: AnyView(DialogActionButtons(
                                 confirmText: L10n.format("import_confirm"),
                                 onConfirm: validateAndConfirm,
-                                dismissText: L10n.format("back"),
+                                dismissText: dismissTitle,
                                 onDismiss: { if !isApplying { onDismiss() } },
                                 confirmEnabled: !isApplying,
                                 confirmIdentifier: "import_dialog_confirm",
@@ -1662,7 +1683,7 @@ private struct ImportConfirmDialog: View {
                 }
 
                 if rowsLoaded {
-                    ScrollView {
+                    VStack(spacing: 0) {
                     TimeSlotEditor(rows: $rows, onRowsChange: { newRows in
                         rows = newRows
                         onTimeJsonChange(TimeTableUtils.buildTimeJsonFromRows(newRows))
@@ -1673,7 +1694,7 @@ private struct ImportConfirmDialog: View {
                        onSelectPeriodTable: onSelectPeriodTable,
                        nestedInFixedScroll: true)
                     }
-                    .frame(height: 320)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("import_confirm_periods_scroll")
                 } else {
                     ProgressView()
@@ -1975,9 +1996,10 @@ extension ImportSheet {
             onImported()
             return newTableId
         case .appendNonConflict:
-            let cleanCourses = preview.parseResult.courses.filter { incoming in
-                !preview.existingCourses.contains { Self.coursesConflict(incoming, $0) }
-            }
+            let split = splitByConflict(preview.parseResult.courses, existing: preview.existingCourses,
+                                        timeJson: preview.effectiveTimeJson)
+            let cleanCourses = split.clean
+            var notes = [conflictSkippedNote(split.conflicted)].compactMap { $0 }
             if cleanCourses.isEmpty {
                 onError(L10n.format("import_all_conflict"))
                 return nil
@@ -2000,7 +2022,7 @@ extension ImportSheet {
                 return nil
             }
             if survivors.count < cleanCourses.count {
-                onError(L10n.format("import_three_layers_dropped", dayNames(droppedDays)))
+                notes.append(L10n.format("import_three_layers_dropped", dayNames(droppedDays)))
             }
             var courses = survivors
             for i in courses.indices {
@@ -2011,6 +2033,7 @@ extension ImportSheet {
                 incomingTimeJson: preview.parseResult.timeJson,
                 requiredNodeCount: preview.parseResult.nodesPerDay,
                 keepGroups: preview.parseResult.groupIdsAuthoritative)
+            if !notes.isEmpty { onError(notes.joined(separator: "\n")) }
             onImported()
             return preview.targetTableId
         case .appendAsNew:
@@ -2040,9 +2063,10 @@ extension ImportSheet {
             // v7.10.16i: 老课全量保留。v7.10.16j(用户 2026-09-03「新课表=纯老表复制」):
             // 三层闸门改为**只拦新增冲突** — 候选违规判定只看新增候选本身是否比原表
             // 多出新层(before/after 对比); 原表已有超层不再连坐, 冲突课不进新课表(防重复入库)。
-            let cleanIncoming = incoming.courses.filter { inc in
-                !preview.existingCourses.contains { existing in Self.coursesConflict(inc, existing) }
-            }
+            let split = splitByConflict(incoming.courses, existing: preview.existingCourses,
+                                        timeJson: preview.effectiveTimeJson)
+            let cleanIncoming = split.clean
+            var notes = [conflictSkippedNote(split.conflicted)].compactMap { $0 }
             let oldCourses: [CourseEntity]
             if let b = base {
                 oldCourses = try repo.getCourses(b.id)
@@ -2053,7 +2077,7 @@ extension ImportSheet {
             let afterDays = ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses + cleanIncoming)
             if afterDays != beforeDays {
                 let droppedDays = afterDays.subtracting(beforeDays)
-                onError(L10n.format("import_three_layers_kept", dayNames(droppedDays)))
+                notes.append(L10n.format("import_three_layers_kept", dayNames(droppedDays)))
             }
             // 全量合并入库: 老课 + 全部非重复导入课(仅提示, 不再剔除 — 闸门只拦编辑恶化,
             // 合并是新建课表, 用户明确要的就是并集)
@@ -2073,6 +2097,7 @@ extension ImportSheet {
                 courses: oldCourses + cleanIncoming,
                 periodTable: mergedPeriod,
                 keepGroups: preview.parseResult.groupIdsAuthoritative)
+            if !notes.isEmpty { onError(notes.joined(separator: "\n")) }
             onImported()
             return newTableId
         case .appendAll:
@@ -2171,7 +2196,7 @@ extension ImportSheet {
     static func normalizeStartDate(_ startDate: String) -> String {
         guard let parsed = DateUtils.parseDate(startDate),
               DateUtils.fullDate(parsed) == startDate else { return startDate }
-        return DateUtils.fullDate(Calendar.isoMondayOfWeek(parsed))
+        return DateUtils.fullDate(DateUtils.mondayOf(parsed))
     }
 
     /// 被剔除课所在 day 的本地化名(dayNames: " / " join)
@@ -2179,17 +2204,27 @@ extension ImportSheet {
         days.sorted().map { DateUtils.localizedDay($0) }.joined(separator: " / ")
     }
 
-    // ← coursesConflict: 同日 + 周次区间重叠 + 节次区间重叠
-    // nonisolated: 纯函数(只读 CourseEntity 值字段), 原版本 无线程约束 —
-    // 预览冲突计算在 Task.detached 后台段调用(JwImportFlow rebuildPreview)。
-    nonisolated static func coursesConflict(_ a: CourseEntity, _ b: CourseEntity) -> Bool {
-        if a.day != b.day { return false }
-        if a.endWeek < b.startWeek || b.endWeek < a.startWeek { return false }
-        let aStart = a.startNode
-        let aEnd = a.startNode + a.step - 1
-        let bStart = b.startNode
-        let bEnd = b.startNode + b.step - 1
-        return aStart <= bEnd && bStart <= aEnd
+    /// 提交阶段与预览共用 CourseImportPolicy.conflicts(识别单双周与指定周次)。
+    static func splitByConflict(_ incoming: [CourseEntity], existing: [CourseEntity],
+                                timeJson: String) -> (clean: [CourseEntity], conflicted: [CourseEntity]) {
+        var clean: [CourseEntity] = []
+        var conflicted: [CourseEntity] = []
+        for course in incoming {
+            if existing.contains(where: { CourseImportPolicy.conflicts(course, $0, timeJson: timeJson) }) {
+                conflicted.append(course)
+            } else {
+                clean.append(course)
+            }
+        }
+        return (clean, conflicted)
+    }
+
+    /// 被跳过课程的提示, 课程名按出现顺序去重; 没有跳过返回 nil。
+    static func conflictSkippedNote(_ courses: [CourseEntity]) -> String? {
+        guard !courses.isEmpty else { return nil }
+        var seen = Set<String>()
+        let names = courses.map { $0.courseName }.filter { seen.insert($0).inserted }
+        return L10n.format("import_conflict_skipped", names.joined(separator: " / "))
     }
 
     // ← uniqueImportedTableName

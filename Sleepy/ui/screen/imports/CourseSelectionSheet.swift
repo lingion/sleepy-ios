@@ -85,17 +85,19 @@ struct CourseSelectionSheet: View {
         Button(action: onDismiss) {
             AndroidSettingsIcon(name: .arrowBack, size: 24)
                 .foregroundColor(colors.onBackground)
-                .frame(width: 48, height: 48)
+                .frame(width: style == .classic ? 48 : 44, height: style == .classic ? 48 : 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.format("cancel"))
+        .sleepyPlatformButtonStyle(cornerRadius: 20, compact: true, shape: .circle)
+        .frame(width: 48, height: 48)
+        .accessibilityLabel(L10n.format("back"))
         .accessibilityIdentifier("import_select_cancel")
     }
 
     private var selectionHeading: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.format("select_courses_title"))
-                .font(.system(size: 22))
+                .font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onBackground)
                 .accessibilityAddTraits(.isHeader)
             Text(L10n.format("select_courses_count", selected.count, groups.count))
@@ -117,7 +119,7 @@ struct CourseSelectionSheet: View {
                     .padding(.horizontal, 8)
                     .frame(minWidth: 48, minHeight: 48)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SleepyButtonStyle())
             .foregroundColor(colors.primary)
             .accessibilityIdentifier("import_select_all")
 
@@ -129,8 +131,8 @@ struct CourseSelectionSheet: View {
                     .padding(.horizontal, 8)
                     .frame(minWidth: 48, minHeight: 48)
             }
-            .buttonStyle(.plain)
-            .foregroundColor(selected.isEmpty ? colors.onSurface.opacity(0.38) : colors.primary)
+            .buttonStyle(SleepyButtonStyle())
+            .foregroundColor(selected.isEmpty ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.primary)
             .disabled(selected.isEmpty)
             .accessibilityIdentifier("import_select_confirm")
         }
@@ -163,7 +165,7 @@ struct CourseSelectionSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SleepyButtonStyle())
         }
     }
 

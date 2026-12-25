@@ -282,7 +282,7 @@ final class AddCoursesEntryUITests: XCTestCase {
         capture("manual-course-save-return")
         XCTAssertTrue(returnedFromSave, "Saving must close only the manual course editor")
         XCTAssertEqual(input.value as? String, draft)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["centered_picker_dialog"].exists)
         tapForegroundBack()
         XCTAssertTrue(waitUntil { app.buttons["pill_schedule"].isSelected },
                       "Saving changes the underlying tab to Schedule while retaining the methods parent")

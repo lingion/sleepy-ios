@@ -124,7 +124,7 @@ struct GeneralSettingsScreen: View {
             let secured = url.startAccessingSecurityScopedResource()
             defer { if secured { url.stopAccessingSecurityScopedResource() } }
             do {
-                let prepared = try MigrationPreparedArchive.decode(Data(contentsOf: url))
+                let prepared = try MigrationPreparedArchive.decodeLocal(fileAt: url)
                 await MainActor.run {
                     migrationBusy = false
                     stageRestore(prepared)
@@ -174,7 +174,8 @@ struct GeneralSettingsScreen: View {
                         WebDAVBackupSection(busy: $webDAVBusy,
                                             localBusy: migrationBusy || showImportPicker || showExportPicker || pendingImport != nil,
                                             makeArchive: Self.makeCompleteBackup,
-                                            onRestore: stageRestore)
+                                            onRestore: stageRestore,
+                                            onNotice: { migrationToast = $0 })
                     }
                 }
                 .padding(16)
@@ -184,41 +185,18 @@ struct GeneralSettingsScreen: View {
         }
         .background(colors.background)
         .navigationBarHidden(true)
-        // ← 原版本 Toast(迁移结果) → 底部胶囊浮层(仓库同款, 1.8s 自动消失)
-        .overlay(alignment: .bottom) {
-            if let msg = migrationToast {
-                Text(msg)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(colors.onSurface)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHigh)
-                    .cornerRadius(SleepyShapes.large)
-                    .padding(.bottom, 24)
-                    .transition(.opacity)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { migrationToast = nil }
-                    }
-                    .accessibilityIdentifier("settings_migration_toast")
-            }
-        }
+        .sleepySnackbar($migrationToast, identifier: "settings_migration_toast")
         // ← 原版本 AlertDialog(导入模式选择): 标题/正文/覆盖·合并/取消
-        .alert(L10n.format("settings_migration_import_dialog_title"),
-               isPresented: $showImportDialog) {
-            Button(L10n.format("settings_migration_import_overwrite")) {
-                runMigrationImport(.OVERWRITE)
-            }
-            Button(L10n.format("settings_migration_import_merge")) {
-                runMigrationImport(.MERGE)
-            }
-            Button(L10n.format("cancel"), role: .cancel) {
-                pendingImport = nil
-            }
-        } message: {
-            Text(L10n.format("settings_migration_import_dialog_text"))
+        .sleepyConfirmDialog(isPresented: $showImportDialog,
+                             title: L10n.format("settings_migration_import_dialog_title"),
+                             titleIdentifier: "confirm_migration_import",
+                             message: L10n.format("settings_migration_import_dialog_text"),
+                             confirmText: L10n.format("settings_migration_import_merge"),
+                             thirdText: L10n.format("settings_migration_import_overwrite"),
+                             thirdDestructive: true,
+                             onThird: { runMigrationImport(.OVERWRITE) },
+                             onCancel: { pendingImport = nil }) {
+            runMigrationImport(.MERGE)
         }
         // Host .fileExporter and .fileImporter on separate zero-hit views so iOS < 17
         // SwiftUI does not drop the second document presenter after exporting once.
@@ -650,12 +628,12 @@ private struct MigrationSection: View {
                     SettingsListRow(title: L10n.format("settings_backup_create"),
                                     detail: L10n.format("settings_migration_export_sub"),
                                     showTopSeparator: false, onClick: onExport)
-                        .opacity(busy ? 0.5 : 1)
+                        .opacity(busy ? SleepyTheme.Alpha.disabled : 1)
                         .accessibilityIdentifier("settings_migration_export_row")
                     SettingsListRow(title: L10n.format("settings_backup_restore"),
                                     detail: L10n.format("settings_migration_import_sub"),
                                     onClick: onImport)
-                        .opacity(busy ? 0.5 : 1)
+                        .opacity(busy ? SleepyTheme.Alpha.disabled : 1)
                         .accessibilityIdentifier("settings_migration_import_row")
                 }
             } else {
@@ -663,7 +641,7 @@ private struct MigrationSection: View {
                     backupRow(title: L10n.format("settings_backup_create"),
                               subtitle: L10n.format("settings_migration_export_sub"),
                               identifier: "settings_migration_export_row", action: onExport)
-                    SubDivider()
+                    SettingsRowDivider()
                     backupRow(title: L10n.format("settings_backup_restore"),
                               subtitle: L10n.format("settings_migration_import_sub"),
                               identifier: "settings_migration_import_row", action: onImport)
@@ -692,11 +670,10 @@ private struct MigrationSection: View {
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                AndroidMaterialIcon(name: .chevronRight, size: 20)
-                    .foregroundColor(colors.onSurfaceVariant)
+                SettingsDisclosureIndicator()
             }
             .padding(16)
-            .opacity(busy ? 0.5 : 1)
+            .opacity(busy ? SleepyTheme.Alpha.disabled : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(SleepyButtonStyle())
@@ -738,16 +715,6 @@ private struct ExportedBackupFile: FileDocument {
 //   已按同一理由删除(AppPrefs.swift:700-703 注)。默认值契约由
 //   SleepyTests/VersionAndUpdateTests.swift 锁住。行为等价: 原 shim 与正式 getter 读写
 //   同一 UserDefaults suite(AppPrefs.shared.sharedBackedStore == 其默认 sp())。
-
-// 分隔线(卡内细线 / 组间粗线 — ← HorizontalDivider outlineVariant@hairline)
-private struct SubDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
-    }
-}
 
 // (#531 对齐清理: MajorDivider 全仓零引用死代码已删; vertPunct 死状态已随
 //  LabSection 迁移清除 — 开关正式归属 WidgetSettingsScreen, 偏好键保留。)

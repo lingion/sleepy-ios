@@ -21,6 +21,50 @@ enum SettingsLayout {
     static let descriptionStyle = Font.system(size: 12)
 }
 
+/// 设置卡片内的行分隔线。outlineVariant 不再叠透明度, 叠 hairline 后在卡片底色上几乎不可见。
+struct SettingsRowDivider: View {
+    @Environment(\.localWakeUpColors) private var colors
+    /// 已带内边距的卡片传 0, 避免重复缩进。
+    var inset: CGFloat = SettingsLayout.dividerInset
+
+    var body: some View {
+        Rectangle()
+            .fill(colors.outlineVariant)
+            .frame(height: 1)
+            .padding(.horizontal, inset)
+    }
+}
+
+/// 页内加载指示器: 主题主色、固定占位, 可带一行说明文字。
+struct SleepyLoadingIndicator: View {
+    @Environment(\.localWakeUpColors) private var colors
+    var label: String? = nil
+
+    var body: some View {
+        HStack(spacing: SettingsLayout.controlGap) {
+            ProgressView()
+                .tint(colors.primary)
+                .controlSize(.small)
+                .frame(width: 48, height: 48)
+            if let label {
+                Text(label)
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/// 进入下一级的箭头: 各设置页共用, 透明度一致。
+struct SettingsDisclosureIndicator: View {
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        AndroidMaterialIcon(name: .chevronRight, size: 20)
+            .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
+    }
+}
+
 struct SettingsSection<Content: View>: View {
     let title: String
     var first = false
@@ -156,10 +200,7 @@ struct SettingsListRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                    .padding(.horizontal, SettingsLayout.dividerInset)
+                SettingsRowDivider()
             }
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
@@ -174,8 +215,7 @@ struct SettingsListRow: View {
                         }
                     }
                     Spacer()
-                    AndroidMaterialIcon(name: .chevronRight, size: 20)
-                        .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
+                    SettingsDisclosureIndicator()
                         .accessibilityIdentifier("settings-disclosure")
                 }
                 .padding(.horizontal, SettingsLayout.cardInset)
@@ -209,23 +249,19 @@ struct SectionHeader: View {
     }
 }
 
-// ← 原版本 AnimatedVisibility/expandVertically 默认 spec = spring(NoBouncy, StiffnessMediumLow≈400)
-//   → iOS 等价 dampingFraction 1.0(无回弹), response = 2π/√400 ≈ 0.31。
-//   thumb 类弹簧另见 SleepyMotion.sleepyThumbSpring(High 硬度 0.18, 不同用途不同档)。
-let sleepySettingsExpand = Animation.spring(response: 0.31, dampingFraction: 1.0)
-
 // ← SettingsCard: 折叠卡(箭头随展开旋转, 内容高度+淡入同拍)
 //
 // 展开动画 ← 原版本 AnimatedVisibility(expandVertically()+fadeIn() /
 // shrinkVertically()+fadeOut()): Compose 侧可见性切换由 AnimatedVisibility 自带
 // 动画, 不依赖调用方是否包动画; iOS 的 transition 只在「动画事务内的状态变更」
 // 生效, 而调用方(GeneralSettingsScreen.toggleSection)是裸改状态 —— 因此这里用
-// .animation(sleepySettingsExpand, value: expanded): 无论状态来自卡片点击还是
+// .animation(value: expanded): 无论状态来自卡片点击还是
 // 外部切 set, 都与 原版本 一样自动展开/收起。箭头 .rotationEffect(对应
 // animateFloatAsState)与内容 .transition 由同一 value 驱动 → 同拍。
 struct SettingsCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var uiStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let expanded: Bool
     let onToggle: () -> Void
@@ -278,7 +314,7 @@ struct SettingsCard<Content: View>: View {
                 //   零行内距(卡已垫 16, 行不重复)。classic 不画行线, 与安卓一致。
                 .environment(\.settingsOptionRowInset, 0)
                 .environment(\.settingsGroupedSeparators, uiStyle == .liquidGlass)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -286,7 +322,7 @@ struct SettingsCard<Content: View>: View {
         .cornerRadius(SleepyShapes.large)
         // 高度展开 + 箭头旋转 + 内容淡入统一由 expanded 变化驱动(= 原实现
         // AnimatedVisibility/animateFloatAsState 的「谁切都动画」), 不依赖调用方包 withAnimation
-        .animation(sleepySettingsExpand, value: expanded)
+        .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: expanded)
     }
 }
 
@@ -461,10 +497,7 @@ struct DisplayModeOption: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                    .padding(.horizontal, SettingsLayout.dividerInset)
+                SettingsRowDivider()
             }
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
@@ -521,10 +554,7 @@ struct SettingToggleRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                    .padding(.horizontal, SettingsLayout.dividerInset)
+                SettingsRowDivider()
             }
             HStack(spacing: SettingsLayout.controlGap) {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {

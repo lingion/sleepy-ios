@@ -18,6 +18,7 @@ import SwiftUI
 import Combine
 
 struct TableReminderCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     let masterEnabled: Bool
     var onError: ((String) -> Void)? = nil
@@ -31,7 +32,7 @@ struct TableReminderCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(sleepySettingsExpand) {
+                withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial) {
                     expanded.toggle()
                 }
             } label: {
@@ -60,14 +61,14 @@ struct TableReminderCard: View {
                 )
                 .padding(.top, SettingsLayout.headerGap)
                 .padding(.bottom, SettingsLayout.cardInset)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)
             }
         }
         .padding(.horizontal, SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
-        .animation(sleepySettingsExpand, value: expanded)
+        .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).fastSpatial, value: expanded)
         .onAppear {
             tablesCancellable = repo.observeAllTables()
                 .catch { _ in Just<[TimeTableEntity]>([]) }
@@ -135,7 +136,7 @@ struct TableReminderContent: View {
                     guard enabled else { return }
                     onToggle(table.id, !table.reminderEnabled)
                 }
-                .opacity(enabled ? 1 : 0.6)
+                .opacity(enabled ? 1 : SleepyTheme.Alpha.disabled)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("table_reminder_row_\(table.id)")
             }
@@ -174,24 +175,7 @@ struct TableReminderScreen: View {
             .coordinateSpace(name: SettingsTopBarScrollProbe.space)
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14))
-                    .accessibilityIdentifier("table_reminder_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "table_reminder_snackbar")
         .onAppear {
             masterEnabled = AppPrefs.shared.isReminderEnabled()
             tablesCancellable = repo.observeAllTables()

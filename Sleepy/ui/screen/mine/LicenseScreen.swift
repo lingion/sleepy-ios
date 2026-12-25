@@ -607,7 +607,7 @@ struct LicenseScreen: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainer)
-            .cornerRadius(20)
+            .cornerRadius(SleepyShapes.large)
         }
     }
 }

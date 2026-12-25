@@ -18,6 +18,58 @@ final class LocaleAndL10nTests: XCTestCase {
         super.tearDown()
     }
 
+    /// 审计回归: school_location_city 曾只在 en/es 的 stringsdict 里, zh-Hans/zh-Hant/ja 直接显示键名。
+    func testSchoolLocationCityResolvesInEveryLanguage() {
+        for lang in ["zh-CN", "zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            let text = L10n.plural("school_location_city", 3, "Harbin", 3)
+            XCTAssertFalse(text.contains("school_location_city"), "语言 \(lang): \(text)")
+            XCTAssertTrue(text.contains("Harbin"), "语言 \(lang): \(text)")
+            XCTAssertTrue(text.contains("3"), "语言 \(lang): \(text)")
+        }
+    }
+
+    /// 审计回归: 导入流程里原先写死的中文提示须在五种语言中都有词条。
+    func testImportHintKeysExistInEveryLanguage() {
+        let keys = ["jw_custom_school_name", "jw_school_match_count", "jw_diag_no_capture",
+                    "jw_diag_no_school", "jw_capture_context_changed",
+                    "jw_capture_grid_not_loading", "jw_capture_grid_empty"]
+        for lang in ["zh-CN", "zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            for key in keys {
+                XCTAssertNotEqual(L10n.t(key), key, "语言 \(lang)")
+            }
+        }
+    }
+
+    /// 审计回归: 导入诊断提示曾在其他语言里照抄简体中文。
+    func testImportDiagnosticsAreTranslatedInEveryLanguage() {
+        let keys = ["campus_vpn_hint", "empty_semester", "header_no_node", "image_cells", "no_container",
+                    "qz_vpn_hint", "session_expired", "unknown_empty", "wrong_protocol"].map { "jw_diag_" + $0 }
+            + ["import_three_layers_dropped", "import_three_layers_kept"]
+        LocaleHelper.applyLanguage("zh-CN")
+        let simplified = keys.map { L10n.t($0) }
+        for lang in ["zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            for (key, source) in zip(keys, simplified) {
+                XCTAssertNotEqual(L10n.t(key), source, "语言 \(lang): \(key)")
+            }
+        }
+    }
+
+    /// 审计回归: 导出物写在临时目录后走分享面板, 文案不得声称已存到 Download 目录。
+    func testExportMessagesDoNotClaimDownloadDirectory() {
+        for lang in ["zh-CN", "zh-TW", "en", "ja", "es"] {
+            LocaleHelper.applyLanguage(lang)
+            for key in ["jw_diag_export_saved", "export_saved_to"] {
+                let text = L10n.format(key, "a.zip")
+                XCTAssertFalse(text.contains("Download"), "语言 \(lang): \(text)")
+                XCTAssertTrue(text.contains("a.zip"), "语言 \(lang): \(text)")
+            }
+            XCTAssertFalse(L10n.t("jw_diag_stage_save_share").contains("Download"), "语言 \(lang)")
+        }
+    }
+
     func testApplyLanguagePostsDidChangeNotification() {
         let exp = expectation(forNotification: L10n.didChangeNotification, object: nil)
         LocaleHelper.applyLanguage("en")

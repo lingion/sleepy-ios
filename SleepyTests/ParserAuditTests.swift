@@ -400,6 +400,143 @@ final class ParserAuditTests: XCTestCase {
         XCTAssertEqual(r.startDate, "2026-02-23")
     }
 
+    // MARK: - ICS 描述行、转义与折行
+
+    func testIcsRoundTripKeepsTeacherWhenRoomIsEmpty() throws {
+        let table = TimeTableEntity(name: "t", startDate: "2026-02-23", id: 1)
+        let course = CourseEntity(groupId: "", tableId: 1, courseName: "晚课", teacher: "张三", room: "",
+                                  day: 1, startNode: 11, step: 2, startWeek: 1, endWeek: 8, type: 0,
+                                  color: "#FF6750A4", ownTime: true, startTime: "20:50", endTime: "22:00", id: 0)
+        let parsed = try ScheduleParser.parse(ScheduleExporter.exportIcs(table, [course]), defaultTableId: 1).get()
+        XCTAssertEqual(parsed.courses.map(\.teacher), ["张三"])
+        XCTAssertEqual(parsed.courses.map(\.room), [""])
+        XCTAssertEqual(parsed.courses.map(\.startTime), ["20:50"])
+        XCTAssertEqual(parsed.courses.map(\.endTime), ["22:00"])
+    }
+
+    func testIcsFromOlderExportWithoutRoomLineKeepsTeacherAndOwnTime() throws {
+        let ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:晚课\nDTSTART:20260302T205000\nDTEND:20260302T220000\n" +
+            "DESCRIPTION:第11 - 12节\\n张三\\n20:50-22:00\nEND:VEVENT\nEND:VCALENDAR\n"
+        let course = try XCTUnwrap(ScheduleParser.parse(ics, defaultTableId: 1).get().courses.first)
+        XCTAssertEqual(course.teacher, "张三")
+        XCTAssertEqual(course.room, "")
+        XCTAssertEqual(course.startTime, "20:50")
+    }
+
+    func testIcsUnescapesTextAndUnfoldsCrlfTabContinuation() throws {
+        let ics = [
+            "BEGIN:VCALENDAR", "BEGIN:VEVENT",
+            "SUMMARY:很长的课", "\t程名称",
+            "DTSTART:20260302T080000", "DTEND:20260302T094000",
+            "LOCATION:A楼\\,101",
+            "DESCRIPTION:第1 - 2节\\nA楼\\,101\\n张", " 三",
+            "END:VEVENT", "END:VCALENDAR",
+        ].joined(separator: "\r\n")
+        let course = try XCTUnwrap(ScheduleParser.parse(ics, defaultTableId: 1).get().courses.first)
+        XCTAssertEqual(course.courseName, "很长的课程名称")
+        XCTAssertEqual(course.room, "A楼,101")
+        XCTAssertEqual(course.teacher, "张三")
+    }
+
+    func testIcsUtcAndForeignZoneTimesConvertToShanghai() throws {
+        // 周一 00:00Z 是上海周一 08:00; 周日 23:30Z 是上海周一 07:30
+        func parse(_ start: String, _ end: String, _ rrule: String) throws -> CourseEntity {
+            let ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:课\nDTSTART\(start)\nDTEND\(end)\n" +
+                "RRULE:\(rrule)\nEND:VEVENT\nEND:VCALENDAR\n"
+            return try XCTUnwrap(ScheduleParser.parse(ics, defaultTableId: 1).get().courses.first)
+        }
+        let utc = try parse(":20260302T000000Z", ":20260302T014000Z", "FREQ=WEEKLY;COUNT=2")
+        XCTAssertEqual([utc.day, utc.startNode, utc.step], [1, 1, 2])
+        let crossDay = try parse(":20260301T235500Z", ":20260302T013500Z",
+                                 "FREQ=WEEKLY;UNTIL=20260315T235959Z")
+        XCTAssertEqual([crossDay.day, crossDay.startNode, crossDay.startWeek, crossDay.endWeek], [1, 1, 1, 3])
+        let tokyo = try parse(";TZID=Asia/Tokyo:20260302T090000", ";TZID=Asia/Tokyo:20260302T104000",
+                              "FREQ=WEEKLY;COUNT=1")
+        XCTAssertEqual(tokyo.startNode, 1)
+    }
+
+    func testIcsRoundTripKeepsTableNameAndNote() throws {
+        let table = TimeTableEntity(name: "大三,下", startDate: "2026-02-23", id: 1)
+        let course = CourseEntity(groupId: "", tableId: 1, courseName: "高数", teacher: "张三", room: "A101",
+                                  note: "带计算器; 第一行\n第二行", day: 1, startNode: 1, step: 2,
+                                  startWeek: 3, endWeek: 8, type: 0, color: "#FF6750A4", id: 0)
+        let parsed = try ScheduleParser.parse(ScheduleExporter.exportIcs(table, [course]), defaultTableId: 1).get()
+        XCTAssertEqual(parsed.tableName, "大三,下")
+        XCTAssertEqual(parsed.courses.map(\.note), ["带计算器; 第一行\n第二行"])
+        XCTAssertEqual(parsed.courses.map(\.startWeek), [3])
+    }
+
+    // MARK: - CSV / HTML / 纯文本的跳过行与空列
+
+    func testCsvAcceptsXingqiAndReportsSkippedRows() throws {
+        let csv = "课程名,教师,教室,星期,节次,周次\n高数,张三,A101,星期一,1-2,1-16\n" +
+            "英语,李四,B202,礼拜天,3-4,1-16\n体育,王五,操场,未知,5-6,1-16"
+        let result = try ScheduleParser.parse(csv, defaultTableId: 1).get()
+        XCTAssertEqual(result.courses.map(\.day), [1, 7])
+        XCTAssertEqual(result.droppedLines.count, 1)
+        XCTAssertTrue(result.droppedLines.first?.contains("体育") == true)
+    }
+
+    func testHtmlReportsSkippedRows() throws {
+        let html = "<table><tr><th>课程</th><th>星期</th><th>节次</th><th>周次</th></tr>" +
+            "<tr><td>高数</td><td>星期二</td><td>1-2</td><td>1-16</td></tr>" +
+            "<tr><td>体育</td><td>待定</td><td>5-6</td><td>1-16</td></tr></table>"
+        let result = try ScheduleParser.parse(html, defaultTableId: 1).get()
+        XCTAssertEqual(result.courses.map(\.day), [2])
+        XCTAssertEqual(result.droppedLines.count, 1)
+    }
+
+    func testPlainTextTabColumnsKeepEmptyTeacher() throws {
+        let text = "Data Structures\t\tA101\t1\t1-2\t1-16"
+        let course = try XCTUnwrap(ScheduleParser.parse(text, defaultTableId: 1).get().courses.first)
+        XCTAssertEqual(course.courseName, "Data Structures")
+        XCTAssertEqual(course.teacher, "")
+        XCTAssertEqual(course.room, "A101")
+    }
+
+    // MARK: - 节次上限
+
+    func testHugeNodeNumbersAreRejectedOrClamped() throws {
+        let json = #"{"courses":[{"courseName":"正常","day":1,"startNode":1,"step":2},"# +
+            #"{"courseName":"越界","day":1,"startNode":1000000000,"step":2}],"# +
+            #""tableInfo":{"nodesPerDay":1000000000}}"#
+        let parsed = try ScheduleParser.parse(json, defaultTableId: 1).get()
+        XCTAssertEqual(parsed.courses.map(\.courseName), ["正常"])
+        XCTAssertEqual(parsed.nodesPerDay, 2)
+        XCTAssertEqual(parsed.droppedLines.count, 1)
+
+        let text = "高数 张三 A101 1 1-1000000000 1-16\n英语 李四 B202 2 1-2 1-16"
+        let plain = try ScheduleParser.parse(text, defaultTableId: 1).get()
+        XCTAssertEqual(plain.courses.map(\.courseName), ["英语"])
+        XCTAssertEqual(plain.droppedLines.count, 1)
+
+        let native = try ScheduleParser.parse("#sleepy-v1\nC高数|1|1-1000000000", defaultTableId: 1).get()
+        XCTAssertEqual(native.nodesPerDay, ScheduleParser.maxNodeCount)
+    }
+
+    // MARK: - 全角归一不改课程文字
+
+    func testFullWidthCourseTextIsPreservedInEveryFormat() throws {
+        let name = "高数Ａ－１"
+        let inputs = [
+            #"{"courses":[{"courseName":"高数Ａ－１","day":1,"startNode":1,"step":2}]}"#,
+            "高数Ａ－１ 张三 Ａ１０１ １ １－２ １－１６",
+            "课程名,教师,教室,星期,节次,周次\n高数Ａ－１,张三,Ａ１０１,１,１－２,１－１６",
+            "<table><tr><th>课程</th><th>教室</th><th>星期</th><th>节次</th><th>周次</th></tr>" +
+                "<tr><td>高数Ａ－１</td><td>Ａ１０１</td><td>１</td><td>１－２</td><td>１－１６</td></tr></table>",
+            "#sleepy-v1\nC高数Ａ－１|1|1-2|1-16|张三|Ａ１０１|0||-|-",
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:高数Ａ－１\nDTSTART:20260302T080000\n" +
+                "DTEND:20260302T094000\nDESCRIPTION:第１ - ２节\\nＡ１０１\\n张三\nEND:VEVENT\nEND:VCALENDAR",
+        ]
+        for input in inputs {
+            let course = try XCTUnwrap(ScheduleParser.parse(input, defaultTableId: 1).get().courses.first, input)
+            XCTAssertEqual(course.courseName, name, input)
+            XCTAssertEqual(course.startNode, 1, input)
+            XCTAssertEqual(course.step, 2, input)
+            if !input.hasPrefix("{") { XCTAssertEqual(course.room, "Ａ１０１", input) }
+        }
+    }
+
     // MARK: - 学期状态
 
     func testSemesterStatusBeforeStart() {
@@ -432,7 +569,7 @@ final class L10nAuditTests: XCTestCase {
     func testV1037KeysPresentInBundle() {
         // 本测试随系统语言跑;键存在性(Bundle)与语言无关 — 缺键时 NSLocalizedString 返回 key 本身
         for key in ["ai_prompt_title", "ai_prompt_hint", "ai_prompt_text", "copy_prompt", "copied",
-                    "format_help_spec", "format_help_example", "format_help_close",
+                    "format_help_spec", "format_help_example", "action_close",
                     "format_detail_content_desc",
                     "import_dropped_title", "import_dropped_hint",
                     "semester_not_started", "semester_ended", "today_semester_out_hint",

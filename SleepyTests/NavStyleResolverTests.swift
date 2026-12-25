@@ -6,7 +6,7 @@
 //   - prefs 未写入 = 缺省悬浮(isFloatingRequested()=true)
 //   - UITest 钉死(forcePill): 悬浮语义降级自绘 floating, 永不 native; 贴底仍 docked
 //
-// 关键语义锚: 「未设置」≠「设置了贴底」。isNavDocked() 未写入返回的 false 是
+// 关键语义锚: 「未设置」≠「设置了贴底」。isNavFloating() 未写入返回的 false 是
 // 缺省值不是用户意志, 缺省悬浮判定走 NavStyleResolver.isFloatingRequested()。
 
 import XCTest
@@ -177,16 +177,16 @@ final class NavStyleResolverTests: XCTestCase {
         let prefs = AppPrefs(defaults: suite)
 
         // 初始: 未写入 → 缺省值 false 但非用户意志 → 意图=悬浮
-        XCTAssertFalse(prefs.isNavDocked(), "未写入缺省 false")
+        XCTAssertFalse(prefs.isNavFloating(), "未写入缺省 false")
         XCTAssertFalse(prefs.hasExplicitNavStyle(), "未写入不得算显式")
 
         // 显式贴底: 值同缺省, 但存在性翻转 → 意图=贴底
-        prefs.setNavDocked(false)
+        prefs.setNavFloating(false)
         XCTAssertTrue(prefs.hasExplicitNavStyle(), "存 false = 用户显式选贴底")
 
         // 显式悬浮
-        prefs.setNavDocked(true)
-        XCTAssertTrue(prefs.isNavDocked())
+        prefs.setNavFloating(true)
+        XCTAssertTrue(prefs.isNavFloating())
         XCTAssertTrue(prefs.hasExplicitNavStyle())
     }
 

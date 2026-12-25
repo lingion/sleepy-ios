@@ -282,6 +282,20 @@ final class WidgetAppearanceParityTests: XCTestCase {
         XCTAssertEqual(applied.onSurface, expectedInk)
     }
 
+    func testColumnContainersFollowCustomBackgroundAndOpacity() {
+        // 周列表/周视图的列底色必须与自定义底色、不透明度一致, 否则派生出的浅色文字落在浅色卡上
+        let custom = baseScheme().applyingAppearance(
+            WidgetAppearance(opacity: 100, backgroundColorHex: "#141619"))
+        let column = WidgetAppearanceCore.color(WidgetAppearanceCore.argb(
+            WidgetAppearanceCore.blendRgb(from: 0xFF14_1619, to: 0xFFFF_FFFF, ratio: 0.08)))
+        XCTAssertEqual(custom.surfaceContainer, column.opacity(1))
+        XCTAssertNotEqual(custom.primaryContainer, baseScheme().primaryContainer)
+
+        let half = baseScheme().applyingAppearance(WidgetAppearance(opacity: 50))
+        XCTAssertEqual(half.surfaceContainer, baseScheme().surfaceContainer.opacity(128.0 / 255))
+        XCTAssertEqual(half.primaryContainer, baseScheme().primaryContainer.opacity(128.0 / 255))
+    }
+
     func testMarkerFlagFlowsIntoScheme() {
         let applied = baseScheme().applyingAppearance(WidgetAppearance(courseColorMarker: true))
         XCTAssertTrue(applied.courseColorMarker)
@@ -455,6 +469,16 @@ final class WidgetAppearanceParityTests: XCTestCase {
             "widget_reset_appearance",
         ], "WidgetEditAppearanceSection body")
         XCTAssertTrue(text.contains("identifier: \"widget_opacity_slider\""), "滑杆锚点必须在")
+    }
+
+    func testOpacityDragWritesOnlyOnRelease() throws {
+        // 拖动中逐格落库并刷新桌面会耗尽刷新额度: 拖动只走预览回调, 松手才写。
+        let text = try source("Sleepy/ui/screen/widget/WidgetEditScreen.swift")
+        let start = try XCTUnwrap(text.range(of: "onValueChange: { raw in"))
+        let end = try XCTUnwrap(text.range(of: "onFinished: {}", range: start.upperBound..<text.endIndex))
+        let dragging = String(text[start.upperBound..<end.lowerBound])
+        XCTAssertTrue(dragging.contains("scope.onAppearancePreview("))
+        XCTAssertFalse(dragging.contains("scope.onAppearanceChange("))
     }
 
     func testWideGridSectionPreviewBeforePicker() throws {

@@ -42,30 +42,9 @@ struct CourseDetailSheet: View {
             // at the native sheet's available height and keep all actions scrollable.
             ContentFittingSheet {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Header ← SheetHeader (surface-container) — 原版本 Row verticalAlignment = Top
-                    HStack(alignment: .top) {
-                        Text(orBlank(course.courseName, L10n.format("course_detail_title")))
-                            .font(SleepyTypography.titleLarge)
-                            .foregroundColor(colors.onSurface)
-                            .lineLimit(3)
-                        Spacer()
-                        // 有意差异: 原版本 无关闭按钮(下滑手势/点遮罩关闭), iOS 补充 ✕
-                        Button {
-                            onDismiss()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .foregroundColor(colors.onSurfaceVariant)
-                        }
-                        .sleepyPlatformButtonStyle(shape: .circle)
-                        .frame(width: style == .liquidGlass ? 48 : nil,
-                               height: style == .liquidGlass ? 48 : nil)
-                        .accessibilityIdentifier("detail_close")
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(colors.surfaceContainer)
+                    // 有意差异: 原版本 无关闭按钮(下滑手势/点遮罩关闭), iOS 补充 ✕
+                    SheetHeader(title: orBlank(course.courseName, L10n.format("course_detail_title")),
+                                closeIdentifier: "detail_close") { onDismiss() }
 
                     // Body
                     VStack(alignment: .leading, spacing: 12) {
@@ -101,11 +80,11 @@ struct CourseDetailSheet: View {
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundColor(colors.onPrimary)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: style == .liquidGlass ? nil : 40)
+                                    .frame(height: style == .liquidGlass ? nil : 44)
                                     .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: colors.primary, prominent: true)
                             }
                             .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
-                            .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 44 : nil)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .tint(colors.primary)
                             .accessibilityIdentifier("detail_edit")
                         }
@@ -131,6 +110,41 @@ struct CourseDetailSheet: View {
         return ConflictLayoutEngine.findClusters(sameDay, timeJson: timeJson)
             .first { $0.courses.contains { $0.id == course.id } }
             .flatMap { $0.courses.count >= 2 ? $0 : nil }
+    }
+}
+
+/// 课程详情与分享两个底部弹层共用的头部: 标题、关闭按钮与头部底色。
+struct SheetHeader: View {
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var style
+    let title: String
+    let closeIdentifier: String
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top) {
+            Text(title)
+                .font(SleepyTypography.titleLarge)
+                .foregroundColor(colors.onSurface)
+                .lineLimit(3)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .frame(width: style == .classic ? 48 : 44, height: style == .classic ? 48 : 44)
+                    .contentShape(Rectangle())
+            }
+            .sleepyPlatformButtonStyle(cornerRadius: 24, compact: true, shape: .circle)
+            .frame(width: 48, height: 48)
+            .accessibilityLabel(L10n.format("action_close"))
+            .accessibilityIdentifier(closeIdentifier)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.surfaceContainer)
     }
 }
 
@@ -213,7 +227,7 @@ private struct TimeChip: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
+            .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
             .foregroundColor(colors.onSecondaryContainer)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -227,15 +241,18 @@ private struct DetailRow: View {
     @Environment(\.localWakeUpColors) private var colors
     let key: String
     let value: String
+    @ScaledMetric(relativeTo: .body) private var keyWidth: CGFloat = 54
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text(key)
-                .font(.system(size: 14))
+                .sleepyScaledFont(14, relativeTo: .body)
                 .foregroundColor(colors.onSurfaceVariant)
-                .frame(width: 54, alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: keyWidth, alignment: .leading)
             Text(value)
-                .font(.system(size: 14))
+                .sleepyScaledFont(14, relativeTo: .body)
                 .foregroundColor(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

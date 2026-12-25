@@ -24,7 +24,7 @@ struct SleepyClassLiveActivity: Widget {
                     if isStale(context) {
                         Image(systemName: "arrow.clockwise")
                     } else {
-                        ActivityCountdown(entry: entry, upcoming: context.state.phase == "upcoming",
+                        ActivityCountdown(entry: entry, upcoming: context.state.isUpcoming(at: Date()),
                                           reminderStart: context.state.reminderStart)
                             .frame(maxWidth: 66)
                     }
@@ -38,10 +38,9 @@ struct SleepyClassLiveActivity: Widget {
     }
 
     private func isStale(_ context: ActivityViewContext<SleepyClassActivityAttributes>) -> Bool {
-        if #available(iOS 16.2, *), context.isStale { return true }
-        guard let entry = context.state.entries.first else { return true }
-        let boundary = context.state.phase == "upcoming" ? entry.start : entry.end
-        return Date() >= boundary
+        var systemStale = false
+        if #available(iOS 16.2, *) { systemStale = context.isStale }
+        return context.state.isExpired(at: Date(), systemStale: systemStale)
     }
 }
 
@@ -51,6 +50,7 @@ private struct CourseActivityDetails: View {
     let stale: Bool
 
     var body: some View {
+        let upcoming = state.isUpcoming(at: Date())
         VStack(alignment: .leading, spacing: 4) {
             Text(state.tableName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             if let entry = state.entries.first {
@@ -67,15 +67,15 @@ private struct CourseActivityDetails: View {
                     .font(.caption)
                 }
                 HStack {
-                    Text(L10n.t(stale ? "live_activity_stale" : state.phase == "upcoming" ? "live_activity_starts" : "live_activity_ends"))
+                    Text(L10n.t(stale ? "live_activity_stale" : upcoming ? "live_activity_starts" : "live_activity_ends"))
                         .font(.caption)
                     Spacer()
                     if !stale {
-                        ActivityCountdown(entry: entry, upcoming: state.phase == "upcoming",
+                        ActivityCountdown(entry: entry, upcoming: upcoming,
                                           reminderStart: state.reminderStart)
                     }
                 }
-                if !stale, state.phase != "upcoming", entry.end > entry.start {
+                if !stale, !upcoming, entry.end > entry.start {
                     ProgressView(timerInterval: entry.start...entry.end, countsDown: false)
                         .labelsHidden()
                 }

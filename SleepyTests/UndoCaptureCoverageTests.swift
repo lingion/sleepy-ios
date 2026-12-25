@@ -33,9 +33,8 @@ final class UndoCaptureCoverageTests: XCTestCase {
         "insertCourse", "insertCourses", "insertCoursesKeepingGroups",
         "replaceCoursesKeepingGroups", "updateCourse", "updateCourseGroup",
         "setGroupSourceColor", "applyDiff", "deleteCourse", "deleteCourseGroup",
-        "replaceCourses",
-        // v1.0.62 B3: 每课表提醒开关 — 同值 no-op 不抓, 真变化 capture (同名方法)
-        "setTableReminderEnabled"
+        "replaceCourses"
+        // setTableReminderEnabled 有意不在清单: 提醒开关属于设置项, 不进撤回栈。
     ]
 
     /// 撤销快照的落点标记。8e66868 起普通写入改走 writeWithUndo(同事务读旧态、

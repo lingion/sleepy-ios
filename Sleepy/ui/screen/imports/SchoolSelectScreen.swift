@@ -137,6 +137,7 @@ func groupByLetter(_ schools: [JwSchoolInfo]) -> [SchoolSection] {
 }
 
 struct SchoolSelectScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.scenePhase) private var scenePhase
     let onSchoolSelected: (JwSchoolInfo) -> Void
@@ -190,7 +191,7 @@ struct SchoolSelectScreen: View {
             normalizeUrl(query.trimmingCharacters(in: .whitespaces)),
             viewModel.schools,
             protocolType: urlProtocol,
-            customName: "自定义教务"
+            customName: L10n.t("jw_custom_school_name")
         )
     }
 
@@ -290,7 +291,7 @@ struct SchoolSelectScreen: View {
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text("匹配 \(filtered.count)")
+                    Text(L10n.format("jw_school_match_count", filtered.count))
                         .font(.system(size: 12))
                         .foregroundColor(colors.primary)
                 }
@@ -415,7 +416,7 @@ struct SchoolSelectScreen: View {
                                         proxy.scrollTo("header_\(letter)", anchor: .top)
                                     } else {
                                         // Smooth spring animation on discrete tap or gesture end
-                                        withAnimation(.easeOut(duration: 0.2)) {
+                                        withAnimation(reduceMotion ? nil : SleepyMotionPolicy(reduceMotion: reduceMotion).defaultEffects) {
                                             proxy.scrollTo("header_\(letter)", anchor: .top)
                                         }
                                     }

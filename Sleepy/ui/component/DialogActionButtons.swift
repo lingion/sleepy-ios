@@ -35,6 +35,7 @@ struct DialogActionButtons: View {
     var destructive: Bool = false
     var thirdDestructive: Bool = false
     var confirmEnabled: Bool = true
+    var thirdEnabled: Bool = true
     // XCUITest 锚点 (G5): 调用方可给确认/取消键挂 identifier
     // (提醒页 reminder_time_confirm / reminder_time_cancel)。默认 nil = 其他调用方零变化。
     var confirmIdentifier: String? = nil
@@ -78,7 +79,7 @@ struct DialogActionButtons: View {
                         blockButton(text: thirdText, onClick: onThird,
                                     container: thirdDestructive ? colors.errorContainer : colors.secondaryContainer,
                                     content: thirdDestructive ? colors.onErrorContainer : colors.onSecondaryContainer,
-                                    enabled: true,
+                                    enabled: thirdEnabled,
                                     width: remainingWidth * thirdWeight)
                     }
                     blockButton(text: confirmText, onClick: onConfirm,
@@ -105,7 +106,7 @@ struct DialogActionButtons: View {
                         blockButton(text: thirdText, onClick: onThird,
                                     container: thirdDestructive ? colors.errorContainer : colors.secondaryContainer,
                                     content: thirdDestructive ? colors.onErrorContainer : colors.onSecondaryContainer,
-                                    enabled: true,
+                                    enabled: thirdEnabled,
                                     width: nil)
                     }
                     blockButton(text: confirmText, onClick: onConfirm,
@@ -159,7 +160,7 @@ struct DialogActionButtons: View {
                minHeight: style == .liquidGlass ? 48 : nil)
         .tint(container)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : SleepyTheme.Alpha.inactive)
+        .opacity(enabled ? 1 : SleepyTheme.Alpha.disabled)
         .modifier(OptionalBlockButtonId(id: identifier))
     }
 }
@@ -174,5 +175,137 @@ private struct OptionalBlockButtonId: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// 底部提示条: 停留时长和圆角全应用一致。duration 传 nil 表示进度类提示, 不自动消失。
+struct SleepySnackbar: View {
+    let message: String
+    var duration: Double? = 4
+    var onExpire: () -> Void = {}
+
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 14))
+            .foregroundColor(colors.onSurface)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(colors.surfaceContainerHighest)
+            .cornerRadius(SleepyShapes.small)
+            // 提示条是纯视觉浮层, 读屏需要单独播报; 稍等片刻避免被刚点击按钮的朗读打断。
+            .task(id: message) {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard !Task.isCancelled else { return }
+                UIAccessibility.post(notification: .announcement, argument: message)
+            }
+            .task(id: message) {
+                guard let duration else { return }
+                try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                withAnimation { onExpire() }
+            }
+    }
+}
+
+extension View {
+    /// 页面底部提示条的统一挂载: 位置、转场与停留时长一致。restartToken 变化时重新计时(同文案重复提示)。
+    func sleepySnackbar(_ message: Binding<String?>, identifier: String, restartToken: Int = 0,
+                        duration: Double = 4, bottomPadding: CGFloat = 16) -> some View {
+        modifier(SleepySnackbarOverlay(message: message, identifier: identifier, restartToken: restartToken,
+                                       duration: duration, bottomPadding: bottomPadding))
+    }
+}
+
+private struct SleepySnackbarOverlay: ViewModifier {
+    @Binding var message: String?
+    let identifier: String
+    let restartToken: Int
+    let duration: Double
+    let bottomPadding: CGFloat
+
+    /// 一级页要让开悬浮底栏; 下级页该值为 0。
+    @Environment(\.localNavExtraBottomPadding) private var navExtra
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if let msg = message {
+                SleepySnackbar(message: msg, duration: duration) { message = nil }
+                    .accessibilityIdentifier(identifier)
+                    .id(restartToken)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, bottomPadding + navExtra)
+                    .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// 页面级状态卡: 空、失败等状态共用的图标、标题、说明与可选操作按钮。
+struct SleepyStateCard<Actions: View>: View {
+    var icon: AndroidSettingsIcon.Name? = nil
+    let title: String
+    var message: String? = nil
+    @ViewBuilder var actions: () -> Actions
+
+    @Environment(\.localWakeUpColors) private var colors
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let icon {
+                AndroidSettingsIcon(name: icon, size: 48)
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .sleepyScaledFont(16, weight: .medium, relativeTo: .body)
+                .foregroundColor(colors.onSurface)
+            if let message {
+                Text(message)
+                    .sleepyScaledFont(14, relativeTo: .body)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+            actions()
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .background(colors.surfaceContainer)
+        .cornerRadius(SleepyShapes.large)
+    }
+}
+
+extension SleepyStateCard where Actions == EmptyView {
+    init(icon: AndroidSettingsIcon.Name? = nil, title: String, message: String? = nil) {
+        self.init(icon: icon, title: title, message: message) { EmptyView() }
+    }
+}
+
+/// 页面内的整宽色块按钮, 与添加课程页的保存按钮同款。secondary 用于取消等次级操作。
+struct SleepyBlockActionButton: View {
+    let title: String
+    var secondary = false
+    var enabled = true
+    let action: () -> Void
+
+    @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var style
+
+    var body: some View {
+        let container = secondary ? colors.secondaryContainer : colors.primary
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(secondary ? colors.onSecondaryContainer : colors.onPrimary)
+                .frame(maxWidth: .infinity)
+                .frame(height: style == .liquidGlass ? nil : 48)
+                .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: container, prominent: !secondary)
+        }
+        .sleepyPlatformButtonStyle(prominent: !secondary, cornerRadius: SleepyShapes.large)
+        .frame(maxWidth: .infinity, minHeight: style == .liquidGlass ? 48 : nil)
+        .tint(container)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : SleepyTheme.Alpha.disabled)
     }
 }

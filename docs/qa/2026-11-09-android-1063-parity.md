@@ -60,7 +60,7 @@
 | `f63131e1` #231、`0e999872` #245 | 组件画廊行等高、去包裹高亮 | 本轮按同行最大面积family取共同框比例；实际脸按自身比例Fit居中，去除padding10/background/Card外包裹。 |
 | `86e76292` #238、`763b29f9` #237 | monochrome启动图标/55%×60%几何 | Android平台图标与iOS资产不同，须按iOS图标验收，不添加Android资源格式。 |
 | `654ec913` #234、`8b0729cf` #226 | vivo组件声明移除、原子岛协议隔离 | Android专有；iOS WidgetKit/ActivityKit单独验收。 |
-| `f0eb85f2` #265、`4e82a1a3` #267 | 本机loopback调试台及内存治理 | iOS DEBUG控制台已有接线；不计入公开用户功能或生产远程控制。 |
+| `f0eb85f2` #265、`4e82a1a3` #267 | 本机loopback调试台及内存治理 | iOS 已移除调试台，不对齐；依据：`Sleepy/debug` 目录不存在，`Sleepy/util/AppClock.swift` 注释写明调试台已下线移除，移除记录见 `docs/design/2026-11-06-ios-1064-features-design.md`。 |
 
 ## 目录三个精确差异
 

@@ -93,20 +93,20 @@ struct ReminderScreen: View {
                         // denied 引导: iOS 弹窗一次性, 再调 requestAuthorization
                         // 静默 false 不弹框 → 只能提示手动去系统设置开启通知。
                         if notifDenied {
-                            SubDivider()
+                            SettingsRowDivider(inset: 0)
                             NotifDeniedRow(onOpenSettings: { openNotificationSettings() })
                         }
                     }
 
                     if let snapshot = reliabilitySnapshot,
-                       !snapshot.notificationPermissionGranted || !snapshot.timeSensitiveAllowed {
+                       snapshot.needsPermissionAttention {
                         Button {
                             withAnimation { proxy.scrollTo("reminder_permissions", anchor: .bottom) }
                         } label: {
                             Text(L10n.t("settings_reminder_permissions_attention"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(colors.onSecondaryContainer)
-                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .frame(maxWidth: .infinity, minHeight: 48)
                                 .sleepyControlSurface(cornerRadius: SleepyShapes.large,
                                                       tint: colors.secondaryContainer, prominent: true)
                         }
@@ -147,24 +147,7 @@ struct ReminderScreen: View {
             }
         }
         .background(colors.background)
-        .overlay(alignment: .bottom) {
-            if let msg = snackMessage {
-                Text(msg)
-                    .font(.system(size: 14))
-                    .accessibilityIdentifier("table_reminder_snackbar")
-                    .foregroundColor(colors.onSurface)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(colors.surfaceContainerHighest)
-                    .cornerRadius(8)
-                    .padding(.bottom, 12)
-                    .task(id: msg) {
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        guard !Task.isCancelled else { return }
-                        withAnimation { snackMessage = nil }
-                    }
-            }
-        }
+        .sleepySnackbar($snackMessage, identifier: "table_reminder_snackbar")
         .task {
             // 进入页面即取一次快照
             await refreshReliabilitySnapshot()
@@ -234,7 +217,7 @@ struct ReminderScreen: View {
                             ReminderRescheduler.shared.request()
                         }
                     ))
-                    .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+                    .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
                     .tint(colors.primary)
                     .labelsHidden()
                     .accessibilityIdentifier("reminder_date_rules_toggle")
@@ -248,7 +231,7 @@ struct ReminderScreen: View {
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    SubDivider()
+                    SettingsRowDivider(inset: 0)
                     Text(L10n.format("reminder_date_rules_advanced_subtitle"))
                         .font(.system(size: 12))
                         .foregroundColor(colors.onSurfaceVariant)
@@ -323,7 +306,7 @@ struct ReminderScreen: View {
                 ReminderRescheduler.shared.request()
             }
             if dailyEnabled {
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_daily_today_toggle_title"),
                                   subtitle: L10n.format("reminder_daily_today_toggle_sub"),
                                   checked: $todayEnabled) {
@@ -344,7 +327,7 @@ struct ReminderScreen: View {
                     .padding(.bottom, 8)
                     .padding(.trailing, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_tomorrow_toggle_title"),
                                   subtitle: L10n.format("reminder_tomorrow_toggle_sub"),
                                   checked: $tomorrowEnabled) {
@@ -403,7 +386,7 @@ struct ReminderScreen: View {
                 ReminderRescheduler.shared.request()
             }
             if beforeClassEnabled {
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 // Free-input minutes field(★ debounce 500ms 持久化 — onChange 中经 debounce Task)
                 HStack {
                     Text(L10n.format("reminder_before_minutes_label"))
@@ -437,13 +420,13 @@ struct ReminderScreen: View {
                     .cornerRadius(SleepyTheme.fieldShape)
                 }
                 .padding(.vertical, 8)
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 Text(beforeClassPreviewText)
                     .font(.system(size: 12))
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                SubDivider()
+                SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_mode_banner"),
                                   subtitle: L10n.format("reminder_mode_banner_sub"),
                                   identifier: "reminder_notification_toggle",
@@ -453,7 +436,7 @@ struct ReminderScreen: View {
                     ReminderRescheduler.shared.request()
                 }
                 if #available(iOS 16.1, *) {
-                    SubDivider()
+                    SettingsRowDivider(inset: 0)
                     ReminderToggleRow(title: L10n.t("live_activity_title"),
                                       subtitle: L10n.t("live_activity_summary"),
                                       identifier: "reminder_live_activity_toggle",
@@ -464,7 +447,7 @@ struct ReminderScreen: View {
                         ReminderRescheduler.shared.request()
                     }
                     Text(L10n.t("live_activity_limits"))
-                        .font(.caption)
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(.horizontal, 4)
                         .padding(.bottom, 8)
@@ -480,14 +463,14 @@ struct ReminderScreen: View {
                                     ? "live_activity_schedule_fallback" : "live_activity_schedule_enable_notifications"))
                             }
                         }
-                        .font(.caption)
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(.horizontal, 16)
                         .accessibilityIdentifier("reminder_live_activity_schedule_status")
                     }
                     if !liveActivitiesAllowed {
                         Button(L10n.t("live_activity_permission")) { openNotificationSettings() }
-                            .font(.caption)
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.primary)
                             .buttonStyle(SleepyButtonStyle())
                             .accessibilityIdentifier("reminder_live_activity_settings")
@@ -536,28 +519,16 @@ struct ReminderScreen: View {
                         }
                         .accessibilityIdentifier("reminder_reliability_exact_alarm")
                 }
-                // 电池优化 ← snapshot.lowPowerModeActive(取反语义: 原版本 白名单 ≙ iOS 低电量未开)
-                Text(L10n.format("reminder_reliability_battery",
-                                 snapshot.lowPowerModeActive
-                                     ? L10n.format("reminder_reliability_missing")
-                                     : L10n.format("reminder_reliability_ready")))
+                // 低电量模式是系统级开关, 应用设置页里改不了, 只展示状态不做跳转
+                Text(L10n.format(snapshot.lowPowerModeStatusKey))
                     .font(.system(size: 12))
                     .foregroundColor(snapshot.lowPowerModeActive ? colors.primary : colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if snapshot.lowPowerModeActive,
-                           let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    }
                     .accessibilityIdentifier("reminder_reliability_battery")
                 // widgetBound/liveCardState/promotedOngoingAllowed: no-analog 行不渲染
             }
         } else {
-            Text(L10n.t("loading"))
-                .font(.system(size: 12))
-                .foregroundColor(colors.onSurfaceVariant)
+            SleepyLoadingIndicator(label: L10n.t("loading"))
         }
     }
 
@@ -589,11 +560,10 @@ struct ReminderScreen: View {
     }
 
     /// ← 原版本: 开 → 检查权限(未授权跳系统设置回读; 无系统级 DND 写 API, iOS 以
-    /// 通知抑制闸实现 — 开关只需落 prefs + syncFromPrefs); 关 → prefs + syncFromPrefs。
+    /// 通知抑制闸实现 — 投放时实时读取开关, 这里只需落 prefs)。
     private func onClassDndToggle(_ on: Bool) {
         classDndEnabled = on
         prefs.setClassDndEnabled(on)
-        ClassDndScheduler.shared.syncFromPrefs()
     }
 
     // ★ debounce 500ms: 分钟输入停止后持久化 + 重排(避免每键 cancelAll+scheduleAll)
@@ -617,49 +587,34 @@ struct ReminderScreen: View {
         let selectedTime = target == .today ? dailyTime : tomorrowTime
         let parts = selectedTime.split(separator: ":").compactMap { Int($0) }
         let defaultHour = target == .today ? 7 : 22   // ← 原 initialHour fallback (默认 07:00/22:00)
-        return ScrollView {
-            VStack(spacing: 0) {
-                Text(L10n.format("reminder_pick_time"))
-                    .font(.system(size: 24)) // ← 原 AlertDialog title headlineSmall 24sp Normal
-                    .foregroundColor(colors.onSurface)
-                    .padding()
-                DatePicker("", selection: $pickerTime, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .fixedSize(horizontal: false, vertical: true)
-                // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-                DialogActionButtons(
-                    confirmText: L10n.format("action_confirm"),
-                    onConfirm: {
-                        let f = DateFormatter()
-                        let cal = Calendar.autoupdatingCurrent
-                        f.locale = Locale(identifier: "en_US_POSIX")
-                        f.calendar = cal
-                        f.timeZone = cal.timeZone
-                        f.dateFormat = "HH:mm"
-                        let newTime = f.string(from: pickerTime)
-                        switch target {
-                        case .today:
-                            dailyTime = newTime
-                            prefs.setDailyReminderTime(newTime)
-                        case .tomorrow:
-                            tomorrowTime = newTime
-                            prefs.setTomorrowReminderTime(newTime)
-                        }
-                        ReminderRescheduler.shared.request()
-                        pickerTarget = nil
-                    },
-                    dismissText: L10n.format("action_cancel"),
-                    onDismiss: { pickerTarget = nil },
-                    // ← G5 锚点回归: HEAD 裸 HStack 按钮时代的 identifier
-                    //   (ReminderPermissionUITests test02/03 依赖), 色块重写后随参数穿入
-                    confirmIdentifier: "reminder_time_confirm",
-                    dismissIdentifier: "reminder_time_cancel"
-                )
-                .padding()
-            }
+        return WheelPickerSheet(title: L10n.format("reminder_pick_time"),
+                                confirmText: L10n.format("ok"),
+                                dismissText: L10n.format("cancel"),
+                                // UI 测试依赖的锚点 (ReminderPermissionUITests test02/03)
+                                confirmIdentifier: "reminder_time_confirm",
+                                dismissIdentifier: "reminder_time_cancel",
+                                onConfirm: {
+                                    let f = DateFormatter()
+                                    let cal = Calendar.autoupdatingCurrent
+                                    f.locale = Locale(identifier: "en_US_POSIX")
+                                    f.calendar = cal
+                                    f.timeZone = cal.timeZone
+                                    f.dateFormat = "HH:mm"
+                                    let newTime = f.string(from: pickerTime)
+                                    switch target {
+                                    case .today:
+                                        dailyTime = newTime
+                                        prefs.setDailyReminderTime(newTime)
+                                    case .tomorrow:
+                                        tomorrowTime = newTime
+                                        prefs.setTomorrowReminderTime(newTime)
+                                    }
+                                    ReminderRescheduler.shared.request()
+                                    pickerTarget = nil
+                                },
+                                onDismiss: { pickerTarget = nil }) {
+            DatePicker("", selection: $pickerTime, displayedComponents: .hourAndMinute)
         }
-        .sheetDetents([.height(400), .large])
         .onAppear {
             let cal = Calendar.autoupdatingCurrent
             pickerTime = cal.date(bySettingHour: parts.first ?? defaultHour,
@@ -803,7 +758,7 @@ enum ReminderPreviewLoader {
     }
 
     /// "H:mm" → 当日秒数; 非法 → nil。(TimeTableUtils.hmToSeconds 要求两位小时,
-    /// 不匹配 原版本 "H:mm" 模式 —— 与 ClassDndScheduler.courseInterval 的 Int 拆分同语义)
+    /// 不匹配 原版本 "H:mm" 模式 —— 按冒号拆分后转整数)
     static func hmmSeconds(_ s: String) -> Int? {
         let parts = s.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2 else { return nil }
@@ -1048,7 +1003,7 @@ private struct MasterToggleRow: View {
                 get: { masterEnabled },
                 set: { onToggle($0) }
             ))
-            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
             .tint(colors.primary)
             .labelsHidden()
             .accessibilityIdentifier("reminder_master_toggle")
@@ -1083,7 +1038,7 @@ private struct SubToggleRow: View {
                 get: { checked },
                 set: { onCheckedChange($0) }
             ))
-            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
             .tint(colors.primary)
             .labelsHidden()
             .modifier(OptionalToggleId(id: toggleId))
@@ -1179,7 +1134,7 @@ private struct ReminderToggleRow: View {
 
     private var toggle: some View {
         Toggle(title, isOn: Binding(get: { checked }, set: { onCheckedChange($0) }))
-            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: 0.12))
+            .toggleStyle(SleepyToggleStyle(disabledUncheckedBorderOpacity: SleepyTheme.Alpha.disabledContainer))
             .tint(colors.primary)
             .labelsHidden()
     }
@@ -1189,6 +1144,7 @@ private struct ReminderToggleRow: View {
 /// 唯一恢复 = 用户去系统设置开启通知。文案 + 直达「设置」按钮(Scheme 2 色块行风格)。
 private struct NotifDeniedRow: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var uiStyle
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -1204,14 +1160,16 @@ private struct NotifDeniedRow: View {
             Spacer(minLength: 8)
             Button(action: onOpenSettings) {
                 Text(L10n.format("action_settings"))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(colors.primary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(colors.primaryContainer)
-                    .cornerRadius(SleepyShapes.small)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(colors.onSecondaryContainer)
+                    .padding(.horizontal, 16)
+                    .frame(height: uiStyle == .liquidGlass ? nil : 48)
+                    .sleepyControlSurface(cornerRadius: SleepyShapes.large,
+                                          tint: colors.secondaryContainer, prominent: true)
             }
-            .buttonStyle(.plain)
+            .sleepyPlatformButtonStyle(prominent: true, cornerRadius: SleepyShapes.large)
+            .frame(minHeight: 48)
+            .tint(colors.secondaryContainer)
             .accessibilityIdentifier("reminder_notif_open_settings")
         }
         .padding(.vertical, 8)
@@ -1251,15 +1209,5 @@ private struct ReminderCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
-    }
-}
-
-// ← SubDivider
-private struct SubDivider: View {
-    @Environment(\.localWakeUpColors) private var colors
-    var body: some View {
-        Rectangle()
-            .fill(colors.outline.opacity(SleepyTheme.Alpha.hairline))
-            .frame(height: 1)
     }
 }

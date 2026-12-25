@@ -75,6 +75,21 @@ final class WatchAgendaCoreTests: XCTestCase {
         XCTAssertEqual(items[0].startLabel, "08:00–09:40")
     }
 
+    /// 表盘「下一节」时间线的每个开课时刻都要带上再下一节, 不能留空条目。
+    func testNextClassTimelineCarriesFollowingClassAtEachStart() {
+        let items = WatchAgendaCore.dayItems(table: table(), courses: [
+            course("C1", day: 4, startNode: 1),   // 08:00
+            course("C3", day: 4, startNode: 3)    // 10:00
+        ], date: d(2026, 11, 5, 7))
+        let timeline = WatchAgendaCore.nextClassTimeline(items: items, now: d(2026, 11, 5, 7))
+        XCTAssertEqual(timeline.map(\.date), [d(2026, 11, 5, 7), d(2026, 11, 5, 8), d(2026, 11, 5, 10)])
+        XCTAssertEqual(timeline.map { $0.next?.courseName }, ["C1", "C3", nil])
+
+        let midDay = WatchAgendaCore.nextClassTimeline(items: items, now: d(2026, 11, 5, 8, 30))
+        XCTAssertEqual(midDay.map(\.date), [d(2026, 11, 5, 8, 30), d(2026, 11, 5, 10)])
+        XCTAssertEqual(midDay.map { $0.next?.courseName }, ["C3", nil])
+    }
+
     func testDayItemsBeforeStartEmpty() {
         let t = table(startDate: "2026-12-01")   // 未开学
         XCTAssertEqual(WatchAgendaCore.dayItems(table: t, courses: [course("X", day: 4, startNode: 1)],
@@ -175,6 +190,25 @@ final class WatchAgendaCoreTests: XCTestCase {
         XCTAssertTrue(WatchAgendaCore.coursesOnCivilDay(day, table: table, courses: [row], transfers: []).isEmpty)
         XCTAssertEqual(WatchAgendaCore.coursesOnCivilDay(day, table: table, courses: [row], transfers: [],
             previewBeforeStart: true).map(\.courseName), ["First week class"])
+    }
+
+    func testWeekDayKeysKeepTheirDateWestOfShanghai() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        let monday = try XCTUnwrap(CourseOccurrences.parseDate("2026-09-07"))
+        let row = course("Monday", day: 1, startNode: 1, step: 1)
+        for name in ["America/Los_Angeles", "Europe/London", "Asia/Tokyo"] {
+            let zone = try XCTUnwrap(TimeZone(identifier: name))
+            NSTimeZone.default = zone
+            let day = WatchAgendaCore.civilDay(for: monday, deviceZone: zone)
+            XCTAssertEqual(day, monday, name)
+            XCTAssertEqual(WatchAgendaCore.coursesOnCivilDay(day, table: table(), courses: [row],
+                transfers: []).map(\.courseName), ["Monday"], name)
+            // 设备时刻仍按设备时区的年月日取民事日
+            let evening = try XCTUnwrap(CourseReminderCalendar(timeZone: zone)
+                .instant(on: monday, wallSeconds: 23 * 3600))
+            XCTAssertEqual(WatchAgendaCore.civilDay(for: evening, deviceZone: zone), monday, name)
+        }
     }
 
     // MARK: - currentClass / nextClass

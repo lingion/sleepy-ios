@@ -1,5 +1,5 @@
 // BackgroundReliabilityTests.swift — ← BackgroundReliabilityProbeTest.kt + BackgroundReliabilitySnapshotTest.kt
-// 覆盖: transport state 三分支短路 / factsSatisfied 组合 / probe 注入读取 / settings deep-link 返回语义
+// 覆盖: transport state 三分支短路 / factsSatisfied 组合 / probe 注入读取
 
 import XCTest
 @testable import Sleepy
@@ -25,6 +25,24 @@ final class BackgroundReliabilityTests: XCTestCase {
         let s = BackgroundReliabilitySnapshot(
             notificationPermissionGranted: true, timeSensitiveAllowed: true, lowPowerModeActive: false)
         XCTAssertEqual(s.reminderTransportState(), .ready)
+    }
+
+    func testUnsupportedTimeSensitiveDoesNotAskForAttention() {
+        let s = BackgroundReliabilitySnapshot(
+            notificationPermissionGranted: true, timeSensitiveAllowed: false,
+            lowPowerModeActive: false, timeSensitiveSupported: false)
+        XCTAssertFalse(s.needsPermissionAttention)
+        XCTAssertEqual(s.reminderTransportState(), .ready)
+        XCTAssertTrue(s.backgroundPermissionFactsSatisfied())
+    }
+
+    func testLowPowerModeRowDescribesLowPowerState() {
+        let on = BackgroundReliabilitySnapshot(
+            notificationPermissionGranted: true, timeSensitiveAllowed: true, lowPowerModeActive: true)
+        let off = BackgroundReliabilitySnapshot(
+            notificationPermissionGranted: true, timeSensitiveAllowed: true, lowPowerModeActive: false)
+        XCTAssertEqual(on.lowPowerModeStatusKey, "reminder_low_power_on")
+        XCTAssertEqual(off.lowPowerModeStatusKey, "reminder_low_power_off")
     }
 
     // MARK: - ← BackgroundReliabilitySnapshotTest: 组合事实
@@ -66,14 +84,5 @@ final class BackgroundReliabilityTests: XCTestCase {
         )
         let unsupported = await probe.snapshot()
         XCTAssertFalse(unsupported.timeSensitiveSupported)
-    }
-
-    // MARK: - ← BatteryOptimizationIntentsTest: Boolean 返回语义(全败落空)
-
-    func testOpenSettingsReturnsTrueWhenOpenerInvoked() {
-        var opened: URL?
-        let ok = BatteryOptimizationIntents.openAppSettings(opener: { opened = $0 })
-        XCTAssertTrue(ok)
-        XCTAssertEqual(opened?.absoluteString, UIApplication.openSettingsURLString)
     }
 }

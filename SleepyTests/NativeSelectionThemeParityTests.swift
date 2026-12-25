@@ -78,7 +78,7 @@ final class NativeSelectionThemeParityTests: XCTestCase {
             let host = try hosted(content, size: CGSize(width: 100, height: 240))
             defer { host.window.isHidden = true }
             let picture = attach(host.controller.view, name: "native-rail-\(pinned ? "combined" : "plain")")
-            XCTAssertGreaterThan(try countPixels(in: picture, matching: UIColor(scheme.onPrimaryContainer)), 8,
+            XCTAssertGreaterThan(try countPixels(in: picture, matching: UIColor(scheme.onSecondaryContainer)), 8,
                                  "The native rail selected icon must use the Material foreground")
         }
     }

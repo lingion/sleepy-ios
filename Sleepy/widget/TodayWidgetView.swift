@@ -79,7 +79,7 @@ struct TodayWidgetProvider: TimelineProvider {
     static func loadNextDayData(kind: String, current: WidgetData, from now: Date,
                                 overrideTableId: Int64? = nil, navKey: String? = nil) async -> WidgetData? {
         let effectiveNavKey = navKey ?? TodayDateNavStore.widgetKey(kind: kind, tableId: overrideTableId)
-        guard AppPrefs.shared.isNearestBusyDay(), !TodayDateNavStore.hasNavigation(effectiveNavKey),
+        guard AppPrefs.shared.isNearestBusyDay(), !TodayDateNavStore.hasNavigation(effectiveNavKey, now),
               let rollover = rolloverDate(data: current, from: now) else { return nil }
         let candidate = await TodayWidgetLoader.loadData(kind: kind, now: rollover,
                                                          overrideTableId: overrideTableId,
@@ -278,24 +278,25 @@ struct TodayWidgetEntryView: View {
     private func todayNavButtons(data: WidgetData, scheme: WidgetScheme,
                                  compact: Bool, interactive: Bool, navKey: String) -> some View {
         let spacing: CGFloat = compact ? 4 : 6
+        let shownDay = TodayDateNavStore.localEpochDay(data.date)
         HStack(spacing: spacing) {
             todayNavButton(systemName: "chevron.left", labelKey: "today_nav_prev_day",
-                           delta: -1, navKey: navKey, scheme: scheme,
+                           delta: -1, navKey: navKey, shownDay: shownDay, scheme: scheme,
                            compact: compact, interactive: interactive)
             if !data.isToday {
                 todayNavButton(systemName: "arrow.counterclockwise", labelKey: "today_nav_back_to_today",
-                               delta: 0, navKey: navKey, scheme: scheme,
+                               delta: 0, navKey: navKey, shownDay: shownDay, scheme: scheme,
                                compact: compact, interactive: interactive)
             }
             todayNavButton(systemName: "chevron.right", labelKey: "today_nav_next_day",
-                           delta: 1, navKey: navKey, scheme: scheme,
+                           delta: 1, navKey: navKey, shownDay: shownDay, scheme: scheme,
                            compact: compact, interactive: interactive)
         }
     }
 
     @ViewBuilder
     private func todayNavButton(systemName: String, labelKey: String, delta: Int,
-                                navKey: String, scheme: WidgetScheme,
+                                navKey: String, shownDay: Int, scheme: WidgetScheme,
                                 compact: Bool, interactive: Bool) -> some View {
         let size = CGSize(width: compact ? 24 : 34, height: compact ? 22 : 26)
         let label = Image(systemName: systemName)
@@ -310,17 +311,17 @@ struct TodayWidgetEntryView: View {
         if interactive {
 #if compiler(>=5.9)
             if #available(iOS 17.0, *) {
-                Button(intent: TodayNavIntent(delta: delta, widgetKey: navKey)) {
+                Button(intent: TodayNavIntent(delta: delta, widgetKey: navKey, shownDay: shownDay)) {
                     label
                 }
                 .buttonStyle(.plain)
             } else {
-                Link(destination: TodayDateNavStore.navURL(delta: delta, widgetKey: navKey)) {
+                Link(destination: TodayDateNavStore.navURL(delta: delta, widgetKey: navKey, shownDay: shownDay)) {
                     label
                 }
             }
 #else
-            Link(destination: TodayDateNavStore.navURL(delta: delta, widgetKey: navKey)) {
+            Link(destination: TodayDateNavStore.navURL(delta: delta, widgetKey: navKey, shownDay: shownDay)) {
                 label
             }
 #endif
