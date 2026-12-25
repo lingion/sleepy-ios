@@ -802,8 +802,9 @@ private struct WidgetEditScheduleSection: View {
                         .accessibilityHidden(false)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, SettingsLayout.rowInset)
+            .frame(minHeight: SettingsLayout.minRowHeight)
             .background(selected ? colors.primaryContainer : colors.surfaceContainer)
         }
         .buttonStyle(SleepyButtonStyle())
@@ -878,8 +879,9 @@ private struct WidgetEditAliasSection: View {
                         .accessibilityHidden(false)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, SettingsLayout.rowInset)
+            .frame(minHeight: SettingsLayout.minRowHeight)
             .background(selected ? colors.primaryContainer : colors.surfaceContainer)
         }
         .buttonStyle(SleepyButtonStyle())
