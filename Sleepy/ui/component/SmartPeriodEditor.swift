@@ -266,7 +266,7 @@ private struct AssignmentGroupSection: View {
                     .fill(groupColor)
                     .frame(width: 10, height: 10)
                 Text(headerText)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                     .padding(.leading, 8)                          // ← 原 chip 后显式 Spacer(8.dp)
                     .frame(maxWidth: .infinity, alignment: .leading) // ← 原 名称 weight(1f) 吃满剩余宽度
