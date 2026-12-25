@@ -27,7 +27,7 @@ struct WidgetAddGuideSheet: View {
                     // 组件名行: 名称 + 复制按钮(搜桌面小组件库用)
                     HStack(spacing: 8) {
                         Text(L10n.format("widget_guide_search_hint", searchName))
-                            .font(.system(size: 14))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.onSurface)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button {
@@ -38,7 +38,7 @@ struct WidgetAddGuideSheet: View {
                                 AndroidSettingsIcon(name: .contentCopy, size: 20)
                                 Text(copied ? L10n.format("copied")
                                             : L10n.format("widget_guide_copy_name"))
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SleepyTypography.labelLarge)
                             }
                             .foregroundColor(colors.primary)
                         }
@@ -47,10 +47,10 @@ struct WidgetAddGuideSheet: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, 24)
 
                     Text(displayName)
-                        .font(SettingsLayout.headingStyle)
+                        .font(SettingsLayout.contentNameStyle)
                         .foregroundColor(colors.onSurface)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
@@ -86,13 +86,13 @@ struct WidgetAddGuideSheet: View {
     private func stepRow(number: Int, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
-                .font(.system(size: 14, weight: .semibold))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(colors.onPrimary)
                 .frame(width: 24, height: 24)
                 .background(colors.primary)
                 .clipShape(Circle())
             Text(text)
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

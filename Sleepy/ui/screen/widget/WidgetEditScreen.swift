@@ -248,9 +248,8 @@ struct WidgetEditAppearanceSection: View {
     var body: some View {
         if Self.appliesTo(kind: scope.kind) {
             VStack(alignment: .leading, spacing: SettingsLayout.headerGap) {
-                Text(L10n.format("widget_appearance_section_title"))
-                    .font(SettingsLayout.headingStyle)
-                    .foregroundColor(colors.onSurface)
+                SectionHeader(title: L10n.format("widget_appearance_section_title"))
+                    .padding(.horizontal, SettingsLayout.cardInset)
                     .accessibilityIdentifier("widget_appearance_heading")
 
                 if !wideGridPreview {
@@ -737,11 +736,10 @@ private struct WidgetEditScheduleSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L10n.format("widget_edit_section_schedule"))
-                .font(SettingsLayout.headingStyle)
-                .foregroundColor(colors.onSurface)
+            SectionHeader(title: L10n.format("widget_edit_section_schedule"))
+                .padding(.horizontal, SettingsLayout.cardInset)
                 .accessibilityIdentifier("widget_edit_schedule_heading")
-            Spacer().frame(height: 8)
+            Spacer().frame(height: SettingsLayout.headerGap)
             // ← Surface(shape 16dp, surfaceContainer): 纵向 padding 4dp + 行列
             VStack(spacing: 0) {
                 if style == .liquidGlass {
@@ -823,11 +821,10 @@ private struct WidgetEditAliasSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L10n.format("widget_edit_section_alias"))
-                .font(SettingsLayout.headingStyle)
-                .foregroundColor(colors.onSurface)
+            SectionHeader(title: L10n.format("widget_edit_section_alias"))
+                .padding(.horizontal, SettingsLayout.cardInset)
                 .accessibilityIdentifier("widget_edit_alias_heading")
-            Spacer().frame(height: 8)
+            Spacer().frame(height: SettingsLayout.headerGap)
             // ← Surface(shape 16dp, surfaceContainer): 纵向 padding 4dp + 两行 optionRow
             VStack(spacing: 0) {
                 if style == .liquidGlass {
@@ -911,10 +908,9 @@ struct WidgetEditCompactWindowSection: View {
     var body: some View {
         if Self.appliesTo(kind: scope.kind, family: scope.family) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.format("widget_edit_compact_title"))
-                    .font(SettingsLayout.headingStyle)
-                    .foregroundColor(colors.onSurface)
-                Spacer().frame(height: 8)
+                SectionHeader(title: L10n.format("widget_edit_compact_title"))
+                    .padding(.horizontal, SettingsLayout.cardInset)
+                Spacer().frame(height: SettingsLayout.headerGap)
                 VStack(spacing: 0) {
                     if style == .liquidGlass {
                         VStack(alignment: .leading, spacing: 4) {

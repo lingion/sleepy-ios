@@ -76,7 +76,7 @@ struct WidgetGalleryScreen: View {
         VStack(spacing: 10) {
             HStack {
                 Text(L10n.format(group.primary.variant.displayNameKey))
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(SettingsLayout.cardTitleStyle)
                 Spacer()
                 Button {
                     withAnimation { expandedGroupKey = nil }
@@ -102,7 +102,7 @@ struct WidgetGalleryScreen: View {
                 }
             }
         }
-        .padding(14)
+        .padding(SettingsLayout.cardInset)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
         .accessibilityIdentifier("widget_gallery_expanded_\(group.id)")
@@ -150,7 +150,7 @@ private struct GalleryCard: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
                 Text(title ?? L10n.format(card.variant.displayNameKey))
-                    .font(SleepyTypography.titleSmall)
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
