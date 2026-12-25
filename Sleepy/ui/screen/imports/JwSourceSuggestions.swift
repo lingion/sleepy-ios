@@ -16,7 +16,7 @@ struct JwSourceSuggestions: View {
                     if let minutes = JwSgSourceMetadata.strictInteger(config["defaultBreakDuration"]) { Text(L10n.format("jw_source_break_minutes", String(minutes))) }
                     if let day = JwSgSourceMetadata.strictInteger(config["firstDayOfWeek"]) { Text(L10n.format("jw_source_first_weekday", DateUtils.localizedDay(day))) }
                 }
-            }.font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+            }.font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
         }
     }
 }

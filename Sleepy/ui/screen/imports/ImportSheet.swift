@@ -99,7 +99,7 @@ struct ImportErrorDialog: View {
                                  onConfirm: onDismiss,
                                  confirmIdentifier: "import_error_dismiss"))) {
             Text(message)
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.error)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("import_error_message")
@@ -240,7 +240,7 @@ struct ImportSheet: View {
                     }.disabled(!canImport)
                     if !state.tables.contains(where: { $0.id == targetTableId }) {
                         Text(L10n.format("manage_no_table_hint"))
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                             .padding(16)
                             .accessibilityIdentifier("import_invalid_target_hint")
@@ -268,7 +268,7 @@ struct ImportSheet: View {
                             prepareImport(inputText, presentationDelay: true)
                         } label: {
                             Text(isParsing ? L10n.format("import_parsing") : L10n.format("import_preview"))
-                                .font(.system(size: 14, weight: .medium))
+                                .font(SleepyTypography.labelLarge)
                                 .foregroundColor(colors.onPrimary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: style == .liquidGlass ? nil : 48)
@@ -312,10 +312,8 @@ struct ImportSheet: View {
 
                 // 支持的导入类型
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(L10n.format("import_supported_formats"))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(colors.onSurface)
-                        .padding(.bottom, 8)
+                    SectionHeader(title: L10n.format("import_supported_formats"))
+                        .padding(.bottom, SettingsLayout.headerGap)
                     FormatRow(id: "format_help_plain", name: L10n.format("format_plain"), desc: L10n.format("format_plain_desc")) {
                         detailFormat = .plain
                     }
@@ -342,7 +340,7 @@ struct ImportSheet: View {
 
                 Spacer().frame(height: 24)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, SettingsLayout.pageInset)
             .padding(.vertical, 8)
             .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
             .background {
@@ -957,7 +955,7 @@ struct ImportSheet: View {
                 let sources = viewModel.state.tables.filter { $0.id != targetTableId }
                 if sources.isEmpty {
                     Text(L10n.format("add_course_no_source"))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .accessibilityIdentifier("add_course_no_source")
                 }
@@ -975,7 +973,7 @@ struct ImportSheet: View {
                         } catch { errorMsg = error.localizedDescription }
                     } label: {
                         Text(table.name)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.primary)
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     }
@@ -985,7 +983,7 @@ struct ImportSheet: View {
                 }
                 if let errorMsg {
                     Text(errorMsg)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.error)
                         .accessibilityIdentifier("import_source_error")
                 }
@@ -1134,7 +1132,7 @@ private struct ImportMethodRow: View {
                     .background(colors.primaryContainer)
                     .cornerRadius(SleepyShapes.medium)
                 Text(label)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 if let trailing = trailing {
@@ -1169,16 +1167,16 @@ private struct FormatRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Text("•")
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.primary)
                 .padding(.top, 2)
                 .padding(.trailing, 8)
             Text(name)
-                .font(.system(size: 12, weight: .medium))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
                 .frame(width: 110, alignment: .leading)
             Text(desc)
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)   // ← 原 weight(1f)
             if let onDetail {
@@ -1214,25 +1212,25 @@ private struct FormatDetailDialog: View {
         )) {
             VStack(alignment: .leading, spacing: 16) {
                     Text(format.whenText)
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .accessibilityIdentifier("format_help_when")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.format("format_help_spec")).font(SleepyTypography.titleSmall)
+                    Text(L10n.format("format_help_spec")).font(SettingsLayout.cardTitleStyle)
                     ForEach(format.specItems, id: \.self) { item in
                         HStack(alignment: .top, spacing: 8) {
                             Text("•")
-                                .font(.system(size: 12))
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.primary)
                                 .padding(.top, 2)
                             Text(item)
-                                .font(.system(size: 12)) // ← 原 bodySmall 12
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onSurface)
                         }
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.format("format_help_example")).font(SleepyTypography.titleSmall)
+                    Text(L10n.format("format_help_example")).font(SettingsLayout.cardTitleStyle)
                     Text(format.exampleText)
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundColor(colors.onSurface)
@@ -1242,10 +1240,10 @@ private struct FormatDetailDialog: View {
                 if format == .plain {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(L10n.format("ai_prompt_title"))
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(SettingsLayout.cardTitleStyle)
                                 .foregroundColor(colors.onPrimaryContainer)
                             Text(L10n.format("ai_prompt_hint"))
-                                .font(.system(size: 12))
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onPrimaryContainer)
                             Text(ImportFormatKey.aiPromptText)
                                 .font(.system(size: 11, design: .monospaced))
@@ -1261,7 +1259,7 @@ private struct FormatDetailDialog: View {
                                 HStack(spacing: 6) {
                                     AndroidSettingsIcon(name: .contentCopy, size: 16)   // ← 原 ContentCopy 16dp
                                     Text(copiedPrompt ? L10n.format("copied") : L10n.format("copy_prompt"))
-                                        .font(.system(size: 14, weight: .medium))   // ← labelLarge 14sp Medium
+                                        .font(SleepyTypography.labelLarge)
                                 }
                                 .foregroundColor(colors.onPrimaryContainer)
                                 .frame(maxWidth: .infinity)
@@ -1317,7 +1315,7 @@ struct ImportPreviewDialog: View {
                     Text(preview.targetTableId == 0
                          ? L10n.format("import_new_table_hint")
                          : L10n.format("import_target_table", preview.targetTableName))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(preview.targetTableId == 0 ? colors.primary : colors.onSurfaceVariant)
                     HStack(spacing: 8) {
                         PreviewMetricCard(label: L10n.format("import_courses"), value: "\(preview.incomingCount)",
@@ -1342,11 +1340,11 @@ struct ImportPreviewDialog: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12).background(colors.surfaceContainer).cornerRadius(SleepyShapes.large)
                     if !preview.multiLocationWarnings.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.format("import_multi_location_warning")).font(.system(size: 14, weight: .medium))
-                            ForEach(preview.multiLocationWarnings.prefix(5), id: \.self) { Text("• \($0)").font(.system(size: 12)) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.format("import_multi_location_warning")).font(SettingsLayout.cardTitleStyle)
+                            ForEach(preview.multiLocationWarnings.prefix(5), id: \.self) { Text("• \($0)").font(SettingsLayout.descriptionStyle) }
                             if preview.multiLocationWarnings.count > 5 {
-                                Text(L10n.format("more_unexpanded", preview.multiLocationWarnings.count - 5)).font(.system(size: 11))
+                                Text(L10n.format("more_unexpanded", preview.multiLocationWarnings.count - 5)).font(SleepyTypography.labelSmall)
                             }
                         }
                         .foregroundColor(colors.onSecondaryContainer)
@@ -1354,28 +1352,28 @@ struct ImportPreviewDialog: View {
                         .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
                     }
                     if !preview.conflicts.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.format("import_conflicts")).font(.system(size: 14, weight: .medium))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.format("import_conflicts")).font(SettingsLayout.cardTitleStyle)
                             ForEach(preview.conflicts.prefix(3)) { conflict in
                                 Text(L10n.format("import_conflict_line", conflict.incoming.courseName, conflict.existing.courseName,
                                                  DateUtils.localizedDay(conflict.incoming.day), conflict.incoming.nodeString(isShort: true)))
-                                    .font(.system(size: 12))
+                                    .font(SettingsLayout.descriptionStyle)
                             }
                             if preview.conflicts.count > 3 {
-                                Text(L10n.format("import_conflict_more", preview.conflicts.count - 3)).font(.system(size: 11))
+                                Text(L10n.format("import_conflict_more", preview.conflicts.count - 3)).font(SleepyTypography.labelSmall)
                             }
                         }
                         .foregroundColor(colors.onSurfaceVariant)
                     }
                     if !preview.parseResult.droppedLines.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.format("import_dropped_title", preview.parseResult.droppedLines.count)).font(.system(size: 14, weight: .medium))
-                            Text(L10n.format("import_dropped_hint")).font(.system(size: 12))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.format("import_dropped_title", preview.parseResult.droppedLines.count)).font(SettingsLayout.cardTitleStyle)
+                            Text(L10n.format("import_dropped_hint")).font(SettingsLayout.descriptionStyle)
                             ForEach(preview.parseResult.droppedLines.prefix(3), id: \.self) {
                                 Text("• \($0)").font(.system(size: 12, design: .monospaced))
                             }
                             if preview.parseResult.droppedLines.count > 3 {
-                                Text(L10n.format("import_conflict_more", preview.parseResult.droppedLines.count - 3)).font(.system(size: 11))
+                                Text(L10n.format("import_conflict_more", preview.parseResult.droppedLines.count - 3)).font(SleepyTypography.labelSmall)
                             }
                         }
                         .foregroundColor(colors.onErrorContainer)
@@ -1383,11 +1381,11 @@ struct ImportPreviewDialog: View {
                         .padding(12).background(colors.errorContainer).cornerRadius(SleepyShapes.large)
                     }
                     if !prominentParserWarnings && !preview.parseResult.warnings.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.format("import_warnings_title")).font(.system(size: 14, weight: .medium))
-                            ForEach(preview.parseResult.warnings.prefix(4), id: \.self) { Text("• \($0)").font(.system(size: 12)) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.format("import_warnings_title")).font(SettingsLayout.cardTitleStyle)
+                            ForEach(preview.parseResult.warnings.prefix(4), id: \.self) { Text("• \($0)").font(SettingsLayout.descriptionStyle) }
                             if preview.parseResult.warnings.count > 4 {
-                                Text(L10n.format("import_conflict_more", preview.parseResult.warnings.count - 4)).font(.system(size: 11))
+                                Text(L10n.format("import_conflict_more", preview.parseResult.warnings.count - 4)).font(SleepyTypography.labelSmall)
                             }
                         }
                         .foregroundColor(colors.onSecondaryContainer)
@@ -1412,17 +1410,17 @@ struct ImportPreviewDialog: View {
             VStack(spacing: 12) {
             if courseDecision {
                 Toggle(isOn: $decision.backupOriginal) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.format("import_backup_original")).font(.system(size: 16))
-                        Text(L10n.format("import_backup_original_sub")).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                        Text(L10n.format("import_backup_original")).font(SettingsLayout.itemStyle)
+                        Text(L10n.format("import_backup_original_sub")).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     }
                 }
                 .toggleStyle(SleepyToggleStyle(showsLabel: true)).tint(colors.primary)
                 .accessibilityIdentifier("import_preview_backup")
                 Toggle(isOn: $decision.appendConflicts) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.format("import_append_conflicts_option")).font(.system(size: 16))
-                        Text(L10n.format("import_append_conflicts_option_sub")).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                        Text(L10n.format("import_append_conflicts_option")).font(SettingsLayout.itemStyle)
+                        Text(L10n.format("import_append_conflicts_option_sub")).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     }
                 }
                 .toggleStyle(SleepyToggleStyle(showsLabel: true)).tint(colors.primary)
@@ -1456,7 +1454,7 @@ struct ImportPreviewDialog: View {
                     onApply(.appendAll)
                 } label: {
                     Text(L10n.format("import_append_conflict"))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SleepyTypography.labelLarge)
                         .lineLimit(1)   // ← 原 maxLines = 1
                         .foregroundColor(colors.onErrorContainer)
                         .frame(maxWidth: .infinity)
@@ -1475,7 +1473,7 @@ struct ImportPreviewDialog: View {
                 onApply(.replaceCurrent)
             } label: {
                 Text(L10n.format("import_overwrite"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onErrorContainer)
                     .frame(maxWidth: .infinity)
                     .frame(height: style == .liquidGlass ? nil : 48)
@@ -1522,7 +1520,7 @@ private struct PrimaryDialogButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(colors.onPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -1562,7 +1560,7 @@ private struct PreviewMetricCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 11, weight: .medium))   // ← labelSmall 11sp Medium
+                .font(SleepyTypography.labelSmall)
                 .foregroundColor(fg.opacity(SleepyTheme.Alpha.highContent))
             Text(value)
                 .font(.system(size: 22, weight: .bold))   // ← titleLarge 22sp Bold
@@ -1583,12 +1581,12 @@ private struct PreviewInfoRow: View {
     let value: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
             Text(label)
-                .font(.system(size: 11, weight: .medium))   // ← labelSmall 11sp Medium
+                .font(SleepyTypography.labelSmall)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(value)
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
                 .accessibilityIdentifier("import_info_\(label)")
         }
@@ -1644,22 +1642,22 @@ private struct ImportConfirmDialog: View {
                                 dismissIdentifier: "import_dialog_back"))) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.format("export_course_count", courses.count))
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("import_confirm_course_count")
                 if !droppedLines.isEmpty {
                     Text(L10n.format("import_dropped_title", droppedLines.count))
-                        .font(.system(size: 14)).foregroundColor(colors.error)
+                        .font(SettingsLayout.itemStyle).foregroundColor(colors.error)
                         .accessibilityIdentifier("import_confirm_dropped")
                     ForEach(droppedLines.prefix(3), id: \.self) {
-                        Text($0).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+                        Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     }
                 }
                 ForEach(warnings, id: \.self) {
-                    Text($0).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+                    Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                 }
                 Text(L10n.format("import_confirm_body"))
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
 
                 if showTableName {
@@ -1678,7 +1676,7 @@ private struct ImportConfirmDialog: View {
 
                 if let localError = localError {
                     Text(localError)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.error)
                 }
 
@@ -1814,7 +1812,7 @@ private struct PurePeriodImportDialog: View {
                                 dismissIdentifier: "import_pure_period_dismiss"))) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.format("period_table_import_body"))
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 VStack(alignment: .leading, spacing: 4) {
                     FieldTextField(text: $name, label: L10n.format("period_table_name_label"),
@@ -1823,7 +1821,7 @@ private struct PurePeriodImportDialog: View {
                             .strokeBorder(nameTaken ? colors.error : Color.clear, lineWidth: 1))
                     if nameTaken {
                         Text(L10n.format("period_table_name_taken"))
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.error)
                     }
                 }

@@ -273,7 +273,7 @@ struct SchoolSelectScreen: View {
                 .padding(.vertical, 8)
 
             Text(L10n.format("school_pinyin_hint"))
-                .font(.system(size: 12))   // ← M3 supportingText bodySmall 12sp
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // ← M3 supporting 文案缩进 = 字段内 16 + 屏幕边 16 = 32
@@ -287,16 +287,16 @@ struct SchoolSelectScreen: View {
                                  viewModel.schools.count,
                                  viewModel.schools.filter { $0.isSupported && $0.canImport }.count,
                                  viewModel.schools.filter { $0.isUnverified }.count))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text(L10n.format("jw_school_match_count", filtered.count))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.primary)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, SettingsLayout.pageInset)
             .padding(.vertical, 4)
 
             if isUrl {
@@ -312,7 +312,7 @@ struct SchoolSelectScreen: View {
                     }
                 } else {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 2) {
+                        LazyVStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                             ForEach(urlSelections, id: \.stableKey) { school in
                                 SchoolRow(school: school, onDiagnoseSchool: { onDiagnoseSchool(school) }) {
                                     onSchoolSelected(school)
@@ -328,7 +328,7 @@ struct SchoolSelectScreen: View {
 
             if filtered.isEmpty && !isUrl {
                 Text(viewModel.schools.isEmpty ? L10n.format("loading") : L10n.format("no_school_found"))
-                    .font(.system(size: 16))   // ← 原 无 style 参数 = bodyLarge 16
+                    .font(SleepyTypography.bodyLarge)
                     .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !(isUrl && filtered.isEmpty) {
@@ -343,12 +343,10 @@ struct SchoolSelectScreen: View {
                     HStack(alignment: .top, spacing: 0) {
                         // 学校列表
                         ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 2) {
+                            LazyVStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                 if showRecommendations && !recentSchools.isEmpty {
-                                    Text(L10n.t("jw_recent_schools"))
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(colors.onSurfaceVariant)
-                                        .padding(.top, 12)
+                                    SectionHeader(title: L10n.t("jw_recent_schools"))
+                                        .padding(.top, 8)
                                     ForEach(recentSchools, id: \.stableKey) { school in
                                         SchoolRow(school: school, onDiagnoseSchool: { onDiagnoseSchool(school) }) {
                                             onSchoolSelected(school)
@@ -493,12 +491,12 @@ private struct PossibleSchoolsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(L10n.t("possible_schools"))
-                        .font(.system(size: 16, weight: .medium))   // ← titleMedium 16sp
-                        .foregroundColor(colors.primary)
+                        .font(SettingsLayout.cardTitleStyle)
+                        .foregroundColor(colors.onSurface)
                     Text(subtitle)
-                        .font(.system(size: 12))                    // ← bodySmall 12sp
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 Spacer()
@@ -518,11 +516,11 @@ private struct PossibleSchoolsCard: View {
             if case .ready = state {
                 if schools.isEmpty {
                     Text(isLoadingSchools ? L10n.t("loading") : L10n.t("school_location_no_matches"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .padding(.top, 8)
                 } else {
                     Text(L10n.t("school_location_city_hint"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(.top, 8)
                     let visible = isExpanded ? schools : Array(schools.prefix(5))
@@ -572,19 +570,11 @@ private struct PossibleSchoolsCard: View {
 
 // ← SectionHeader(首字母)
 private struct SchoolSectionHeader: View {
-    @Environment(\.localWakeUpColors) private var colors
     let letter: String
 
     var body: some View {
-        Text(letter)
-            .font(.system(size: 14, weight: .bold))
-            .foregroundColor(colors.primary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 2)
-            .background(colors.primaryContainer.opacity(SleepyTheme.Alpha.hairline))
-            .cornerRadius(SleepyShapes.extraSmall)
+        SectionHeader(title: letter)
             .padding(.vertical, 8)
-            .padding(.horizontal, 4)
             // 滚动派生高亮的观测点: 上报 header 在列表坐标系的 minY(← firstVisibleItemIndex)
             .background(
                 GeometryReader { geo in
@@ -733,11 +723,11 @@ private struct SchoolRow: View {
                 .frame(width: 36, height: 36)
                 .background(colors.primaryContainer)
                 .cornerRadius(SleepyShapes.small)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 HStack(spacing: 6) {
                     schoolStatusBadge
                     Text(school.name)
-                        .font(.system(size: 16, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(isClickable ? colors.onSurface : colors.onSurfaceVariant)
                 }
                 if !school.url.isEmpty {
@@ -745,7 +735,7 @@ private struct SchoolRow: View {
                          school.url.replacingOccurrences(of: "https://", with: "")
                              .replacingOccurrences(of: "http://", with: "")
                              .trimmingCharacters(in: CharacterSet(charactersIn: "/")))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .lineLimit(1)
                 }
@@ -789,7 +779,7 @@ private struct SchoolRow: View {
 
     private func badge(label: String, background: Color, foreground: Color) -> some View {
         Text(label)
-            .font(.system(size: 11))
+            .font(SleepyTypography.labelSmall)
             .foregroundColor(foreground)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -813,12 +803,12 @@ private struct CustomUrlEntryRow: View {
                     .frame(width: 36, height: 36)
                     .background(colors.primary)
                     .cornerRadius(SleepyShapes.small)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(L10n.format("custom_url_entry"))
-                        .font(.system(size: 16, weight: .medium))   // ← bodyLarge Medium 16sp
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.primary)
                     Text(L10n.format("custom_url_entry_hint"))
-                        .font(.system(size: 12))                    // ← bodySmall 12sp
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .lineLimit(1)
                 }
@@ -860,27 +850,27 @@ private struct UrlDirectRow: View {
                     .frame(width: 36, height: 36)
                     .background(colors.primary)
                     .cornerRadius(SleepyShapes.small)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(L10n.format("url_direct_login"))
-                        .font(.system(size: 16, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.primary)
                         .accessibilityIdentifier("url_direct_row")
                     Text(url)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .lineLimit(1)
                     if let matched = matchedSchool {
                         // issue #25: 域名映射命中目录条目时, 显示学校名, 比协议名更可确认
                         Text(L10n.format("url_match_school", matched.name))
-                            .font(.system(size: 11))   // ← labelSmall 11sp 常规
+                            .font(SleepyTypography.labelSmall)
                             .foregroundColor(colors.primary)
                     } else if let proto = protocolType {
                         Text("\(L10n.format("url_detected")) \(JwProtocol.displayName(proto))")
-                            .font(.system(size: 11))   // ← labelSmall 11sp 常规
+                            .font(SleepyTypography.labelSmall)
                             .foregroundColor(colors.primary)
                     } else {
                         Text(L10n.format("url_auto_detect"))
-                            .font(.system(size: 11))   // ← labelSmall 11sp 常规
+                            .font(SleepyTypography.labelSmall)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                 }

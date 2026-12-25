@@ -380,10 +380,10 @@ struct JwWebViewLoginScreen: View {
                 // 主题下不知道下一步该干什么。补回同样两行文案, 跟随按钮一起拖动停靠。
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.format(diagnosticOnly ? "jw_diag_capture_hint" : "jw_after_login"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     Text(JwCaptureGuidance.navigationHint(for: school.type))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SleepyTypography.labelLarge)
                         .foregroundColor(colors.onSurface)
                 }
                 .padding(.horizontal, 14)
@@ -396,7 +396,7 @@ struct JwWebViewLoginScreen: View {
                         AndroidSettingsIcon(name: .checkCircle, size: 22)
                         Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                     }
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled) : colors.onPrimary)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
@@ -601,10 +601,10 @@ struct JwWebViewLoginScreen: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.format(diagnosticOnly ? "jw_diag_capture_hint" : "jw_after_login"))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 Text(JwCaptureGuidance.navigationHint(for: school.type))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onSurface)
             }
             Spacer()
@@ -613,7 +613,7 @@ struct JwWebViewLoginScreen: View {
                     AndroidSettingsIcon(name: .checkCircle, size: 24)   // ← 原 CheckCircle 默认 24dp
                     Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                 }
-                .font(.system(size: 14, weight: .medium))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(webViewCoordinator == nil
                     ? colors.onSurface.opacity(SleepyTheme.Alpha.disabled)   // ← 原 disabled: onSurface 38%
                     : colors.onPrimary)
