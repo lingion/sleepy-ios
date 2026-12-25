@@ -64,11 +64,11 @@ struct ScheduleConflictBottomSheet: View {
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.t("schedule_conflict_dialog_title"))
-                .font(.system(size: 16, weight: .semibold))
+                .font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onSurface)
             Spacer().frame(height: 8)
             Text(L10n.format("schedule_conflict_dialog_summary", periodTableName, summaryTail))
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             Spacer().frame(height: 20)
         }
@@ -108,7 +108,7 @@ struct ScheduleConflictBottomSheet: View {
         } label: {
             Text(L10n.t("cancel"))
                 // ← labelLarge 14 + Medium
-                .font(.system(size: 14, weight: .medium))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(colors.onSecondaryContainer)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
@@ -125,11 +125,11 @@ struct ScheduleConflictBottomSheet: View {
         Button(action: onClick) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 // ← Spacer(2dp) → VStack spacing 2
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

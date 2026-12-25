@@ -766,12 +766,10 @@
 "reminder_daily_today_toggle_sub" = "在設定時間推送今日課程摘要";
 "reminder_daily_today_toggle_title" = "今日摘要";
 "reminder_date_rules_advanced_button" = "開啟假日設定";
-"reminder_date_rules_advanced_subtitle" = "僅在開啟時生效。映射依目前課表區分，週末不等於法定假日，並影響四種提醒。";
-"reminder_date_rules_inactive" = "目前未生效。關閉時所有日期照常提醒，子選項會保留。";
 "reminder_date_rules_makeup_workday" = "補班日提醒";
 "reminder_date_rules_ordinary_weekend" = "一般週末提醒";
 "reminder_date_rules_public_holiday" = "法定假日提醒";
-"reminder_date_rules_subtitle" = "關閉時所有日期照常發送提醒；開啟後可分別設定日期類型，同時影響每日摘要、課前提醒、即時動態與「上課時靜音本應用提醒」。";
+"reminder_date_rules_subtitle" = "開啟後可按日期類型分別設定，對所有提醒和上課靜音生效";
 "reminder_date_rules_title" = "依日期設定提醒";
 "reminder_date_rules_transfer_holiday" = "調休放假日提醒";
 "reminder_preview_date" = "%@（%@）";
@@ -1182,7 +1180,7 @@
 "schedule_previous_week" = "上一週";
 "schedule_next_week" = "下一週";
 
-"live_activity_limits" = "通知與即時動態可分別開啟。iOS 26 起可預約近期課程，由系統到時提醒；數量有限，再次開啟 Sleepy 會補充。舊系統需在前景啟動。卡片顯示固定課程時間，下課後可能保留過期卡片，開啟應用程式可清理。背景更新不保證執行，無法涵蓋整個學期。 兩者同時開啟時，背景可能出現兩次提示。";
+"live_activity_limits" = "可預約的課程數量有限，再次開啟 Sleepy 會補充；iOS 26 之前需在前景啟動。下課後卡片可能停留，開啟應用程式即可清理。與通知同時開啟時可能提示兩次。";
 "live_activity_scheduled_count" = "已預約 %d 次課前即時動態";
 "live_activity_scheduled_through" = "目前最遠預約：%@";
 "live_activity_schedule_fallback" = "部分即時動態無法預約，已開啟的通知提醒會保留。";

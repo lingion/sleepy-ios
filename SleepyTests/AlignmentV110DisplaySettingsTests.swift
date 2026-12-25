@@ -272,7 +272,7 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         XCTAssertFalse(text.contains(".move(edge: .top)"))
         XCTAssertFalse(text.contains("sleepySettingsExpand"))
         // richContent 20/16
-        XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: 20, verticalInset: 16"))
+        XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: SettingsLayout.cardInset, verticalInset: 16"))
     }
 
     // MARK: - 整行点击契约(glasmio SettingsPreferenceEntry onClick + visibleDays 旧通路)
@@ -308,10 +308,13 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         // 否则卡内 SettingToggleRow(showTopSeparator: day > 1) 的顶线永不绘制。
         XCTAssertTrue(cards.contains(".environment(\\.settingsGroupedSeparators, uiStyle == .liquidGlass)"),
                       "SettingsCard 内容未提供 groupedSeparators 环境(玻璃 visibleDays 顶线丢失)")
-        // Holiday 分段控件垂直 12 内距(安卓 Modifier.padding(vertical = 12.dp))
+        // Holiday 样式切换: 独占一行, 标题到控件 12, 整块上下 4
         let holiday = try source("Sleepy/ui/screen/mine/HolidayDisplaySettings.swift")
-        XCTAssertTrue(holiday.contains(".padding(.vertical, 12)"),
-                      "Holiday SegmentedSwitcher 垂直 12 内距缺失")
+        XCTAssertTrue(holiday.contains("VStack(alignment: .leading, spacing: SettingsLayout.controlGap)"),
+                      "Holiday 样式标题与控件间距缺失")
+        XCTAssertTrue(holiday.contains("SettingsChoiceControl("), "Holiday 样式切换未用公共多选组件")
+        XCTAssertTrue(holiday.contains(".padding(.vertical, SettingsLayout.descriptionGap)"),
+                      "Holiday 样式切换块上下内距缺失")
     }
 
     // MARK: - UI 测试隔离: 折叠键复位(新旧两键都清)

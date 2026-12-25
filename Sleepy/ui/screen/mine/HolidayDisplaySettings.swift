@@ -3,7 +3,6 @@ import SwiftUI
 /// Holiday presentation belongs to schedule settings; mappings and shared dates have their own page.
 struct HolidayDisplaySettings: View {
     @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var uiStyle
     @State private var holidayGrey = AppPrefs.shared.isHolidayGreyHoliday()
     @State private var weekendGrey = AppPrefs.shared.isHolidayGreyWeekend()
     @State private var ignoreWorkday = AppPrefs.shared.isHolidayIgnoreWorkday()
@@ -32,20 +31,18 @@ struct HolidayDisplaySettings: View {
                 }
                 .accessibilityIdentifier("holiday_display_workday")
             }
-            if uiStyle == .liquidGlass {
-                SettingsFooter(L10n.format("settings_holiday_style"))
-            } else {
+            // 标题、控件顺序固定, 两套主题同一写法
+            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
                 Text(L10n.format("settings_holiday_style"))
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
+                SettingsChoiceControl(options: [("grey", L10n.format("settings_holiday_style_grey")),
+                                                ("strikethrough", L10n.format("settings_holiday_style_strikethrough"))],
+                                      selected: style, onSelect: {
+                                          style = $0; prefs.setHolidayStyle($0)
+                                      })
             }
-            SegmentedSwitcher(options: [("grey", L10n.format("settings_holiday_style_grey")),
-                                        ("strikethrough", L10n.format("settings_holiday_style_strikethrough"))],
-                              selected: style, onSelect: {
-                                  style = $0; prefs.setHolidayStyle($0)
-                              }, containerColor: colors.surfaceContainerHighest)
-                // ← v1.1.0 ScheduleDisplayGroups.kt: Modifier.fillMaxWidth().padding(vertical = 12.dp)
-                .padding(.vertical, 12)
+            .padding(.vertical, SettingsLayout.descriptionGap)
         }
         .accessibilityIdentifier("holiday_display_settings")
     }

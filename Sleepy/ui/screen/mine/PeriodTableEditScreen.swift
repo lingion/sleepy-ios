@@ -130,11 +130,11 @@ struct PeriodTableEditScreen: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(L10n.format("edit_table_time_slots"))
-                                        .font(.system(size: 16, weight: .semibold))
+                                        .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
                                     Text(L10n.format("n_periods", slotRows.count) + " · " +
                                          (timeSlotsExpanded ? L10n.format("collapse") : L10n.format("expand")))
-                                        .font(.system(size: 12))
+                                        .font(SettingsLayout.descriptionStyle)
                                         .foregroundColor(colors.onSurfaceVariant)
                                 }
                                 Spacer()
@@ -180,7 +180,7 @@ struct PeriodTableEditScreen: View {
 
                     if let error = error {
                         Text(error)
-                            .font(.system(size: 14))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.error)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -190,7 +190,7 @@ struct PeriodTableEditScreen: View {
                         HStack(spacing: 8) {
                             AndroidMaterialIcon(name: .check, size: 24)
                             Text(L10n.format("edit_table_save"))
-                                .font(.system(size: 14, weight: .medium))
+                                .font(SleepyTypography.labelLarge)
                         }
                         .foregroundColor(colors.onPrimary)
                         .frame(maxWidth: .infinity)
@@ -208,7 +208,7 @@ struct PeriodTableEditScreen: View {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 24)
                                 Text(L10n.format("period_table_delete"))
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SleepyTypography.labelLarge)
                             }
                             .foregroundColor(colors.onErrorContainer)
                             .frame(maxWidth: .infinity)
@@ -403,7 +403,7 @@ struct PeriodTableEditScreen: View {
             VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.format("period_table_preview_summary",
                                      boundCount, preview.changedCourses.count, preview.unchangedCount))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     // 2026-09-16 用户要求: 改早八必须列出所有第一节课的课程名+几点到几点。
                     ForEach(Array(preview.changedCourses.prefix(8).enumerated()), id: \.offset) { _, change in
@@ -413,12 +413,12 @@ struct PeriodTableEditScreen: View {
                             ? L10n.format("course_node_format", String(change.changedNodes.first!))
                             : "\(change.changedNodes.first!)-\(change.changedNodes.last!)"
                         Text("\(change.courseName)(\(nodesTag)): \(oldT) → \(newT)")
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurface)
                     }
                     if preview.changedCourses.count > 8 {
                         Text(L10n.format("period_table_preview_more", preview.changedCourses.count - 8))
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
             }
@@ -450,7 +450,7 @@ struct PeriodTableEditScreen: View {
                 Text(L10n.format("period_table_delete_msg_body", periodTable.name))
                 if boundCount > 0 { Text(L10n.format("period_table_delete_bound_hint", boundCount)) }
             }
-            .font(.system(size: 14)).foregroundColor(colors.onSurfaceVariant)
+            .font(SettingsLayout.itemStyle).foregroundColor(colors.onSurfaceVariant)
         }
     }
 
@@ -460,7 +460,7 @@ struct PeriodTableEditScreen: View {
                              onDismiss: { deleteBlockedMsg = nil }, footer: AnyView(
             DialogActionButtons(confirmText: L10n.t("ok"), onConfirm: { deleteBlockedMsg = nil })
         )) {
-            Text(msg).font(.system(size: 14)).foregroundColor(colors.onSurfaceVariant)
+            Text(msg).font(SettingsLayout.itemStyle).foregroundColor(colors.onSurfaceVariant)
         }
     }
 

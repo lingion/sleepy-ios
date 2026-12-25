@@ -52,7 +52,7 @@ struct CourseListScreen: View {
             if grouped.isEmpty {
                 Spacer()
                 Text(L10n.t("course_list_empty"))
-                    .font(.system(size: 16)) // ← bodyLarge(16sp)
+                    .font(SleepyTypography.bodyLarge) // ← bodyLarge(16sp)
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
             } else {
@@ -82,7 +82,7 @@ private struct CourseGroupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(group.name.isBlank ? L10n.t("course_detail_title") : group.name)
-                .font(.system(size: 16, weight: .semibold)) // ← titleMedium(16).copy(SemiBold)
+                .font(SettingsLayout.contentNameStyle) // 内容主名 16 半粗
                 .foregroundColor(colors.onSurface)
             if group.hasSharedTeacherAndRoom, let first = group.rows.first {
                 TeacherAndRoomView(row: first)
@@ -134,7 +134,7 @@ private struct MetaRow: View {
             AndroidSettingsIcon(name: icon, size: 14) // ← 原 Modifier.size(14.dp)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(text)
-                .font(.system(size: 12)) // ← bodySmall(12sp)
+                .font(SettingsLayout.descriptionStyle) // ← bodySmall(12sp)
                 .foregroundColor(colors.onSurface) // ← 原 显式 onSurface
         }
     }
@@ -154,7 +154,7 @@ private struct ArrangementRowView: View {
             AndroidSettingsIcon(name: .classroom, size: 12) // ← 原 Modifier.size(12.dp)
                 .foregroundColor(colors.onSurfaceVariant)
             Text("\(dayLabel) · \(weekRangeLabel)")
-                .font(.system(size: 12)) // ← bodySmall(12sp)
+                .font(SettingsLayout.descriptionStyle) // ← bodySmall(12sp)
                 .foregroundColor(colors.onSurfaceVariant)
         }
     }

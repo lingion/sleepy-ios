@@ -194,11 +194,11 @@ struct EditTableScreen: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {   // ← 原 Column 默认无间距
                                     Text(L10n.format("edit_table_time_slots"))
-                                        .font(.system(size: 16, weight: .semibold))
+                                        .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
                                     Text(L10n.format("n_periods", slotRows.count) + " · " +
                                          (timeSlotsExpanded ? L10n.format("collapse") : L10n.format("expand")))
-                                        .font(.system(size: 12))
+                                        .font(SettingsLayout.descriptionStyle)
                                         .foregroundColor(colors.onSurfaceVariant)
                                 }
                                 Spacer()
@@ -271,7 +271,7 @@ struct EditTableScreen: View {
 
                     if let error = error {
                         Text(error)
-                            .font(.system(size: 14))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.error)
                             .accessibilityIdentifier("edit_table_save_error")
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,7 +293,7 @@ struct EditTableScreen: View {
                         HStack(spacing: 8) {
                             AndroidMaterialIcon(name: .check, size: 24)   // ← 原 Check Icon 默认 24dp
                             Text(L10n.format("edit_table_save"))
-                                .font(.system(size: 14, weight: .medium))   // ← labelLarge 14 Medium
+                                .font(SleepyTypography.labelLarge)   // ← labelLarge 14 Medium
                         }
                         .foregroundColor(colors.onPrimary)
                         .frame(maxWidth: .infinity)
@@ -315,7 +315,7 @@ struct EditTableScreen: View {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 24)   // ← 原 Delete Icon 默认 24dp
                                 Text(L10n.format("edit_table_delete"))
-                                    .font(.system(size: 14, weight: .medium))   // ← labelLarge 14 Medium
+                                    .font(SleepyTypography.labelLarge)   // ← labelLarge 14 Medium
                             }
                             .foregroundColor(colors.onErrorContainer)
                             .frame(maxWidth: .infinity)
@@ -646,7 +646,7 @@ private struct CardSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(SettingsLayout.cardTitleStyle)
                 .foregroundColor(colors.onSurface)
             content()
         }
@@ -675,12 +675,12 @@ struct FieldTextField: View {
         VStack(alignment: .leading, spacing: 2) {
             if floatingLabelVisible {
                 Text(label)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(isError ? colors.error : colors.onSurfaceVariant)
             }
             TextField(placeholder.isEmpty ? (floatingLabelVisible ? "" : label) : placeholder, text: $text)
                 .keyboardType(keyboardType)
-                .font(.system(size: 16))
+                .font(SleepyTypography.bodyLarge)
                 .foregroundColor(colors.onSurface)
                 .focused($focused)
                 .onChange(of: focusTrigger) { _ in focused = true }

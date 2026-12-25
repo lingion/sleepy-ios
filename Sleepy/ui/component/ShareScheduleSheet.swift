@@ -165,9 +165,9 @@ private struct ShareRow: View {
                     .frame(width: 44, height: 44)
                     .background(colors.primaryContainer)
                     .cornerRadius(SleepyShapes.medium)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(title)
-                        .font(.system(size: titleSize, weight: .medium))
+                        .font(.system(size: titleSize))
                         .foregroundColor(colors.onSurface)
                     Text(subtitle)
                         .font(.system(size: subtitleSize))

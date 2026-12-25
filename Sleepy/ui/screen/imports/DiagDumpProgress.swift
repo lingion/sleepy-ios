@@ -75,16 +75,16 @@ struct DiagDumpProgressCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("jw_diag_progress_step", progress.stepIndex, progress.totalCount))
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(progress.stage.label)
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
             ProgressView(value: Double(progress.percent), total: 100)
                 .tint(colors.primary)
                 .padding(.top, 4) // 4(VStack spacing)+4 = 8, 对齐原实现 Spacer(8.dp)
             Text(L10n.format("jw_diag_progress_percent", progress.percent))
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
         }
         .padding(16)

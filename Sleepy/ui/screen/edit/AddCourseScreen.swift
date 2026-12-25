@@ -407,16 +407,9 @@ struct AddCourseScreen: View {
                 weekRangeCard
 
                 // 上课时段标题
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.format("meeting_slots"))
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(colors.onSurface)
-                    Text(L10n.format("meeting_slots_sub"))
-                        .font(.system(size: 12))
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
-                .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                SectionHeader(title: L10n.format("meeting_slots"),
+                              subtitle: L10n.format("meeting_slots_sub"))
+                    .padding(.horizontal, SettingsLayout.cardInset)
 
                 ForEach(Array(meetingBlocks.enumerated()), id: \.element.id) { index, block in
                     MeetingBlockEditor(
@@ -451,7 +444,7 @@ struct AddCourseScreen: View {
                         AndroidMaterialIcon(name: .add, size: 24)
                         Text(L10n.format("add_slot"))
                     }
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onSecondaryContainer)
                     .frame(maxWidth: .infinity)
                     .frame(height: style == .liquidGlass ? nil : 48)
@@ -468,7 +461,7 @@ struct AddCourseScreen: View {
                         AndroidMaterialIcon(name: .check, size: 24)
                         Text(L10n.format(effectiveEditingCourse != nil ? "save_course" : "create_course_btn"))
                     }
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: style == .liquidGlass ? nil : 48)
@@ -487,7 +480,7 @@ struct AddCourseScreen: View {
                             AndroidSettingsIcon(name: .delete, size: 24)
                             Text(L10n.format("delete_course"))
                         }
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SleepyTypography.labelLarge)
                         .foregroundColor(colors.onErrorContainer)
                         .frame(maxWidth: .infinity)
                         .frame(height: style == .liquidGlass ? nil : 48)
@@ -517,7 +510,7 @@ struct AddCourseScreen: View {
                         let block = bindingForBlock(withId: first.id)
                         Text(quickAddSummary(slot, table: table))
                             .foregroundColor(colors.onSurfaceVariant)
-                            .font(.subheadline)
+                            .sleepyScaledFont(14, relativeTo: .subheadline)
                             .accessibilityIdentifier("course_quick_add_summary")
                         FieldTextField(text: $courseName, label: L10n.format("course_name_required"),
                                        isError: sameNameCourse != nil, focusTrigger: courseNameFocusTrigger)
@@ -569,7 +562,7 @@ struct AddCourseScreen: View {
         let tint = prominent ? colors.primary : colors.secondaryContainer
         return Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(prominent ? colors.onPrimary : colors.onSecondaryContainer)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .sleepyControlSurface(cornerRadius: SleepyShapes.large, tint: tint, prominent: true)
@@ -643,7 +636,7 @@ struct AddCourseScreen: View {
                 }
             } label: {
                 Text(L10n.format("apply_to_all_slots"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onSecondaryContainer)
                     .frame(maxWidth: .infinity)
                     .frame(height: style == .liquidGlass ? nil : 48)
@@ -1391,22 +1384,22 @@ private struct ValidationCard: View {
     let issues: [ValidationIssue]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("fix_issues_first"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.cardTitleStyle)
                 .foregroundColor(colors.onErrorContainer)
             ForEach(issues.prefix(4)) { issue in
                 Text("• \(issue.message)")
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onErrorContainer)
             }
             if issues.count > 4 {
                 Text(L10n.format("more_unexpanded", issues.count - 4))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(SleepyTypography.labelSmall)
                     .foregroundColor(colors.onErrorContainer)
             }
         }
-        .padding(14)
+        .padding(SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.errorContainer)
         .cornerRadius(SleepyShapes.large)
@@ -1428,10 +1421,10 @@ private struct CardSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             content()
@@ -1452,12 +1445,12 @@ private struct SwitchRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(label)
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Text(sub)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             Spacer()
@@ -1501,23 +1494,23 @@ private struct MeetingBlockEditor: View {
                     block.startNode,
                     block.startNode + block.step - 1,
                     maxStd))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(SleepyTypography.labelSmall)
                     .foregroundColor(colors.onErrorContainer)
             }
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                     // ← 原版本 MeetingBlockSummary: 两行可扫读摘要(上课日+周次+类型 / 节次或时间+老师+地点)
                     let summary = AddCourseScreen.meetingBlockSummary(block: block, timeJson: timeJson)
                     Text(summary.calendar)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(SleepyTypography.labelSmall)
                         .foregroundColor(colors.onSurfaceVariant)
                         .lineLimit(2)
                         .truncationMode(.tail)
                     Text(summary.detail)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .lineLimit(2)
                         .truncationMode(.tail)
@@ -1593,7 +1586,7 @@ private struct MeetingBlockEditor: View {
                 }
             }
 
-            SegmentedSwitcher(options: [
+            SettingsChoiceControl(options: [
                 (0, L10n.format("week_every")),
                 (1, L10n.format("week_odd")),
                 (2, L10n.format("week_even")),
@@ -1651,14 +1644,14 @@ private struct MeetingBlockEditor: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(issues, id: \.self) { issue in
                             Text(issue)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(SleepyTypography.labelSmall)
                                 .foregroundColor(colors.error)
                         }
                     }
                 }
             }
         }
-        .padding(14)
+        .padding(SettingsLayout.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         // 有 issue 或输入被夹紧时整卡变 errorContainer, 无描边
         .background(issues.isEmpty && !block.clamped ? colors.surfaceContainerHigh : colors.errorContainer)
@@ -1706,12 +1699,12 @@ private struct IrregularOptionsSection: View {
                 expanded.toggle()
             } label: {
                 HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                         Text(L10n.format("irregular_options_section"))
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(SettingsLayout.cardTitleStyle)
                             .foregroundColor(colors.onSurface)
                         Text(headerSub)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                             .lineLimit(2)
                     }
@@ -1753,7 +1746,7 @@ private struct IrregularOptionsSection: View {
                                     ? L10n.format("edge_node_range", s.node, s.start, s.end)
                                     : nil }
                                  ?? L10n.format("edge_node_label", block.selectedEdgeNode))
-                                .font(.system(size: 14))
+                                .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if let s = selected, s.exists {
@@ -1890,12 +1883,12 @@ private struct ColorSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(L10n.format("course_color"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
                 // 文案只描述开=什么 (2026-09-15 用户令): 静态「自定义颜色」, 不随开关态变
                 Text(L10n.format("color_custom_switch"))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(SleepyTypography.labelSmall)
                     .foregroundColor(colors.onSurfaceVariant)
                 Toggle("", isOn: Binding(
                     get: { useDifferent },
@@ -1915,7 +1908,7 @@ private struct ColorSection: View {
                     Text(CourseColorUtil.hasCustomColorHex(groupSourceColorHex)
                          ? groupSourceColorHex
                          : L10n.format("color_group_auto"))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(SleepyTypography.labelSmall)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
             }
@@ -1933,7 +1926,7 @@ private struct ColorSection: View {
                     }
                     if block.colorMode == CourseColorMode.CUSTOM && !block.color.isEmpty {
                         Text(block.color)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(SleepyTypography.labelSmall)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                 }
@@ -1964,20 +1957,20 @@ private struct GroupColorSection: View {
         let hasCustom = CourseColorUtil.hasCustomColorHex(groupSourceColorHex)
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.format("course_group_color"))
-                .font(.system(size: 14, weight: .medium))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             HStack(spacing: 8) {
                 GroupColorSwatch(hex: groupSourceColorHex)
                 Text(hasCustom
                      ? groupSourceColorHex
                      : L10n.format("color_group_auto"))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(SleepyTypography.labelSmall)
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()
                 if hasCustom {
                     Button(action: onResetGroupColor) {
                         Text(L10n.format("reset_group_color"))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(SleepyTypography.labelMedium)
                             .foregroundColor(colors.onSurfaceVariant)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -1989,7 +1982,7 @@ private struct GroupColorSection: View {
                 if style == .liquidGlass {
                     Button(action: onChangeGroupColor) {
                         Text(L10n.format("change_group_color"))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(SleepyTypography.labelMedium)
                             .foregroundColor(colors.onSecondaryContainer)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -2000,7 +1993,7 @@ private struct GroupColorSection: View {
                 } else {
                     Button(action: onChangeGroupColor) {
                         Text(L10n.format("change_group_color"))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(SleepyTypography.labelMedium)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -2056,13 +2049,13 @@ struct SameNameCoursePrompt: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.t("course_name_exists"))
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.error)
                 .accessibilityIdentifier("same_name_course_prompt_text")
             HStack(spacing: 8) {
                 Button(action: onRename) {
                     Text(L10n.t("course_name_rename"))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SleepyTypography.labelLarge)
                         .foregroundColor(colors.onSecondaryContainer)
                         .padding(.horizontal, 14)
                         .frame(height: 40)
@@ -2074,7 +2067,7 @@ struct SameNameCoursePrompt: View {
 
                 Button(action: onModifyExisting) {
                     Text(L10n.t("course_name_modify_existing"))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SleepyTypography.labelLarge)
                         .foregroundColor(colors.onSecondaryContainer)
                         .padding(.horizontal, 14)
                         .frame(height: 40)
@@ -2108,7 +2101,7 @@ private struct MultiWeekPicker: View {
         let cornerRadius: CGFloat = style == .liquidGlass ? 12 : SleepyShapes.medium
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.format("week_pick_summary", selectedWeeks.filter { $0 >= 1 && $0 <= maxWeek }.count))
-                .font(.system(size: 12, weight: .medium))
+                .font(SleepyTypography.labelMedium)
                 .foregroundColor(colors.onSurfaceVariant)
             ForEach(Array(weekRows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
@@ -2116,7 +2109,7 @@ private struct MultiWeekPicker: View {
                         let selected = selectedWeeks.contains(week)
                         Button { onToggleWeek(week) } label: {
                             Text("\(week)")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(SleepyTypography.labelLarge)
                                 .foregroundColor(selected ? colors.onPrimary : colors.onSurface)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 40)
@@ -2161,7 +2154,7 @@ private struct MultiDayPicker: View {
                 if style == .liquidGlass {
                     Button { onToggleDay(day) } label: {
                         Text(DateUtils.localizedDay(day))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(selected ? colors.onPrimary : colors.onSurface)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -2177,7 +2170,7 @@ private struct MultiDayPicker: View {
                         onToggleDay(day)
                     } label: {
                         Text(DateUtils.localizedDay(day))
-                            .font(.system(size: 14, weight: .medium))   // ← labelLarge 14sp (工程惯例)
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(selected ? colors.onPrimary : colors.onSurface)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
@@ -2284,7 +2277,7 @@ private struct EdgeCandidatePickerDialog: View {
                             Text(c.exists
                                  ? L10n.format("edge_node_range", c.node, c.start, c.end)
                                  : L10n.format("irregular_node_new", c.node))
-                                .font(.system(size: 14))
+                                .font(SettingsLayout.itemStyle)
                                 .foregroundColor(c.exists ? colors.onSecondaryContainer : colors.onSurface)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12)
@@ -2299,7 +2292,7 @@ private struct EdgeCandidatePickerDialog: View {
                     Spacer()
                     Button(action: onDismiss) {
                         Text(L10n.format("cancel"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 24)
                             .frame(height: style == .classic ? 48 : nil)

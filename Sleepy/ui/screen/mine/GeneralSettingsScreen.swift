@@ -155,13 +155,13 @@ struct GeneralSettingsScreen: View {
                         SettingsSection(title: L10n.format("settings_performance")) {
                             InfoCard {
                                 Text(L10n.format("settings_ios_refresh_policy"))
-                                    .font(.system(size: 14))
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(colors.onSurfaceVariant)
                             }
                         }
                         SettingsSection(title: L10n.format("settings_editing")) {
                             UndoDepthSettingsRow()
-                                .padding(.horizontal, 16)
+                                .padding(SettingsLayout.cardInset)
                                 .background(colors.surfaceContainer)
                                 .cornerRadius(SleepyShapes.large)
                         }
@@ -286,12 +286,12 @@ private struct LanguageSection: View {
         } label: {
             HStack(spacing: 12) {
                 Text(L10n.format("settings_language"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
                     Text(currentLabel)
-                        .font(.system(size: 16))
+                        .font(SettingsLayout.itemStyle)
                         .lineLimit(1)
                     AndroidSettingsIcon(name: .expandMore, size: 16)
                 }
@@ -519,7 +519,7 @@ private struct UndoDepthSettingsRow: View {
         VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(L10n.format("settings_undo_depth"))
-                    .font(SettingsLayout.headingStyle)
+                    .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                 Text(L10n.format("settings_undo_experiment"))
                     .font(SettingsLayout.descriptionStyle)
@@ -529,7 +529,7 @@ private struct UndoDepthSettingsRow: View {
             Text(L10n.format("settings_undo_mode"))
                 .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
-            SegmentedSwitcher(
+            SettingsChoiceControl(
                 options: [
                     (UndoDepthMode.off, L10n.format("settings_undo_off")),
                     (.limited, L10n.format("settings_undo_limited")),
@@ -550,7 +550,6 @@ private struct UndoDepthSettingsRow: View {
                     }
                     apply(depth)
                 },
-                containerColor: colors.surfaceContainerHighest,
                 accessibilityTitle: L10n.format("settings_undo_mode")
             )
 
@@ -663,7 +662,7 @@ private struct MigrationSection: View {
             HStack {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(title)
-                        .font(SettingsLayout.headingStyle)
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(subtitle)
                         .font(SettingsLayout.descriptionStyle)

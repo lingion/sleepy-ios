@@ -101,7 +101,7 @@ struct CourseSelectionSheet: View {
                 .foregroundColor(colors.onBackground)
                 .accessibilityAddTraits(.isHeader)
             Text(L10n.format("select_courses_count", selected.count, groups.count))
-                .font(.system(size: 11))
+                .font(SleepyTypography.labelSmall)
                 .foregroundColor(colors.onSurfaceVariant)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -113,7 +113,7 @@ struct CourseSelectionSheet: View {
                 selected = selected.count == groups.count ? [] : Set(groups.map(\.id))
             } label: {
                 Text(L10n.format(selected.count == groups.count ? "select_courses_none" : "select_courses_all"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
@@ -125,7 +125,7 @@ struct CourseSelectionSheet: View {
 
             Button { onConfirm(selected) } label: {
                 Text(L10n.format("import_confirm"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
@@ -172,12 +172,12 @@ struct CourseSelectionSheet: View {
     private func courseDetails(for group: ImportCourseGroup) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(group.courseName.isEmpty ? L10n.format("course_detail_title") : group.courseName)
-                .font(.system(size: 16, weight: .semibold)).foregroundColor(colors.onSurface)
+                .font(SettingsLayout.contentNameStyle).foregroundColor(colors.onSurface)
             if !group.teacher.isEmpty {
                 metadata(group.teacher, icon: .person)
             }
             ForEach(group.rooms, id: \.self) { metadata($0, icon: .locationOn) }
-            Text(L10n.format("course_list_arrangements", group.rows.count)).font(.system(size: 11))
+            Text(L10n.format("course_list_arrangements", group.rows.count)).font(SleepyTypography.labelSmall)
         }
         .foregroundColor(colors.onSurfaceVariant)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,7 +186,7 @@ struct CourseSelectionSheet: View {
     private func metadata(_ text: String, icon: AndroidSettingsIcon.Name) -> some View {
         HStack(spacing: 6) {
             AndroidSettingsIcon(name: icon, size: 14)
-            Text(text).font(.system(size: 12))
+            Text(text).font(SettingsLayout.descriptionStyle)
         }
     }
 

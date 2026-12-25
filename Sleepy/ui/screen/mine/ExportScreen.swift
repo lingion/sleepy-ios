@@ -47,7 +47,7 @@ struct ExportScreen: View {
             // 用户经顶部展开框选作息表导出(原生 + JSON) — 用户反馈 bug, 见契约测试(L184)。
             if state.tables.isEmpty && allPeriodTables.isEmpty {
                 Text(L10n.format("export_no_table"))
-                    .font(.system(size: 16)) // ← 原默认 bodyLarge 16(未显式指定 style)
+                    .font(SleepyTypography.bodyLarge) // ← 原默认 bodyLarge 16(未显式指定 style)
                     .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -61,7 +61,7 @@ struct ExportScreen: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(selectedPeriodTable?.name ?? table?.name ?? L10n.format("export_pick_table"))
-                                        .font(.system(size: 16, weight: .bold))
+                                        .font(SettingsLayout.contentNameStyle)
                                         .foregroundColor(colors.onPrimaryContainer)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     AndroidSettingsIcon(name: .expandMore, size: 24) // ← 原默认 Icon 24dp(ExpandMore 无 size 修饰)
@@ -71,10 +71,10 @@ struct ExportScreen: View {
                                         .accessibilityHidden(false)
                                 }
                                 Text(periodSubtitle(pt: selectedPeriodTable, table: table, courseCount: courseCount))
-                                    .font(.system(size: 14))
+                                    .font(SettingsLayout.descriptionStyle)
                                     .foregroundColor(colors.onPrimaryContainer)
                             }
-                            .padding(20)
+                            .padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(colors.primaryContainer)
                             .cornerRadius(SleepyShapes.large)
@@ -464,13 +464,13 @@ private struct PickerRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 0) { // ← 原 Column 默认 spacing 0
                     Text(title)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(isSelected ? colors.onPrimaryContainer : colors.onSurface)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let subtitle = subtitle {
                         Text(subtitle)
-                            .font(.system(size: 11)) // ← 原 labelSmall
+                            .font(SettingsLayout.descriptionStyle) // ← 原 labelSmall
                             .foregroundColor(isSelected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
                     }
                 }
@@ -549,10 +549,10 @@ private struct ExportItem: View {
                     .cornerRadius(SleepyShapes.medium)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(subtitle)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .multilineTextAlignment(.leading)
                 }

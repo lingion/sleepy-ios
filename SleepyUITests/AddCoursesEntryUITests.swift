@@ -246,6 +246,15 @@ final class AddCoursesEntryUITests: XCTestCase {
         app.typeText(discardedName)
         XCTAssertEqual(name.value as? String, discardedName)
         tapForegroundBack()
+        // 有未保存的内容时先弹放弃确认; 只有标题和按钮的弹窗不留正文空白。
+        let discard = app.buttons["confirm_dialog_confirm"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "Leaving an unsaved course must ask before discarding it")
+        capture("manual-course-discard-dialog")
+        let discardTitle = app.staticTexts["confirm_course_discard"].firstMatch
+        XCTAssertTrue(discardTitle.exists)
+        XCTAssertLessThan(discard.frame.minY - discardTitle.frame.maxY, 48,
+                          "A dialog without a message must not reserve an empty content area")
+        discard.tap()
         let returnedFromCancel = waitUntil {
             methods.exists && methods.isHittable && input.exists && app.buttons["import_preview_btn"].exists
         }

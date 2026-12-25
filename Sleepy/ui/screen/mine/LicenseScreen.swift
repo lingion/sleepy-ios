@@ -509,15 +509,15 @@ struct LicenseScreen: View {
         .background(colors.background)
     }
 
-    // ← SectionHeader: 分区标题 (titleSmall semibold primary, start 4 / top 8 / bottom 4)
+    // 分组标题: 与 SettingsSection 同款(次要色, 左缘对齐卡内文字, 组间 24, 标题到卡 8)
     private func SectionHeader(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundColor(colors.primary)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .font(SettingsLayout.sectionTitleStyle(liquidGlass: uiStyle == .liquidGlass))
+            .foregroundColor(colors.onSurfaceVariant)
+            .padding(.top, 12)
+            .padding(.bottom, -4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 4)
+            .padding(.horizontal, SettingsLayout.cardInset)
     }
 
     // ← AttributionCard: 顶层致谢卡 (跨校=不可展开, 单校=可展开)

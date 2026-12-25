@@ -416,13 +416,13 @@ struct JwImportFlow: View {
                                 onDismiss: { showDatedCalendar = false }))) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.t("jw_dated_calendar_required"))
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 DatePickerField(value: datedFirstWeek, onValueChange: { datedFirstWeek = $0; datedCalendarError = nil },
                                 label: L10n.t("import_week_start"), isError: datedCalendarError != nil, fillsWidth: true)
                 if let datedCalendarError {
                     Text(datedCalendarError)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.error)
                 }
             }
@@ -1348,7 +1348,7 @@ struct JwImportFlow: View {
 
     private func updateGroupTitle(_ key: String, color: Color) -> some View {
         Text(L10n.t(key))
-            .font(.system(size: 14, weight: .medium))
+            .font(SettingsLayout.cardTitleStyle)
             .foregroundColor(color)
     }
 
@@ -1361,13 +1361,13 @@ struct JwImportFlow: View {
                         .foregroundColor(colors.onSurface)
                     JwParserWarningCard(warnings: parserWarnings)
                     Text(L10n.format("jw_update_preview_counts", diff.added.count, diff.changed.count, diff.removed.count))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     if !diff.added.isEmpty {
                         updateGroupTitle("jw_update_group_added", color: colors.primary)
                         ForEach(Array(diff.added.enumerated()), id: \.offset) { _, course in
                             Text("\(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
-                                .font(.system(size: 14))
+                                .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
                         }
                     }
@@ -1376,10 +1376,10 @@ struct JwImportFlow: View {
                         ForEach(Array(diff.changed.enumerated()), id: \.offset) { _, pair in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(pair.0.courseName)
-                                    .font(.system(size: 14))
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(colors.onSurface)
                                 Text("\(pair.0.room) · \(pair.0.teacher) → \(pair.1.room) · \(pair.1.teacher)")
-                                    .font(.system(size: 12))
+                                    .font(SettingsLayout.descriptionStyle)
                                     .foregroundColor(colors.onSurfaceVariant)
                             }
                         }
@@ -1388,7 +1388,7 @@ struct JwImportFlow: View {
                         updateGroupTitle("jw_update_group_removed", color: colors.error)
                         ForEach(Array(diff.removed.enumerated()), id: \.offset) { _, course in
                             Text("\(course.courseName) · \(DateUtils.localizedDay(course.day)) \(course.nodeString(isShort: true))")
-                                .font(.system(size: 14))
+                                .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
                         }
                     }
@@ -1524,7 +1524,7 @@ struct JwImportFlow: View {
             VStack(alignment: .leading, spacing: 12) {
                 Group {
                     Text(L10n.format("export_course_count", parsedCourses.count))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     JwParserWarningCard(warnings: parserWarnings)
                     // ← 固定 Android ConfigureConfirm 字段序: 日期 → dated 说明 → 周数 → 课表名;
@@ -1542,7 +1542,7 @@ struct JwImportFlow: View {
                                     fillsWidth: true)
                     if !datedCourseOrigin.isEmpty {
                         Text(L10n.t("jw_dated_calendar_rebase_hint"))
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     FieldTextField(text: $configTermWeekText,
@@ -1559,13 +1559,13 @@ struct JwImportFlow: View {
                     // ← confirmError 内联展示(不上全局横幅): error 色 bodySmall
                     if let confirmError = confirmError {
                         Text(confirmError)
-                            .font(.system(size: 12))   // ← MaterialTheme.typography.bodySmall
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.error)
                     }
                     JwSourceSuggestions(importSourceJson: importSourceJson)
                     if !configComboScheduleJson.isEmpty {
                         Text(L10n.t("jw_combo_saved_with_new_timetable"))
-                            .font(.footnote)
+                            .sleepyScaledFont(12, relativeTo: .footnote)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     TimeSlotEditor(rows: $configRows,
@@ -1605,7 +1605,7 @@ struct JwImportFlow: View {
                     confirmEnabled: diagnosticExport.canConfirmImport(isApplying: isApplying),
                     confirmIdentifier: "jw_config_confirm")
             }
-            .padding(20)
+            .padding(16)
         }
         .background(colors.background)
     }
@@ -1948,7 +1948,7 @@ struct JwErrorDialog: View {
         CenteredPickerDialog(title: L10n.format("jw_error_dialog_title"), maxContentHeight: 320,
                              onDismiss: onDismiss, footer: AnyView(footer)) {
             Text(message)
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -2006,10 +2006,10 @@ struct JwDiagnosticResultDialog: View {
                              footer: AnyView(footer)) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.format("jw_diag_result_summary", capture.courses.count, capture.periodCount))
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 Text(detailsText)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("jw_diag_result")
@@ -2025,7 +2025,7 @@ struct JwDiagnosticResultDialog: View {
             if exporting { ProgressView().frame(maxWidth: .infinity) }
             if let status {
                 Text(status)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .accessibilityIdentifier("jw_diag_result_status")
             }
@@ -2069,7 +2069,7 @@ struct JwConfirmDiagnostics: View {
             if exporting { ProgressView().frame(maxWidth: .infinity) }
             if let status {
                 Text(status)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("\(idPrefix)_status")
@@ -2079,7 +2079,7 @@ struct JwConfirmDiagnostics: View {
 
     private func label(_ key: String) -> some View {
         Text(L10n.t(key))
-            .font(.system(size: 14, weight: .medium))
+            .font(SleepyTypography.labelLarge)
             .foregroundColor(colors.primary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -2096,7 +2096,7 @@ struct JwParserWarningCard: View {
         if !warnings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(warnings, id: \.self) { warning in
-                    Text(warning).font(.system(size: 12))
+                    Text(warning).font(SettingsLayout.descriptionStyle)
                 }
             }
             .foregroundColor(colors.onErrorContainer)
@@ -2416,7 +2416,7 @@ struct JwCatalogNoticeDialog: View {
                                 dismissText: mayTry ? L10n.t("action_close") : nil,
                                 onDismiss: onDismiss))) {
             Text(L10n.t(mayTry ? "jw_catalog_unverified_message" : "jw_catalog_pending_message"))
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -2465,12 +2465,12 @@ struct JwImportReportDialog: View {
                                 onThird: onJoinQq))) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L10n.format("jw_import_report_hint", qqGroup))
-                    .font(.system(size: 14))   // ← bodyMedium 14sp
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // 报告正文: 等宽感用 surfaceVariant 底色块(全app纯色块禁描线 2026-08-25), 随弹窗整体滚动
                 Text(reportText)
-                    .font(.system(size: 12))   // ← bodySmall 12sp
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
@@ -2480,7 +2480,7 @@ struct JwImportReportDialog: View {
                     VStack(spacing: 4) {
                         Button(action: { diagnosticsExpanded.toggle() }) {
                             Text(L10n.t(diagnosticsExpanded ? "collapse" : "jw_diag_success_expand"))
-                                .font(.system(size: 14, weight: .medium))
+                                .font(SleepyTypography.labelLarge)
                                 .foregroundColor(colors.primary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
@@ -2489,7 +2489,7 @@ struct JwImportReportDialog: View {
                         if diagnosticsExpanded {
                             Button(action: exportDiagnostics) {
                                 Text(L10n.t("jw_diag_export_btn"))
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SleepyTypography.labelLarge)
                                     .foregroundColor(colors.primary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 6)

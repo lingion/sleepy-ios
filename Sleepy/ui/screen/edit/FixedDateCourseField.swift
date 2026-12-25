@@ -24,6 +24,7 @@ struct FixedDateCourseField: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(L10n.format("occurrence_fixed_date"))
+                    .font(SettingsLayout.itemStyle)
                 Spacer(minLength: 12)
                 Toggle(L10n.format("occurrence_fixed_date"), isOn: Binding(
                     get: { block.fixedDate != nil },

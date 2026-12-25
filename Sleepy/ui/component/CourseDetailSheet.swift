@@ -77,7 +77,7 @@ struct CourseDetailSheet: View {
                                 onEdit(course)
                             } label: {
                                 Text(L10n.format("course_detail_edit_course"))
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SleepyTypography.labelLarge)
                                     .foregroundColor(colors.onPrimary)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: style == .liquidGlass ? nil : 44)
@@ -89,7 +89,7 @@ struct CourseDetailSheet: View {
                             .accessibilityIdentifier("detail_edit")
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .padding(.bottom, 24)   // ← 原 外层 Column padding(bottom = 24.dp),此前 12 少了 12pt
                 }
@@ -140,7 +140,7 @@ struct SheetHeader: View {
             .accessibilityLabel(L10n.format("action_close"))
             .accessibilityIdentifier(closeIdentifier)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.top, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -169,7 +169,7 @@ private struct DefaultTopPickerSection: View {
             if layers.count >= 2 {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.format("conflict_default_top_title"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .padding(.top, 4)
                         .padding(.bottom, 4)
@@ -201,7 +201,7 @@ private struct DefaultTopPickerSection: View {
                                 HStack(spacing: 4) {
                                     MaterialSelectionIndicator(kind: .radio, selected: selected)
                                     Text(label)
-                                        .font(.system(size: 14))
+                                        .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
                                         .lineLimit(1)
                                         .truncationMode(.tail)

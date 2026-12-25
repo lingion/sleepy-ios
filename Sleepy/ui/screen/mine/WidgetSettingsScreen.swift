@@ -111,6 +111,7 @@ struct WidgetSettingsScreen: View {
                     if Self.supportsWatchTimeStrip {
                         // 独立于桌面小组件和最近有课日选项; 不改变现有开关语义。
                         SectionHeader(title: L10n.format("settings_watch_time_strip_section"))
+                            .padding(.horizontal, SettingsLayout.cardInset)
                         watchTimeStripCard
                     }
 
@@ -155,7 +156,7 @@ struct WidgetSettingsScreen: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.format("settings_widget_shared_display"))
-                        .font(SettingsLayout.headingStyle).foregroundColor(colors.onSurface)
+                        .font(SettingsLayout.itemStyle).foregroundColor(colors.onSurface)
                     Text(L10n.format("settings_widget_shared_display_sub"))
                         .font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                         .fixedSize(horizontal: false, vertical: true)
@@ -210,7 +211,7 @@ struct WidgetSettingsScreen: View {
         Button { showManage = true } label: {
             HStack {
                 Text(L10n.format("widget_manage_entry"))
-                    .font(SettingsLayout.headingStyle)
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 SettingsDisclosureIndicator()
@@ -233,7 +234,7 @@ struct WidgetSettingsScreen: View {
             HStack(spacing: 8) {
                 AndroidSettingsIcon(name: .refresh, size: 24)   // ← 原 Icon 默认 24dp
                 Text(L10n.format("mine_refresh_widgets"))
-                    .font(.system(size: 14, weight: .medium))   // ← labelLarge 14 Medium
+                    .font(SleepyTypography.labelLarge)   // ← labelLarge 14 Medium
             }
             .foregroundColor(colors.onSecondaryContainer)
             .frame(maxWidth: .infinity)

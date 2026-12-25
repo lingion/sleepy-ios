@@ -48,10 +48,10 @@ struct AboutScreen: View {
                                 .foregroundColor(colors.primary)
                             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                 Text(L10n.format("about_feedback"))
-                                    .font(SettingsLayout.headingStyle)
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(colors.onSurface)
                                 Text(L10n.format("about_feedback_detail"))
-                                    .font(.system(size: 12))
+                                    .font(SettingsLayout.descriptionStyle)
                                     .foregroundColor(colors.onSurfaceVariant)
                             }
                             Spacer()
@@ -86,10 +86,10 @@ struct AboutScreen: View {
                                         .foregroundColor(colors.primary)
                                     VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                         Text(L10n.format("about_qq_title"))
-                                            .font(SettingsLayout.headingStyle)
+                                            .font(SettingsLayout.itemStyle)
                                             .foregroundColor(colors.onSurface)
                                         Text(L10n.format("about_qq_detail", L10n.format("about_qq_group_number")))
-                                            .font(.system(size: 12)) // ← bodySmall
+                                            .font(SettingsLayout.descriptionStyle) // ← bodySmall
                                             .foregroundColor(colors.onSurfaceVariant)
                                     }
                                 }
@@ -120,7 +120,7 @@ struct AboutScreen: View {
                                 .foregroundColor(colors.primary)
                             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                 Text(L10n.format("about_author"))
-                                    .font(SettingsLayout.headingStyle)
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(colors.onSurface)
                                 Text(L10n.format("about_author_name"))
                                     .font(SettingsLayout.descriptionStyle)
@@ -149,7 +149,7 @@ struct AboutScreen: View {
                                 .foregroundColor(colors.primary)
                             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                 Text(L10n.format("about_source"))
-                                    .font(SettingsLayout.headingStyle)
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(colors.onSurface)
                                 Button {
                                     openURL("https://github.com/lingion/sleepy")
@@ -185,7 +185,7 @@ struct AboutScreen: View {
                                 .foregroundColor(colors.primary)
                             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                 Text(L10n.format("about_privacy"))
-                                    .font(SettingsLayout.headingStyle)
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(colors.onSurface)
                                 Button {
                                     openURL("https://sleepy.qdp.qzz.io/privacy")
@@ -220,10 +220,10 @@ struct AboutScreen: View {
                             HStack(spacing: 0) {
                                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                     Text(L10n.format("about_license_title"))
-                                        .font(SettingsLayout.headingStyle)
+                                        .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
                                     Text(L10n.format("about_license_detail"))
-                                        .font(.system(size: 12))
+                                        .font(SettingsLayout.descriptionStyle)
                                         .foregroundColor(colors.onSurfaceVariant)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)

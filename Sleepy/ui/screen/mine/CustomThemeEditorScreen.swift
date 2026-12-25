@@ -96,7 +96,7 @@ struct CustomThemeEditorScreen: View {
                     // ── 实时预览:迷你课表样例(顶栏条 + 胶囊 + 卡片)用草稿派生 scheme 渲染 ──
                     VStack(alignment: .leading, spacing: 8) {
                         Text(L10n.format("theme_editor_preview"))
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(SettingsLayout.cardTitleStyle)
                             .foregroundColor(colors.onSurface)
                         DraftPreview(draft: draft)
                     }
@@ -160,7 +160,7 @@ struct CustomThemeEditorScreen: View {
                     // ── 底部动作:保存 ──
                     Button(action: save) {
                         Text(L10n.format("save"))
-                            .font(.system(size: 16, weight: .medium))   // ← titleMedium 16sp Medium (Theme.kt:274)
+                            .font(SleepyTypography.labelLarge)   // ← labelLarge 14 Medium
                             .frame(maxWidth: .infinity)
                             .frame(height: uiStyle == .liquidGlass ? nil : 56)   // ← SleepyTheme.Buttons.ctaHeight
                             .foregroundColor(isValid ? colors.onPrimary : colors.onSurfaceVariant)
@@ -178,7 +178,7 @@ struct CustomThemeEditorScreen: View {
                         Button(action: { showDeleteConfirm = true }) {
                             HStack(spacing: 8) {
                                 AndroidSettingsIcon(name: .delete, size: 18)   // ← Icons.Outlined.Delete 18.dp
-                                Text(L10n.format("delete")).font(.system(size: 14, weight: .medium))   // ← Button 默认 labelLarge 14sp Medium
+                                Text(L10n.format("delete")).font(SleepyTypography.labelLarge)   // ← Button 默认 labelLarge 14sp Medium
                             }
                             .foregroundColor(colors.onErrorContainer)
                             .frame(maxWidth: .infinity)
@@ -360,10 +360,10 @@ private struct EditorActionEntry: View {
                     .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(desc)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 Spacer()
@@ -391,10 +391,10 @@ private struct EditorRoleRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(desc)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 Spacer()

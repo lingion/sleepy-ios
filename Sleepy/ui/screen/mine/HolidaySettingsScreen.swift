@@ -214,7 +214,7 @@ struct HolidaySettingsScreen: View {
             .disabled(year <= MIN_YEAR)
 
             Text(String(year))
-                .font(.system(size: 16, weight: .semibold))
+                .font(SettingsLayout.cardTitleStyle)
                 .foregroundColor(colors.onSurface)
                 .padding(.horizontal, 16)
 
@@ -243,10 +243,10 @@ struct HolidaySettingsScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 Text(L10n.format("holiday_data_source"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                 Text(L10n.format("holiday_source_label"))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -270,12 +270,12 @@ struct HolidaySettingsScreen: View {
             }
             if case .failed = state {
                 Text(L10n.format("holiday_data_failed"))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.error)
                     .padding(.bottom, 6)
             } else if case .empty = state {
                 Text(L10n.format("holiday_data_empty"))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.bottom, 6)
             }
@@ -291,25 +291,22 @@ struct HolidaySettingsScreen: View {
     private var makeupCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("holiday_makeup_title"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.cardTitleStyle)
                 .foregroundColor(colors.onSurface)
             Text(L10n.format(activeTableId == nil ? "holiday_makeup_no_table" : "holiday_makeup_subtitle"))
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(L10n.format("holiday_mapping_explanation"))
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             // The picker changes only the locally edited timetable.
             if activeTableId != nil && tables.count > 1 {
                 Spacer().frame(height: 4)
-                SegmentedSwitcher(
+                SettingsChoiceControl(
                     options: tables.map { ($0.id, $0.name) },
                     selected: activeTableId ?? 0,
-                    onSelect: { activeTableId = $0 },
-                    // 嵌进 surfaceContainer 卡片同色隐形 → 降一级(共享组件注释同款)
-                    containerColor: colors.surfaceContainerHighest
+                    onSelect: { activeTableId = $0 }
                 )
-                .frame(maxWidth: .infinity)
             }
         }
         .padding(16)
@@ -367,7 +364,7 @@ struct HolidaySettingsScreen: View {
                                 .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
                             Text(segmentDateLabel(seg))
-                                .font(.system(size: 12))
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onSurfaceVariant)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -421,7 +418,7 @@ struct HolidaySettingsScreen: View {
             )
         } label: {
             Text(L10n.format("holiday_add_entry"))
-                .font(.system(size: 14, weight: .medium))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(colors.onSecondaryContainer)
                 .frame(maxWidth: .infinity)
                 .frame(height: uiStyle == .liquidGlass ? nil : 48)
@@ -520,11 +517,11 @@ private struct HolidayCollapsibleGroup<Content: View>: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(SettingsLayout.cardTitleStyle)
                             .foregroundColor(colors.onSurface)
                         if let subtitle {
                             Text(subtitle)
-                                .font(.system(size: 12))
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onSurfaceVariant)
                         }
                     }
@@ -563,15 +560,15 @@ private struct HolidayOrphanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.format("holiday_transfer_orphan_title"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(SettingsLayout.cardTitleStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(L10n.format("holiday_transfer_orphan_hint"))
-                .font(.system(size: 12))
+                .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
             ForEach(entries, id: \.sourceDate) { entry in
                 HStack(spacing: 0) {
                     Text("\(DateUtils.shortDateSlash(entry.sourceDate)) → \(dayLabelSlash(entry.targetDate))")
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // 清除走 secondaryContainer 色块 — 与恢复/删除同风格
@@ -579,7 +576,7 @@ private struct HolidayOrphanCard: View {
                         onClear(entry.sourceDate)
                     } label: {
                         Text(L10n.format("holiday_transfer_clear"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, uiStyle == .liquidGlass ? 0 : 14)
                             .frame(height: uiStyle == .liquidGlass ? nil : 48)
@@ -629,7 +626,7 @@ private struct HolidayTransferRow: View {
     var body: some View {
         HStack(spacing: 0) {
             Text(dayLabelSlash(date))
-                .font(.system(size: 16))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
             AndroidSettingsIcon(name: .arrowForward, size: 18)
@@ -662,7 +659,7 @@ private struct HolidayTransferRow: View {
             } label: {
                 HStack(spacing: 0) {
                     Text(rightLabel)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SleepyTypography.labelLarge)
                         .foregroundColor(chipContentColor)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     AndroidSettingsIcon(name: .expandMore, size: 18)
@@ -714,11 +711,11 @@ private struct HolidayRemovedCard: View {
             ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                 HStack {
                     Text(segment.name.isBlank ? DateUtils.shortDateSlash(segment.startDate) : segment.name)
-                        .font(.system(size: 16))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     Spacer()
                     Text(segmentDateLabel(segment))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     Spacer().frame(width: 12)
                     // 恢复用 secondaryContainer 色块 — 与删除/刷新同风格, 禁悬空文字按钮
@@ -726,7 +723,7 @@ private struct HolidayRemovedCard: View {
                         onRestore(segment)
                     } label: {
                         Text(L10n.format("holiday_restore"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, uiStyle == .liquidGlass ? 0 : 14)
                             .frame(height: uiStyle == .liquidGlass ? nil : 48)
@@ -809,7 +806,7 @@ private struct HolidayRangeEditDialog: View {
         )) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.format("settings_holiday_dates_scope"))
-                    .font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+                    .font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                 // ← native iOS DatePicker(.compact): 点击展开滚轮, 系统级体验
                 //   手动 HStack 替代 LabeledContent (iOS 16+), 保持 iOS 15.6 兼容。
                 //   end 不钳制下限 — 允许 end < start, 走下方 holiday_date_invalid 提示
@@ -817,7 +814,7 @@ private struct HolidayRangeEditDialog: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(L10n.format("holiday_name_label_date"))
-                            .font(.system(size: 14))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                         Spacer()
                         DatePicker("", selection: $startDate, displayedComponents: .date)
@@ -827,7 +824,7 @@ private struct HolidayRangeEditDialog: View {
                     }
                     HStack {
                         Text(L10n.format("holiday_name_label_end"))
-                            .font(.system(size: 14))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(datesValid ? colors.onSurfaceVariant : colors.error)
                         Spacer()
                         DatePicker("", selection: $endDate, displayedComponents: .date)
@@ -840,7 +837,7 @@ private struct HolidayRangeEditDialog: View {
 
                 if !datesValid {
                     Text(L10n.format("holiday_date_invalid"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.error)
                 }
 
@@ -852,8 +849,8 @@ private struct HolidayRangeEditDialog: View {
                     .background(colors.surfaceContainer)
                     .cornerRadius(SleepyTheme.fieldShape)
 
-                // ← SegmentedSwitcher 全宽(与设置页 Tab 同款, 替代散排 chip) — 原版本 1.0.51
-                SegmentedSwitcher(
+                // ← 全宽多选一(与设置页同款, 替代散排 chip) — 原版本 1.0.51
+                SettingsChoiceControl(
                     options: [(0, L10n.format("holiday_type_holiday")),
                               (1, L10n.format("holiday_type_workday"))],
                     selected: type == HolidayManager.TYPE_PUBLIC_HOLIDAY ? 0 : 1,
@@ -871,7 +868,7 @@ private struct HolidayRangeEditDialog: View {
                         onDelete(target)
                     } label: {
                         Text(L10n.format("holiday_delete_range"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(colors.onErrorContainer)
                             .frame(maxWidth: .infinity)
                             .frame(height: uiStyle == .liquidGlass ? nil : 48)

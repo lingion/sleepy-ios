@@ -2,7 +2,7 @@
 // 外观页 Section②·5「课程配色」(统一底色/三档配色 + 色相滑条 + 试算预览 + 手动重排)。
 //
 // 逐条对齐 原版本 CourseColorSection.kt:
-//   - 三档单选 = SegmentedSwitcher(容器色 surfaceContainerHighest);
+//   - 多选一 = SettingsChoiceControl(放不下时改单选行);
 //   - CUSTOM 档才出种子色相行 + 彩虹滑条(拖动只动本地值, 松手才提交);
 //   - 真实课程复用课表取色；空课表才用试算占位色;
 //   - 底部 FilledTonalButton「重排全部课程颜色」。
@@ -51,7 +51,7 @@ struct CourseColorSection: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            SegmentedSwitcher(
+            SettingsChoiceControl(
                 options: [
                     (-1, L10n.format("course_color_uniform")),
                     (AppPrefs.COURSE_COLOR_MODE_CLASSIC, L10n.format("course_color_classic")),
@@ -59,10 +59,7 @@ struct CourseColorSection: View {
                     (AppPrefs.COURSE_COLOR_MODE_CUSTOM, L10n.format("course_color_custom_seed"))
                 ],
                 selected: colorless ? -1 : mode,
-                onSelect: onModeChange,
-                // ← 原 containerColor = colors.surfaceContainerHighest:
-                //   嵌进 surfaceContainer 卡片时同色隐形, 降一级保持对比
-                containerColor: colors.surfaceContainerHighest
+                onSelect: onModeChange
             )
 
             if !colorless && mode == AppPrefs.COURSE_COLOR_MODE_CUSTOM {
@@ -72,7 +69,7 @@ struct CourseColorSection: View {
                         .foregroundColor(colors.onSurfaceVariant)
                     Spacer(minLength: 8)
                     Text("\(Int(sliderHue.rounded()))°")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(SleepyTypography.labelMedium)
                         .foregroundColor(colors.onSurface)
                 }
                 .padding(.horizontal, 8)

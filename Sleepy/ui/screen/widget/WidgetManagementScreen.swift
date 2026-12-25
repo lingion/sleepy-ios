@@ -93,12 +93,12 @@ struct WidgetManagementScreen: View {
             if items.isEmpty {
                 VStack(spacing: 16) {
                     Text(L10n.format("widget_manage_empty_v2"))
-                        .font(.system(size: 16))
+                        .font(SleepyTypography.bodyLarge)
                         .foregroundColor(colors.onSurfaceVariant)
                         .multilineTextAlignment(.center)
                     Button { showGallery = true } label: {
                         Text(L10n.format("widget_gallery_title"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(colors.onSecondaryContainer)
                             .padding(.horizontal, 24)
                             .frame(height: uiStyle == .liquidGlass ? nil : 48)
@@ -163,13 +163,13 @@ private struct PlacedWidgetRow: View {
         Button(action: onClick) {
             HStack {
                 // ← 原版本 PlacedWidgetRow L123 Column 无 verticalArrangement → 间距 0
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(item.displayName)
-                        .font(.system(size: 16))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     // ← tableName ?: widget_edit_default_label
                     Text(item.tableName ?? L10n.format("widget_edit_default_label"))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .multilineTextAlignment(.leading)
                 }

@@ -19,26 +19,23 @@ struct ManagementPage: View {
         let state = viewModel.state
         let table = state.currentTable
         ScrollView {
-            VStack(spacing: 16) {
-                Text(L10n.format("manage_title"))
-                    // ← v1.0.63 ManagementPage: headlineMedium.copy(Bold).
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(colors.onBackground)
+            VStack(spacing: SettingsLayout.sectionGap) {
+                MainTabTitle(text: L10n.format("manage_title"))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("manage_page_title")
 
                 HStack(alignment: .top, spacing: 0) {
                     Button(action: onEditCurrentTable) {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                             Text(L10n.format("manage_current_table"))
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(SleepyTypography.labelMedium)
                                 .foregroundColor(colors.primary)
                             Text(table?.name ?? L10n.format("manage_no_table"))
-                                .font(.system(size: 22, weight: .semibold))
+                                .font(SettingsLayout.contentNameStyle)
                                 .foregroundColor(colors.onSurface)
                             Text(table.map { L10n.format("table_info", $0.startDate, state.currentWeek, state.courses.count) }
                                  ?? L10n.format("manage_no_table_hint"))
-                                .font(.system(size: 12))
+                                .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.onSurfaceVariant)
                         }
                         .padding(16)
@@ -50,7 +47,7 @@ struct ManagementPage: View {
                     .accessibilityIdentifier("manage_edit_current")
                     Button(action: onOpenAllTables) {
                         Text(L10n.format("manage_view_all_tables"))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(SleepyTypography.labelMedium)
                             .foregroundColor(colors.onSurfaceVariant)
                             .padding(.horizontal, style == .classic ? 12 : 0)
                             .frame(minWidth: style == .classic ? 58 : nil,
@@ -110,7 +107,7 @@ private struct ManageCard: View {
 
     var body: some View {
         Button(action: onClick) {
-            HStack(spacing: 14) {
+            HStack(spacing: SettingsLayout.controlGap) {
                 // 图标盒与「我的」页设置行同款: 经典风格 36 点色块, 玻璃风格只画图标。
                 if uiStyle == .classic {
                     cardIcon(size: 20)
@@ -122,19 +119,21 @@ private struct ManageCard: View {
                     cardIcon(size: 22)
                         .foregroundColor(colors.primary)
                 }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(subtitle)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 AndroidMaterialIcon(name: .chevronRight, size: 20)
                     .foregroundColor(colors.onSurfaceVariant.opacity(SleepyTheme.Alpha.inactive))
             }
-            .padding(16)
+            .padding(.horizontal, SettingsLayout.cardInset)
+            .padding(.vertical, SettingsLayout.rowInset)
+            .frame(minHeight: SettingsLayout.minRowHeight)
         }
         .buttonStyle(SleepyButtonStyle())
         .accessibilityIdentifier(id)

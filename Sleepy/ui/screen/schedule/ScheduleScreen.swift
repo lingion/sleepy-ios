@@ -1214,7 +1214,7 @@ private struct TableSwitcherSheet: View {
                         } label: {
                             HStack {
                                 Text(table.name)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(isCurrent ? colors.onPrimaryContainer : colors.onSurface)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)

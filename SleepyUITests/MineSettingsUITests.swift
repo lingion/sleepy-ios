@@ -1009,6 +1009,22 @@ final class MineSettingsUITests: XCTestCase {
             XCTAssertEqual(masterSwitch.value as? String, "0", "拒绝权限时总开关必须回退")
         } else {
             XCTAssertEqual(masterSwitch.value as? String, "1", "授权后总开关必须开启")
+            // 逐项打开子开关, 让所有展开行都在场, 再从顶到底逐屏留图。
+            for id in ["reminder_before_class_toggle", "reminder_live_activity_toggle",
+                       "reminder_daily_toggle", "reminder_date_rules_toggle"] {
+                let toggle = app.descendants(matching: .any)[id].firstMatch
+                XCTAssertTrue(scrollUntil(toggle), "\(id) 应能滚入视口")
+                if (toggle.value as? String) != "1" { toggle.tap() }
+                XCTAssertTrue(pollUntil(5) { (toggle.value as? String) == "1" }, "\(id) 应能打开")
+            }
+            for _ in 0..<6 { app.swipeDown() }
+            for index in 0..<5 {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "reminder-expanded-\(index)"
+                shot.lifetime = .keepAlways
+                add(shot)
+                app.swipeUp()
+            }
         }
         XCTAssertTrue(app.staticTexts["Reminders"].exists, "提醒页操作后不崩")
     }

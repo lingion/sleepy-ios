@@ -26,7 +26,7 @@ struct AllTablesScreen: View {
             SettingsTopBar(title: L10n.format("all_tables"), scrolled: topScrolled, onBack: onDismiss)
             if let duplicateError {
                 Text(duplicateError)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.error)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
@@ -46,7 +46,7 @@ struct AllTablesScreen: View {
                             HStack(spacing: 8) {
                                 AndroidMaterialIcon(name: .add, size: 24)   // ← 原 Icon 默认 24dp
                                 Text(L10n.format("all_tables_new"))
-                                    .font(.system(size: 14, weight: .medium))   // ← labelLarge 14 Medium
+                                    .font(SleepyTypography.labelLarge)   // ← labelLarge 14 Medium
                             }
                             .foregroundColor(colors.onSecondaryContainer)
                             .frame(maxWidth: .infinity)
@@ -108,9 +108,9 @@ struct AllTablesScreen: View {
     private func tableCard(_ table: TimeTableEntity, availableWidth: CGFloat) -> some View {
         let isCurrent = table.id == viewModel.state.selectedTableId
         let titleWidth = min(56, (table.name as NSString).size(withAttributes: [
-            .font: UIFont.systemFont(ofSize: 14, weight: .semibold)
+            .font: UIFont.systemFont(ofSize: 16, weight: .semibold)
         ]).width)
-        let contentWidth = availableWidth - 28
+        let contentWidth = availableWidth - SettingsLayout.cardInset * 2
         let actionsWidth: CGFloat = JwImportDraftCodec.authorizedUpdate(for: table, catalog: jwCatalog.schools) == nil
             ? 48 * 2 : 48 * 3
         let regularFits = contentWidth >= 24 + 12 + titleWidth + actionsWidth
@@ -129,7 +129,7 @@ struct AllTablesScreen: View {
             }
             if table.createdAt > 0 {
                 Text(L10n.format("table_created_at", Self.createdAtText(table.createdAt)))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(isCurrent
                         ? colors.onPrimaryContainer.opacity(SleepyTheme.Alpha.highContent)
                         : colors.onSurfaceVariant)
@@ -139,7 +139,7 @@ struct AllTablesScreen: View {
                     .accessibilityIdentifier("table_created_at_\(table.id)")
             }
         }
-        .padding(14)
+        .padding(SettingsLayout.cardInset)
         .frame(maxWidth: .infinity)
         .background(isCurrent ? colors.primaryContainer : colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
@@ -161,12 +161,12 @@ struct AllTablesScreen: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(table.name)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SettingsLayout.contentNameStyle)
                         .foregroundColor(isCurrent ? colors.onPrimaryContainer : colors.onSurface)
                         .lineLimit(2)
                     Text(isCurrent ? L10n.format("current_table_week", viewModel.state.currentWeek)
                                    : L10n.format("table_start_date", table.startDate))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(isCurrent
                             ? colors.onPrimaryContainer.opacity(SleepyTheme.Alpha.highContent)
                             : colors.onSurfaceVariant)

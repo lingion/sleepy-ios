@@ -70,7 +70,7 @@ struct WakeUpShareImportSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(text("wakeup_share_import_hint", "粘贴 WakeUP 分享口令或完整分享文案，联网获取课表后预览。"))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                     TextEditor(text: $input)
                         .frame(minHeight: 140)

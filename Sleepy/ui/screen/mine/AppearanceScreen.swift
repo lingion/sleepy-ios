@@ -99,7 +99,7 @@ struct AppearanceScreen: View {
             ScrollView {
                 VStack(spacing: SettingsLayout.cardGap) {
                     SettingsSection(title: L10n.format("theme_appearance"), first: true) {
-                        SegmentedSwitcher(
+                        SettingsChoiceControl(
                             options: [(AppPrefs.THEME_MODE_SYSTEM, L10n.format("theme_mode_system")),
                                       (AppPrefs.THEME_MODE_LIGHT, L10n.format("theme_mode_light")),
                                       (AppPrefs.THEME_MODE_DARK, L10n.format("theme_mode_dark"))],
@@ -110,7 +110,7 @@ struct AppearanceScreen: View {
                                 onThemeModeChange(mode)
                                 refreshThemeCourseColors()
                                 refreshWidgets()
-                            }, containerColor: colors.surfaceContainerHighest)
+                            }, onPage: true)
                             .accessibilityIdentifier("settings_mode_segment")
                     }
                     themePicker
@@ -125,11 +125,11 @@ struct AppearanceScreen: View {
                     }
                     if SleepyUIStyle.supportsLiquidGlass {
                         SettingsSection(title: L10n.format("appearance_section_dock_theme")) {
-                            SegmentedSwitcher(options: [("classic", L10n.format("dock_theme_classic")),
+                            SettingsChoiceControl(options: [("classic", L10n.format("dock_theme_classic")),
                                                         ("liquid_glass", L10n.format("dock_theme_liquid_glass"))],
                                               selected: uiStyle, onSelect: { value in
                                                   uiStyle = value; prefs.setUiStyle(value)
-                                              }, containerColor: colors.surfaceContainerHighest)
+                                              }, onPage: true)
                                 .accessibilityIdentifier("appearance_ui_style")
                         }
                     }
@@ -357,7 +357,7 @@ private struct SystemThemeCard: View {
                     .cornerRadius(SleepyShapes.large)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.format("theme_system"))
-                        .font(SleepyTypography.titleSmall)
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(systemSourceDescription)
                         .font(SettingsLayout.descriptionStyle)
@@ -468,7 +468,7 @@ private struct ThemePaletteCardLabel: View {
 
             HStack(spacing: 4) {
                 Text(name)
-                    .font(SleepyTypography.titleSmall)
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
