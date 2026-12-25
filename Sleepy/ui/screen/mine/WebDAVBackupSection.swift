@@ -94,7 +94,7 @@ struct WebDAVBackupSection: View {
                                identifier: "backup_webdav_username")
                 SecureField(L10n.t("webdav_password"), text: $password)
                     .textContentType(.password)
-                    .font(.system(size: 16))
+                    .font(SleepyTypography.bodyLarge)
                     .foregroundColor(colors.onSurface)
                     .padding(.horizontal, SettingsLayout.cardInset)
                     .frame(minHeight: 56)
@@ -216,7 +216,7 @@ struct WebDAVBackupSection: View {
                              action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(L10n.t(title))
-                .font(.system(size: 14, weight: .medium))
+                .font(SleepyTypography.labelLarge)
                 .foregroundColor(content)
                 .frame(maxWidth: .infinity)
                 .frame(height: uiStyle == .liquidGlass ? nil : 48)

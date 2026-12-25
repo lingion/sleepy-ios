@@ -29,7 +29,7 @@ struct AppearanceNavigationRow: View {
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
                     Text(title)
-                        .font(.system(size: 16))    // ← 原 bodyLarge 16sp
+                        .font(SettingsLayout.itemStyle)    // 行标题 14 常规
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     AndroidMaterialIcon(name: .chevronRight, size: 24)

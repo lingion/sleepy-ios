@@ -32,17 +32,9 @@ struct MineScreen: View {
         ScrollView {
             // ← v1.1.0 LazyColumn item 间距 sectionGap=24(头部/StatsCard/各分组同距)
             VStack(spacing: SettingsLayout.sectionGap) {
-                // Header: "我的" + 副标题
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.format("tab_mine"))
-                        // ← Material 3 headlineMedium = 28sp (MineScreen.kt)
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundColor(colors.onBackground)
-                    Text(L10n.format("mine_subtitle"))
-                        .font(.system(size: 14))
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Header: 主标签页大标题, 无副标题
+                MainTabTitle(text: L10n.format("tab_mine"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 // 数据统计卡 — ← 原版本 StatsCard(onOpenTables/onOpenCourses 可点)
                 StatsCard(tableCount: state.tables.count,

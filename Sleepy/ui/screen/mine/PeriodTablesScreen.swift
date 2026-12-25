@@ -75,7 +75,7 @@ struct PeriodTablesScreen: View {
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pt.name)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(SettingsLayout.contentNameStyle)
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("period_table_name_\(pt.id)")
                 Text(L10n.format("period_table_bound_count", bound))
@@ -124,7 +124,7 @@ struct PeriodTablesScreen: View {
                 AndroidMaterialIcon(name: .add, size: 24)
                 Text(L10n.t("period_table_new"))
             }
-            .font(.system(size: 14, weight: .medium))
+            .font(SleepyTypography.labelLarge)
             .foregroundColor(colors.onPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: uiStyle == .liquidGlass ? nil : 56)   // ← SleepyTheme.Buttons.ctaHeight

@@ -25,12 +25,12 @@ struct PendingPolicyBanner: View {
                     .foregroundColor(colors.onSecondaryContainer)
                     .frame(height: 18)
                 Text(L10n.format("schedule_conflict_banner_format", policyText))
-                    .font(.system(size: 14))   // ← 原 bodyMedium 14sp
+                    .font(SettingsLayout.itemStyle)   // ← 原 bodyMedium 14sp
                     .foregroundColor(colors.onSecondaryContainer)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onModify) {
                     Text(L10n.t("schedule_conflict_banner_modify"))
-                        .font(.system(size: 14, weight: .semibold))   // ← labelLarge SemiBold
+                        .font(SleepyTypography.labelLarge)
                         .foregroundColor(colors.primary)
                         .padding(.horizontal, style == .classic ? 12 : 0)
                         .padding(.vertical, style == .classic ? 6 : 0)

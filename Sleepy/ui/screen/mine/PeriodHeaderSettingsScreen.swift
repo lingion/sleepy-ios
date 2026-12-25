@@ -68,7 +68,7 @@ struct PeriodHeaderSettingsScreen: View {
                         if layout == "three_line" {
                             VStack(spacing: 4) {
                                 Text("\(L10n.t("appearance_header_hanging"))  \(String(format: "%+.1f", hangingUnits))")
-                                    .font(.system(size: 14))   // ← bodyMedium
+                                    .font(SettingsLayout.itemStyle)   // ← bodyMedium
                                     .foregroundColor(colors.onSurfaceVariant)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 NativeBaselineSlider(
@@ -181,7 +181,7 @@ private struct HeaderStylePreviews: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.t("appearance_header_preview"))
-                .font(.system(size: 14, weight: .semibold))   // ← titleSmall
+                .font(SettingsLayout.cardTitleStyle)   // ← titleSmall
                 .foregroundColor(colors.onSurface)
 
             // ← FlowRow 等价: 换行流式布局

@@ -104,7 +104,7 @@ struct ReminderScreen: View {
                             withAnimation { proxy.scrollTo("reminder_permissions", anchor: .bottom) }
                         } label: {
                             Text(L10n.t("settings_reminder_permissions_attention"))
-                                .font(.system(size: 14, weight: .medium))
+                                .font(SleepyTypography.labelLarge)
                                 .foregroundColor(colors.onSecondaryContainer)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                                 .sleepyControlSurface(cornerRadius: SleepyShapes.large,
@@ -134,7 +134,7 @@ struct ReminderScreen: View {
 
                     ReminderCard {
                         Text(L10n.t("settings_reminder_permissions"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SettingsLayout.cardTitleStyle)
                             .foregroundColor(colors.onSurface)
                         reliabilityBlock
                     }
@@ -202,10 +202,10 @@ struct ReminderScreen: View {
                 HStack {
                     VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                         Text(L10n.format("reminder_date_rules_title"))
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.onSurface)
                         Text(L10n.format("reminder_date_rules_subtitle"))
-                            .font(.system(size: 12))
+                            .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                     }
                     Spacer()
@@ -226,14 +226,14 @@ struct ReminderScreen: View {
                 .padding(.vertical, 4)
                 if !dateRulesEnabled {
                     Text(L10n.format("reminder_date_rules_inactive"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     SettingsRowDivider(inset: 0)
                     Text(L10n.format("reminder_date_rules_advanced_subtitle"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .padding(4)
                     ReminderToggleRow(title: L10n.format("reminder_date_rules_public_holiday"),
@@ -267,7 +267,7 @@ struct ReminderScreen: View {
                     // ← FilledTonalButton(全宽, top 4dp)
                     Button(action: openHolidayAdvanced) {
                         Text(L10n.format("reminder_date_rules_advanced_button"))
-                            .font(.system(size: 14, weight: .medium))
+                            .font(SleepyTypography.labelLarge)
                             .foregroundColor(colors.onSecondaryContainer)
                             .frame(maxWidth: .infinity)
                             .frame(height: uiStyle == .liquidGlass ? nil : 48)   // ← iOS FilledTonalButton 惯例(AllTablesScreen 同语言)
@@ -320,7 +320,7 @@ struct ReminderScreen: View {
                     pickerTarget = .today
                 }
                 Text(todayPreviewText)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.leading, 4)
                     .padding(.top, 4)
@@ -341,7 +341,7 @@ struct ReminderScreen: View {
                     pickerTarget = .tomorrow
                 }
                 Text(tomorrowPreviewText)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.leading, 4)
                     .padding(.top, 4)
@@ -390,7 +390,7 @@ struct ReminderScreen: View {
                 // Free-input minutes field(★ debounce 500ms 持久化 — onChange 中经 debounce Task)
                 HStack {
                     Text(L10n.format("reminder_before_minutes_label"))
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Spacer()
                     // ← 原版本 TextField 120dp 宽 + suffix: 单位在框内, 不再外挂
@@ -410,7 +410,7 @@ struct ReminderScreen: View {
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.center)
                         Text(L10n.format("reminder_before_minutes_unit"))
-                            .font(.system(size: 14))
+                            .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.onSurfaceVariant)
                             .padding(.trailing, 16) // ← 原 TextField end padding 16dp(suffix 位置)
                     }
@@ -422,7 +422,7 @@ struct ReminderScreen: View {
                 .padding(.vertical, 8)
                 SettingsRowDivider(inset: 0)
                 Text(beforeClassPreviewText)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -491,7 +491,7 @@ struct ReminderScreen: View {
                                  snapshot.notificationPermissionGranted
                                      ? L10n.format("reminder_reliability_ready")
                                      : L10n.format("reminder_reliability_missing")))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(snapshot.notificationPermissionGranted ? colors.onSurfaceVariant : colors.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -506,7 +506,7 @@ struct ReminderScreen: View {
                 if snapshot.timeSensitiveSupported {
                     Text(L10n.format("reminder_reliability_exact_alarm",
                                      exactAlarmStatusText(snapshot)))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(snapshot.timeSensitiveAllowed ? colors.onSurfaceVariant : colors.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -521,7 +521,7 @@ struct ReminderScreen: View {
                 }
                 // 低电量模式是系统级开关, 应用设置页里改不了, 只展示状态不做跳转
                 Text(L10n.format(snapshot.lowPowerModeStatusKey))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(snapshot.lowPowerModeActive ? colors.primary : colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("reminder_reliability_battery")
@@ -992,10 +992,10 @@ private struct MasterToggleRow: View {
             IconBox(icon: .notifications)
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(L10n.format("reminder_master_title"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Text(L10n.format("reminder_master_sub"))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             Spacer()
@@ -1027,10 +1027,10 @@ private struct SubToggleRow: View {
             IconBox(icon: icon)
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             Spacer()
@@ -1071,11 +1071,11 @@ private struct ReminderTimeRow: View {
         Button(action: onClick) {
             HStack {
                 Text(label)
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                 Spacer()
                 Text(time)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(SleepyTypography.titleMedium)
                     .foregroundColor(colors.primary)
             }
             .padding(.vertical, 12)
@@ -1103,12 +1103,11 @@ private struct ReminderToggleRow: View {
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 HStack(spacing: 6) {   // ← 原 Spacer(6.dp) 标题与 tag 间距
                     Text(title)
-                        .font(.system(size: 14))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     if let tag = tag {
                         Text(tag)
-                            .font(.system(size: 11, weight: .medium))
-                            .tracking(0.5)   // ← M3 labelSmall letterSpacing 0.5
+                            .font(SleepyTypography.labelSmall)
                             .foregroundColor(colors.primary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -1118,7 +1117,7 @@ private struct ReminderToggleRow: View {
                 }
                 if !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
             }
@@ -1151,16 +1150,16 @@ private struct NotifDeniedRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(L10n.format("reminder_notif_denied_title"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.primary)
                 Text(L10n.format("reminder_notif_denied_sub"))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             Spacer(minLength: 8)
             Button(action: onOpenSettings) {
                 Text(L10n.format("action_settings"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onSecondaryContainer)
                     .padding(.horizontal, 16)
                     .frame(height: uiStyle == .liquidGlass ? nil : 48)

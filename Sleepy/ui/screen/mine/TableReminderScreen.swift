@@ -38,7 +38,7 @@ struct TableReminderCard: View {
             } label: {
                 HStack(spacing: SettingsLayout.controlGap) {
                     Text(L10n.format("settings_table_reminder_scope"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Spacer()
                     AndroidSettingsIcon(name: .expandMore, size: 20)
@@ -103,20 +103,20 @@ struct TableReminderContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.format(masterEnabled ? "table_reminder_subtitle" : "table_reminder_master_off"))
-                .font(.system(size: 14))
+                .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
 
             if tables.isEmpty {
                 Text(L10n.format("table_reminder_empty"))
-                    .font(.system(size: 14))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             ForEach(tables) { table in
                 let enabled = !pendingIds.contains(table.id)
                 HStack(spacing: 12) {
                     Text(table.name)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Toggle("", isOn: Binding(

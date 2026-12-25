@@ -20,10 +20,7 @@ struct ManagementPage: View {
         let table = state.currentTable
         ScrollView {
             VStack(spacing: 16) {
-                Text(L10n.format("manage_title"))
-                    // ← v1.0.63 ManagementPage: headlineMedium.copy(Bold).
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(colors.onBackground)
+                MainTabTitle(text: L10n.format("manage_title"))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("manage_page_title")
 

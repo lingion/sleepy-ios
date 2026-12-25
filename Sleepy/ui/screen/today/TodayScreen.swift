@@ -342,9 +342,8 @@ private struct TodayHeader: View {
             }
             Spacer().frame(height: 6)
             HStack(alignment: .bottom, spacing: 8) {
-                Text(L10n.format("date_long_format", comps.month ?? 1, comps.day ?? 1))
-                    .sleepyScaledFont(28, relativeTo: .title)
-                    .foregroundColor(colors.onSurface)
+                MainTabTitle(text: L10n.format("date_long_format", comps.month ?? 1, comps.day ?? 1),
+                             color: colors.onSurface)
                 // ISO weekday (周一=1)
                 Text(DateUtils.localizedDay(((comps.weekday ?? 2) + 5) % 7 + 1))
                     .sleepyScaledFont(16, weight: .medium, relativeTo: .body)
@@ -435,7 +434,12 @@ private struct TodayCourseCard: View {
             colorless: AppPrefs.shared.isCourseColorless(),
             persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
         let fg = CourseColorUtil.textColorOn(bg: bg, isDark: isDark, onSurface: colors.onSurface)
+        // 自定义时间的课没有节次: 上行开始时间、下行结束时间; 按节次的课上行节次、下行时间段
+        let ownRange = course.ownTime && !course.startTime.trimmingCharacters(in: .whitespaces).isEmpty
+            && !course.endTime.trimmingCharacters(in: .whitespaces).isEmpty
+        let nodeLabel = ownRange ? course.startTime : course.nodeString(isShort: true)
         let time: String? = {
+            if ownRange { return course.endTime }
             guard let parts = TimeTableUtils.effectiveCourseTime(
                 isIrregularTime: course.ownTime || course.isIrregularTime,
                 startTime: course.startTime, endTime: course.endTime,
@@ -462,7 +466,7 @@ private struct TodayCourseCard: View {
                 if showsSide {
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(course.nodeString(isShort: true))
+                            Text(nodeLabel)
                                 .font(.system(size: textSize, weight: .bold))
                                 .foregroundColor(fg)
                             if let time = time {
@@ -493,7 +497,7 @@ private struct TodayCourseCard: View {
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(course.nodeString(isShort: true))
+                            Text(nodeLabel)
                                 .font(.system(size: max(13, textSize * 14 / 16), weight: .bold))
                                 .foregroundColor(fg)
                             if let time = time {

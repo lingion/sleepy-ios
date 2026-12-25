@@ -94,8 +94,8 @@ struct ScheduleDisplayContent: View {
         //   selected = conflictStyle, containerColor = surfaceContainerHighest) +
         //   Modifier.fillMaxWidth(): Picker(.segmented) 无法 honor containerColor
         //   降对比与 thumb 弹簧, 换共享组件(PeriodHeaderSettingsScreen 同款)。
-        //   原版本 无 height 覆盖 → 组件默认 42pt, 不外加 frame。
-        SegmentedSwitcher(
+        //   原版本 无 height 覆盖 → 组件默认高度, 不外加 frame; 放不下时组件内改竖排。
+        SettingsChoiceControl(
             options: [("stack", L10n.t("settings_conflict_stack")),
                       ("fold", L10n.t("settings_conflict_fold")),
                       ("rail", L10n.t("settings_conflict_rail"))],
@@ -104,10 +104,7 @@ struct ScheduleDisplayContent: View {
                 // ← 原 onSelect 内直写 AppPrefs.setConflictStyle, 无 onChange 回路
                 conflictStyle = v
                 AppPrefs.shared.setConflictStyle(v)
-            },
-            // ← 原 containerColor = surfaceContainerHighest: 铺在页面背景上
-            //   同色会隐形, 降一级保持对比
-            containerColor: colors.surfaceContainerHighest
+            }
         )
     }
 
@@ -350,7 +347,7 @@ struct CommonDisplaySettings: View {
                     SettingsFooter(L10n.format("settings_visible_days_sub"))
                 } else {
                     Text(L10n.format("settings_visible_days_sub"))
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 ForEach(1...7, id: \.self) { day in
@@ -411,11 +408,16 @@ struct CommonDisplaySettings: View {
                 Rectangle()
                     .fill(colors.outlineVariant.opacity(0.5))
                     .frame(height: 1)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.format("settings_nearest_busy_day_trigger"))
-                        .font(SettingsLayout.itemStyle)
-                        .foregroundColor(colors.onSurface)
-                    SegmentedSwitcher(
+                VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                        Text(L10n.format("settings_nearest_busy_day_trigger"))
+                            .font(SettingsLayout.itemStyle)
+                            .foregroundColor(colors.onSurface)
+                        Text(L10n.format("settings_nearest_busy_day_trigger_sub"))
+                            .font(SettingsLayout.descriptionStyle)
+                            .foregroundColor(colors.onSurfaceVariant)
+                    }
+                    SettingsChoiceControl(
                         options: [(NearestBusyDayTrigger.afterClasses, L10n.format("settings_nearest_busy_day_trigger_after_classes")),
                                   (NearestBusyDayTrigger.emptyDay, L10n.format("settings_nearest_busy_day_trigger_empty_day"))],
                         selected: nearestTrigger == .emptyDay ? .emptyDay : .afterClasses,
@@ -425,10 +427,8 @@ struct CommonDisplaySettings: View {
                             prefs.setNearestBusyDayTrigger(next)
                             viewModel?.recalculateWeekDisplay(); refreshWidgets()
                         })
-                    Text(L10n.format("settings_nearest_busy_day_trigger_sub"))
-                        .font(SettingsLayout.descriptionStyle)
-                        .foregroundColor(colors.onSurfaceVariant)
                 }
+                .padding(.vertical, SettingsLayout.descriptionGap)
                 Rectangle()
                     .fill(colors.outlineVariant.opacity(0.5))
                     .frame(height: 1)
@@ -516,23 +516,24 @@ struct GridDisplaySettings: View {
     var body: some View {
         DisplaySettingsGroup(richContent: true) {
             ScheduleDisplayContent(section: .grid)
-            Text(L10n.format("settings_grid_sub_info"))
-                .font(SettingsLayout.itemStyle)
-                .foregroundColor(colors.onSurface)
-                .padding(.vertical, 12)
-            SegmentedSwitcher(
-                options: [("room", L10n.format("settings_grid_sub_room")),
-                          ("teacher", L10n.format("settings_grid_sub_teacher")),
-                          ("none", L10n.format("settings_grid_sub_none"))],
-                selected: subInfo,
-                onSelect: { v in
-                    guard v != subInfo else { return }
-                    subInfo = v
-                    prefs.setGridSubInfo(v)
-                    refreshWidgets()
-                },
-                containerColor: colors.surfaceContainerHighest,
-                accessibilityTitle: L10n.format("settings_grid_sub_info"))
+            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+                Text(L10n.format("settings_grid_sub_info"))
+                    .font(SettingsLayout.itemStyle)
+                    .foregroundColor(colors.onSurface)
+                SettingsChoiceControl(
+                    options: [("room", L10n.format("settings_grid_sub_room")),
+                              ("teacher", L10n.format("settings_grid_sub_teacher")),
+                              ("none", L10n.format("settings_grid_sub_none"))],
+                    selected: subInfo,
+                    onSelect: { v in
+                        guard v != subInfo else { return }
+                        subInfo = v
+                        prefs.setGridSubInfo(v)
+                        refreshWidgets()
+                    },
+                    accessibilityTitle: L10n.format("settings_grid_sub_info"))
+            }
+            .padding(.vertical, SettingsLayout.descriptionGap)
             SettingToggleRow(label: L10n.format("settings_grid_alias"),
                              checked: useAlias, showTopSeparator: false) {
                 useAlias = $0; prefs.setGridUseAlias($0)
@@ -544,8 +545,9 @@ struct GridDisplaySettings: View {
                     .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
                     .frame(height: 1)
                 Text(L10n.format("settings_appearance_advanced_experimental"))
-                    .font(SettingsLayout.headingStyle)
-                    .foregroundColor(colors.onSurface)
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .padding(.top, SettingsLayout.headerGap)
             }
             GridLabSettings(refreshWidgets: refreshWidgets)
         }
@@ -650,7 +652,7 @@ struct ScheduleSettingsPreview: View {
         let courses = state?.currentWeekCourses ?? sample.week.days.flatMap(\.courses)
         let timeJson = state?.effectiveCurrentTable?.timeJson ?? sample.week.days.first?.timeJson ?? ""
         VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.format("course_color_preview")).font(.system(size: 14, weight: .semibold))
+            Text(L10n.format("course_color_preview")).font(SettingsLayout.cardTitleStyle)
             CardsGridView(courses: courses, timeSlots: TimeTableUtils.renderSlots(timeJson: timeJson),
                           timeJson: timeJson, visibleDays: AppPrefs.shared.getVisibleDays(),
                           showDate: AppPrefs.shared.isShowDate(),
