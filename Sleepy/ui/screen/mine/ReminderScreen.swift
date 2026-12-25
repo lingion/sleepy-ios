@@ -309,14 +309,10 @@ struct ReminderScreen: View {
                 }
                 ReminderTimeRow(label: L10n.format("reminder_daily_time_label"),
                                 time: dailyTime,
+                                example: todayPreviewText,
                                 rowId: "reminder_time_row") {
                     pickerTarget = .today
                 }
-                Text(todayPreviewText)
-                    .font(SettingsLayout.descriptionStyle)
-                    .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.bottom, SettingsLayout.rowInset)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 SettingsRowDivider(inset: 0)
                 ReminderToggleRow(title: L10n.format("reminder_tomorrow_toggle_title"),
                                   subtitle: L10n.format("reminder_tomorrow_toggle_sub"),
@@ -327,14 +323,10 @@ struct ReminderScreen: View {
                 }
                 ReminderTimeRow(label: L10n.format("reminder_tomorrow_time_label"),
                                 time: tomorrowTime,
+                                example: tomorrowPreviewText,
                                 rowId: "reminder_tomorrow_time_row") {
                     pickerTarget = .tomorrow
                 }
-                Text(tomorrowPreviewText)
-                    .font(SettingsLayout.descriptionStyle)
-                    .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.bottom, SettingsLayout.rowInset)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -406,7 +398,8 @@ struct ReminderScreen: View {
                     .background(colors.surfaceContainerHighest)
                     .cornerRadius(SleepyTheme.fieldShape)
                 }
-                .padding(.vertical, SettingsLayout.rowInset)
+                .padding(.top, SettingsLayout.rowInset)
+                .padding(.bottom, SettingsLayout.descriptionGap)
                 Text(beforeClassPreviewText)
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
@@ -459,8 +452,9 @@ struct ReminderScreen: View {
                             Text(L10n.t("live_activity_permission"))
                                 .font(SettingsLayout.descriptionStyle)
                                 .foregroundColor(colors.primary)
-                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                                .contentShape(Rectangle())
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle().inset(by: -SettingsLayout.rowInset))
+                                .padding(.bottom, SettingsLayout.rowInset)
                         }
                             .buttonStyle(SleepyButtonStyle())
                             .accessibilityIdentifier("reminder_live_activity_settings")
@@ -483,9 +477,8 @@ struct ReminderScreen: View {
                                      : L10n.format("reminder_reliability_missing")))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(snapshot.notificationPermissionGranted ? colors.onSurfaceVariant : colors.primary)
-                    .frame(maxWidth: .infinity, minHeight: snapshot.notificationPermissionGranted ? nil : 48,
-                           alignment: .leading)
-                    .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle().inset(by: -SettingsLayout.rowInset))
                     .onTapGesture {
                         if !snapshot.notificationPermissionGranted {
                             requestNotificationPermission()
@@ -499,9 +492,8 @@ struct ReminderScreen: View {
                                      exactAlarmStatusText(snapshot)))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(snapshot.timeSensitiveAllowed ? colors.onSurfaceVariant : colors.primary)
-                        .frame(maxWidth: .infinity, minHeight: snapshot.timeSensitiveAllowed ? nil : 48,
-                               alignment: .leading)
-                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle().inset(by: -SettingsLayout.rowInset))
                         .onTapGesture {
                             // ← 原版本 openExactAlarmSettings: 未授权时跳系统通知设置
                             if !snapshot.timeSensitiveAllowed,
@@ -1056,16 +1048,24 @@ private struct ReminderTimeRow: View {
     @Environment(\.localWakeUpColors) private var colors
     let label: String
     let time: String
+    let example: String
     var rowId: String? = nil
     let onClick: () -> Void
 
     var body: some View {
         Button(action: onClick) {
-            HStack {
-                Text(label)
-                    .font(SettingsLayout.itemStyle)
-                    .foregroundColor(colors.onSurface)
-                Spacer()
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                    Text(label)
+                        .font(SettingsLayout.itemStyle)
+                        .foregroundColor(colors.onSurface)
+                    Text(example)
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.onSurfaceVariant)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
                 Text(time)
                     .font(SleepyTypography.titleMedium)
                     .foregroundColor(colors.primary)
