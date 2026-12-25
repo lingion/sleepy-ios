@@ -234,9 +234,10 @@ private struct ClassicSleepyToggleButtonStyle: ButtonStyle {
                 Spacer(minLength: 8)
             }
             indicator(pressed: configuration.isPressed && isEnabled)
-                .frame(width: 52, height: 48)
+                .frame(width: 52, height: 32)
         }
-        .contentShape(Rectangle())
+        // 占位只有开关本身的 32，点按范围上下各多 8，不把所在的行撑高。
+        .contentShape(Rectangle().inset(by: -8))
     }
 
     private func indicator(pressed: Bool) -> some View {
