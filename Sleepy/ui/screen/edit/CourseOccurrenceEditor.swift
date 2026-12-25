@@ -127,10 +127,10 @@ struct CourseOccurrenceEditor: View {
 
     private var occurrenceHeading: some View {
         Group {
-            Text(occurrence.course.courseName).font(.system(size: 22))
+            Text(occurrence.course.courseName).font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onSurface)
             Text("\(HolidayTransferOps.dayKey(occurrence.displayDate)) · \(occurrence.course.nodeString())")
-                .font(.system(size: 16))
+                .font(SleepyTypography.bodyLarge)
                 .foregroundColor(colors.onSurfaceVariant)
         }
     }
@@ -273,7 +273,7 @@ struct CourseOccurrenceEditor: View {
         if style == .liquidGlass {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.format("occurrence_date"))
-                    .font(.caption)
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                 Button {
                     pickerDate = date
@@ -298,9 +298,9 @@ struct CourseOccurrenceEditor: View {
     private var classicDateCard: some View {
         Button { pickerDate = date; showDatePicker = true } label: {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.format("occurrence_date")).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
-                    Text(date, formatter: dateFormatter).font(.system(size: 16)).foregroundColor(colors.onSurface)
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                    Text(L10n.format("occurrence_date")).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
+                    Text(date, formatter: dateFormatter).font(SettingsLayout.itemStyle).foregroundColor(colors.onSurface)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 AndroidMaterialIcon(name: .calendarMonth, size: 24).foregroundColor(colors.primary)
@@ -361,11 +361,11 @@ struct CourseOccurrenceEditor: View {
     }
     private func timeInput(_ key: String, text: Binding<String>) -> some View {
         TextField("", text: text)
-            .textFieldStyle(.plain).font(.system(size: 16)).keyboardType(.numbersAndPunctuation)
+            .textFieldStyle(.plain).font(SleepyTypography.bodyLarge).keyboardType(.numbersAndPunctuation)
             .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 56)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(colors.outline, lineWidth: 1))
             .overlay(alignment: .topLeading) {
-                Text(L10n.format(key)).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+                Text(L10n.format(key)).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     .padding(.horizontal, 4).background(colors.background).padding(.leading, 12).offset(y: -7).accessibilityHidden(true)
             }
             .focused($focusedTime, equals: key)
@@ -383,7 +383,7 @@ struct CourseOccurrenceEditor: View {
             .accessibilityIdentifier(identifier ?? key)
         } else {
             Button(action: action) {
-                Text(L10n.format(key)).font(.system(size: 14, weight: .medium)).foregroundColor(content)
+                Text(L10n.format(key)).font(SleepyTypography.labelLarge).foregroundColor(content)
                     .frame(maxWidth: .infinity).frame(height: 48).background(container).clipShape(Capsule())
             }.buttonStyle(SleepyButtonStyle()).accessibilityIdentifier(identifier ?? key)
         }
@@ -544,11 +544,11 @@ private struct OccurrenceNodeInput: View {
             text = $0
             value = parsedValue($0)
         }))
-        .textFieldStyle(.plain).font(.system(size: 16)).keyboardType(.numbersAndPunctuation)
+        .textFieldStyle(.plain).font(SleepyTypography.bodyLarge).keyboardType(.numbersAndPunctuation)
         .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 56)
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(colors.outline, lineWidth: 1))
         .overlay(alignment: .topLeading) {
-            Text(label).font(.system(size: 12)).foregroundColor(colors.onSurfaceVariant)
+            Text(label).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                 .padding(.horizontal, 4).background(colors.background).padding(.leading, 12).offset(y: -7)
                 .accessibilityHidden(true)
         }
@@ -570,7 +570,7 @@ private struct OccurrenceCheckboxStyle: ToggleStyle {
         if style == .liquidGlass {
             HStack {
                 configuration.label
-                    .font(.system(size: 16))
+                    .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 12)
@@ -592,7 +592,7 @@ private struct OccurrenceCheckboxStyle: ToggleStyle {
             HStack(spacing: 0) {
                 MaterialSelectionIndicator(kind: .checkbox, selected: configuration.isOn)
                     .frame(width: 48, height: 48)
-                configuration.label.font(.system(size: 16)).foregroundColor(colors.onSurface).multilineTextAlignment(.leading)
+                configuration.label.font(SettingsLayout.itemStyle).foregroundColor(colors.onSurface).multilineTextAlignment(.leading)
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(SleepyButtonStyle())
