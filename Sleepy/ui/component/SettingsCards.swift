@@ -488,10 +488,10 @@ struct SettingsChoiceControl<T: Hashable>: View {
     private var rows: some View {
         ForEach(Array(options.enumerated()), id: \.offset) { index, pair in
             DisplayModeOption(label: pair.1, subtitle: "", selected: pair.0 == selected,
-                              showTopSeparator: index > 0) {
+                              showTopSeparator: index > 0,
+                              identifier: "seg_\(pair.1)") {
                 onSelect(pair.0)
             }
-            .accessibilityIdentifier("seg_\(pair.1)")
         }
     }
 }
@@ -524,10 +524,12 @@ struct DisplayModeOption: View {
     /// ← v1.1.0 showTopSeparator 默认 true(长选项列表调用方传 index > 0);
     ///   分隔线只在 grouped-list 玻璃变体绘制(classic 行不画线, 与安卓一致)。
     var showTopSeparator: Bool = true
+    /// 缺省锚点为 opt_<label>; 分段控件的单选行形态传 seg_<label>, 与分段形态一致。
+    var identifier: String? = nil
     let onClick: () -> Void
 
     /// G5 锚点(自动取 label)
-    var aid: String { "opt_\(label)" }
+    var aid: String { identifier ?? "opt_\(label)" }
 
     var body: some View {
         VStack(spacing: 0) {
