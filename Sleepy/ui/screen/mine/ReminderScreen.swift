@@ -480,12 +480,17 @@ struct ReminderScreen: View {
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(snapshot.notificationPermissionGranted ? colors.onSurfaceVariant : colors.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle().inset(by: -SettingsLayout.rowInset))
+                    // 点按范围只向没有可点内容的一侧外扩, 相邻两行各让一半间距, 互不重叠
+                    .padding(.top, SettingsLayout.rowInset)
+                    .padding(.bottom, SettingsLayout.descriptionGap / 2)
+                    .contentShape(Rectangle())
                     .onTapGesture {
                         if !snapshot.notificationPermissionGranted {
                             requestNotificationPermission()
                         }
                     }
+                    .padding(.top, -SettingsLayout.rowInset)
+                    .padding(.bottom, -(SettingsLayout.descriptionGap / 2))
                     .accessibilityIdentifier("reminder_reliability_notification")
                 // 精确提醒 ← snapshot.reminderTransportState()/timeSensitiveAllowed
                 // 仅当系统与当前构建实际支持时效性通知权限控制时才向用户展示。
@@ -495,7 +500,9 @@ struct ReminderScreen: View {
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(snapshot.timeSensitiveAllowed ? colors.onSurfaceVariant : colors.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle().inset(by: -SettingsLayout.rowInset))
+                        .padding(.top, SettingsLayout.descriptionGap / 2)
+                        .padding(.bottom, SettingsLayout.rowInset)
+                        .contentShape(Rectangle())
                         .onTapGesture {
                             // ← 原版本 openExactAlarmSettings: 未授权时跳系统通知设置
                             if !snapshot.timeSensitiveAllowed,
@@ -503,6 +510,8 @@ struct ReminderScreen: View {
                                 UIApplication.shared.open(url)
                             }
                         }
+                        .padding(.top, -(SettingsLayout.descriptionGap / 2))
+                        .padding(.bottom, -SettingsLayout.rowInset)
                         .accessibilityIdentifier("reminder_reliability_exact_alarm")
                 }
                 // 低电量模式是系统级开关, 应用设置页里改不了, 只展示状态不做跳转
