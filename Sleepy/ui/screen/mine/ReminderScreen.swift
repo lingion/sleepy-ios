@@ -391,6 +391,8 @@ struct ReminderScreen: View {
                         Text(L10n.format("reminder_before_minutes_unit"))
                             .font(SettingsLayout.itemStyle)
                             .foregroundColor(colors.onSurfaceVariant)
+                            .lineLimit(1)
+                            .fixedSize() // 单位按自身宽度排，不在词中间断行
                             .padding(.trailing, 16) // ← 原 TextField end padding 16dp(suffix 位置)
                     }
                     .frame(width: 120)
