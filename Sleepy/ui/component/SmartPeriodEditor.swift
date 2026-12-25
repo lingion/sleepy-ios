@@ -18,11 +18,10 @@ struct SmartPeriodEditor: View {
             Group {
                 // ===== 输入区 =====
                 Text(L10n.format("edit_period_input"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 4)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, SettingsLayout.headerGap)
 
                 // 每节时长 + 总节数
                 HStack(spacing: 8) {
@@ -70,11 +69,10 @@ struct SmartPeriodEditor: View {
                 // ===== Duration 分组区 ===== ← 原版本 L135-175
                 if !config.durations.isEmpty {
                     Text(L10n.format("duration_assign_hint"))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 4)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, SettingsLayout.headerGap)
 
                     ForEach(Array(config.durations.enumerated()), id: \.offset) { groupIdx, dur in
                         DurationGroupSection(
@@ -119,11 +117,10 @@ struct SmartPeriodEditor: View {
                 // ===== Break 分组区 =====
                 if !config.breaks.isEmpty {
                     Text(L10n.format("break_assign_hint"))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 4)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, SettingsLayout.headerGap)
 
                     ForEach(Array(config.breaks.enumerated()), id: \.offset) { groupIdx, br in
                         BreakGroupSection(
@@ -161,11 +158,10 @@ struct SmartPeriodEditor: View {
             Group {
                 Spacer().frame(height: 16)
                 Text(L10n.format("preview"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 4)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, SettingsLayout.headerGap)
                 PreviewList(config: config, assigns: assigns)
             }
         }
@@ -297,7 +293,7 @@ private struct AssignmentGroupSection: View {
                 positionGrid
             } else {
                 Text(L10n.format(emptyHintKey))
-                    .font(.system(size: 12))
+                    .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
                     .padding(.vertical, 4)
             }
@@ -408,7 +404,7 @@ private struct PreviewList: View {
 
         if rows.isEmpty {
             Text(L10n.format("empty_placeholder"))
-                .font(.system(size: 16))   // ← 原 无 style 参数 = bodyLarge 16
+                .font(SleepyTypography.bodyLarge)
                 .foregroundColor(colors.onSurfaceVariant)
         } else {
             VStack(spacing: 2) {
@@ -428,7 +424,7 @@ private struct PreviewList: View {
                     // ★ 崩溃修复: %1$@ 要求 CVarArg 为对象 — Int 传 %@ 在
                     //   String(format:) 下野指针(SIGSEGV)。显式转 String。
                     Text(L10n.format("period_time_range", "\(slot.node)", slot.start, slot.end) + durationLabel)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if i < transMins.count {
@@ -474,7 +470,7 @@ private struct NumberField: View {
             VStack(alignment: .leading, spacing: 2) {
                 if !label.isEmpty {
                     Text(label)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -490,12 +486,12 @@ private struct NumberField: View {
                 ))
                 .keyboardType(.numberPad)
                 .accessibilityIdentifier("number_\(label)")   // ← G5: 数字字段锚点
-                .font(.system(size: 16))
+                .font(SleepyTypography.bodyLarge)
             }
             .frame(minWidth: 40, alignment: .leading)
             if !unit.isEmpty {
                 Text(unit)
-                    .font(.system(size: 16))
+                    .font(SleepyTypography.bodyLarge)
                     .foregroundColor(colors.onSurfaceVariant)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -526,7 +522,7 @@ private struct AddBreakChip: View {
                 AndroidMaterialIcon(name: .add, size: 16)
                     .foregroundColor(color)
                 Text(L10n.format("add_label", label))
-                    .font(.system(size: 14, weight: .medium))   // ← FilterChip labelLarge 14sp
+                    .font(SleepyTypography.labelLarge)
                     .foregroundColor(color)
             }
             .padding(.horizontal, style == .liquidGlass ? 0 : 10)

@@ -633,7 +633,7 @@ private struct ConflictCoursePickerSheet: View {
                             let isTopLayer = repId == topRepId
                             HStack(spacing: 0) {
                                 Text(course.courseName)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SettingsLayout.itemStyle)
                                     .foregroundColor(isTopLayer ? colors.onPrimaryContainer : colors.onSurface)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)

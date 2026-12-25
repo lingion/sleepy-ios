@@ -77,7 +77,7 @@ struct CourseDetailSheet: View {
                                 onEdit(course)
                             } label: {
                                 Text(L10n.format("course_detail_edit_course"))
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(SleepyTypography.labelLarge)
                                     .foregroundColor(colors.onPrimary)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: style == .liquidGlass ? nil : 44)
@@ -169,7 +169,7 @@ private struct DefaultTopPickerSection: View {
             if layers.count >= 2 {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.format("conflict_default_top_title"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .padding(.top, 4)
                         .padding(.bottom, 4)
@@ -201,7 +201,7 @@ private struct DefaultTopPickerSection: View {
                                 HStack(spacing: 4) {
                                     MaterialSelectionIndicator(kind: .radio, selected: selected)
                                     Text(label)
-                                        .font(.system(size: 14))
+                                        .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
                                         .lineLimit(1)
                                         .truncationMode(.tail)

@@ -18,7 +18,7 @@ struct PeriodTableShareSheet: View {
         ContentFittingSheet {
             VStack(spacing: 0) {
             Text(L10n.t("period_table_share_sheet_title"))
-                .font(.system(size: 16, weight: .semibold))
+                .font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)   // ← 原 Column 默认 start
                 .padding(.horizontal, 16)
@@ -58,12 +58,12 @@ struct PeriodTableShareSheet: View {
                     .frame(width: 44, height: 44)
                     .background(colors.primaryContainer)
                     .cornerRadius(SleepyShapes.medium)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(title)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)
                     Text(subtitle)
-                        .font(.system(size: 12))
+                        .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                         .multilineTextAlignment(.leading)
                 }

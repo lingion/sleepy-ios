@@ -177,7 +177,7 @@ private struct ModeTabSwitch: View {
     let hasPeriodTableTab: Bool
 
     var body: some View {
-        SegmentedSwitcher(
+        SettingsChoiceControl(
             options: modes.map { ($0, label(for: $0)) },
             selected: current,
             onSelect: { onChange($0) })
