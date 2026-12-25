@@ -137,6 +137,36 @@ final class MigrationPrefsCodecTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: "s"), "hi")
     }
 
+    func testCollectExportsAndroidIntKeysAsINT() {
+        let intKeys = [
+            "before_class_minutes", "undo_depth", "calendar_import_reminder_minutes",
+            "calendar_import_first_alarm_minutes", "course_color_mode",
+        ]
+        for key in intKeys { defaults.set(-1, forKey: key) }
+        defaults.set(Int64(7), forKey: "current_selected_table_id")
+
+        let snap = MigrationPrefsCodec.collect(defaults, suiteName: suiteName)
+
+        for key in intKeys {
+            XCTAssertEqual(snap.entries[key]?.type, .INT, key)
+            XCTAssertEqual(snap.entries[key]?.number, -1, key)
+        }
+        XCTAssertEqual(snap.entries["current_selected_table_id"]?.type, .LONG)
+    }
+
+    func testOldAndNewBackupsBothRestoreIntKeys() {
+        for type in [MigrationPrefsCodec.PrefType.LONG, .INT] {
+            let snapshot = MigrationPrefsCodec.PrefsFileSnapshot(entries: [
+                "before_class_minutes": .init(type: type, number: 25),
+            ])
+            MigrationPrefsCodec.apply(defaults, snapshot, merge: false, suiteName: suiteName)
+            XCTAssertEqual(defaults.integer(forKey: "before_class_minutes"), 25)
+            XCTAssertEqual(
+                MigrationPrefsCodec.collect(defaults, suiteName: suiteName)
+                    .entries["before_class_minutes"]?.type, .INT)
+        }
+    }
+
     // MARK: - 4. collect 源集合 = 本域实际持久化键
 
     func testCollectExcludesRegisteredDefaults() {

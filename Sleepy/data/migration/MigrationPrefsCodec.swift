@@ -11,8 +11,8 @@
 //     suite 的域按 suiteName 命名, 按 bundleId 清会误伤标准域、漏清目标域。
 //   - collect/清空 的"本域实际持久化键"通过 CFPreferencesCopyKeyList 枚举
 //     (dictionaryRepresentation() 会混入注册域默认值与全局域系统键, 不能直接用)。
-//   - INT/LONG 判别按存储宽度 (NSNumber.objCType), 与 原版本 putInt/putLong
-//     运行时类型判别一一对应; 写回按信封类型还原对应宽度, 原版本→iOS→原版本
+//   - INT/LONG 判别按存储宽度 (NSNumber.objCType), 原版本用 getInt 读取的键
+//     另按键名表收窄为 INT; 与 原版本 putInt/putLong 类型一一对应; 写回按信封类型还原对应宽度, 原版本→iOS→原版本
 //     往返类型不丢 (旧实现按数值范围判别: 小值 Long 被误标 INT, 回灌 原版本 后
 //     getLong 抛 ClassCastException / `v is Long` 过滤整类丢键)。
 //   - Bool: UserDefaults 落 __NSCFBoolean (objCType 'c'), 必须先按 CFBoolean 判别,
@@ -87,6 +87,17 @@ enum MigrationPrefsCodec {
         return try decoder.decode(PrefsSnapshot.self, from: data)
     }
 
+    /// Android 端用 getInt 读取的键 (见原版本 AppPrefs.kt)。iOS 的 Int 落 64 位, 按宽度会判成
+    /// LONG, 原版本恢复后 getInt 抛 ClassCastException, 所以这些键按 INT 导出。
+    /// 表外的 64 位值仍导出 LONG。新增此类偏好键时要同步本表。
+    private static let androidIntKeys: Set<String> = [
+        "before_class_minutes",
+        "undo_depth",
+        "calendar_import_reminder_minutes",
+        "calendar_import_first_alarm_minutes",
+        "course_color_mode",
+    ]
+
     // MARK: - 收集
 
     /// 从一个 UserDefaults 实例收集全量键值(类型按运行时实际值判别)。
@@ -103,7 +114,10 @@ enum MigrationPrefsCodec {
         var entries: [String: PrefValue] = [:]
         for key in persistedKeys(in: defaults, suiteName: suiteName) {
             guard let raw = defaults.object(forKey: key) else { continue }
-            guard let value = makePrefValue(raw) else { continue }
+            guard var value = makePrefValue(raw) else { continue }
+            if value.type == .LONG, androidIntKeys.contains(key), Int32(exactly: value.number) != nil {
+                value.type = .INT
+            }
             entries[key] = value
         }
         return PrefsFileSnapshot(entries: entries)

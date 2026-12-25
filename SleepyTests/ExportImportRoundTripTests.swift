@@ -188,4 +188,64 @@ final class ScheduleParserFormatTests: XCTestCase {
         XCTAssertTrue(ics.contains("DTSTART:20260309"), "单周课首发生周应为第 3 周(03-09), got: \n\(ics.prefix(500))")
         XCTAssertTrue(ics.contains("INTERVAL=2"))
     }
+
+    private func biweeklyCourse(_ name: String, day: Int, start: Int, end: Int, type: Int) -> CourseEntity {
+        CourseEntity(groupId: "", tableId: 1, courseName: name, day: day, startNode: 1, step: 2,
+                     startWeek: start, endWeek: end, type: type, color: "#FF000000", id: Int64(day))
+    }
+
+    func testIcsRoundTripKeepsOddEvenWeeks() throws {
+        let table = TimeTableEntity(name: "t", startDate: "2026-02-23", id: 1)
+        let ics = ScheduleExporter.exportIcs(table, [
+            biweeklyCourse("单周课", day: 1, start: 1, end: 16, type: 1),
+            biweeklyCourse("双周课", day: 2, start: 1, end: 9, type: 2),
+            biweeklyCourse("只上一次", day: 3, start: 5, end: 6, type: 1),
+        ])
+        let parsed = try ScheduleParser.parse(ics, defaultTableId: 1).get()
+        XCTAssertEqual(
+            parsed.courses.map { "\($0.courseName) \($0.type) \($0.startWeek)-\($0.endWeek)" }.sorted(),
+            ["单周课 1 1-15", "双周课 2 2-8", "只上一次 0 5-5"].sorted())
+    }
+
+    func testIcsRoundTripKeepsWeekNumbersWhenFirstClassIsNotWeekOne() throws {
+        let table = TimeTableEntity(name: "t", startDate: "2026-02-23", id: 1)
+        let ics = ScheduleExporter.exportIcs(table, [
+            biweeklyCourse("双周课", day: 1, start: 1, end: 16, type: 2),
+        ])
+        let parsed = try ScheduleParser.parse(ics, defaultTableId: 1).get()
+        XCTAssertEqual(parsed.startDate, "2026-02-23")
+        XCTAssertEqual(parsed.courses.map { [$0.type, $0.startWeek, $0.endWeek] }, [[2, 2, 16]])
+    }
+
+    func testIcsBiweeklyCountAndUntilBoundaries() throws {
+        func event(_ name: String, _ date: String, _ rrule: String) -> String {
+            "BEGIN:VEVENT\nDTSTART:\(date)T080000\nDTEND:\(date)T094000\nRRULE:\(rrule)\n" +
+                "SUMMARY:\(name)\nDESCRIPTION:第1 - 2节\nEND:VEVENT\n"
+        }
+        let ics = "BEGIN:VCALENDAR\n" +
+            event("按次数", "20260302", "FREQ=WEEKLY;INTERVAL=2;COUNT=5") +
+            event("截止在空档周", "20260303", "FREQ=WEEKLY;INTERVAL=2;UNTIL=20260407T235959Z") +
+            event("仅一次", "20260304", "FREQ=WEEKLY;INTERVAL=2;COUNT=1") +
+            "END:VCALENDAR\n"
+        let parsed = try ScheduleParser.parse(ics, defaultTableId: 1).get()
+        XCTAssertEqual(
+            parsed.courses.map { "\($0.courseName) \($0.type) \($0.startWeek)-\($0.endWeek)" }.sorted(),
+            ["按次数 1 1-9", "截止在空档周 1 1-5", "仅一次 0 1-1"].sorted())
+    }
+
+    func testIcsRoundTripKeepsSelectedWeeks() throws {
+        let table = TimeTableEntity(name: "t", startDate: "2026-02-23", id: 1)
+        for weeks in [[3, 4, 7, 11], [1, 3, 5], [2, 3], [9]] {
+            var course = biweeklyCourse("指定周", day: 1, start: weeks.first!, end: weeks.last!, type: 3)
+            course.selectedWeeks = weeks.map(String.init).joined(separator: ",")
+
+            let ics = ScheduleExporter.exportIcs(table, [course])
+            let parsed = try ScheduleParser.parse(ics, defaultTableId: 1).get()
+
+            let imported = parsed.courses.flatMap { c in (c.startWeek...c.endWeek).filter { c.inWeek($0) } }
+            XCTAssertEqual(imported.sorted(), weeks)
+            let uids = ics.components(separatedBy: "\n").filter { $0.hasPrefix("UID:") }
+            XCTAssertEqual(uids.count, Set(uids).count)
+        }
+    }
 }
