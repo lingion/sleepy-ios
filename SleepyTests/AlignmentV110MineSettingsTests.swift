@@ -4,6 +4,7 @@
 // 结构断言走源码扫描(iOS 无 Compose semantics 树, 沿用 SleepyShareLinkCodecTests 先例)。
 
 import XCTest
+import SwiftUI
 @testable import Sleepy
 
 final class AlignmentV110MineSettingsTests: XCTestCase {
@@ -192,6 +193,56 @@ final class AlignmentV110MineSettingsTests: XCTestCase {
                 XCTAssertTrue(text.contains("\"\(key)\" = \"\(value)\";"),
                               "\(locale) 缺失或值不符: \(key) = \(value)")
             }
+        }
+    }
+
+    // MARK: - 文字层级规则(docs/design/typography-hierarchy.md)
+
+    func testTypographyHierarchyTokens() {
+        XCTAssertEqual(SettingsLayout.sectionTitleStyle(liquidGlass: false), Font.system(size: 14, weight: .semibold))
+        XCTAssertEqual(SettingsLayout.sectionTitleStyle(liquidGlass: true), Font.system(size: 14, weight: .medium))
+        XCTAssertEqual(SettingsLayout.cardTitleStyle, Font.system(size: 14, weight: .semibold))
+        XCTAssertEqual(SettingsLayout.contentNameStyle, Font.system(size: 16, weight: .semibold))
+        XCTAssertEqual(SettingsLayout.itemStyle, Font.system(size: 14))
+        XCTAssertEqual(SettingsLayout.descriptionStyle, Font.system(size: 12))
+        XCTAssertEqual(SettingsLayout.pageInset, 16)
+        XCTAssertEqual(SettingsLayout.cardInset, 16)
+        XCTAssertEqual(SettingsLayout.sectionGap, 24)
+        XCTAssertEqual(SettingsLayout.headerGap, 8)
+        XCTAssertEqual(SettingsLayout.descriptionGap, 4)
+        XCTAssertEqual(SettingsLayout.controlGap, 12)
+        XCTAssertEqual(SettingsLayout.rowInset, 12)
+        XCTAssertEqual(SettingsLayout.minRowHeight, 52)
+    }
+
+    func testChoiceControlFallsBackToRowsWhenLabelsDoNotFit() {
+        XCTAssertTrue(SettingsChoiceLayout.fits(labels: ["A", "B", "C"], availableWidth: 320))
+        let long = ["Follow the system appearance", "Always use the light appearance",
+                    "Always use the dark appearance"]
+        XCTAssertFalse(SettingsChoiceLayout.fits(labels: long, availableWidth: 320))
+        // 各选项等宽: 只要最长的一项放不下, 整组就改为上下排
+        XCTAssertFalse(SettingsChoiceLayout.fits(labels: ["A", "Always use the light appearance"],
+                                                 availableWidth: 240))
+    }
+
+    func testFlatCardOrderIsTitleDescriptionControl() throws {
+        let cards = try source("Sleepy/ui/component/SettingsCards.swift")
+        let start = try XCTUnwrap(cards.range(of: "struct SettingsFlatCard<"))
+        let end = try XCTUnwrap(cards.range(of: "enum SettingsChoiceLayout"))
+        let card = String(cards[start.lowerBound..<end.lowerBound])
+        let title = try XCTUnwrap(card.range(of: "Text(title)"))
+        let description = try XCTUnwrap(card.range(of: "Text(subtitle)"))
+        let control = try XCTUnwrap(card.range(of: "SettingsChoiceControl("))
+        XCTAssertLessThan(title.lowerBound, description.lowerBound)
+        XCTAssertLessThan(description.lowerBound, control.lowerBound)
+        XCTAssertFalse(card.contains("HStack"), "标题与切换栏不得挤在同一行")
+    }
+
+    func testMainTabsShareOneTitleComponent() throws {
+        for path in ["Sleepy/ui/screen/mine/MineScreen.swift",
+                     "Sleepy/ui/screen/manage/ManagementPage.swift",
+                     "Sleepy/ui/screen/today/TodayScreen.swift"] {
+            XCTAssertTrue(try source(path).contains("MainTabTitle("), "主标签页大标题未用公共组件: \(path)")
         }
     }
 }
