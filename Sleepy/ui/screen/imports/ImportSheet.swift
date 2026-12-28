@@ -240,7 +240,8 @@ struct ImportSheet: View {
     @ObservedObject var viewModel: ScheduleViewModel
     let onDismiss: () -> Void
     var onImported: () -> Void = {}
-    // 保留调用方草稿数据接口及教务 incoming 恢复兼容；新导入页无草稿箱入口。
+    // ← 对齐安卓 #575: 草稿箱入口回到本页返回栏右上角, 底部弹层展示/恢复/删除
+    // (见下方 showDrafts); drafts/onDeleteDraft 由 SleepyApp 的 importDrafts 真源提供。
     var drafts: [ImportDraftRowModel] = []
     var onDeleteDraft: (String) -> Void = { _ in }
     var onJwDismissed: () -> Void = {}
@@ -251,6 +252,7 @@ struct ImportSheet: View {
 
     @State private var consumedInitialImport = false
     @State private var jwPresentation: JwImportPresentation? = nil
+    @State private var showDrafts = false
     @State private var jwActiveImport = false
     @State private var jwReturn = JwImportReturnState(origin: .importMethods)
     @State private var textExpanded = false
@@ -290,7 +292,9 @@ struct ImportSheet: View {
         VStack(spacing: 0) {
         SettingsTopBar(title: L10n.format(targetTableId != nil ? "add_course_title" : "create_table_title"),
                        scrolled: topScrolled,
-                       onBack: onDismiss)
+                       onBack: onDismiss) {
+            ImportDraftsButton(onClick: { showDrafts = true })
+        }
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -647,6 +651,21 @@ struct ImportSheet: View {
             if let fmt = detailFormat {
                 FormatDetailDialog(format: fmt, onDismiss: { detailFormat = nil })
             }
+        }
+        // 草稿入口: 添加课表页/添加课程页返回栏右上角, 没有草稿时也显示(← 对齐安卓 #575)。
+        // 恢复复用与「教务直连」入口同一套 jwPresentation 呈现 — 成功写入后自动关闭本页、
+        // 取消或保留草稿仍停留, 行为与直接教务导入一致, 不需要另一套退出语义。
+        .sheet(isPresented: $showDrafts) {
+            ImportDraftSheet(
+                drafts: drafts,
+                onRestore: { draftId in
+                    showDrafts = false
+                    jwPresentation = JwImportPresentation(draftId: draftId)
+                },
+                onDelete: { onDeleteDraft($0) }
+            )
+            .environment(\.localWakeUpColors, colors)
+            .preferredColorScheme(colorScheme)
         }
         }
         }

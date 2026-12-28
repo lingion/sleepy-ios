@@ -286,4 +286,25 @@ final class JwImportDraftCodecTests: XCTestCase {
         XCTAssertNotNil(JwImportDraftCodec.fromJson(malformed), "补充字段脏值不应拖垮整份草稿")
         XCTAssertNil(JwImportDraftCodec.fromJson(malformed)?.targetTableId)
     }
+
+    // MARK: - 草稿列表行映射 (← 对齐安卓 ImportDraftEntity.toDraftItem, #568/#575)
+
+    private func draftEntity(id: String = "d1", payload: String) -> ImportDraftEntity {
+        ImportDraftEntity(id: id, payloadJson: payload, createdAt: 1, updatedAt: 1)
+    }
+
+    func testRowModelPrefersEditedTableNameOverSchoolName() {
+        var snapshot = validSnapshot()
+        snapshot.tableName = "我的课表草稿"
+        let row = ImportDraftRowModel.from(draftEntity(payload: "{}"), snapshot: snapshot)
+        XCTAssertEqual(row.id, "d1")
+        XCTAssertEqual(row.name, "我的课表草稿")
+    }
+
+    func testRowModelFallsBackToSchoolNameWhenTableNameBlank() {
+        var snapshot = validSnapshot()
+        snapshot.tableName = ""
+        let row = ImportDraftRowModel.from(draftEntity(payload: "{}"), snapshot: snapshot)
+        XCTAssertEqual(row.name, snapshot.school.name)
+    }
 }
