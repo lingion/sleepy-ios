@@ -662,13 +662,8 @@ struct CardsGridView: View {
                 : (TimeTableUtils.parseTimeSlotRows(timeJson).filter { $0.edgeClass == nil }.map(\.node).max() ?? 0)
 
             // 设置页预览据此算出与这里相同的尺寸 ← 原版本 SideEffect { GridEnvironment.last = ... }。
-            // 普通(非 @Published)静态量赋值, 不会触发 SwiftUI 重新求值, 与 Compose SideEffect
-            // "跑在本次重组提交之后、不反哺重组"同一目的, 这里用同步赋值达到同样效果。
-            let mealBandCount = mealBreakAfterRows.filter { renderSlots.indices.contains($0) && $0 + 1 < renderSlots.count }.count
-            GridEnvironment.last = GridEnvironment(
-                outerWidth: geo.size.width, outerHeight: geo.size.height, navExtra: navExtra,
-                screenWidthDp: UIScreen.main.bounds.width, screenHeightDp: UIScreen.main.bounds.height,
-                slots: renderSlots, slotWeights: ws, mealBandCount: mealBandCount)
+            let _ = recordGridEnvironment(outerSize: geo.size, slots: renderSlots, slotWeights: ws,
+                mealBreakAfterRows: mealBreakAfterRows)
 
             // 整列统一字号/中点/dash 轴/列宽 — 真实行高 + 真实可用宽度输入(双指缩行/自适应联动;
             // timeW 需要 rowHeightAt 已知才能求整列字号, 因此移到 GeometryReader 内、rowLayout 之后)
@@ -879,6 +874,18 @@ struct CardsGridView: View {
         .onChange(of: timeJson) { _ in quickAddState?.dismiss() }
         .onChange(of: visibleDays) { _ in quickAddState?.dismiss() }
         .onChange(of: rowHeightScale) { _ in quickAddState?.dismiss() }
+    }
+
+    /// 记下本次显示的外部条件供设置页预览读取。独立成方法: ViewBuilder 闭包内不能直接写赋值语句。
+    /// 写入的是普通静态量, 不会引起重新求值。
+    private func recordGridEnvironment(outerSize: CGSize, slots: [TimeSlot], slotWeights: [CGFloat],
+                                       mealBreakAfterRows: Set<Int>) {
+        let mealBandCount = mealBreakAfterRows.filter { slots.indices.contains($0) && $0 + 1 < slots.count }.count
+        let screen = UIScreen.main.bounds
+        GridEnvironment.last = GridEnvironment(
+            outerWidth: outerSize.width, outerHeight: outerSize.height, navExtra: navExtra,
+            screenWidthDp: screen.width, screenHeightDp: screen.height,
+            slots: slots, slotWeights: slotWeights, mealBandCount: mealBandCount)
     }
 
     /// 占位行展开/折叠: 键=时间串(周内多天共享同一空隙 → 同键联动展开) ← togglePlaceholder
