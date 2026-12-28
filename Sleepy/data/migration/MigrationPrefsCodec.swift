@@ -321,9 +321,7 @@ enum MigrationPrefsFileMap {
         "widget_compact_window_prefs",
         "widget_today_nav",
         "widget_wide_grid",
-        "widget_today_appearance",   // 对齐安卓 SharedPreferences 文件名(同一份备份协议键名,
-                                      // 跨端互相恢复才能找到同一份数据); iOS 本地实际存储
-                                      // 仍是 widget_appearance.json, 由 MigrationExecutor 做键名到文件名的映射。
+        "widget_appearance",   // v1.1.0 #510 逐 kind 外观 (与 widget_bindings 同待遇)
     ]
     static let PERSISTED_STATE: [String] = []   // iOS 端当前无独立持久态; 预留给未来扩展
 

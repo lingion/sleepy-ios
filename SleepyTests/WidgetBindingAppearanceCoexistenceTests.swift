@@ -5,10 +5,8 @@
 //   B2 WidgetBindingStore 键语义回归 — v1.0.69 形态绑定 JSON (kind→tableId)
 //      逐字段读回; 绑定表被删 = 读端惰性回退且不回写文件;
 //   B3 坏 JSON 宽容 — 两个 store 各自坏文件 = 空默认, 不互相污染;
-//   B4 备份闭包对称 — 导出清单含外观模块(备份协议键名 widget_today_appearance,
-//      对齐安卓 SharedPreferences 文件名, 本地实际存储仍是 widget_appearance.json);
-//      含外观文件的包导入后读端能读到, 用安卓自己的键名构造的包同样能被识别;
-//      不含外观的旧包导入不报错不动本机。
+//   B4 备份闭包对称 — 导出清单含 widget_appearance (Task 2 已加, 断言存在);
+//      含外观文件的包导入后读端能读到; 不含外观的旧包导入不报错不动本机。
 // 手法沿用 WidgetBackupProductionTests: 生产 store + setUp/tearDown 快照还原,
 // 不污染真实容器文件。
 
@@ -172,35 +170,10 @@ final class WidgetBindingAppearanceCoexistenceTests: XCTestCase {
     // MARK: - B4: 备份闭包对称 (导出含外观 / 导入可读 / 旧包兼容)
 
     func testWidgetsBackupClosureContainsAppearanceAlongsideBindings() {
-        // 备份闭包里的协议键名是 widget_today_appearance(对齐安卓 SharedPreferences
-        // 文件名, 本地实际存储仍是 widget_appearance.json) — 断言存在。
-        XCTAssertTrue(MigrationPrefsFileMap.WIDGETS.contains("widget_today_appearance"))
+        // Task 2 (commit ee111356) 已把 widget_appearance 加进闭包 — 断言存在。
+        XCTAssertTrue(MigrationPrefsFileMap.WIDGETS.contains("widget_appearance"))
         XCTAssertTrue(MigrationPrefsFileMap.WIDGETS.contains("widget_bindings"))
         XCTAssertEqual(MigrationPrefsFileMap.files(of: .WIDGETS), MigrationPrefsFileMap.WIDGETS)
-    }
-
-    func testPackageUsingAndroidsOwnFileNameKeyIsRecognizedAndRestored() throws {
-        // 对齐安卓 MigrationPrefsCodec.kt WIDGETS 的真实文件名 "widget_today_appearance"
-        // (#566 修复后) —— 来自安卓的真实备份包就是这个键名, 这里直接用它构造包,
-        // 不借助本端 export(), 验证跨端互相恢复时键名真能对上 (改前 iOS 用
-        // "widget_appearance" 当键名, 安卓产出的包会被当成"包内无此文件"静默忽略)。
-        let database = try AppDatabase.inMemory()
-        let modules = [MigrationModule.WIDGETS: try MigrationPrefsCodec.encode(.init(files: [
-            "widget_today_appearance": .init(entries: [
-                "opacity_" + kind: .init(type: .INT, number: 72),
-                "marker_" + kind: .init(type: .BOOL, bool: true),
-                "capsule_" + kind: .init(type: .BOOL, bool: false),
-                "bg_" + kind: .init(type: .STRING, string: "#AABBCC"),
-            ])]))]
-        let bytes = try MigrationPackageCodec.write(modules: modules, createdAt: 1)
-
-        try restore(bytes, database)
-
-        let restored = WidgetAppearanceStore.read(kind)
-        XCTAssertEqual(restored.opacity, 72, "安卓键名的包必须被当作外观数据恢复, 不能被当作未知文件跳过")
-        XCTAssertTrue(restored.courseColorMarker)
-        XCTAssertFalse(restored.showRemainingCourseCapsule)
-        XCTAssertEqual(restored.backgroundColorHex, "#AABBCC")
     }
 
     private func export(_ database: AppDatabase) throws -> Data {
@@ -228,8 +201,8 @@ final class WidgetBindingAppearanceCoexistenceTests: XCTestCase {
         let bytes = try export(database)
         let content = try MigrationPackageCodec.read(bytes)
         let files = try MigrationPrefsCodec.decode(XCTUnwrap(content.modules[.WIDGETS])).files
-        XCTAssertNotNil(files["widget_today_appearance"], "导出清单必须含 widget_today_appearance")
-        XCTAssertEqual(files["widget_today_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 45))
+        XCTAssertNotNil(files["widget_appearance"], "导出清单必须含 widget_appearance")
+        XCTAssertEqual(files["widget_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 45))
 
         // 本机改动后导入 → 读端 (Store.read) 恢复备份值, 绑定同包恢复
         WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 90))

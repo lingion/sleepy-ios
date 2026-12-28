@@ -4,7 +4,7 @@ import XCTest
 /// Exercises the stores used by the app and widget extension, rather than an unrelated defaults suite.
 final class WidgetBackupProductionTests: XCTestCase {
     private let fileNames = ["widget_bindings", "widget_scroll_prefs", "widget_compact_window_prefs",
-                             "widget_today_nav", "widget_wide_grid", "widget_today_appearance"]
+                             "widget_today_nav", "widget_wide_grid", "widget_appearance"]
     private var previousFiles: [String: Data] = [:]
     private var previousDomains: [String: [String: Any]] = [:]
     private let kind = "backup-production-test"
@@ -36,10 +36,7 @@ final class WidgetBackupProductionTests: XCTestCase {
     }
 
     private func fileURL(_ name: String) -> URL {
-        // 备份协议键名 widget_today_appearance 对齐安卓, 本地实际落盘文件名
-        // 不变(widget_appearance.json), 与 MigrationExecutor.widgetURL 同一映射。
-        let fileName = (name == "widget_today_appearance") ? "widget_appearance" : name
-        return AppGroupResolver.sharedDirectory().appendingPathComponent(fileName + ".json")
+        AppGroupResolver.sharedDirectory().appendingPathComponent(name + ".json")
     }
 
     private func export(_ database: AppDatabase) throws -> Data {
@@ -83,8 +80,8 @@ final class WidgetBackupProductionTests: XCTestCase {
         XCTAssertEqual(files["widget_scroll_prefs"]?.entries["scroll_" + kind], .init(type: .BOOL, bool: true))
         XCTAssertEqual(files["widget_wide_grid"]?.entries["mode_" + kind], .init(type: .STRING, string: "HORIZONTAL"))
         XCTAssertEqual(files["widget_wide_grid"]?.entries["side_" + kind], .init(type: .STRING, string: "RIGHT"))
-        XCTAssertEqual(files["widget_today_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 40))
-        XCTAssertEqual(files["widget_today_appearance"]?.entries["bg_" + kind], .init(type: .STRING, string: "#FF6750"))
+        XCTAssertEqual(files["widget_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 40))
+        XCTAssertEqual(files["widget_appearance"]?.entries["bg_" + kind], .init(type: .STRING, string: "#FF6750"))
 
         WidgetBindingStore.put(kind, tableId: 99)
         WidgetScrollStore.write(kind, false)

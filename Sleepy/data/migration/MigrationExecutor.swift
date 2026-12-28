@@ -95,7 +95,7 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                     guard value.type == .LONG || value.type == .INT else { throw invalid(fileName, key) }
                 case "widget_scroll_prefs", "widget_compact_window_prefs":
                     guard value.type == .BOOL else { throw invalid(fileName, key) }
-                case "widget_today_appearance":
+                case "widget_appearance":
                     // 逻辑键: opacity_<kind>/marker_<kind>/capsule_<kind> = INT,
                     // bg_<kind>/custom_colors = STRING (与安卓 prefs 键语义对应)。
                     if key.hasPrefix("opacity_") || key.hasPrefix("marker_") || key.hasPrefix("capsule_") {
@@ -142,7 +142,7 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                 data = try JSONEncoder().encode(entries.mapValues(\.number))
             case "widget_scroll_prefs", "widget_compact_window_prefs":
                 data = try JSONEncoder().encode(entries.mapValues(\.bool))
-            case "widget_today_appearance":
+            case "widget_appearance":
                 data = try JSONEncoder().encode(RuntimeMigrationPrefsStore.appearanceFile(from: entries))
             default:
                 var root: [String: [String: String]] = [:]
@@ -182,15 +182,11 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
 
     private var widgetFiles: Set<String> {
         ["widget_bindings", "widget_scroll_prefs", "widget_compact_window_prefs", "widget_today_nav",
-         "widget_wide_grid", "widget_today_appearance"]
+         "widget_wide_grid", "widget_appearance"]
     }
 
     private func widgetURL(_ name: String) -> URL {
-        // 备份协议键名对齐安卓(widget_today_appearance), 但本地实际文件名不变
-        // (widget_appearance.json, 老用户已有数据, 改文件名会让已装用户外观设置
-        // 读不到), 这里只做键名 → 本地文件名的一次映射。
-        let fileName = (name == "widget_today_appearance") ? "widget_appearance" : name
-        return AppGroupResolver.sharedDirectory().appendingPathComponent(fileName + ".json")
+        AppGroupResolver.sharedDirectory().appendingPathComponent(name + ".json")
     }
 
     private func invalid(_ file: String, _ key: String) -> MigrationPackageException {
@@ -209,7 +205,7 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
         case "widget_scroll_prefs", "widget_compact_window_prefs":
             entries = try JSONDecoder().decode([String: Bool].self, from: data)
                 .mapValues { .init(type: .BOOL, bool: $0) }
-        case "widget_today_appearance":
+        case "widget_appearance":
             // v1.1.0 #510: 逐 kind 外观 JSON → 逻辑键 (与安卓 prefs 键语义对应):
             // opacity_<kind>/marker_<kind>/capsule_<kind>/bg_<kind> + custom_colors。
             let file = try JSONDecoder().decode(WidgetAppearanceFile.self, from: data)
