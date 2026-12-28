@@ -21,16 +21,6 @@ struct ScheduleExportSnapshot {
     var effectiveTable: TimeTableEntity {
         table.hydratedWith(periodTable, forDateKey: HolidayTransferOps.dayKey(Date()))
     }
-
-    /// 导出/分享携带的作息区块 — 时间同样按当天生效的作息解析, 与 effectiveTable 同一基准,
-    /// 避免 P 区块(periodTable)和主表 timeJson 各自取了不同日期的值。
-    var periodExport: SleepyNativeExporter.PeriodTableExport? {
-        periodTable.map {
-            SleepyNativeExporter.PeriodTableExport(
-                id: $0.id, name: $0.name, nodesPerDay: $0.nodesPerDay,
-                timeJson: $0.timeJson(forDateKey: HolidayTransferOps.dayKey(Date())))
-        }
-    }
 }
 
 final class ScheduleRepository {
