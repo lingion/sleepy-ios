@@ -25,9 +25,9 @@ final class JwCatalogMigrationTests: XCTestCase {
 
     func testCandidateIdentitiesAndPinnedV1064Metadata() throws {
         let rows = try catalog()
-        XCTAssertEqual(rows.count, 2890)
+        XCTAssertEqual(rows.count, 2894)
         let ids = rows.compactMap { $0["catalogId"] as? String }
-        XCTAssertEqual(Set(ids).count, 2890)
+        XCTAssertEqual(Set(ids).count, 2894)
         let lookup = Dictionary(uniqueKeysWithValues: rows.map { ($0["catalogId"] as! String, $0) })
         let data = try Data(contentsOf: resource("catalog-v1064-candidates"))
         let ledger = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])

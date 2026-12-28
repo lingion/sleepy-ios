@@ -767,6 +767,10 @@ struct JwWebViewLoginScreen: View {
         if school.type == JwProtocol.TYPE_KUST {
             coordinator.evaluateFetchWithTimeout(KustFetchJs.js); return
         }
+        // Stud.IP（德语区高校）：同源 fetch 自身 user id 再 fetch 课表 JSON。
+        if school.type == JwProtocol.TYPE_STUDIP {
+            coordinator.evaluateFetchWithTimeout(StudIpFetchJs.js); return
+        }
         // SWJTU 逐专平台: ytoken 取 cookie 优先、localStorage 兜底, 取不到不阻断请求,
         // 靠 credentials:'include' 同源 Cookie 与接口业务码判定登录态 (2026-12-01 审计修复)
         if school.type == JwProtocol.TYPE_YETHAN {

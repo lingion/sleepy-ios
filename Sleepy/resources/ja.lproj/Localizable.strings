@@ -1084,6 +1084,7 @@
 
 // Android v1.0.63 THU course-page navigation and recovery.
 "jw_nav_hint_thu" = "履修システムの「全体時間割」を開き、学期を選んでから「このページを取り込む」をタップ";
+"jw_nav_hint_studip" = "個人時間割で学期を選んでください。授業期間中は毎週として取り込まれます。隔週授業と休講日を確認してください。";
 "jw_err_thu_course_page" = "清華大学の「全体時間割」の授業スクリプトが見つかりません。ログインし、全体時間割を開いて学期を選び、再度取り込んでください。";
 
 // Android v1.0.63 — explicit-target course imports.
