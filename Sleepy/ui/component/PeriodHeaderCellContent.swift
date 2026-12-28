@@ -65,6 +65,9 @@ struct PeriodHeaderCellContent: View {
     var sharedFont: PeriodHeaderAdaptiveFont? = nil
     var sharedPlacement: PeriodHeaderPlacement? = nil
     var sharedLegacyAxis: CGFloat? = nil
+    /// 经典布局的用户字号系数(节次栏设置页「字号」滑杆); 三行布局的系数已经乘进 sharedFont,
+    /// 自行计算 adaptiveFont 时也不读这个量(与 原版本 PeriodHeaderCellContent(textScale) 同口径)。
+    var textScale: CGFloat = 1
 
     var body: some View {
         // 内边距由卡片层统一负责, 这里不再叠加 — Compose 版同口径
@@ -228,20 +231,20 @@ struct PeriodHeaderCellContent: View {
     private func legacyBody(cardW: CGFloat, cardH: CGFloat, label: String, hideTime: Bool, centerTime: Bool) -> some View {
         // 测量走共享路径 ← 原 legacyRowInk (基准字号, 行高 13×scale/14×scale)
         let rowInk = legacyRowInk(displayStart: displayStart, displayEnd: displayEnd,
-                                  label: label, scale: scale)
+                                  label: label, scale: scale * textScale)
         // 居中按实际内容宽计算，包含列宽下限带来的额外空间。
         let axisX = centerTime ? cardW / 2
             : (sharedLegacyAxis ?? max(rowInk.labelPx / 2, rowInk.timeLeftPx + rowInk.dashPx / 2))
         let vertical = legacyColumnVerticalFit(
             rows: [rowInk],
             cardContentHeightPx: cardH,
-            rowGapPx: 2 * scale
+            rowGapPx: 2 * scale * textScale
         )
         let baseFont = PeriodHeaderAdaptiveFont(
             timeSize: PeriodHeaderAdaptiveFont.BASE_TIME_SP,
             labelSize: PeriodHeaderAdaptiveFont.BASE_LABEL_SP
         )
-        let effectiveScale = scale * vertical.fontScale
+        let effectiveScale = scale * textScale * vertical.fontScale
         let labelFontScaled = UIFont.systemFont(ofSize: baseFont.labelSize * effectiveScale, weight: .semibold)
         let timeFontScaled = UIFont.systemFont(ofSize: baseFont.timeSize * effectiveScale)
         let labelLeft = axisX - rowInk.labelPx / 2
@@ -258,7 +261,7 @@ struct PeriodHeaderCellContent: View {
             let fontScale = (labelHPx > 0 && cardHPx >= 1 && cardHPx < labelHPx)
                 ? max(cardHPx / labelHPx, 0.6) : CGFloat(1)
             let labelFont = UIFont.systemFont(
-                ofSize: baseFont.labelSize * scale * fontScale, weight: .semibold)
+                ofSize: baseFont.labelSize * scale * textScale * fontScale, weight: .semibold)
             ZStack {
                 Text(label)
                     .font(Font(labelFont))
@@ -344,6 +347,7 @@ private enum PeriodHeaderMeasureCache {
         let showX: Bool
         let hideTime: Bool
         let centerTime: Bool
+        let textScale: CGFloat
     }
 
     static let lock = NSLock()
@@ -438,11 +442,12 @@ func legacyLineWidthDp(
     headerStyle: String,
     scale: CGFloat,
     showX: Bool = false,
-    centerTime: Bool = AppPrefs.shared.getPeriodHeaderTimeAlignment() == "center"
+    centerTime: Bool = AppPrefs.shared.getPeriodHeaderTimeAlignment() == "center",
+    textScale: CGFloat = 1
 ) -> CGFloat {
     let key = PeriodHeaderMeasureCache.LegacyLineKey(
         slots: slots, headerStyle: headerStyle, scale: scale,
-        showX: showX, hideTime: false, centerTime: centerTime)
+        showX: showX, hideTime: false, centerTime: centerTime, textScale: textScale)
     PeriodHeaderMeasureCache.lock.lock()
     if let hit = PeriodHeaderMeasureCache.legacyWidths[key] {
         PeriodHeaderMeasureCache.lock.unlock()
@@ -450,8 +455,8 @@ func legacyLineWidthDp(
     }
     PeriodHeaderMeasureCache.lock.unlock()
 
-    let timeFont = UIFont.systemFont(ofSize: 11 * scale)
-    let labelFont = UIFont.systemFont(ofSize: 12 * scale, weight: .semibold)
+    let timeFont = UIFont.systemFont(ofSize: 11 * scale * textScale)
+    let labelFont = UIFont.systemFont(ofSize: 12 * scale * textScale, weight: .semibold)
     let dashPx = textWidth("-", font: timeFont)
     let rows = slots.filter { !$0.isPlaceholder }.map { slot -> LegacyDashRowInk in
         let label = (showX && slot.nodeStart == slot.nodeEnd)
@@ -507,15 +512,17 @@ func legacyTimeWidthDp(
     scale: CGFloat,
     showX: Bool = false,
     hideTime: Bool = false,
-    centerTime: Bool = AppPrefs.shared.getPeriodHeaderTimeAlignment() == "center"
+    centerTime: Bool = AppPrefs.shared.getPeriodHeaderTimeAlignment() == "center",
+    textScale: CGFloat = 1,
+    hiddenTimeMinWidth: CGFloat = 36
 ) -> CGFloat {
     if !hideTime {
         return legacyLineWidthDp(slots: slots, headerStyle: headerStyle, scale: scale,
-                                 showX: showX, centerTime: centerTime)
+                                 showX: showX, centerTime: centerTime, textScale: textScale)
     }
     let key = PeriodHeaderMeasureCache.LegacyLineKey(
         slots: slots, headerStyle: headerStyle, scale: scale,
-        showX: showX, hideTime: true, centerTime: centerTime)
+        showX: showX, hideTime: true, centerTime: centerTime, textScale: textScale)
     PeriodHeaderMeasureCache.lock.lock()
     if let hit = PeriodHeaderMeasureCache.legacyWidths[key] {
         PeriodHeaderMeasureCache.lock.unlock()
@@ -523,7 +530,7 @@ func legacyTimeWidthDp(
     }
     PeriodHeaderMeasureCache.lock.unlock()
 
-    let labelFont = UIFont.systemFont(ofSize: 12 * scale, weight: .semibold) // ← headerLabelStyle
+    let labelFont = UIFont.systemFont(ofSize: 12 * scale * textScale, weight: .semibold) // ← headerLabelStyle
     var maxLabel: CGFloat = 0
     for slot in slots {
         let label = (showX && slot.nodeStart == slot.nodeEnd)
@@ -532,7 +539,7 @@ func legacyTimeWidthDp(
         maxLabel = max(maxLabel, textWidth(label, font: labelFont))
     }
     let content = maxLabel + 2 * periodHeaderCardPadDp * scale
-    let result = max(content, 36 * scale)
+    let result = max(content, hiddenTimeMinWidth * scale)
     PeriodHeaderMeasureCache.lock.lock()
     if PeriodHeaderMeasureCache.legacyWidths.count >= 128 {
         PeriodHeaderMeasureCache.legacyWidths.removeAll(keepingCapacity: true)

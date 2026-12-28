@@ -1,14 +1,13 @@
 // PeriodHeaderColumnSizing.swift — ← ui/component/PeriodHeaderColumnSizing.kt 逐行翻译 (GPL-3.0)
 // 左侧节次栏列宽与字号的取舍, 纯计算, 单位 pt (项目 dp→pt 1:1 惯例)。0 UIKit/SwiftUI 依赖, 单测覆盖。
 //
-// 平台说明(交付报告详述): 本文件提供 fontScale/widthScale 两个用户系数的求解算法, 并已接入
-// PeriodHeaderSettingsScreen 自身的设置与预览链路。接入真实周视图网格(CardsGridView 的列宽/
-// 整列字号计算)需要把该计算从 GeometryReader 之外移到行高已知之后(与 原版本
-// gridHeaderColumn 依赖真实行高同理) — 这是对既有、高度耦合且本机无法编译验证的网格渲染
-// 代码的结构性改动, 本次未做。
+// periodHeaderColumnSize/gridHeaderColumn (本文件末尾) 是真实周视图网格与设置页预览共用的
+// 列尺寸入口, 与 Android GridMetrics.kt/PeriodHeaderColumnSizing.kt 的两个同名函数对齐:
+// 列宽与字号从预留宽度与实际绘制字号共同求解, 由 CardsGridView 在拿到真实行高之后调用。
 
 import Foundation
 import CoreGraphics
+import UIKit
 
 /// 左侧节次栏的最终尺寸: 列宽, 以及相对默认字号的文字系数。
 struct PeriodHeaderColumnSize: Equatable {
@@ -87,4 +86,168 @@ enum PeriodHeaderColumnSizing {
     // 与 adaptiveHeaderLabelStyle / adaptiveHeaderTimeStyle 的行高一致: 字号 × 1.25
     private static let legacyLabelLineSp = PeriodHeaderAdaptiveFont.BASE_LABEL_SP * 1.25
     private static let legacyTimeLineSp = PeriodHeaderAdaptiveFont.BASE_TIME_SP * 1.25
+}
+
+// MARK: - 真实网格 / 设置页预览共用的列尺寸入口 ← GridMetrics.kt + PeriodHeaderColumnSizing.kt(top-level)
+
+/// 节次栏整列的排布结果 ← Android GridHeaderColumn。
+/// [placements] 只含非占位行, 三行布局才有; [legacyAxis] 只有经典布局按连字符/居中对齐时才有。
+struct GridHeaderColumn {
+    let size: PeriodHeaderColumnSize
+    let font: PeriodHeaderAdaptiveFont?
+    let placements: [PeriodHeaderPlacement]?
+    let legacyAxis: CGFloat?
+}
+
+/// 最矮一个节次行的文字可用高度(pt), 已扣行隙与卡片内边距。整列字号由它决定。
+/// ← gridHeaderContentHeight(GridMetrics.kt)。真实网格直接用每行实测高度收口(见
+/// CourseTableView.swift 的 HeaderColumnGeometry); 本函数供不持有逐行高度的调用方
+/// (设置页预览)按统一行高 × 权重的方式推算同一个量。
+func gridHeaderContentHeight(slots: [TimeSlot], slotWeights: [CGFloat], rowHeight: CGFloat, scale: CGFloat) -> CGFloat {
+    var weight: CGFloat? = nil
+    for i in slots.indices where !slots[i].isPlaceholder {
+        let w = i < slotWeights.count ? slotWeights[i] : 1
+        weight = weight.map { min($0, w) } ?? w
+    }
+    let card = max(rowHeight * (weight ?? 1) - TimetableViewportPolicy.ROW_GAP_DP * scale, 0)
+    return max(card - 2 * periodHeaderCardPadDp * scale, 1)
+}
+
+/// 三行布局整列的排布, 按实际绘制字号实测; 占位行不参与 ← Android threeLineColumn。
+/// 每行的 contentWidth 相同, 等于对齐后的整列文字宽(pt)。
+func threeLineColumn(
+    slots: [TimeSlot], headerStyle: String, scale: CGFloat, font: PeriodHeaderAdaptiveFont,
+    hangingUnits: CGFloat, showX: Bool
+) -> [PeriodHeaderPlacement] {
+    let timeFont = UIFont.systemFont(ofSize: font.timeSize * scale)
+    let labelFont = UIFont.systemFont(ofSize: font.labelSize * scale, weight: .semibold)
+    let rows: [PeriodHeaderMetrics] = slots.filter { !$0.isPlaceholder }.map { slot in
+        let label = (showX && slot.nodeStart == slot.nodeEnd)
+            ? PeriodHeaderFormatter.fullLabel(slot.nodeStart, headerStyle)
+            : PeriodHeaderFormatter.range(slot.nodeStart, slot.nodeEnd, headerStyle)
+        return PeriodHeaderMetrics(
+            startWidth: textWidth(slot.displayStart, font: timeFont),
+            endWidth: textWidth(slot.displayEnd, font: timeFont),
+            labelWidth: textWidth(label, font: labelFont),
+            showX: showX && slot.nodeStart == slot.nodeEnd)
+    }
+    return solveColumnPlacement(rows: rows, u: min(max(hangingUnits, -1), 1))
+}
+
+/// 经典布局整列共用的时间连字符轴线, 相对卡片内容框左缘 ← Android legacyHeaderAxis。
+/// 列比内容宽时整组内容水平居中(余量的一半加回轴心, 与 Android `coerceAtLeast(0f)` 同口径)。
+/// 只在非居中对齐时调用 — 时间居中模式以单元格中线为准, 不走这条轴线。
+func legacyHeaderAxis(
+    slots: [TimeSlot], headerStyle: String, scale: CGFloat, textScale: CGFloat, showX: Bool,
+    size: PeriodHeaderColumnSize
+) -> CGFloat {
+    let effectiveScale = scale * textScale
+    let timeFont = UIFont.systemFont(ofSize: 11 * effectiveScale)
+    let labelFont = UIFont.systemFont(ofSize: 12 * effectiveScale, weight: .semibold)
+    let dashPx = textWidth("-", font: timeFont)
+    let rows: [LegacyDashRowInk] = slots.filter { !$0.isPlaceholder }.map { slot in
+        let label = (showX && slot.nodeStart == slot.nodeEnd)
+            ? PeriodHeaderFormatter.fullLabel(slot.nodeStart, headerStyle)
+            : PeriodHeaderFormatter.range(slot.nodeStart, slot.nodeEnd, headerStyle)
+        return LegacyDashRowInk(
+            labelPx: textWidth(label, font: labelFont),
+            timeLeftPx: textWidth(slot.displayStart, font: timeFont),
+            dashPx: dashPx,
+            timeRightPx: textWidth(slot.displayEnd, font: timeFont))
+    }
+    let column = legacyDashColumnPx(rows: rows, padPx: 0)
+    let inner = size.width - 2 * periodHeaderCardPadDp * scale
+    return column.dashCenterX + max((inner - column.columnWidthPx) / 2, 0)
+}
+
+/// 真实网格与设置页预览共用的列尺寸入口 ← Android periodHeaderColumnSize(top-level)。
+/// - Parameters:
+///   - threeLineFont: 三行布局的整列默认字号(未乘用户字号系数); 经典布局传 nil
+///   - contentHeightDp: 最矮一行的内容高(已扣内边距), 见 `gridHeaderContentHeight`
+///   - totalWidthDp: 网格可用总宽, 用于封顶列宽占比(MAX_WIDTH_FRACTION)
+func periodHeaderColumnSize(
+    slots: [TimeSlot], headerStyle: String, scale: CGFloat, threeLineFont: PeriodHeaderAdaptiveFont?,
+    hangingUnits: CGFloat, showX: Bool, hideTime: Bool, centerTime: Bool,
+    contentHeightDp: CGFloat, totalWidthDp: CGFloat, fontScale: CGFloat, widthScale: CGFloat,
+    systemFontScale: CGFloat
+) -> PeriodHeaderColumnSize {
+    let result = PeriodHeaderColumnSizing.solve(
+        fontScale: fontScale,
+        widthScale: widthScale,
+        maxTextScale: PeriodHeaderColumnSizing.maxTextScale(
+            contentHeightDp: contentHeightDp, scale: scale, systemFontScale: systemFontScale,
+            threeLineLabelSp: threeLineFont?.labelSize, hideTime: hideTime),
+        minWidthDp: PeriodHeaderColumnSizing.minWidthDp * scale,
+        horizontalPadDp: 2 * periodHeaderCardPadDp * scale,
+        totalWidthDp: totalWidthDp,
+        drawnWidthAt: { textScale in
+            if let threeLineFont {
+                let column = threeLineColumn(slots: slots, headerStyle: headerStyle, scale: scale,
+                                              font: threeLineFont.scaledBy(textScale),
+                                              hangingUnits: hangingUnits, showX: showX)
+                return (column.first?.contentWidth ?? 0) + 2 * periodHeaderCardPadDp * scale
+            }
+            return legacyTimeWidthDp(slots: slots, headerStyle: headerStyle, scale: scale, showX: showX,
+                                      hideTime: hideTime, centerTime: centerTime, textScale: textScale,
+                                      hiddenTimeMinWidth: 0)
+        }
+    ) { textScale in
+        if let threeLineFont {
+            return threeLineWidthDp(slots: slots, headerStyle: headerStyle, scale: scale,
+                                     hangingUnits: hangingUnits, showX: showX,
+                                     targetLabelSp: PeriodHeaderAdaptiveFont.MAX_LABEL_SP * textScale)
+        }
+        return legacyTimeWidthDp(slots: slots, headerStyle: headerStyle, scale: scale, showX: showX,
+                                  hideTime: hideTime, centerTime: centerTime, textScale: textScale,
+                                  hiddenTimeMinWidth: 0)
+    }
+    return PeriodHeaderColumnSize(width: result.widthDp, textScale: result.textScale)
+}
+
+/// 解出节次栏整列的宽度、字号与对齐 ← Android gridHeaderColumn。整列共用一个字号, 由最紧的一行决定。
+func gridHeaderColumn(
+    slots: [TimeSlot], layout: String, style: String, hangingUnits: CGFloat, showX: Bool,
+    hideTime: Bool, centerTime: Bool, scale: CGFloat, systemFontScale: CGFloat,
+    contentHeightDp: CGFloat, totalWidthDp: CGFloat, fontScale: CGFloat, widthScale: CGFloat
+) -> GridHeaderColumn {
+    let baseFont: PeriodHeaderAdaptiveFont? = layout == "three_line"
+        ? threeLineBaseFont(slots: slots, headerStyle: style, scale: scale, showX: showX,
+                             contentHeightDp: contentHeightDp, systemFontScale: systemFontScale)
+        : nil
+    let size = periodHeaderColumnSize(
+        slots: slots, headerStyle: style, scale: scale, threeLineFont: baseFont,
+        hangingUnits: hangingUnits, showX: showX, hideTime: hideTime, centerTime: centerTime,
+        contentHeightDp: contentHeightDp, totalWidthDp: totalWidthDp, fontScale: fontScale,
+        widthScale: widthScale, systemFontScale: systemFontScale)
+    let font = baseFont?.scaledBy(size.textScale)
+    let placements = font.map {
+        threeLineColumn(slots: slots, headerStyle: style, scale: scale, font: $0,
+                         hangingUnits: hangingUnits, showX: showX)
+    }
+    // 时间居中模式以单元格中线为准, 不用连字符轴线
+    let legacyAxis: CGFloat? = (font != nil || centerTime) ? nil
+        : legacyHeaderAxis(slots: slots, headerStyle: style, scale: scale, textScale: size.textScale,
+                            showX: showX, size: size)
+    return GridHeaderColumn(size: size, font: font, placements: placements, legacyAxis: legacyAxis)
+}
+
+private func threeLineBaseFont(
+    slots: [TimeSlot], headerStyle: String, scale: CGFloat, showX: Bool,
+    contentHeightDp: CGFloat, systemFontScale: CGFloat
+) -> PeriodHeaderAdaptiveFont {
+    let timeFont = UIFont.systemFont(ofSize: 11 * scale)
+    let labelFont = UIFont.systemFont(ofSize: 12 * scale, weight: .semibold)
+    let rows: [PeriodHeaderAdaptiveFont.RowConstraint] = slots.filter { !$0.isPlaceholder }.map { slot in
+        let time = max(textWidth(slot.displayStart, font: timeFont), textWidth(slot.displayEnd, font: timeFont))
+        let label = (showX && slot.nodeStart == slot.nodeEnd)
+            ? PeriodHeaderFormatter.fullLabel(slot.nodeStart, headerStyle)
+            : PeriodHeaderFormatter.range(slot.nodeStart, slot.nodeEnd, headerStyle)
+        let labelW = textWidth(label, font: labelFont)
+        return .init(inkWidthSp: time + labelW, timeMaxWidthSp: time, labelWidthSp: labelW)
+    }
+    return PeriodHeaderAdaptiveFont.forColumn(
+        cardWidthSp: 240,
+        cardHeightSp: PeriodHeaderAdaptiveFont.heightForFont(contentHeightDp: contentHeightDp, scale: scale,
+                                                               systemFontScale: systemFontScale),
+        rows: rows)
 }

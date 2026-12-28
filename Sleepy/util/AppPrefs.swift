@@ -1228,8 +1228,9 @@ final class AppPrefs {
     }
 
     // ===== v1.1.3 #576: 左侧节次栏字号/栏宽, 网格卡片文字(课程名/副信息)字号、行数、位置 =====
-    // 平台说明: 下列两条偏好已可读写/迁移/在设置页预览中生效; 接入真实周视图网格渲染
-    // (CardsGridView 的列宽计算)需要结构性改动既有网格代码, 本次未做 — 详见交付报告。
+    // 下列两条偏好经 periodHeaderColumnSize/gridHeaderColumn(PeriodHeaderColumnSizing.swift)
+    // 统一求解列宽与整列字号, 真实周视图网格(CardsGridView)与设置页预览(GridPreviewMetrics)
+    // 共用同一入口, 读写/迁移/两处渲染均已接入。
 
     static let PERIOD_HEADER_SIZE_RANGE: ClosedRange<Float> = 0.7...1.5
     static let GRID_CARD_TEXT_SCALE_RANGE: ClosedRange<CGFloat> = 0.7...1.6
