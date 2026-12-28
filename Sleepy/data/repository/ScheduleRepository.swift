@@ -1422,6 +1422,10 @@ final class ScheduleRepository {
         backup.periodTableId = nil
         backup.preBindSnapshotJson = ""
         backup.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
+        // ← 对齐安卓 insertImportBackup 与本文件 duplicateTable: 备份表不继承教务
+        //   认证来源, 否则备份会被误判成"已验证学校"允许走教务更新入口。
+        backup.jwSchoolSourceJson = ""
+        backup.jwSchoolSourceVerified = false
         let backupId = try tableDao.insertInDb(db, backup)
         _ = try courseDao.insertAllInDb(db, existing.map { row in
             var copy = row

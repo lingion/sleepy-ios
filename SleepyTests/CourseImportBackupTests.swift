@@ -58,6 +58,11 @@ final class CourseImportBackupTests: XCTestCase {
 
     func testBackupFreezesEffectiveScheduleAndImportKeepsOriginalCompatibilityColumns() throws {
         let f = try fixture()
+        var authorized = try XCTUnwrap(f.repository.getTable(f.target))
+        authorized.jwSchoolSourceJson = JwImportDraftCodec.toSchoolSourceJson(
+            JwSchoolInfo(sortKey: "Q", name: "示例大学", url: "https://jw.example.edu.cn"))
+        authorized.jwSchoolSourceVerified = true
+        try f.repository.updateTable(authorized)
         let original = try XCTUnwrap(f.repository.getTable(f.target))
         let originalPeriod = try XCTUnwrap(f.repository.getPeriodTable(f.period))
         let selectedCourses = try f.repository.getCourses(f.selected)
@@ -82,6 +87,10 @@ final class CourseImportBackupTests: XCTestCase {
         XCTAssertEqual(backup.preBindSnapshotJson, "")
         XCTAssertFalse(backup.isDefault)
         XCTAssertFalse(backup.reminderEnabled)
+        // ← 对齐安卓 insertImportBackup: 备份表不继承教务认证来源, 否则会被
+        //   误判成"已验证学校"走进教务更新入口。
+        XCTAssertEqual(backup.jwSchoolSourceJson, "")
+        XCTAssertFalse(backup.jwSchoolSourceVerified)
         XCTAssertEqual(try f.repository.getCourses(backup.id).map(\.courseName), ["Original"])
         XCTAssertEqual(try f.repository.getCourses(backup.id).map(\.groupId), ["original-group"])
         XCTAssertEqual(target.timeJson, original.timeJson)

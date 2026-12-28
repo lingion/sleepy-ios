@@ -175,6 +175,11 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
 
     func testReplaceCanBeBackedUpAndUndone() throws {
         let f = try fixture()
+        var authorized = try XCTUnwrap(f.repository.getTable(f.target))
+        authorized.jwSchoolSourceJson = JwImportDraftCodec.toSchoolSourceJson(
+            JwSchoolInfo(sortKey: "Q", name: "示例大学", url: "https://jw.example.edu.cn"))
+        authorized.jwSchoolSourceVerified = true
+        try f.repository.updateTable(authorized)
         let originalName = try XCTUnwrap(f.repository.getTable(f.target)).name
         let originalCourseNames = try f.repository.getCourses(f.target).map(\.courseName)
         try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
@@ -184,6 +189,10 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
         XCTAssertEqual(try f.repository.getCourses(backup.id).map(\.courseName), originalCourseNames)
         XCTAssertFalse(backup.isDefault)
         XCTAssertFalse(backup.reminderEnabled, "备份表不参与提醒")
+        // ← 对齐安卓 insertImportBackup: 备份表不继承教务认证来源, 否则会被
+        //   误判成"已验证学校"走进教务更新入口。
+        XCTAssertEqual(backup.jwSchoolSourceJson, "")
+        XCTAssertFalse(backup.jwSchoolSourceVerified)
 
         XCTAssertTrue(try f.repository.restoreLastSnapshot())
         XCTAssertEqual(try f.repository.getTable(f.target)?.name, originalName)
