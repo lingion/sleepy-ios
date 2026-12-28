@@ -37,9 +37,11 @@ final class JwCatalogueTests: XCTestCase {
     // MARK: - 目录规模闸
 
     func testCatalogueSizePreservesIdentitiesInV1064() throws {
-        // #500 剔除无 URL 的 pending 条目后保留 2890 条带可用入口的学校。
+        // #500 剔除无 URL 的 pending 条目后保留 2890 条带可用入口的学校；
+        // v1.1.3 #579/#580 新增 Banner(McGill/Saint Mary's)与 Stud.IP
+        // (Hannover/Oldenburg)四所候选学校后为 2894 条。
         let list = try loadSchools()
-        XCTAssertEqual(2890, list.count)
+        XCTAssertEqual(2894, list.count)
         XCTAssertFalse(list[0].name.isEmpty)
     }
 
@@ -47,7 +49,7 @@ final class JwCatalogueTests: XCTestCase {
         // #500 目录已剔除无 URL 条目，所有保留条目均带有效 URL。
         let all = try loadSchools()
         let withUrl = try loadImportableSchools()
-        XCTAssertEqual(2890, withUrl.count)
+        XCTAssertEqual(2894, withUrl.count)
         XCTAssertEqual(withUrl.count, all.count)
         // 无 URL 的条目一律不可导入
         for school in all where school.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -57,16 +59,39 @@ final class JwCatalogueTests: XCTestCase {
 
     func testStatusDistributionMatchesPinnedV1064() throws {
         // #500 + #477 + #480 后有URL2890 = supported354 + grad_supported3 + unverified2482 + grad_unverified51。
+        // v1.1.3 新增的 4 所候选学校（Banner 2 所 + Stud.IP 2 所）均为 status=unverified，
+        // 2894 = supported354 + grad_supported3 + unverified2486 + grad_unverified51。
         let all = try loadSchools()
         let withUrl = try loadImportableSchools()
         let noUrl = all.filter { $0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
         XCTAssertEqual(354, withUrl.filter { $0.isSupported && $0.status == JwSchoolInfo.STATUS_SUPPORTED }.count)
         XCTAssertEqual(3, withUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_SUPPORTED }.count)
-        XCTAssertEqual(2533, withUrl.filter { $0.isUnverified }.count)
-        XCTAssertEqual(2482, withUrl.filter { $0.status == JwSchoolInfo.STATUS_UNVERIFIED }.count)
+        XCTAssertEqual(2537, withUrl.filter { $0.isUnverified }.count)
+        XCTAssertEqual(2486, withUrl.filter { $0.status == JwSchoolInfo.STATUS_UNVERIFIED }.count)
         XCTAssertEqual(51, withUrl.filter { $0.status == JwSchoolInfo.STATUS_GRAD_UNVERIFIED }.count)
         XCTAssertEqual(0, noUrl.count)
+    }
+
+    func testBannerAndStudIpCandidateSchoolsAreRegistered() throws {
+        // v1.1.3 #579/#580：Banner 候选 McGill/Saint Mary's、Stud.IP 候选
+        // Hannover/Oldenburg，均 unverified 且未启用 fetch。
+        let list = try loadSchools()
+        let byName = Dictionary(uniqueKeysWithValues: list.map { ($0.name, $0) })
+        let banner = ["McGill University", "Saint Mary's University"]
+        let studip = ["Leibniz Universität Hannover", "University of Oldenburg"]
+        for name in banner {
+            let school = try XCTUnwrap(byName[name], "\(name) 应在目录里")
+            XCTAssertEqual(school.type, JwProtocol.TYPE_BANNER)
+            XCTAssertEqual(school.status, JwSchoolInfo.STATUS_UNVERIFIED)
+            XCTAssertFalse(school.enableFetch)
+        }
+        for name in studip {
+            let school = try XCTUnwrap(byName[name], "\(name) 应在目录里")
+            XCTAssertEqual(school.type, JwProtocol.TYPE_STUDIP)
+            XCTAssertEqual(school.status, JwSchoolInfo.STATUS_UNVERIFIED)
+            XCTAssertFalse(school.enableFetch)
+        }
     }
 
     func testEveryEntryCarriesCatalogIdAndUniqueStableKey() throws {

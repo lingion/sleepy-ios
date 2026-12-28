@@ -22,6 +22,17 @@ private struct PerSchoolEntry {
     let usage: String
 }
 
+/// 测试专用只读入口 — foundationalEntries/perSchoolEntries 是本文件内的顶层
+/// private 常量（跨文件不可见，即便 @testable import 也一样），数量锁测试
+/// 需要一个同文件内的 internal 包装来读它们，而不改动这两个数组本身的可见性。
+enum LicenseScreenAttributions {
+    static var foundationalEntryCount: Int { foundationalEntries.count }
+    static var perSchoolEntryCount: Int { perSchoolEntries.count }
+    static func foundationalUsage(titled title: String) -> String? {
+        foundationalEntries.first { $0.title == title }?.usage
+    }
+}
+
 private let foundationalEntries: [FoundationalEntry] = [
     FoundationalEntry(
         title: "Android Material Icons",
