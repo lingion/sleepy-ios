@@ -525,10 +525,10 @@ final class WidgetAppearanceParityTests: XCTestCase {
         XCTAssertEqual(sample.courses.count, 2)
     }
 
-    // MARK: - 备份闭包: widget_appearance 与 widget_bindings 同待遇
+    // MARK: - 备份闭包: 外观模块(协议键名 widget_today_appearance)与 widget_bindings 同待遇
 
     func testAppearanceFileIsInTheWidgetsBackupClosure() {
-        XCTAssertTrue(MigrationPrefsFileMap.WIDGETS.contains("widget_appearance"))
+        XCTAssertTrue(MigrationPrefsFileMap.WIDGETS.contains("widget_today_appearance"))
         XCTAssertTrue(MigrationPrefsFileMap.WIDGETS.contains("widget_bindings"))
     }
 
@@ -546,8 +546,8 @@ final class WidgetAppearanceParityTests: XCTestCase {
             dbQueue: database.dbQueue).bytes
         let content = try MigrationPackageCodec.read(bytes)
         let files = try MigrationPrefsCodec.decode(XCTUnwrap(content.modules[.WIDGETS])).files
-        XCTAssertEqual(files["widget_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 40))
-        XCTAssertEqual(files["widget_appearance"]?.entries["bg_" + kind], .init(type: .STRING, string: "#FF6750"))
+        XCTAssertEqual(files["widget_today_appearance"]?.entries["opacity_" + kind], .init(type: .INT, number: 40))
+        XCTAssertEqual(files["widget_today_appearance"]?.entries["bg_" + kind], .init(type: .STRING, string: "#FF6750"))
 
         // 本机改动后导入 → 恢复备份值; 绑定不受影响
         WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 90))
