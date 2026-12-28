@@ -241,6 +241,20 @@ final class HolidayManagerTests: XCTestCase {
         XCTAssertTrue(HolidayManager.yearData(result, fetchFailed: false, hasCachedData: true).available)
     }
 
+    // ===== 拉取失败冷却期 (← HolidayManagerTest.failedFetch_isNotRetriedWithinCooldown) =====
+
+    func testInFailureCooldown_noPriorFailureNeverCoolsDown() {
+        XCTAssertFalse(HolidayManager.inFailureCooldown(nil, now: 1_000))
+    }
+
+    func testInFailureCooldown_withinFiveMinutesStillCoolsDown() {
+        XCTAssertTrue(HolidayManager.inFailureCooldown(1_000, now: 1_000 + 60))
+    }
+
+    func testInFailureCooldown_fiveMinutesElapsedExitsCooldown() {
+        XCTAssertFalse(HolidayManager.inFailureCooldown(1_000, now: 1_000 + 5 * 60))
+    }
+
     // ===== parseEntries (← HolidayManagerTest) =====
 
     func testParseEntries_sortsAndKeepsSupportedTypes() {
