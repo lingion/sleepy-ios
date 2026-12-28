@@ -245,7 +245,17 @@ final class NotificationScheduler {
             return max(0, 60 - other - reservedSummaries)
         }
         func cancel(id: String) {
+            // cancel(id:) 是通用函数, resyncBeforeClassLocked/cancelBeforeClassCourseAlarmsLocked
+            // 也在用: 提醒响过之后触发时间已过去, 不在 futureCandidates 里, 但编号还留在账本里,
+            // 重排时会经这里撤销——如果这里连已展示的横幅一起撤, 课还没开始、横幅还有用时就会被
+            // 提前抹掉。只撤待触发的请求; 已展示横幅的撤销单独走 cancelDelivered(id:),
+            // 只在 cancelCourseAlarms(courseIds:) 这条"课程本身没了"的路径调用(对齐安卓
+            // CourseNotificationScheduler.kt: resync/cancelBeforeClassCourseAlarmsLocked 只调
+            // alarmPort.cancel, 只有 cancelCourseAlarms 另外调 NotificationManagerCompat.cancel)。
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        }
+        func cancelDelivered(id: String) {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
         }
     }
 
@@ -358,7 +368,9 @@ final class NotificationScheduler {
     }
 
     /// 取消指定课程 id 的课前通知(ScheduleRepository.deleteTable 调 — 孤儿清理)。
-    func cancelCourseAlarms(courseIds: [Int64]) {
+    /// 返回 Task 句柄(← scheduleAll 同款, 只为单测能确定性等待完成; 既有调用方忽略返回值不受影响)。
+    @discardableResult
+    func cancelCourseAlarms(courseIds: [Int64]) -> Task<Void, Never> {
         Task {
             await scheduleGate.perform {
                 let courseIDs = Set(courseIds)
@@ -370,6 +382,10 @@ final class NotificationScheduler {
                     let course = parts.count == 1 ? Int64(parts[0]) : parts.count == 3 ? Int64(parts[1]) : nil
                     if let course, courseIDs.contains(course) {
                         self.alarmPort.cancel(id: id)
+                        // ← 用户令 2026-12-29: 课程本身没了, 待触发的计划与已经展示的横幅都要撤;
+                        // id 是完整标识(前缀+tableId_courseId_startEpoch 或旧版前缀+courseId),
+                        // 按courseId 数值精确匹配, 课程 1 与课程 12 不会互相误伤。
+                        self.alarmPort.cancelDelivered(id: id)
                         cancelled.insert(id)
                     }
                 }
@@ -813,6 +829,9 @@ protocol NotificationSchedulerBeforeClassAlarmPort {
     func pendingIdentifiers() async -> Set<String>
     func availableSlots() async -> Int
     func cancel(id: String)
+    /// 撤销已经展示在通知中心/横幅里的那一条(不影响待触发的计划); 只应在"课程本身
+    /// 不存在了"的路径调用, 不要和 cancel(id:) 混在重排逻辑里一起调。
+    func cancelDelivered(id: String)
     func pendingRequestMatches(id: String, fireEpochMs: Int64, timeZone: TimeZone, extras: [String: Any?]) async -> Bool
 }
 

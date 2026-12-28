@@ -1917,7 +1917,8 @@ private struct ImportConfirmDialog: View {
         CenteredPickerDialog(title: L10n.format("import_confirm_title"), titleIdentifier: "import_confirm_title", maxContentHeight: 560,
                              onDismiss: { if !isApplying { onDismiss() } },
                              footer: AnyView(DialogActionButtons(
-                                confirmText: L10n.format("import_confirm"),
+                                // ← 对齐安卓 #566: 弹窗标题已是"导入确认", 按钮文案改回通用确定, 不再重复说"导入"。
+                                confirmText: L10n.format("ok"),
                                 onConfirm: validateAndConfirm,
                                 dismissText: dismissTitle,
                                 onDismiss: { if !isApplying { onDismiss() } },
@@ -1930,13 +1931,12 @@ private struct ImportConfirmDialog: View {
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("import_confirm_course_count")
+                // ← 对齐安卓 #566 ImportNoticeCard: 丢弃行改走提示卡片, 超过上限额外报条数。
                 if !droppedLines.isEmpty {
-                    Text(L10n.format("import_dropped_title", droppedLines.count))
-                        .font(SettingsLayout.itemStyle).foregroundColor(colors.error)
+                    ImportNoticeCard(title: L10n.format("import_dropped_title", droppedLines.count),
+                                      lines: droppedLines, limit: 3,
+                                      container: colors.errorContainer, content: colors.onErrorContainer)
                         .accessibilityIdentifier("import_confirm_dropped")
-                    ForEach(droppedLines.prefix(3), id: \.self) {
-                        Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
-                    }
                 }
                 if !overlapDays.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
@@ -1949,8 +1949,12 @@ private struct ImportConfirmDialog: View {
                     .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
                     .accessibilityIdentifier("import_confirm_overlap")
                 }
-                ForEach(warnings, id: \.self) {
-                    Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
+                // ← 对齐安卓 #566 ImportNoticeCard: 提示信息同样改走标题+卡片, 上限 4 条。
+                if !warnings.isEmpty {
+                    ImportNoticeCard(title: L10n.format("import_warnings_title"),
+                                      lines: warnings, limit: 4,
+                                      container: colors.secondaryContainer, content: colors.onSecondaryContainer)
+                        .accessibilityIdentifier("import_confirm_warnings")
                 }
                 Text(L10n.format("import_confirm_body"))
                     .font(SettingsLayout.itemStyle)
@@ -2079,6 +2083,46 @@ private struct ImportConfirmDialog: View {
     ) -> [TimeTableUtils.TimeSlotRow] {
         guard let id = bindId, id > 0, let json = tables[id] else { return manualRows }
         return TimeTableUtils.parseTimeSlotRows(json)
+    }
+}
+
+/// 弹窗提示列表的可见行与折叠条数 — 对齐安卓 ImportNoticeCard(lines.take(limit) / lines.size - limit)。
+/// 抽成纯函数以便单测, 不依赖 SwiftUI 渲染。
+struct ImportNoticeDisplay: Equatable {
+    let visibleLines: [String]
+    let overflowCount: Int
+
+    init(lines: [String], limit: Int) {
+        visibleLines = Array(lines.prefix(limit))
+        overflowCount = max(0, lines.count - limit)
+    }
+}
+
+/// 导入确认弹窗的提示卡片 — 对齐安卓 #566 ImportNoticeCard(title/lines/limit/container/content):
+/// 丢弃行与提示信息共用同一块样式, 超过上限时额外报剩余条数(more_unexpanded)。
+private struct ImportNoticeCard: View {
+    let title: String
+    let lines: [String]
+    let limit: Int
+    let container: Color
+    let content: Color
+
+    var body: some View {
+        let display = ImportNoticeDisplay(lines: lines, limit: limit)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(SettingsLayout.cardTitleStyle).foregroundColor(content)
+            ForEach(display.visibleLines, id: \.self) {
+                Text("• \($0)").font(SettingsLayout.descriptionStyle).foregroundColor(content)
+            }
+            if display.overflowCount > 0 {
+                Text(L10n.format("more_unexpanded", display.overflowCount))
+                    .font(SleepyTypography.labelSmall).foregroundColor(content)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(container)
+        .cornerRadius(SleepyShapes.large)
     }
 }
 

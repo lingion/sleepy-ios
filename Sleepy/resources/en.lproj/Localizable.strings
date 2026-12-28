@@ -286,6 +286,7 @@
 "export_copied_hint" = "Share sheet opened";
 "export_course_count" = "%1$d courses";
 "export_failed" = "Export failed, please retry";
+"export_link_too_large" = "This timetable is too large for a link. Share it as a file instead.";
 "export_ics_subtitle" = "Standard iCalendar format, importable to system calendar / Google / Apple Calendar";
 "export_ics_title" = "ICS Calendar";
 "export_json_subtitle" = "Importable by WakeUp and similar apps. Course aliases, grouping and color mode are not included";

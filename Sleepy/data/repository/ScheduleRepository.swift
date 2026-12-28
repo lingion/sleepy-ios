@@ -15,7 +15,23 @@ struct ScheduleExportSnapshot {
     let courses: [CourseEntity]
     let periodTable: PeriodTableEntity?
 
-    var effectiveTable: TimeTableEntity { table.hydratedWith(periodTable) }
+    // ← 用户令 2026-12-29 核对安卓 v1.1.3 ExportSource.of: table = table.hydratedWith(bound, date),
+    // periodTable.timeJson = it.effectiveTimeJson(date) —— 安卓导出/分享从不走"无日期基准列",
+    // 一律按当天生效的作息(含组合季节作息)解析。本端取当天 dayKey, 与 ScheduleViewModel/
+    // ReminderScreen 里 hydratedWith(forDateKey:) 的既有用法同规。
+    var effectiveTable: TimeTableEntity {
+        table.hydratedWith(periodTable, forDateKey: HolidayTransferOps.dayKey(Date()))
+    }
+
+    /// 导出/分享携带的作息区块 — 时间同样按当天生效的作息解析, 与 effectiveTable 同一基准,
+    /// 避免 P 区块(periodTable)和主表 timeJson 各自取了不同日期的值。
+    var periodExport: SleepyNativeExporter.PeriodTableExport? {
+        periodTable.map {
+            SleepyNativeExporter.PeriodTableExport(
+                id: $0.id, name: $0.name, nodesPerDay: $0.nodesPerDay,
+                timeJson: $0.timeJson(forDateKey: HolidayTransferOps.dayKey(Date())))
+        }
+    }
 }
 
 final class ScheduleRepository {

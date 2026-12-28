@@ -123,15 +123,15 @@ struct ExportScreen: View {
                                                 tableName: effective.name, startDate: effective.startDate,
                                                 maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
                                                 timeJson: effective.timeJson, courses: snapshot.courses,
-                                                periodTable: snapshot.periodTable.map {
-                                                    SleepyNativeExporter.PeriodTableExport(
-                                                        id: $0.id, name: $0.name,
-                                                        nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson)
-                                                })
+                                                // ← 用户令 2026-12-29: periodExport 按当天生效作息解析(对齐安卓
+                                                // ExportSource.periodTable.timeJson = it.effectiveTimeJson(date)),
+                                                // 不再传原始 timeJson。
+                                                periodTable: snapshot.periodExport)
                                             shareSheet = ShareItem(text: link, subject: effective.name, url: nil)
                                             snackMessage = L10n.format("export_copied_hint")
                                         } catch {
-                                            snackMessage = L10n.format("export_failed")
+                                            // ← 对齐安卓 #566: 课表超出链接容量时提示改用文件分享, 不与其它失败共用泛化文案。
+                                            snackMessage = L10n.format(ExportLinkFailure.messageKey(for: error))
                                         }
                                     }
                                     SettingsRowDivider()
@@ -149,11 +149,8 @@ struct ExportScreen: View {
                                                        maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
                                                        timeJson: table.timeJson, courses: snapshot.courses,
                                                        // issue#40 §6: 绑定了独立时间节次表时携带 P 区块(共享关系可往返)
-                                                       periodTable: snapshot.periodTable.map {
-                                                           SleepyNativeExporter.PeriodTableExport(
-                                                               id: $0.id, name: $0.name,
-                                                               nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson)
-                                                       }, importSourceJson: table.importSourceJson,
+                                                       // ← 用户令 2026-12-29: 同上, 按当天生效作息。
+                                                       periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson))
                                     }
                                     SettingsRowDivider()
@@ -164,14 +161,13 @@ struct ExportScreen: View {
                                         // ← shareText: sleepy-v1 文本(【来自Sleepy】包裹), 与原实现
                                         //   SleepyNativeExporter.exportShareText 同构(不再用 WakeUp URL JSON)
                                         guard let snapshot = snapshotForExport(table.id) else { return }
-                                        let period = snapshot.periodTable
                                         let effective = snapshot.effectiveTable
                                         shareSheet = ShareItem(text: SleepyNativeExporter.exportShareText(
                                                     tableName: effective.name, startDate: effective.startDate,
                                                     maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
                                                     timeJson: effective.timeJson, courses: snapshot.courses,
-                                                    periodTable: period.map { .init(id: $0.id, name: $0.name,
-                                                        nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson) }, importSourceJson: table.importSourceJson,
+                                                    // ← 用户令 2026-12-29: 同上, 按当天生效作息。
+                                                    periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson),
                                                     subject: effective.name, url: nil)
                                         snackMessage = L10n.format("export_copied_hint")

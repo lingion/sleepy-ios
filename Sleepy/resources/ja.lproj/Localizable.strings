@@ -286,6 +286,7 @@
 "export_copied_hint" = "共有パネルを開きました";
 "export_course_count" = "%1$d 授業";
 "export_failed" = "エクスポート失敗、再試行してください";
+"export_link_too_large" = "時間割が大きすぎてリンクにできません。ファイルで共有してください";
 "export_ics_subtitle" = "標準 iCalendar 形式、システムカレンダー / Google / Apple Calendar にインポート可能";
 "export_ics_title" = "ICS カレンダー";
 "export_json_subtitle" = "WakeUp などの同種アプリでインポート可能。授業の別名・グループ・配色モードは含まれません";

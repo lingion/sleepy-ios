@@ -41,6 +41,9 @@ final class NotificationSchedulerTests: XCTestCase {
         var armed: [String: Int64] = [:]          // id → epochMs (重复 set 覆盖, 语义同同 id 替换)
         var armedOrder: [String] = []             // 插入顺序 (LinkedHashMap 语义)
         var cancels: [String] = []
+        /// cancelDelivered(id:) 的调用记录 — 只应在 cancelCourseAlarms(courseIds:) 路径出现,
+        /// 重排(resyncBeforeClassLocked)不应往这里追加。
+        var deliveredCancels: [String] = []
         var lastExtras: [String: [String: Any?]] = [:]
         var setCount = 0
         var rejected = Set<String>()
@@ -70,6 +73,11 @@ final class NotificationSchedulerTests: XCTestCase {
                 armed.removeValue(forKey: id)
                 armedOrder.removeAll { $0 == id }
             }
+        }
+        /// 已展示横幅的撤销 — 不触碰 armed/armedOrder/summaries(那些是"待触发"状态);
+        /// 只记录调用过哪些 id, 供断言"重排不撤已展示的, 删课才撤"。
+        func cancelDelivered(id: String) {
+            deliveredCancels.append(id)
         }
     }
 
@@ -668,6 +676,48 @@ final class NotificationSchedulerTests: XCTestCase {
         port.rejected = []
         await scheduler.scheduleNext7DaysExactAlarms()
         XCTAssertEqual(e.ledger, [id(7)])
+    }
+
+    /// 用户令 2026-12-29 必改一: 提醒已经响过(触发时间已过去)、课还没开始时重新排程,
+    /// 不能把已经展示的横幅撤掉——它不再是 futureCandidates 的一员, 账本里的旧 id
+    /// 会被当作过期槽位 cancel(仅待触发请求), 但 cancelDelivered 不应该被调用。
+    func testResyncDoesNotCancelAlreadyDeliveredBannerForStillUpcomingClass() async {
+        // 周三(today)第 1 节 08:00 上课, 提前 10 分钟提醒 → 07:50 响; 现在 07:55: 已响, 未上课。
+        let course = makeCourse(id: 7, day: 3, startNode: 1)
+        let src = FakeDataSource(table: makeTable(), byDay: [3: [course]])
+        let port = FakeAlarmPort()
+        let e = env(now: epoch("2026-10-07 07:55"))
+        // 之前那次排程把它写进了账本; 它已经响过, 系统侧的待触发请求已经不在了,
+        // 所以不出现在 port.armed/pendingIdentifiers 里, 只留在持久化账本中。
+        e.ledger = [id(7, "2026-10-07 08:00")]
+        let scheduler = NotificationScheduler(env: e, dataSource: src, alarmPort: port)
+        await scheduler.scheduleNext7DaysExactAlarms()
+        XCTAssertTrue(port.cancels.contains(id(7, "2026-10-07 08:00")),
+                      "过期的待触发账本项允许清掉(它本来就不再代表任何系统请求)")
+        XCTAssertTrue(port.deliveredCancels.isEmpty,
+                      "重排不能撤已经展示的横幅——课还没开始, 横幅仍然有用")
+    }
+
+    /// 用户令 2026-12-29 必改二: 删课时撤掉该课程的横幅, 不动其它课程的, 即便课程号
+    /// 互为前缀(课程 1 与课程 12)——匹配按标识里的 courseId 数值, 不是字符串前缀。
+    func testCancelCourseAlarmsOnlyCancelsDeliveredBannerForDeletedCourse() async {
+        let courseOne = makeCourse(id: 1, day: 5, startNode: 1)
+        let courseTwelve = makeCourse(id: 12, day: 6, startNode: 1)
+        let src = FakeDataSource(table: makeTable(), byDay: [5: [courseOne], 6: [courseTwelve]])
+        let port = FakeAlarmPort()
+        let scheduler = NotificationScheduler(env: env(now: epoch("2026-10-07 09:00")), dataSource: src, alarmPort: port)
+        await scheduler.scheduleNext7DaysExactAlarms()
+        let idOne = id(1, "2026-10-09 08:00")
+        let idTwelve = id(12, "2026-10-10 08:00")
+        XCTAssertNotNil(port.armed[idOne]); XCTAssertNotNil(port.armed[idTwelve])
+
+        await scheduler.cancelCourseAlarms(courseIds: [1]).value
+
+        XCTAssertTrue(port.cancels.contains(idOne))
+        XCTAssertTrue(port.deliveredCancels.contains(idOne))
+        XCTAssertFalse(port.cancels.contains(idTwelve), "课程 1 的删除不能误伤课程 12 的待触发请求")
+        XCTAssertFalse(port.deliveredCancels.contains(idTwelve), "课程 1 的删除不能误伤课程 12 已展示的横幅")
+        XCTAssertNotNil(port.armed[idTwelve], "课程 12 的闹钟原样保留")
     }
 
     func testCapacityKeepsNearestOccurrencesAcrossTables() async {

@@ -113,6 +113,28 @@ final class WidgetBackupProductionTests: XCTestCase {
         XCTAssertEqual(actual[kind]?["labelSide"], "right")
     }
 
+    /// 用户令 2026-12-29: 安卓按小组件实例 id(纯数字 AppWidget id, 换设备后没有意义)存
+    /// mode_<id>/side_<id>, 不是 iOS 的 kind(固定的几个字符串); 这类键要被跳过, 不写出
+    /// 幻影 kind="<id>" 条目, 真实 kind 的设置照常恢复不受影响。
+    func testAndroidWideGridInstanceKeysAreSkippedNotWrittenAsPhantomKinds() throws {
+        let database = try AppDatabase.inMemory()
+        let bytes = try package(["widget_wide_grid": .init(entries: [
+            "mode_21": .init(type: .STRING, string: "VERTICAL"),
+            "side_22": .init(type: .STRING, string: "LEFT"),
+            "mode_" + kind: .init(type: .STRING, string: "HORIZONTAL"),
+            "side_" + kind: .init(type: .STRING, string: "RIGHT")])])
+
+        try restore(bytes, database)
+
+        XCTAssertEqual(WeekGridWideSettingsStore.read(kind: kind), .init(mode: .horizontal, labelSide: .right),
+                       "真实 kind 的设置照常恢复, 不受数字 id 键的影响")
+        let actual = try JSONDecoder().decode([String: [String: String]].self,
+            from: Data(contentsOf: fileURL("widget_wide_grid")))
+        XCTAssertNil(actual["21"], "安卓小组件实例 id 不是 iOS 的 kind, 不能被写成幻影条目")
+        XCTAssertNil(actual["22"], "安卓小组件实例 id 不是 iOS 的 kind, 不能被写成幻影条目")
+        XCTAssertEqual(Set(actual.keys), [kind], "本地文件只留下真实 kind, 没有数字 id 的残留")
+    }
+
     func testOldBackupWithoutWideGridLeavesItsRealFileUntouchedAndMergePreservesOtherKinds() throws {
         let database = try AppDatabase.inMemory()
         WidgetBindingStore.put(kind, tableId: 1)
