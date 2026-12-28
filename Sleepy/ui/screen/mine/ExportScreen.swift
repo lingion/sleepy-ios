@@ -13,6 +13,9 @@ import UIKit
 
 struct ExportScreen: View {
     @Environment(\.localWakeUpColors) private var colors
+    // ← Android SettingsLayout.isGlasmioSettings: 经典 Material 分组条目全靠自身纵向内距分隔,
+    //   不画分隔线; 仅玻璃(Glasmio)分组条目内置顶分隔线。对应 iOS 经典/液态玻璃两态。
+    @Environment(\.sleepyUIStyle) private var style
     @ObservedObject var viewModel: ScheduleViewModel
     let onDismiss: () -> Void
 
@@ -133,7 +136,10 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format(ExportLinkFailure.messageKey(for: error))
                                         }
                                     }
-                                    SettingsRowDivider()
+                                    // ← ExportScreen.kt ExportItem 经典分支不画分隔线, 只有玻璃分支靠自带顶分隔线。
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "star",
                                                title: L10n.format("settings_export_native_file_title"),
                                                subtitle: L10n.format("settings_export_native_file_sub"),
@@ -154,7 +160,9 @@ struct ExportScreen: View {
                                                        periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson))
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "square.and.arrow.up",
                                                title: L10n.format("export_share_title"),
                                                subtitle: L10n.format("export_share_subtitle"),
@@ -173,7 +181,9 @@ struct ExportScreen: View {
                                                     subject: effective.name, url: nil)
                                         snackMessage = L10n.format("export_copied_hint")
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "curlybraces",
                                                title: L10n.format("export_json_title"),
                                                subtitle: L10n.format("export_json_subtitle"),
@@ -195,7 +205,9 @@ struct ExportScreen: View {
                                                id: "export_calendar_import_row") {
                                         openCalendarImport(tableId: table.id)
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "calendar",
                                                title: L10n.format("export_ics_title"),
                                                subtitle: L10n.format("export_ics_subtitle"),
@@ -213,7 +225,9 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format("export_failed")
                                         }
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "sparkles",
                                                title: L10n.format("export_xiaoai_title"),
                                                subtitle: L10n.format("export_xiaoai_subtitle"),

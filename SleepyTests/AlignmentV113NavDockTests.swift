@@ -50,4 +50,18 @@ final class AlignmentV113NavDockTests: XCTestCase {
                        "经典开关是纯点按 Button, 不应给 SleepyToggleStyle/ClassicSleepyToggleButtonStyle 加自定义 DragGesture")
     }
 
+    // ==== 导出页分享/日历分组分隔线仅玻璃样式保留(本轮补齐 #574 遗留的导出页分隔线差异) ====
+
+    func testExportScreenSharingAndCalendarGroupDividersAreGlassOnly() throws {
+        let source = try sourceText("Sleepy/ui/screen/mine/ExportScreen.swift")
+        // 对齐安卓 ExportScreen.kt 的 ExportItem(约 551-595 行): 经典 Material 分支完全不画分隔线
+        // (行间只靠纵向 12dp 内距分隔), 只有玻璃(Glasmio)分支靠 SettingsPreferenceEntry 的内置顶分隔线。
+        XCTAssertEqual(source.components(separatedBy: "if style == .liquidGlass {").count - 1, 5,
+                       "网页链接/原生文件/分享文本/JSON 间三条 + 日历导入/ICS/小爱间两条, 共 5 处分隔线必须只在液态玻璃样式下画")
+        XCTAssertEqual(source.components(separatedBy: "SettingsRowDivider()").count - 1, 6,
+                       "5 处样式分支分隔线 + 作息表原生→JSON 既有的无条件分隔线, 一共 6 处调用")
+        XCTAssertTrue(source.contains("@Environment(\\.sleepyUIStyle) private var style"),
+                      "需要接入 sleepyUIStyle 才能判断经典/玻璃两态")
+    }
+
 }
