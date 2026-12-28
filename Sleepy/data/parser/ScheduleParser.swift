@@ -890,6 +890,10 @@ enum ScheduleParser {
         struct SlotKey: Hashable {
             let name: String, day: Int, node: Int, step: Int, teacher: String, note: String
             let fixedDate: String?, weeksMarker: String
+            // 带周次标记的组再按教室区分: weeksMarker 为空时是空串, 否则是该事件的教室 —
+            // 对齐安卓 SlotKey.markedRoom。没有这个字段时, 两门"周次集合相同但教室不同"
+            // 的指定周次课会被合并进同一组, 回导后丢掉一门。
+            let markedRoom: String
         }
         var groups: [SlotKey: [(Int, Int, String, Int)]] = [:]   // (startW, endW, room, interval)
         var groupOrder: [SlotKey] = []
@@ -899,7 +903,8 @@ enum ScheduleParser {
         for e in events {
             let key = SlotKey(name: e.name, day: e.day, node: e.startNode, step: e.step,
                               teacher: e.teacher, note: e.note,
-                              fixedDate: e.fixedDate, weeksMarker: e.weeksMarker)
+                              fixedDate: e.fixedDate, weeksMarker: e.weeksMarker,
+                              markedRoom: e.weeksMarker.isEmpty ? "" : e.room)
             if groups[key] == nil { groupOrder.append(key) }
             groups[key, default: []].append((weekOf(e.firstDate), weekOf(e.lastDate), e.room, e.interval))
             if !e.ownStart.isEmpty && !e.ownEnd.isEmpty && groupOwnTime[key] == nil {
