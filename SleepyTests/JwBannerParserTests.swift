@@ -172,6 +172,24 @@ final class JwBannerParserTests: XCTestCase {
         XCTAssertEqual(courses.map { $0.day }, [1, 3, 5, 2])
     }
 
+    func testNestedTablesDoNotChangeTheCellCountOrAddMeetings() throws {
+        let nestedDetail = detail("Science").replacingOccurrences(
+            of: "<td>Campus</td>", with: "<td>Campus<table><tr><td>Note</td></tr></table></td>")
+        let nestedMeeting = lecture.replacingOccurrences(
+            of: "<td>Hall</td>", with: "<td>Hall<table>\(lecture.replacingOccurrences(of: "MWF", with: "T"))</table></td>")
+        XCTAssertEqual(try JwBannerParser(nestedDetail + meetings(lecture)).generateCourseList().map { $0.day }, [1, 3, 5])
+        XCTAssertEqual(try JwBannerParser(detail("Science") + meetings(nestedMeeting)).generateCourseList().map { $0.day },
+            [1, 3, 5])
+    }
+
+    func testReadsMeetingRowsInsideHeadAndFootSections() throws {
+        let html = detail("Science")
+            + meetings("<thead>\(lecture.replacingOccurrences(of: "MWF", with: "M"))</thead>"
+                + "<tbody>\(lecture.replacingOccurrences(of: "MWF", with: "W"))</tbody>"
+                + "<tfoot>\(lecture.replacingOccurrences(of: "MWF", with: "F"))</tfoot>")
+        XCTAssertEqual(try JwBannerParser(html).generateCourseList().map { $0.day }, [1, 3, 5])
+    }
+
     func testExcludesUnregisteredAndUnscheduledRowsBeforeChoosingWeekOne() throws {
         for status in ["Pending", "Not Registered", "Waitlisted", "Dropped", ""] {
             XCTAssertTrue(try JwBannerParser(detail("Pending", status) + meetings(lecture)).generateCourseList().isEmpty,

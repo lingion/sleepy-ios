@@ -74,6 +74,13 @@ final class JwStudIpParserTests: XCTestCase {
         XCTAssertEqual(JwSourceCalendar.resolveWeekCount(missing, JwProtocol.TYPE_STUDIP), 0)
     }
 
+    func testSemesterBoundsWrittenAsStringsAreRejected() throws {
+        let quoted = "{\"sleepyStudIp\":true,\"schedule\":\(Self.rawSchedule)," +
+            "\"semesterBegin\":\"1711753200\",\"semesterEnd\":\"1712872799\"}"
+        XCTAssertEqual(JwStudIpParser(quoted).confidenceValue, 0)
+        XCTAssertTrue(try JwStudIpParser(quoted).generateCourseList().isEmpty)
+    }
+
     func testClipsPartialWeeksAcrossBerlinSummerTimeChange() throws {
         let json = "{\"sleepyStudIp\":true,\"schedule\":\(Self.rawSchedule)," +
             "\"semesterBegin\":1711753200,\"semesterEnd\":1712872799}"

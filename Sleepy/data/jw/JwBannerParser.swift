@@ -110,9 +110,7 @@ final class JwBannerParser: JwParser, JwParserConfidenceReporting {
                 continue
             }
             guard text.contains(Self.meetingTimesAnchor), let course = current else { continue }
-            // 直接子行（含紧邻一层 tbody），不深入该表内嵌套的子表。
-            let rows = (try? table.select("> tr, > tbody > tr")) ?? Elements()
-            for row in rows.array() {
+            for row in Self.ownDescendants(of: table, tag: "tr") {
                 let cells = ((try? row.children()) ?? Elements()).array()
                     .filter { $0.tagName() == "td" }
                     .map { (try? $0.text()) ?? "" }
@@ -122,13 +120,22 @@ final class JwBannerParser: JwParser, JwParserConfidenceReporting {
         return out
     }
 
+    /// 只取最近一层 table 就是该表的元素（含 thead/tbody/tfoot 内的），不混入嵌套子表。
+    private static func ownDescendants(of table: Element, tag: String) -> [Element] {
+        ((try? table.select(tag)) ?? Elements()).array().filter { element in
+            var ancestor = element.parent()
+            while let node = ancestor, node.tagName() != "table" { ancestor = node.parent() }
+            return ancestor === table
+        }
+    }
+
     private func parseDetail(_ table: Element) -> CourseDetail? {
         let rawTitle = (try? table.select("caption").first()?.text()) ?? nil
         let title = (rawTitle ?? "")
             .components(separatedBy: " - ").first.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
         let trimmedTitle = title.hasSuffix(".") ? String(title.dropLast()).trimmingCharacters(in: .whitespacesAndNewlines) : title
         guard !trimmedTitle.isEmpty else { return nil }
-        let cells = ((try? table.select("td")) ?? Elements()).array()
+        let cells = Self.ownDescendants(of: table, tag: "td")
         guard cells.count == 8 || cells.count == 10 else { return nil }
         let texts = cells.map { (try? $0.text()) ?? "" }
         let status = (texts[2].components(separatedBy: " on ").first ?? "")

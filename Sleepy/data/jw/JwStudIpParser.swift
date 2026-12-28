@@ -181,7 +181,9 @@ final class JwStudIpParser: JwParser, JwParserConfidenceReporting {
     /// ← teachingPeriod(root)：seminars_begin/end 换算典型周数与首周周一。
     static func teachingPeriod(_ root: [String: Any]) -> TeachingPeriod? {
         guard (root[wrapperFlag] as? Bool) == true else { return nil }
-        guard let begin = intValue(root[keySemesterBegin]), let end = intValue(root[keySemesterEnd]),
+        // 授课期只接受 JSON 数字；字符串形式按缺少日期处理。
+        guard let begin = intValue(root[keySemesterBegin] as? NSNumber),
+              let end = intValue(root[keySemesterEnd] as? NSNumber),
               begin > 0, end > begin else { return nil }
         guard let first = berlinCalendarDate(epochSeconds: begin),
               let last = berlinCalendarDate(epochSeconds: end) else { return nil }
