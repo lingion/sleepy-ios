@@ -40,20 +40,24 @@ struct ImportPreview {
     var effectiveTimeJson: String = ""
     var sourceDraftId: String? = nil
 
-    /// 按课程名(或无名课退回 groupId)聚合后的分组 key, 与 我的页/管理页 groupCoursesForList
-    /// 用同一规则 —— 预览上的"门数"要和用户在其他页面看到的门数一致。
-    private static func nameKey(_ c: CourseEntity) -> String { c.courseName.isBlank ? c.groupId : c.courseName }
-
+    /// 门数全部改走 我的页/管理页 同一个 groupCoursesForList 入口(← 对齐安卓同一函数),
+    /// 不再另写一份按名聚合的 key — 预览上的"门数"要和用户在其他页面看到的门数一致。
+    ///
     /// 导入课程门数: 按课程名合并, 不是安排行数(← 对齐安卓 #566)。
-    var incomingCount: Int { Set(parseResult.courses.map(Self.nameKey)).count }
+    var incomingCount: Int { groupCoursesForList(parseResult.courses).count }
     /// 冲突课程门数: 名下至少一行冲突即计入 —— 部分时段冲突的课程同时计入冲突和可追加,
     /// 与"仅追加无冲突时段"的实际写入行为一致, 两者之和可能大于导入课程门数。
-    var conflictCount: Int { Set(conflicts.map { Self.nameKey($0.incoming) }).count }
+    var conflictCount: Int { groupCoursesForList(conflicts.map(\.incoming)).count }
     /// 可追加课程门数: 名下至少一行不冲突即计入。
+    ///
+    /// 预览阶段的课程还没有入库, CourseEntity.id 一律是默认值 0 —— 按 id 判断冲突会把
+    /// 所有预览课程都当成同一条(conflictingIds = {0}), 可追加永远算成 0。改成按整行内容
+    /// 相减(CourseEntity 已是 Hashable), 对齐安卓
+    /// `courseCount(parseResult.courses - conflicts.map { it.incoming }.toSet())`。
     var cleanCount: Int {
-        let conflictingIds = Set(conflicts.map(\.incoming.id))
-        let cleanNames = parseResult.courses.filter { !conflictingIds.contains($0.id) }.map(Self.nameKey)
-        return Set(cleanNames).count
+        let conflictingCourses = Set(conflicts.map(\.incoming))
+        let cleanCourses = parseResult.courses.filter { !conflictingCourses.contains($0) }
+        return groupCoursesForList(cleanCourses).count
     }
 }
 
