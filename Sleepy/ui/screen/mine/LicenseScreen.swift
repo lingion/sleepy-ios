@@ -98,6 +98,26 @@ private let foundationalEntries: [FoundationalEntry] = [
         meta: "Apache-2.0",
         usage: "1776 校学校登记表在名单交叉复核中的对照数据源"
     ),
+    FoundationalEntry(
+        title: "港澳台个人课表导出调研",
+        meta: "香港高校个人课表导出流程调研",
+        usage: "GarytheNoob/hku-timetable-exporter (GarytheNoob, MIT)\nTOHgoto/cuhk-timetable-exporter (TOHgoto, MIT)"
+    ),
+    FoundationalEntry(
+        title: "Ellucian Banner 协议调研",
+        meta: "Banner 个人课表与教务页面结构调研",
+        usage: "minervaclient/minervaclient (minervaclient, BSD-2-Clause)\nGlavin001/Self-Service (Glavin001, MIT)\nralacher/banner-notifications (ralacher, MIT)"
+    ),
+    FoundationalEntry(
+        title: "Stud.IP 协议调研",
+        meta: "Stud.IP 课程表接口及客户端调研",
+        usage: "tleilax/studip-trunk (tleilax, GPL-2.0)\nnod3zer0/studip-docs-translated (nod3zer0, 许可未确认)\ntareksander/Stud.IP-App (tareksander, GPL-3.0)\nelan-ev/StudIPAndroidApp (elan-ev, GPL-3.0)\nRedstoneMedia/stud-ip-scraper (RedstoneMedia, GPL-3.0)"
+    ),
+    FoundationalEntry(
+        title: "超星学生端课表接口核对",
+        meta: "超星综合教务课表接口路径与参数核对，未复制代码",
+        usage: "Kelejun/XATUHelper (Kelejun, 保留所有权利)\nHaoZai000/edu-ai-dock (HaoZai000, 未声明许可)\ntabew/hbut-jw-bot-plugin (tabew, GPL-3.0)\nannoc/AISchedule (annoc, Apache-2.0)"
+    ),
 ]
 
 private let perSchoolEntries: [PerSchoolEntry] = [
