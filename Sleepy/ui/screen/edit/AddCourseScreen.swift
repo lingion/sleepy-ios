@@ -428,8 +428,8 @@ struct AddCourseScreen: View {
 
     private func fullCourseForm(currentTable: TimeTableEntity?) -> some View {
         ScrollView {
-            VStack(spacing: 14) {
-                Spacer().frame(height: 2)
+            VStack(spacing: SettingsLayout.cardGap) {
+                Spacer().frame(height: 4)
 
                 if !validationIssues.isEmpty {
                     ValidationCard(issues: validationIssues)
@@ -438,10 +438,11 @@ struct AddCourseScreen: View {
                 basicInfoCard
                 weekRangeCard
 
-                // 上课时段标题
+                // 上课时段标题 — 列表自带 cardGap, 这里再补到分组间距(sectionGap)
                 SectionHeader(title: L10n.format("meeting_slots"),
                               subtitle: L10n.format("meeting_slots_sub"))
                     .padding(.horizontal, SettingsLayout.cardInset)
+                    .padding(.top, SettingsLayout.sectionGap - SettingsLayout.cardGap)
 
                 ForEach(Array(meetingBlocks.enumerated()), id: \.element.id) { index, block in
                     MeetingBlockEditor(
@@ -558,7 +559,8 @@ struct AddCourseScreen: View {
                         ColorSection(block: block, groupSourceColorHex: groupSourceColorHex)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(colors.surfaceContainer, in: RoundedRectangle(cornerRadius: SleepyShapes.extraLarge))
                 .padding(16)
@@ -1439,7 +1441,8 @@ private struct ValidationCard: View {
                     .foregroundColor(colors.onErrorContainer)
             }
         }
-        .padding(SettingsLayout.cardInset)
+        .padding(.horizontal, SettingsLayout.cardInset)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.errorContainer)
         .cornerRadius(SleepyShapes.large)
@@ -1691,7 +1694,8 @@ private struct MeetingBlockEditor: View {
                 }
             }
         }
-        .padding(SettingsLayout.cardInset)
+        .padding(.horizontal, SettingsLayout.cardInset)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         // 有 issue 或输入被夹紧时整卡变 errorContainer, 无描边
         .background(issues.isEmpty && !block.clamped ? colors.surfaceContainerHigh : colors.errorContainer)
@@ -1781,7 +1785,7 @@ private struct IrregularOptionsSection: View {
                     if block.isIrregularNode {
                         // 非常规节次卡: 槽位摘要 + 已有槽位默认时间编辑入口
                         let selected = candidates.first { $0.node == block.selectedEdgeNode }
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Text(selected.flatMap { s in s.exists
                                     ? L10n.format("edge_node_range", s.node, s.start, s.end)
                                     : nil }
@@ -1953,7 +1957,7 @@ private struct ColorSection: View {
                 }
             }
             if useDifferent {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     // 自动 — 渲染时由 hueForCourse 按黄金角散色
                     AutoColorDot(selected: block.colorMode == CourseColorMode.AUTO) {
                         block.colorMode = CourseColorMode.AUTO
@@ -2142,7 +2146,7 @@ private struct MultiWeekPicker: View {
                 .font(SleepyTypography.labelMedium)
                 .foregroundColor(colors.onSurfaceVariant)
             ForEach(Array(weekRows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     ForEach(row, id: \.self) { week in
                         let selected = selectedWeeks.contains(week)
                         Button { onToggleWeek(week) } label: {

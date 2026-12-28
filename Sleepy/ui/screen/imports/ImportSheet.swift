@@ -323,7 +323,7 @@ struct ImportSheet: View {
                         Text(L10n.format("manage_no_table_hint"))
                             .font(SettingsLayout.descriptionStyle)
                             .foregroundColor(colors.onSurfaceVariant)
-                            .padding(16)
+                            .padding(4)
                             .accessibilityIdentifier("import_invalid_target_hint")
                     }
                 }
@@ -339,7 +339,7 @@ struct ImportSheet: View {
                     withAnimation { textExpanded.toggle() }
                 }
                 if textExpanded {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 12) {
                         importPasteCard
                         Button {
                             if WakeUpShareClient.looksLikeShareCode(inputText) {
@@ -361,10 +361,9 @@ struct ImportSheet: View {
                         .accessibilityIdentifier("import_preview_btn")
                         .disabled(!canImport || inputText.isEmpty || isParsing)
                     }
-                    .padding(.leading, 56)
+                    .padding(.leading, 52)
                     .padding(.top, 4)
-                    .padding(.bottom, 8)
-                    .padding(.trailing, 4)
+                    .padding(.bottom, 4)
                     .id("import_paste_focus_target")
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -389,7 +388,7 @@ struct ImportSheet: View {
                     showFilePicker = true
                 }.disabled(!canImport)
 
-                Spacer().frame(height: 20)
+                Spacer().frame(height: 24)
 
                 // 支持的导入类型
                 VStack(alignment: .leading, spacing: 0) {

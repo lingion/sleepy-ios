@@ -642,8 +642,9 @@ private struct ConflictCoursePickerSheet: View {
                                         .foregroundColor(colors.primary)
                                 }
                             }
-                            .padding(.vertical, style == .liquidGlass ? 0 : 10)
-                            .padding(.horizontal, style == .liquidGlass ? 0 : 8)
+                            .padding(.vertical, style == .liquidGlass ? 0 : 12)
+                            .padding(.horizontal, style == .liquidGlass ? 0 : 12)
+                            .frame(minHeight: style == .liquidGlass ? nil : 48)
                             .sleepyControlSurface(cornerRadius: SleepyShapes.small,
                                                   tint: isTopLayer ? colors.primaryContainer : colors.surfaceContainer)
                         }
