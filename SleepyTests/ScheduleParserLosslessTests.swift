@@ -138,4 +138,56 @@ final class ScheduleParserLosslessTests: XCTestCase {
         XCTAssertEqual(13, r.nodesPerDay, "声明 13 > 作息行 2 → 取声明")
         XCTAssertNotNil(r.periodTable)
     }
+
+    // ---- #571: 覆盖已有课表时, 没声明的名称/开学日期要沿用原课表,
+    //      undeclared 必须准确反映每种格式有没有这两列/字段 ----
+
+    func testPlainText_NameAndStartDateAreUndeclared() throws {
+        let text = """
+            高数 张三 A101 1 1-2 1-16
+            """
+        let r = try parseOrThrow(text)
+        XCTAssertEqual(r.undeclared, [.name, .startDate], "纯文本没有名称和日期列, 覆盖已有课表时要沿用原课表")
+    }
+
+    func testCsv_NameAndStartDateAreUndeclared() throws {
+        let csv = """
+            课程,教师,教室,星期,节次,周次,开始时间,结束时间
+            高数,张三,A101,1,1-2,1-16,,
+            """
+        let r = try parseOrThrow(csv)
+        XCTAssertEqual(r.undeclared, [.name, .startDate], "CSV 没有名称和日期列, 覆盖已有课表时要沿用原课表")
+    }
+
+    func testHtml_NameAndStartDateAreUndeclared() throws {
+        let html = """
+            <html><body><table>
+            <tr><th>课程</th><th>教师</th><th>教室</th><th>星期</th><th>节次</th><th>周次</th></tr>
+            <tr><td>高数</td><td>张三</td><td>A101</td><td>1</td><td>1-2</td><td>1-16</td></tr>
+            </table></body></html>
+            """
+        let r = try parseOrThrow(html)
+        XCTAssertEqual(r.undeclared, [.name, .startDate], "HTML 表格没有名称和日期, 覆盖已有课表时要沿用原课表")
+    }
+
+    func testWakeUpShare_DeclaredNameAndStartDateAreNotUndeclared() throws {
+        let r = try parseOrThrow(shareText())
+        XCTAssertTrue(r.undeclared.isEmpty, "分享文本已写名称和开学日期, 不应算未声明")
+    }
+
+    func testWakeUpJson_MissingNameAndStartDateAreUndeclared() throws {
+        let json = """
+            {"courses":[{"name":"高数","day":1,"startNode":1,"step":2,"startWeek":1,"endWeek":16,"type":0}]}
+            """
+        let r = try parseOrThrow(json)
+        XCTAssertEqual(r.undeclared, [.name, .startDate], "没写 name/startDate 字段, 覆盖已有课表时要沿用原课表")
+    }
+
+    func testWakeUpJson_DeclaredNameAndStartDateAreNotUndeclared() throws {
+        let json = """
+            {"name":"稀疏","startDate":"2026-09-07","courses":[{"name":"高数","day":1,"startNode":1,"step":2,"startWeek":1,"endWeek":16,"type":0}]}
+            """
+        let r = try parseOrThrow(json)
+        XCTAssertTrue(r.undeclared.isEmpty, "已写 name/startDate 字段, 不应算未声明")
+    }
 }

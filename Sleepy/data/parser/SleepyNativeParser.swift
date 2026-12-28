@@ -303,7 +303,14 @@ enum SleepyNativeParser {
             warnings: warnings,
             maxWeek: maxWeekClamped ?? 20,
             groupIdsAuthoritative: true,
-            periodTable: periodTable, importSourceJson: importSourceJson, jwSchoolSourceJson: jwSchoolSourceJson)
+            periodTable: periodTable, importSourceJson: importSourceJson, jwSchoolSourceJson: jwSchoolSourceJson,
+            undeclared: {
+                var fields: Set<ScheduleParser.TableField> = []
+                if tableName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { fields.insert(.name) }
+                if SleepyNativeFormat.parseDate(startDateStr) == nil { fields.insert(.startDate) }
+                if maxWeekRaw == nil { fields.insert(.maxWeek) }
+                return fields
+            }())
     }
 
     /// 本地 isMagicLine — 恒等移植自原版本 SleepyNativeParser.kt:266-267

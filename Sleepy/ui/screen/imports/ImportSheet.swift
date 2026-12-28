@@ -83,6 +83,52 @@ struct ImportPreviewSession {
     }
 }
 
+/// 覆盖已有课表的确认框起始值(← 对齐安卓 ImportSheet.kt ReplacePrefill, #571)。
+struct ReplacePrefill: Equatable {
+    var tableName: String
+    var startDate: String
+    var timeJson: String
+    var bindPeriodTableId: Int64?
+}
+
+/// 导入内容赢; 导入没声明的字段沿用课表自身的值。已绑定的共享作息表继续绑定,
+/// 除非导入声明了不同的节次(与当季生效的节次比也算同一套, 不因换季解绑)。
+/// ← 对齐安卓 ImportSheet.kt replacePrefill(第 1340 行起)。
+func replacePrefill(_ parsed: ScheduleParser.ParseResult, table: TimeTableEntity, bound: PeriodTableEntity?) -> ReplacePrefill {
+    let declared = !parsed.timeJson.isEmpty
+    let todayKey = HolidayTransferOps.dayKey(Date())
+    let keepBound: PeriodTableEntity? = bound.flatMap { candidate -> PeriodTableEntity? in
+        let rows = TimeTableUtils.parseTimeSlotRows(parsed.timeJson)
+        let matches = !declared
+            || rows == TimeTableUtils.parseTimeSlotRows(candidate.timeJson)
+            || rows == TimeTableUtils.parseTimeSlotRows(candidate.timeJson(forDateKey: todayKey))
+        return matches ? candidate : nil
+    }
+    let timeJson: String
+    if let keepBound {
+        timeJson = keepBound.timeJson
+    } else {
+        timeJson = TimeTableUtils.mergeMostComplete(
+            currentJson: declared ? "" : table.timeJson,
+            incomingJson: parsed.timeJson,
+            requiredNodeCount: max(parsed.nodesPerDay, parsed.courses.map { $0.startNode + $0.step - 1 }.max() ?? 0))
+    }
+    let nameDeclared = !parsed.tableName.isEmpty && !parsed.undeclared.contains(.name)
+    let startDateDeclared = !parsed.startDate.isEmpty && !parsed.undeclared.contains(.startDate)
+    return ReplacePrefill(
+        tableName: nameDeclared ? parsed.tableName : table.name,
+        startDate: startDateDeclared ? parsed.startDate : table.startDate,
+        timeJson: timeJson,
+        bindPeriodTableId: keepBound?.id)
+}
+
+/// 没声明周数的导入可以把课表延长, 不能缩短(课程实际到达的最大周次兜底)。
+/// ← 对齐安卓 ImportSheet.kt replacedMaxWeek(第 1361 行起)。
+func replacedMaxWeek(_ parsed: ScheduleParser.ParseResult, currentMaxWeek: Int) -> Int {
+    let declared: Int? = (parsed.maxWeek > 0 && !parsed.undeclared.contains(.maxWeek)) ? parsed.maxWeek : nil
+    return max(declared ?? currentMaxWeek, parsed.courses.map(\.endWeek).max() ?? 0)
+}
+
 // 外部打开 json → 主壳 pendingImportText(← MainActivity companion, iOS 为全局)
 enum PendingImportText {
     static let changedNotification = Notification.Name("sleepy.import.pending.changed")
@@ -487,6 +533,19 @@ struct ImportSheet: View {
                 guard let currentPreview = previewSession.preview,
                       currentPreview.id == box.preview.id else { return }
                 let existingTable = Self.effectiveTargetTable(currentPreview.targetTableId)
+                if mode == .replaceCurrent, let existingTable {
+                    // #571/undeclared: 覆盖已有课表时, 解析器没声明的名称/开学日期/
+                    // 作息要沿用原课表, 不能写成解析器自己的占位文案和今天的日期
+                    // (对齐安卓 ImportSheet.kt replacePrefill)。
+                    let bound = existingTable.periodTableId.flatMap { id in
+                        cachedPeriodTables.first { $0.id == id }
+                    }
+                    let prefill = replacePrefill(currentPreview.parseResult, table: existingTable, bound: bound)
+                    previewSession.confirmedStartDate = prefill.startDate
+                    previewSession.confirmedTableName = prefill.tableName
+                    previewSession.confirmedTimeJson = prefill.timeJson
+                    previewSession.confirmedBindPeriodTableId = prefill.bindPeriodTableId
+                } else {
                 previewSession.confirmedStartDate = currentPreview.parseResult.startDate.isEmpty
                     ? (existingTable?.startDate ?? Self.todayISO())
                     : currentPreview.parseResult.startDate
@@ -500,6 +559,7 @@ struct ImportSheet: View {
                     currentJson: existingTable?.timeJson ?? "",
                     incomingJson: currentPreview.parseResult.timeJson,
                     requiredNodeCount: currentPreview.parseResult.nodesPerDay)
+                }
                 // ★ 架构对齐 原版本 v1.0.62 (ImportSheet.kt: `if (preview != null &&
                 //   pendingMode != null)` 同时组合 ImportPreviewDialog 与 ImportConfirmDialog):
                 //   原版本 的预览**不关**, 确认框作为第二个 Dialog 叠在上面, 两者共存。
@@ -1962,12 +2022,26 @@ extension ImportSheet {
         switch mode {
         case .replaceCurrent:
             let name = confirmedTableName.trimmingCharacters(in: .whitespacesAndNewlines)
-            try repo.replaceImportedTable(preview.targetTableId,
-                name: name.isEmpty ? preview.parseResult.tableName : name,
-                startDate: confirmedStartDate, maxWeek: preview.parseResult.maxWeek,
-                nodesPerDay: preview.parseResult.nodesPerDay, timeJson: confirmedTimeJson,
-                courses: preview.parseResult.courses, keepGroups: preview.parseResult.groupIdsAuthoritative,
-                jwSchoolSourceJson: preview.parseResult.jwSchoolSourceJson)
+            // #571: 覆盖当前课表改走 replaceTableWithImport —— 同一事务内先备份原表、
+            // 失败整体回滚(对齐安卓); 旧的 replaceImportedTable 两者都不做, 且
+            // 周数直接信了解析结果, 没有 replacedMaxWeek 的"只能变长不能变短"兜底。
+            let target = try repo.getTable(preview.targetTableId)
+            let nodesPerDay = max(TimeTableUtils.parseTimeSlotRows(confirmedTimeJson).count,
+                                   preview.parseResult.nodesPerDay)
+            var imported = target ?? TimeTableEntity(name: "", startDate: confirmedStartDate, maxWeek: 1)
+            imported.name = name.isEmpty ? preview.parseResult.tableName : name
+            imported.startDate = confirmedStartDate
+            imported.maxWeek = replacedMaxWeek(preview.parseResult, target?.maxWeek ?? 0)
+            imported.nodesPerDay = nodesPerDay
+            imported.timeJson = confirmedTimeJson
+            imported.importSourceJson = preview.parseResult.importSourceJson
+            imported.jwSchoolSourceJson = preview.parseResult.jwSchoolSourceJson
+            imported.jwSchoolSourceVerified = false
+            try repo.replaceTableWithImport(preview.targetTableId, imported: imported,
+                courses: preview.parseResult.courses,
+                bindPeriodTableId: bindPeriodTableId,
+                keepGroups: preview.parseResult.groupIdsAuthoritative,
+                backupName: L10n.format("import_backup_name", target?.name ?? imported.name))
             let badDays = ConflictLayoutEngine.daysExceedingTwoLanes(preview.parseResult.courses)
             if !badDays.isEmpty { onError(L10n.format("import_three_layers_kept", dayNames(badDays))) }
             onImported()
