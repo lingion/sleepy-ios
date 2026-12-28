@@ -342,14 +342,14 @@ struct CommonDisplaySettings: View {
     var body: some View {
         VStack(spacing: SettingsLayout.cardGap) {
             startViewCard
-            DisplaySettingsGroup(richContent: true) {
+            DisplaySettingsGroup {
                 SettingToggleRow(label: L10n.format("settings_show_view_switcher"),
                                  checked: showViewSwitcher, showTopSeparator: false) {
                     showViewSwitcher = $0; prefs.setShowViewSwitcher($0)
                 }
             }
             visibleDaysCard
-            DisplaySettingsGroup(richContent: true) {
+            DisplaySettingsGroup {
                 SettingToggleRow(label: L10n.format("settings_appearance_header_date"),
                                  subtitle: L10n.format("settings_appearance_header_date_sub"),
                                  checked: showDate, showTopSeparator: false) {
@@ -445,7 +445,7 @@ struct CommonDisplaySettings: View {
     // 能从 View 协议见证推断隔离域, 需显式标注(否则 release 工具链按非隔离闭包报错)。
     @MainActor
     private var nearestBusyDayGroup: some View {
-        DisplaySettingsGroup(richContent: true) {
+        DisplaySettingsGroup {
             SettingToggleRow(label: L10n.format("settings_nearest_busy_day"),
                              subtitle: L10n.format("settings_nearest_busy_day_sub"),
                              checked: nearestBusyDay, showTopSeparator: false) {
@@ -453,33 +453,31 @@ struct CommonDisplaySettings: View {
                 viewModel?.recalculateWeekDisplay(); refreshWidgets()
             }
             if nearestBusyDay {
+                // ← 这两条是安卓 HorizontalDivider(固定 dividerInset=16), 不随
+                //   settingsOptionRowInset 环境值走, 与 MaterialRowSeparator 不同。
                 Rectangle()
                     .fill(colors.outlineVariant.opacity(0.5))
                     .frame(height: 1)
-                VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-                    VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                        Text(L10n.format("settings_nearest_busy_day_trigger"))
-                            .font(SettingsLayout.itemStyle)
-                            .foregroundColor(colors.onSurface)
-                        Text(L10n.format("settings_nearest_busy_day_trigger_sub"))
-                            .font(SettingsLayout.descriptionStyle)
-                            .foregroundColor(colors.onSurfaceVariant)
+                    .padding(.horizontal, SettingsLayout.dividerInset)
+                DisplayBlock {
+                    DisplayChoiceBlock(title: L10n.format("settings_nearest_busy_day_trigger"),
+                                       description: L10n.format("settings_nearest_busy_day_trigger_sub")) {
+                        SettingsChoiceControl(
+                            options: [(NearestBusyDayTrigger.afterClasses, L10n.format("settings_nearest_busy_day_trigger_after_classes")),
+                                      (NearestBusyDayTrigger.emptyDay, L10n.format("settings_nearest_busy_day_trigger_empty_day"))],
+                            selected: nearestTrigger == .emptyDay ? .emptyDay : .afterClasses,
+                            onSelect: { next in
+                                guard next != nearestTrigger else { return }
+                                nearestTrigger = next
+                                prefs.setNearestBusyDayTrigger(next)
+                                viewModel?.recalculateWeekDisplay(); refreshWidgets()
+                            })
                     }
-                    SettingsChoiceControl(
-                        options: [(NearestBusyDayTrigger.afterClasses, L10n.format("settings_nearest_busy_day_trigger_after_classes")),
-                                  (NearestBusyDayTrigger.emptyDay, L10n.format("settings_nearest_busy_day_trigger_empty_day"))],
-                        selected: nearestTrigger == .emptyDay ? .emptyDay : .afterClasses,
-                        onSelect: { next in
-                            guard next != nearestTrigger else { return }
-                            nearestTrigger = next
-                            prefs.setNearestBusyDayTrigger(next)
-                            viewModel?.recalculateWeekDisplay(); refreshWidgets()
-                        })
                 }
-                .padding(.vertical, SettingsLayout.descriptionGap)
                 Rectangle()
                     .fill(colors.outlineVariant.opacity(0.5))
                     .frame(height: 1)
+                    .padding(.horizontal, SettingsLayout.dividerInset)
                 SettingToggleRow(label: L10n.format("settings_nearest_busy_day_scope_schedule"),
                                  checked: nearestSchedule, showTopSeparator: false) {
                     nearestSchedule = $0; prefs.setNearestBusyDaySchedule($0)
@@ -513,7 +511,7 @@ struct CommonDisplaySettings: View {
 }
 
 // ← WeekDisplaySettings(ScheduleDisplayGroups.kt L248-287): 周视图内容体,
-//   自带 DisplaySettingsGroup(richContent=true) 卡面; 顺序 = 周缩放滑杆 →
+//   自带折叠卡(SettingsCard)卡面; 顺序 = 周缩放滑杆 →
 //   双列开关 → (条件)双列模式两单选 → 隐藏空日 → 别名。
 struct WeekDisplaySettings: View {
     @State private var twoColumn: Bool = AppPrefs.shared.isWeekTwoColumn()

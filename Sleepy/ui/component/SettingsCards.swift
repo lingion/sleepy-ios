@@ -108,7 +108,8 @@ struct SettingsSection<Content: View>: View {
 }
 
 // ← #524 LocalMaterialOptionRowInset: 裸分组行自带 16pt 水平内距, 已垫卡内行归零。
-//   iOS 等价 = Environment 传递; SettingsGroupedList 提供 cardInset, SettingsGroupedContent 重置 0。
+//   iOS 等价 = Environment 传递; SettingsGroupedList 提供 cardInset, SettingsCard
+//   展开区和 DisplayBlock 各自把它重置/读取为自己需要的值。
 private struct SettingsOptionRowInsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
@@ -148,51 +149,17 @@ struct SettingsGroupedList<Content: View>: View {
     }
 }
 
-// ← SettingsGroupedContent: 已垫内容容器(默认 16/16, 左边线与分组标题重合),
-//   行内距归零(卡已垫, 行不重复)。
-struct SettingsGroupedContent<Content: View>: View {
-    var horizontalInset: CGFloat = SettingsLayout.cardInset
-    var verticalInset: CGFloat = SettingsLayout.cardInset
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
-            content()
-        }
-        .padding(.horizontal, horizontalInset)
-        .padding(.vertical, verticalInset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.settingsOptionRowInset, 0)
-    }
-}
-
 // ← DisplaySettingsGroup(ScheduleDisplayGroups.kt): 只提供既有卡面, 不加导航层。
-//   classic = surfaceContainer large 圆角 padding 16 间距 12;
-//   glasmio = SettingsGroupedList, richContent 时 SettingsGroupedContent(16/16)。
+//   安卓 v1.1.3 已简化成裸 internal fun DisplaySettingsGroup(content) = SettingsGroupedList(content),
+//   不再分 classic/glasmio 两条分支。iOS 的 SettingsGroupedList 本来就是两种界面
+//   风格共用同一实现(内距交给每个内容块自己带, 不在分组层加一层), 这里同步
+//   收口成纯转发, 去掉没人再需要的额外富内容参数和已经空摆设的 classic 自搭
+//   卡面分支(原来专门垫那层内距的小组件只被这一个分支用, 一并删除)。
 struct DisplaySettingsGroup<Content: View>: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var uiStyle
-    var richContent: Bool = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if uiStyle == .liquidGlass {
-            SettingsGroupedList {
-                if richContent {
-                    SettingsGroupedContent(horizontalInset: SettingsLayout.cardInset, verticalInset: 16, content: content)
-                } else {
-                    content()
-                }
-            }
-        } else {
-            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-                content()
-            }
-            .padding(SettingsLayout.cardInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainer)
-            .cornerRadius(SleepyShapes.large)
-        }
+        SettingsGroupedList(content: content)
     }
 }
 
