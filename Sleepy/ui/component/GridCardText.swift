@@ -69,9 +69,52 @@ struct GridCardTextMeasurement: Equatable {
     let inkLeft: CGFloat
     let inkRight: CGFloat
     let renderedHeight: CGFloat
+
+    static let empty = GridCardTextMeasurement(lineCount: 0, boxWidth: 0, inkLeft: 0, inkRight: 0, renderedHeight: 0)
+}
+
+/// 有上限的测量结果缓存: 课程卡随手势反复重画时, 同一输入(文字/字号/行数/宽高/对齐)
+/// 不必每次都重建 TextKit 对象。键里的浮点量直接来自同一次布局传入的量, 同一输入必产生
+/// 位同的浮点值, 可以安全做字典键。
+private final class GridCardTextMeasurementCache {
+    struct Key: Hashable {
+        let text: String
+        let fontName: String
+        let fontSize: CGFloat
+        let lineHeight: CGFloat
+        let maxWidth: CGFloat
+        let maxLines: Int
+        let align: TextAlignment
+        let maxHeight: CGFloat
+    }
+
+    /// 上限条目数, 够用一屏课程卡反复重画, 不会无限增长。
+    private let limit = 256
+    private var order: [Key] = []
+    private var storage: [Key: GridCardTextMeasurement] = [:]
+    private let lock = NSLock()
+
+    func value(for key: Key) -> GridCardTextMeasurement? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage[key]
+    }
+
+    func insert(_ value: GridCardTextMeasurement, for key: Key) {
+        lock.lock()
+        defer { lock.unlock() }
+        if storage.updateValue(value, forKey: key) == nil {
+            order.append(key)
+            if order.count > limit {
+                storage.removeValue(forKey: order.removeFirst())
+            }
+        }
+    }
 }
 
 enum GridCardTextMeasurer {
+    private static let cache = GridCardTextMeasurementCache()
+
     static func measure(
         _ text: String,
         font: UIFont,
@@ -82,12 +125,35 @@ enum GridCardTextMeasurer {
         maxHeight: CGFloat? = nil
     ) -> GridCardTextMeasurement {
         guard !text.isEmpty, maxWidth > 0, maxLines > 0 else {
-            return GridCardTextMeasurement(lineCount: 0, boxWidth: 0, inkLeft: 0, inkRight: 0, renderedHeight: 0)
+            return .empty
         }
-        let storage = NSTextStorage(string: text, attributes: [.font: font])
-        let container = NSTextContainer(size: CGSize(width: maxWidth, height: maxHeight ?? .greatestFiniteMagnitude))
+        let boundedHeight = maxHeight ?? .greatestFiniteMagnitude
+        guard boundedHeight > 0 else { return .empty }
+
+        let key = GridCardTextMeasurementCache.Key(
+            text: text, fontName: font.fontName, fontSize: font.pointSize, lineHeight: lineHeight,
+            maxWidth: maxWidth, maxLines: maxLines, align: align, maxHeight: boundedHeight
+        )
+        if let cached = cache.value(for: key) { return cached }
+
+        // 容器高度至少留出一行: 可用高度比一行还矮时仍渲染这一行(可能溢出), 不收缩到零行,
+        // 与 Compose 版 maxLines>=1 时至少画出一行的行为一致; 真正零高度才不渲染。
+        let containerHeight = max(boundedHeight, lineHeight)
+        // 换行决策与渲染高度必须用同一个 lineHeight, 而不是字体自身的自然行高, 否则两者各算各的:
+        // TextKit 按自然行高(通常比自定义行高矮)多塞进几行, 但 renderedHeight = 行数×自定义行高
+        // 却按这个更大的行高算, 结果比可用高度还高, 文字溢出卡片。用段落样式把最小/最大行高都
+        // 钉死在 lineHeight 上, 让 TextKit 自己换行时就按这个行高留白, 行数与渲染高度天然一致。
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.minimumLineHeight = lineHeight
+        paragraphStyle.maximumLineHeight = lineHeight
+        let storage = NSTextStorage(string: text, attributes: [.font: font, .paragraphStyle: paragraphStyle])
+        let container = NSTextContainer(size: CGSize(width: maxWidth, height: containerHeight))
         container.lineFragmentPadding = 0
-        container.maximumNumberOfLines = maxLines
+        // 再按容器高度与行高算一道硬上限, 不依赖 TextKit 对"最后一行装不下半行"的取舍是否
+        // 恰好落在我们要的边界上, 保证 renderedHeight = lineCount × lineHeight 绝不超过
+        // containerHeight (从而不超过原始可用高度, 一行都装不下的那一种情况除外)。
+        let heightCap = max(1, Int((containerHeight / lineHeight + 0.001).rounded(.down)))
+        container.maximumNumberOfLines = min(maxLines, heightCap)
         container.lineBreakMode = .byTruncatingTail
         let manager = NSLayoutManager()
         manager.addTextContainer(container)
@@ -97,7 +163,7 @@ enum GridCardTextMeasurer {
         var lineWidths: [CGFloat] = []
         var glyphIndex = 0
         let glyphCount = manager.numberOfGlyphs
-        while glyphIndex < glyphCount, lineWidths.count < maxLines {
+        while glyphIndex < glyphCount, lineWidths.count < container.maximumNumberOfLines {
             var lineRange = NSRange(location: 0, length: 0)
             _ = manager.lineFragmentUsedRect(forGlyphAt: glyphIndex, effectiveRange: &lineRange)
             // 行内实际笔画宽(比整行行盒更贴合实测字宽, 排除行末截断号带来的虚宽)。
@@ -106,7 +172,7 @@ enum GridCardTextMeasurer {
             glyphIndex = NSMaxRange(lineRange)
         }
         guard !lineWidths.isEmpty else {
-            return GridCardTextMeasurement(lineCount: 0, boxWidth: 0, inkLeft: 0, inkRight: 0, renderedHeight: 0)
+            return .empty
         }
         let widest = lineWidths.max() ?? 0
         let boxWidth = lineWidths.count > 1 ? maxWidth : min(widest, maxWidth)
@@ -125,8 +191,10 @@ enum GridCardTextMeasurer {
             inkRight = max(inkRight, r)
         }
         let renderedHeight = CGFloat(lineWidths.count) * lineHeight
-        return GridCardTextMeasurement(lineCount: lineWidths.count, boxWidth: boxWidth,
-                                        inkLeft: inkLeft, inkRight: inkRight, renderedHeight: renderedHeight)
+        let result = GridCardTextMeasurement(lineCount: lineWidths.count, boxWidth: boxWidth,
+                                              inkLeft: inkLeft, inkRight: inkRight, renderedHeight: renderedHeight)
+        cache.insert(result, for: key)
+        return result
     }
 }
 
@@ -168,7 +236,7 @@ struct GridCardText: View {
             let subMeasure = hasSub
                 ? GridCardTextMeasurer.measure(sub, font: scaledSubFont, lineHeight: scaledSubLineHeight,
                                                 maxWidth: width, maxLines: spec.sub.maxLines, align: subAlign, maxHeight: subMaxH)
-                : GridCardTextMeasurement(lineCount: 0, boxWidth: 0, inkLeft: 0, inkRight: 0, renderedHeight: 0)
+                : .empty
             let nameMaxH = max(height - subMeasure.renderedHeight, 0)
             let nameMeasure = GridCardTextMeasurer.measure(name, font: scaledNameFont, lineHeight: scaledNameLineHeight,
                                                              maxWidth: width, maxLines: spec.name.maxLines, align: nameAlign,
@@ -190,6 +258,7 @@ struct GridCardText: View {
                         .strikethrough(strikethrough)
                         .multilineTextAlignment(nameAlign)
                         .lineLimit(spec.name.maxLines)
+                        .lineSpacing(max(0, scaledNameLineHeight - scaledNameFont.lineHeight))
                         .frame(width: nameMeasure.boxWidth, height: nameMeasure.renderedHeight,
                                alignment: frameAlignment(nameAlign))
                         .offset(x: nameLeft, y: tops.name)
@@ -201,6 +270,7 @@ struct GridCardText: View {
                         .strikethrough(strikethrough)
                         .multilineTextAlignment(subAlign)
                         .lineLimit(spec.sub.maxLines)
+                        .lineSpacing(max(0, scaledSubLineHeight - scaledSubFont.lineHeight))
                         .frame(width: subMeasure.boxWidth, height: subMeasure.renderedHeight,
                                alignment: frameAlignment(subAlign))
                         .offset(x: subLeft, y: tops.sub)
