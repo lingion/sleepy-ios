@@ -70,6 +70,8 @@ struct ImportPreviewSession {
     var confirmedStartDate = ""
     var confirmedTimeJson = ""
     var confirmedBindPeriodTableId: Int64? = nil
+    // #571 补充: 「覆盖当前课表」确认框的备份开关, 默认开(← 对齐安卓默认值)。
+    var confirmedBackupOriginal = true
 
     mutating func replacePreview(_ preview: ImportPreview?) {
         self = ImportPreviewSession(preview: preview)
@@ -849,6 +851,11 @@ struct ImportSheet: View {
             onSelectPeriodTable: { previewSession.confirmedBindPeriodTableId = $0 },
             periodTableTimeJsonById: Dictionary(
                 uniqueKeysWithValues: cachedPeriodTables.map { ($0.id, $0.timeJson) }),
+            // #571 补充: 只在「覆盖当前课表」显示备份开关, 默认开; 关闭时 applyImportPreview
+            // 内部对 replaceTableWithImport 传 backupName: nil, 不产生备份表。
+            showBackupToggle: previewSession.pendingMode == .replaceCurrent,
+            backupOriginal: previewSession.confirmedBackupOriginal,
+            onBackupOriginalChange: { previewSession.confirmedBackupOriginal = $0 },
             onConfirm: {
                 guard let mode = previewSession.pendingMode, let currentPreview = previewSession.confirmedPreview,
                       currentPreview.id == previewSession.preview?.id else { return }
@@ -861,6 +868,7 @@ struct ImportSheet: View {
                     confirmedStartDateRaw: previewSession.confirmedStartDate,
                     confirmedTableName: previewSession.confirmedTableName,
                     confirmedTimeJson: previewSession.confirmedTimeJson,
+                    backupOriginal: previewSession.confirmedBackupOriginal,
                     onImported: { finishImported(currentPreview) },
                     onError: { msg in errorMsg = msg },
                     bindPeriodTableId: previewSession.confirmedBindPeriodTableId)
@@ -1704,6 +1712,10 @@ private struct ImportConfirmDialog: View {
     var onSelectPeriodTable: (Int64?) -> Void = { _ in }
     // id -> timeJson, 绑表时确认校验/落库以表 timeJson 为真源 (用户反馈 2026-09-20 误报修复)
     var periodTableTimeJsonById: [Int64: String] = [:]
+    // #571 补充: 「覆盖当前课表」是否先备份原课表, 只在该模式显示; 默认开(对齐安卓默认值)。
+    var showBackupToggle: Bool = false
+    @State var backupOriginal: Bool = true
+    var onBackupOriginalChange: (Bool) -> Void = { _ in }
     let onConfirm: () -> Void
 
     @State private var rows: [TimeTableUtils.TimeSlotRow] = []
@@ -1748,6 +1760,18 @@ private struct ImportConfirmDialog: View {
                 Text(L10n.format("import_confirm_body"))
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
+
+                if showBackupToggle {
+                    Toggle(isOn: $backupOriginal) {
+                        VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                            Text(L10n.format("import_backup_original")).font(SettingsLayout.itemStyle)
+                            Text(L10n.format("import_backup_original_sub")).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
+                        }
+                    }
+                    .toggleStyle(SleepyToggleStyle(showsLabel: true)).tint(colors.primary)
+                    .onChange(of: backupOriginal) { onBackupOriginalChange($0) }
+                    .accessibilityIdentifier("import_confirm_backup")
+                }
 
                 if showTableName {
                     FieldTextField(text: $tableName, label: L10n.format("import_table_name"))
@@ -2015,6 +2039,9 @@ extension ImportSheet {
         confirmedStartDateRaw: String,
         confirmedTableName: String,
         confirmedTimeJson: String,
+        // #571 补充: 「覆盖当前课表」先备份原课表是可选开关, 默认开(← 对齐安卓
+        // ImportSheet.kt:1386/1667/2311)。只在 .replaceCurrent 分支生效; 其余模式忽略此参数。
+        backupOriginal: Bool = true,
         onImported: () -> Void,
         onError: (String) -> Void,
         // v1.0.56 T6: 第三 Tab「作息表」绑定 — 非 nil 且 ImportAsNew 时, 新建课表直接绑该表
@@ -2031,17 +2058,22 @@ extension ImportSheet {
         do {
         switch mode {
         case .replaceCurrent:
+            // 确认框打开期间目标课表可能已在别处被删除(多窗口/撤回等) —— 不写入, 提示用户,
+            // 复用既有的"课表数据未找到"文案(5 语言已齐全, 行为同 EditTableScreen 空态)。
+            guard let target = try repo.getTable(preview.targetTableId) else {
+                onError(L10n.format("edit_table_not_found"))
+                return nil
+            }
             let name = confirmedTableName.trimmingCharacters(in: .whitespacesAndNewlines)
             // #571: 覆盖当前课表改走 replaceTableWithImport —— 同一事务内先备份原表、
             // 失败整体回滚(对齐安卓); 旧的 replaceImportedTable 两者都不做, 且
             // 周数直接信了解析结果, 没有 replacedMaxWeek 的"只能变长不能变短"兜底。
-            let target = try repo.getTable(preview.targetTableId)
             let nodesPerDay = max(TimeTableUtils.parseTimeSlotRows(confirmedTimeJson).count,
                                    preview.parseResult.nodesPerDay)
-            var imported = target ?? TimeTableEntity(name: "", startDate: confirmedStartDate, maxWeek: 1)
+            var imported = target
             imported.name = name.isEmpty ? preview.parseResult.tableName : name
             imported.startDate = confirmedStartDate
-            imported.maxWeek = replacedMaxWeek(preview.parseResult, target?.maxWeek ?? 0)
+            imported.maxWeek = replacedMaxWeek(preview.parseResult, target.maxWeek)
             imported.nodesPerDay = nodesPerDay
             imported.timeJson = confirmedTimeJson
             imported.importSourceJson = preview.parseResult.importSourceJson
@@ -2051,7 +2083,9 @@ extension ImportSheet {
                 courses: preview.parseResult.courses,
                 bindPeriodTableId: bindPeriodTableId,
                 keepGroups: preview.parseResult.groupIdsAuthoritative,
-                backupName: L10n.format("import_backup_name", target?.name ?? imported.name))
+                // #571 补充: 备份开关关闭时传 nil —— replaceTableWithImport 的 backupName
+                // 本就是 String? = nil 表示不备份, 仓库层无需改动。
+                backupName: backupOriginal ? L10n.format("import_backup_name", target.name) : nil)
             let badDays = ConflictLayoutEngine.daysExceedingTwoLanes(preview.parseResult.courses)
             if !badDays.isEmpty { onError(L10n.format("import_three_layers_kept", dayNames(badDays))) }
             onImported()
