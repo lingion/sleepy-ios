@@ -523,10 +523,13 @@ func legacyTimeWidthDp(
     let key = PeriodHeaderMeasureCache.LegacyLineKey(
         slots: slots, headerStyle: headerStyle, scale: scale,
         showX: showX, hideTime: true, centerTime: centerTime, textScale: textScale)
+    // 缓存只存未套 hiddenTimeMinWidth 下限的实测宽度(缓存键不含 hiddenTimeMinWidth, 调用方
+    // 可能先后用不同下限调同一组其余参数 —— 例如 periodHeaderColumnSize 传 0、
+    // 其余调用方用默认 36 —— 下限的 max() 钳制留到取到缓存值之后再做, 不混进被缓存的那个数)。
     PeriodHeaderMeasureCache.lock.lock()
     if let hit = PeriodHeaderMeasureCache.legacyWidths[key] {
         PeriodHeaderMeasureCache.lock.unlock()
-        return hit
+        return max(hit, hiddenTimeMinWidth * scale)
     }
     PeriodHeaderMeasureCache.lock.unlock()
 
@@ -539,14 +542,13 @@ func legacyTimeWidthDp(
         maxLabel = max(maxLabel, textWidth(label, font: labelFont))
     }
     let content = maxLabel + 2 * periodHeaderCardPadDp * scale
-    let result = max(content, hiddenTimeMinWidth * scale)
     PeriodHeaderMeasureCache.lock.lock()
     if PeriodHeaderMeasureCache.legacyWidths.count >= 128 {
         PeriodHeaderMeasureCache.legacyWidths.removeAll(keepingCapacity: true)
     }
-    PeriodHeaderMeasureCache.legacyWidths[key] = result
+    PeriodHeaderMeasureCache.legacyWidths[key] = content
     PeriodHeaderMeasureCache.lock.unlock()
-    return result
+    return max(content, hiddenTimeMinWidth * scale)
 }
 
 /// 老式表头单行墨迹 ← 原版本 legacyRowInk: 标签整宽 + 时间串三段 (start / dash / end,

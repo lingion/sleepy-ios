@@ -140,4 +140,32 @@ final class GridHeaderColumnTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(column.size.width, dashAxisWidth - 0.5,
             "时间居中、字号与栏宽都是 1 时, 列宽不该比连字符轴线量出的宽度还窄")
     }
+
+    // MARK: - legacyTimeWidthDp 隐藏时间的缓存不该在不同 hiddenTimeMinWidth 之间串用
+
+    func testHiddenTimeWidthDoesNotLeakAcrossDifferentMinWidthClamps() {
+        // 缩放调得很小, 让未套下限的实测宽度明显小于默认 36pt 下限, 下限才有区分度。
+        let scale: CGFloat = 0.1
+
+        // 先用 0(不设下限), 再用 36(默认下限) —— 36 的那次不该从缓存里拿回 0 那次未套下限的值。
+        let slotsA = [TimeSlot(label: "1", startHour: 8, startMinute: 0, endHour: 8, endMinute: 45, nodeStart: 1)]
+        let unclamped = legacyTimeWidthDp(slots: slotsA, headerStyle: "arabic", scale: scale, showX: false,
+                                           hideTime: true, centerTime: false, textScale: 1, hiddenTimeMinWidth: 0)
+        XCTAssertLessThan(unclamped, 36 * scale,
+            "测试前提: 未套下限的实测宽度应明显小于下限, 否则下面的区分度验证不了")
+        let clampedAfter = legacyTimeWidthDp(slots: slotsA, headerStyle: "arabic", scale: scale, showX: false,
+                                              hideTime: true, centerTime: false, textScale: 1, hiddenTimeMinWidth: 36)
+        XCTAssertEqual(clampedAfter, 36 * scale, accuracy: 0.001,
+            "先用 hiddenTimeMinWidth=0 再用 36 调用, 不该拿回 0 那次未套下限的旧值")
+
+        // 反过来: 先用 36, 再用 0 —— 0 的那次不该从缓存里拿回 36 那次套过下限的值。
+        let slotsB = [TimeSlot(label: "2", startHour: 9, startMinute: 0, endHour: 9, endMinute: 45, nodeStart: 2)]
+        let clampedFirst = legacyTimeWidthDp(slots: slotsB, headerStyle: "arabic", scale: scale, showX: false,
+                                              hideTime: true, centerTime: false, textScale: 1, hiddenTimeMinWidth: 36)
+        XCTAssertEqual(clampedFirst, 36 * scale, accuracy: 0.001)
+        let unclampedAfter = legacyTimeWidthDp(slots: slotsB, headerStyle: "arabic", scale: scale, showX: false,
+                                                hideTime: true, centerTime: false, textScale: 1, hiddenTimeMinWidth: 0)
+        XCTAssertLessThan(unclampedAfter, clampedFirst,
+            "先用 36 再用 0 调用, 不该拿回 36 那次套过下限的旧值")
+    }
 }
