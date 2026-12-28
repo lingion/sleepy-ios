@@ -207,4 +207,46 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
         try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0)])
         XCTAssertEqual(changed, 1)
     }
+
+    /// ← 覆盖写入必须在一个事务里完成: 旧课程已删、新课程已插、备份表已建之后才
+    /// 失败, 整笔事务(含备份表)必须原样回滚, 不是只有"写库之前就抛错"这一种
+    /// 失败路径才安全。用一个只在 UPDATE time_tables 时才触发的 ABORT 触发器,
+    /// 逼失败发生在 table.update(db) 这一步(排在删课/插课/插备份/补色之后、
+    /// setDefaultInDb 之前)。
+    private func colorFingerprints(_ database: AppDatabase) throws -> [String] {
+        try database.dbQueue.read { db in
+            try CourseColorEntity.fetchAll(db,
+                sql: "SELECT tableKey, groupId, hue FROM course_colors ORDER BY tableKey, groupId")
+        }.map { "\($0.tableKey)|\($0.groupId)|\($0.hue)" }
+    }
+
+    func testReplaceRollsBackEverythingWhenTheWriteFailsAfterCoursesAreDeleted() throws {
+        let f = try fixture()
+        let beforeTables = try f.repository.getAllTables()
+        let beforeCourses = try f.repository.getCourses(f.target)
+        let beforePeriodTables = try f.repository.getAllPeriodTables()
+        let beforeColors = try colorFingerprints(f.database)
+        var changed = 0
+        f.repository.onDataChangedHook = { changed += 1 }
+
+        try f.database.dbQueue.write { db in
+            try db.execute(sql: """
+                CREATE TRIGGER replace_import_block_update BEFORE UPDATE ON time_tables
+                BEGIN SELECT RAISE(ABORT, 'injected replace failure'); END;
+                """)
+        }
+        defer {
+            try? f.database.dbQueue.write { try $0.execute(sql: "DROP TRIGGER IF EXISTS replace_import_block_update") }
+        }
+
+        XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0, name: "新课")], backupName: "备份名"),
+            "删旧课程、插新课程、建备份都已执行之后, 更新课表这一步失败, 事务必须整体回滚")
+
+        XCTAssertEqual(try f.repository.getAllTables(), beforeTables, "失败后课表整表必须与之前逐字段相同, 不留下备份表")
+        XCTAssertEqual(try f.repository.getCourses(f.target), beforeCourses, "失败后课程必须与之前逐字段相同")
+        XCTAssertEqual(try f.repository.getAllPeriodTables(), beforePeriodTables, "失败后作息表必须与之前逐字段相同")
+        XCTAssertEqual(try colorFingerprints(f.database), beforeColors, "失败后课程颜色表必须与之前逐字段相同")
+        XCTAssertEqual(changed, 0, "写入失败不应触发 onDataChanged")
+    }
 }
