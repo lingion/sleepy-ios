@@ -23,6 +23,11 @@ struct PeriodHeaderSettingsScreen: View {
     // 同一页面身份内仅捕获一次，切换布局/重复 onAppear 都保留进页基线。
     @State private var baselineHanging: Float? = nil
     @State private var topScrolled = false
+    // v1.1.3 #576: 字号/栏宽系数, 范围 0.7...1.5, 默认 1(← AppPrefs.PERIOD_HEADER_SIZE_RANGE)
+    @State private var headerFontScale: Float = AppPrefs.shared.getPeriodHeaderFontScale()
+    @State private var headerWidthScale: Float = AppPrefs.shared.getPeriodHeaderWidthScale()
+    @State private var baselineHeaderFontScale: Float? = nil
+    @State private var baselineHeaderWidthScale: Float? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -101,6 +106,58 @@ struct PeriodHeaderSettingsScreen: View {
                                              prefs.setPeriodHeaderTimeAlignment(timeAlignment)
                                          }))
                     }
+
+                    // v1.1.3 #576: 左侧节次栏字号与栏宽, 70%..150%, 默认 100%, 可一键恢复默认。
+                    // 平台说明: 本节已可读写/迁移/在本页自身预览生效; 接入真实周视图网格渲染
+                    // 需要结构性改动 CardsGridView, 本次未做 — 详见交付报告。
+                    VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+                        VStack(spacing: 4) {
+                            Text("\(L10n.t("appearance_text_size"))  \(Int((headerFontScale * 100).rounded()))%")
+                                .font(SettingsLayout.itemStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            NativeBaselineSlider(
+                                value: Double(headerFontScale),
+                                range: Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.lowerBound)...Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.upperBound),
+                                baseline: baselineHeaderFontScale.map { Double($0) },
+                                label: L10n.t("appearance_text_size"),
+                                valueText: "\(Int((headerFontScale * 100).rounded()))%",
+                                onValueChange: { v in headerFontScale = Float((v * 20).rounded() / 20) },
+                                onFinished: { prefs.setPeriodHeaderFontScale(headerFontScale) },
+                                step: 0.05)
+                                .frame(height: 44)
+                        }
+                        VStack(spacing: 4) {
+                            Text("\(L10n.t("appearance_header_width"))  \(Int((headerWidthScale * 100).rounded()))%")
+                                .font(SettingsLayout.itemStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            NativeBaselineSlider(
+                                value: Double(headerWidthScale),
+                                range: Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.lowerBound)...Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.upperBound),
+                                baseline: baselineHeaderWidthScale.map { Double($0) },
+                                label: L10n.t("appearance_header_width"),
+                                valueText: "\(Int((headerWidthScale * 100).rounded()))%",
+                                onValueChange: { v in headerWidthScale = Float((v * 20).rounded() / 20) },
+                                onFinished: { prefs.setPeriodHeaderWidthScale(headerWidthScale) },
+                                step: 0.05)
+                                .frame(height: 44)
+                        }
+                        Text(L10n.t("appearance_header_size_note"))
+                            .font(SettingsLayout.descriptionStyle)
+                            .foregroundColor(colors.onSurfaceVariant)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ResetAppearanceButton(tag: "period-header-size-reset", label: L10n.t("appearance_reset_header_size")) {
+                            headerFontScale = 1
+                            headerWidthScale = 1
+                            prefs.setPeriodHeaderFontScale(1)
+                            prefs.setPeriodHeaderWidthScale(1)
+                        }
+                    }
+                    .padding(SettingsLayout.cardInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(colors.surfaceContainer)
+                    .cornerRadius(SleepyShapes.large)
                 }
                 .padding(16)
                 .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
@@ -115,6 +172,8 @@ struct PeriodHeaderSettingsScreen: View {
     private func captureBaselines() {
         guard baselineHanging == nil else { return }
         baselineHanging = hangingUnits
+        baselineHeaderFontScale = headerFontScale
+        baselineHeaderWidthScale = headerWidthScale
     }
 }
 

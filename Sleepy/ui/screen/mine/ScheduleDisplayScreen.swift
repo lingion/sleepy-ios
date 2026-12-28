@@ -185,6 +185,8 @@ struct ScheduleDisplayScreen: View {
     @State private var expandedSections: Set<String> = DisplayExpandedSectionsStore.load()
     @State private var topScrolled = false
     @SleepyNavigationState private var showPeriodHeaders = false
+    // v1.1.3 #576: 网格卡片文字(课程名/副信息)设置入口
+    @SleepyNavigationState private var showGridTextSettings = false
 
     private func toggleSection(_ key: String) {
         if expandedSections.contains(key) { expandedSections.remove(key) }
@@ -218,6 +220,9 @@ struct ScheduleDisplayScreen: View {
                             AppearanceNavigationRow(title: L10n.format("appearance_period_header"),
                                                     onClick: { showPeriodHeaders = true })
                                 .accessibilityIdentifier("settings_period_header")
+                            AppearanceNavigationRow(title: L10n.t("grid_text_title"),
+                                                    onClick: { showGridTextSettings = true })
+                                .accessibilityIdentifier("settings_grid_text")
                             SettingsCard(title: L10n.format("settings_conflict_style"),
                                          expanded: expandedSections.contains("conflict"),
                                          onToggle: { toggleSection("conflict") }) {
@@ -249,6 +254,11 @@ struct ScheduleDisplayScreen: View {
             colors.background.ignoresSafeArea()
         }) {
             PeriodHeaderSettingsScreen(onBack: { showPeriodHeaders = false })
+        }
+        .sleepyNavigationPage(isPresented: $showGridTextSettings, changes: _showGridTextSettings.changes, canvas: {
+            colors.background.ignoresSafeArea()
+        }) {
+            GridTextSettingsScreen(onBack: { showGridTextSettings = false })
         }
     }
 }

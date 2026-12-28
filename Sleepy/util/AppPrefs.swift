@@ -61,6 +61,17 @@ final class AppPrefs {
     static let KEY_PERIOD_HEADER_HANGING = "period_header_hanging" // Float time-width units, -1..1, default 0
     static let KEY_PERIOD_HEADER_SHOW_X = "period_header_show_x" // boolean default false
     static let KEY_PERIOD_HEADER_HIDE_TIME = "period_header_hide_time" // boolean default false (legacy header only)
+    static let KEY_PERIOD_HEADER_FONT_SCALE = "period_header_font_scale" // Float 0.7..1.5, default 1 — 左侧节次栏字号系数
+    static let KEY_PERIOD_HEADER_WIDTH_SCALE = "period_header_width_scale" // Float 0.7..1.5, default 1 — 左侧节次栏宽度系数
+    // 网格卡片文字(课程名 / 教室或教师)。位置为 0..1 的比例: 0 = 靠上或靠左, 0.5 = 居中, 1 = 靠下或靠右。
+    static let KEY_GRID_NAME_TEXT_SCALE = "grid_name_text_scale" // Float 0.7..1.6, default 1
+    static let KEY_GRID_NAME_MAX_LINES = "grid_name_max_lines" // Int 1..10, default 6
+    static let KEY_GRID_NAME_POS_X = "grid_name_pos_x" // Float 0..1, default 0.5
+    static let KEY_GRID_NAME_POS_Y = "grid_name_pos_y" // Float 0..1, default 0.5
+    static let KEY_GRID_SUB_TEXT_SCALE = "grid_sub_text_scale" // Float 0.7..1.6, default 1
+    static let KEY_GRID_SUB_MAX_LINES = "grid_sub_max_lines" // Int 1..6, default 2
+    static let KEY_GRID_SUB_POS_X = "grid_sub_pos_x" // Float 0..1, default 0.5
+    static let KEY_GRID_SUB_POS_Y = "grid_sub_pos_y" // Float 0..1, default 1
     static let KEY_WIDGET_COLORLESS = "widget_colorless" // bool default false
     static let KEY_COURSE_COLORLESS = "course_colorless" // bool default false (App 课程胶囊专用)
 
@@ -1214,6 +1225,77 @@ final class AppPrefs {
     func setPeriodHeaderTimeAlignment(_ value: String) {
         precondition(value == "dash" || value == "center")
         setPreference(value, forKey: Self.KEY_PERIOD_HEADER_TIME_ALIGNMENT)
+    }
+
+    // ===== v1.1.3 #576: 左侧节次栏字号/栏宽, 网格卡片文字(课程名/副信息)字号、行数、位置 =====
+    // 平台说明: 下列两条偏好已可读写/迁移/在设置页预览中生效; 接入真实周视图网格渲染
+    // (CardsGridView 的列宽计算)需要结构性改动既有网格代码, 本次未做 — 详见交付报告。
+
+    static let PERIOD_HEADER_SIZE_RANGE: ClosedRange<Float> = 0.7...1.5
+    static let GRID_CARD_TEXT_SCALE_RANGE: ClosedRange<CGFloat> = 0.7...1.6
+    static let GRID_NAME_LINES_RANGE: ClosedRange<Int> = 1...10
+    static let GRID_SUB_LINES_RANGE: ClosedRange<Int> = 1...6
+
+    func getPeriodHeaderFontScale() -> Float {
+        let raw = sp().object(forKey: Self.KEY_PERIOD_HEADER_FONT_SCALE) != nil
+            ? sp().float(forKey: Self.KEY_PERIOD_HEADER_FONT_SCALE) : 1
+        return min(max(raw, Self.PERIOD_HEADER_SIZE_RANGE.lowerBound), Self.PERIOD_HEADER_SIZE_RANGE.upperBound)
+    }
+    func setPeriodHeaderFontScale(_ value: Float) {
+        setPreference(min(max(value, Self.PERIOD_HEADER_SIZE_RANGE.lowerBound), Self.PERIOD_HEADER_SIZE_RANGE.upperBound),
+                      forKey: Self.KEY_PERIOD_HEADER_FONT_SCALE)
+    }
+    func getPeriodHeaderWidthScale() -> Float {
+        let raw = sp().object(forKey: Self.KEY_PERIOD_HEADER_WIDTH_SCALE) != nil
+            ? sp().float(forKey: Self.KEY_PERIOD_HEADER_WIDTH_SCALE) : 1
+        return min(max(raw, Self.PERIOD_HEADER_SIZE_RANGE.lowerBound), Self.PERIOD_HEADER_SIZE_RANGE.upperBound)
+    }
+    func setPeriodHeaderWidthScale(_ value: Float) {
+        setPreference(min(max(value, Self.PERIOD_HEADER_SIZE_RANGE.lowerBound), Self.PERIOD_HEADER_SIZE_RANGE.upperBound),
+                      forKey: Self.KEY_PERIOD_HEADER_WIDTH_SCALE)
+    }
+
+    /// 课程名与副信息的全部文字设置; 未设置的项取默认值, 与引入该设置前的外观一致。
+    func getGridCardText() -> GridCardTextSpec {
+        let d = GridCardTextSpec()
+        let prefs = sp()
+        func clampedLines(_ raw: Int, _ range: ClosedRange<Int>) -> Int { min(max(raw, range.lowerBound), range.upperBound) }
+        func clampedScale(_ raw: Float) -> CGFloat {
+            CGFloat(min(max(raw, Self.GRID_CARD_TEXT_SCALE_RANGE.lowerBound), Self.GRID_CARD_TEXT_SCALE_RANGE.upperBound))
+        }
+        func clampedPos(_ raw: Float) -> CGFloat { CGFloat(min(max(raw, 0), 1)) }
+        let hasName = prefs.object(forKey: Self.KEY_GRID_NAME_TEXT_SCALE) != nil
+        let hasSub = prefs.object(forKey: Self.KEY_GRID_SUB_TEXT_SCALE) != nil
+        let name = GridTextSpec(
+            scale: hasName ? clampedScale(prefs.float(forKey: Self.KEY_GRID_NAME_TEXT_SCALE)) : d.name.scale,
+            maxLines: clampedLines(prefs.object(forKey: Self.KEY_GRID_NAME_MAX_LINES) as? Int ?? Int(d.name.maxLines), Self.GRID_NAME_LINES_RANGE),
+            x: prefs.object(forKey: Self.KEY_GRID_NAME_POS_X) != nil ? clampedPos(prefs.float(forKey: Self.KEY_GRID_NAME_POS_X)) : d.name.x,
+            y: prefs.object(forKey: Self.KEY_GRID_NAME_POS_Y) != nil ? clampedPos(prefs.float(forKey: Self.KEY_GRID_NAME_POS_Y)) : d.name.y)
+        let sub = GridTextSpec(
+            scale: hasSub ? clampedScale(prefs.float(forKey: Self.KEY_GRID_SUB_TEXT_SCALE)) : d.sub.scale,
+            maxLines: clampedLines(prefs.object(forKey: Self.KEY_GRID_SUB_MAX_LINES) as? Int ?? Int(d.sub.maxLines), Self.GRID_SUB_LINES_RANGE),
+            x: prefs.object(forKey: Self.KEY_GRID_SUB_POS_X) != nil ? clampedPos(prefs.float(forKey: Self.KEY_GRID_SUB_POS_X)) : d.sub.x,
+            y: prefs.object(forKey: Self.KEY_GRID_SUB_POS_Y) != nil ? clampedPos(prefs.float(forKey: Self.KEY_GRID_SUB_POS_Y)) : d.sub.y)
+        return GridCardTextSpec(name: name, sub: sub)
+    }
+
+    func setGridCardText(_ value: GridCardTextSpec) {
+        let name = GridTextSpec(scale: min(max(value.name.scale, Self.GRID_CARD_TEXT_SCALE_RANGE.lowerBound), Self.GRID_CARD_TEXT_SCALE_RANGE.upperBound),
+                                maxLines: min(max(value.name.maxLines, Self.GRID_NAME_LINES_RANGE.lowerBound), Self.GRID_NAME_LINES_RANGE.upperBound),
+                                x: min(max(value.name.x, 0), 1), y: min(max(value.name.y, 0), 1))
+        let sub = GridTextSpec(scale: min(max(value.sub.scale, Self.GRID_CARD_TEXT_SCALE_RANGE.lowerBound), Self.GRID_CARD_TEXT_SCALE_RANGE.upperBound),
+                               maxLines: min(max(value.sub.maxLines, Self.GRID_SUB_LINES_RANGE.lowerBound), Self.GRID_SUB_LINES_RANGE.upperBound),
+                               x: min(max(value.sub.x, 0), 1), y: min(max(value.sub.y, 0), 1))
+        setPreference(Float(name.scale), forKey: Self.KEY_GRID_NAME_TEXT_SCALE)
+        setPreference(name.maxLines, forKey: Self.KEY_GRID_NAME_MAX_LINES)
+        setPreference(Float(name.x), forKey: Self.KEY_GRID_NAME_POS_X)
+        setPreference(Float(name.y), forKey: Self.KEY_GRID_NAME_POS_Y)
+        setPreference(Float(sub.scale), forKey: Self.KEY_GRID_SUB_TEXT_SCALE)
+        setPreference(sub.maxLines, forKey: Self.KEY_GRID_SUB_MAX_LINES)
+        setPreference(Float(sub.x), forKey: Self.KEY_GRID_SUB_POS_X)
+        setPreference(Float(sub.y), forKey: Self.KEY_GRID_SUB_POS_Y)
+        // ← 原版本 八个键一次写入, 只通知一次(_changeBus.tryEmit); iOS 本文件惯例是
+        // setPreference 逐键落盘(含小组件同步), 设置页自身持有 @State 立即刷新, 不另设变更总线。
     }
 
     // MARK: - 实验室开关组 getter(← AppPrefs.kt KEY_GRID_* / KEY_SHOW_VIEW_SWITCHER, v1.0.56)

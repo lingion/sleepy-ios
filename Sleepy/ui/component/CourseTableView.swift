@@ -1171,6 +1171,8 @@ struct CourseOverlayCard: View {
     var cornerRatio: Double = 1.0
     /// 读屏时间取值用; 空串时只报星期与节次
     var timeJson: String = ""
+    /// v1.1.3 #576: 课程名/副信息的字号、行数、位置; nil = 直读 AppPrefs(真实网格), 设置页预览传显式值
+    var cardText: GridCardTextSpec? = nil
     let onClick: () -> Void
 
     /// 网格卡片靠位置表达星期与节次, 读屏需要文字版本: 星期、节次、时间、教室。
@@ -1221,35 +1223,16 @@ struct CourseOverlayCard: View {
             guard drag?.permitsCourseTap ?? true else { return }
             onClick()
         } label: {
-            Group {
-                if subText.isEmpty {
-                    // 无副信息: 课程名整体居中(原行为)
-                    Text(name)
-                        .font(.system(size: 10 * scale, weight: .semibold))
-                        .foregroundColor(effectiveFg)
-                        .strikethrough(strikethrough)
-                        .lineLimit(6)
-                        .multilineTextAlignment(.center)
-                } else {
-                    // 有副信息: 课程名在上半区居中(剩余空间), 副信息贴卡底 — 主文字不紧贴副文字
-                    VStack(spacing: 0) {
-                        Text(name)
-                            .font(.system(size: 10 * scale, weight: .semibold))
-                            .foregroundColor(effectiveFg)
-                            .strikethrough(strikethrough)
-                            .lineLimit(6)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        Text(subText)
-                            .font(.system(size: 9 * scale))
-                            .foregroundColor(effectiveFg.opacity(SleepyTheme.Alpha.highContent))
-                            .strikethrough(strikethrough)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            GridCardText(
+                name: name, sub: subText,
+                nameFont: UIFont.systemFont(ofSize: 10 * scale, weight: .semibold),
+                nameLineHeight: 13 * scale,
+                subFont: UIFont.systemFont(ofSize: 9 * scale),
+                subLineHeight: 11 * scale,
+                color: effectiveFg,
+                spec: cardText ?? AppPrefs.shared.getGridCardText(),
+                strikethrough: strikethrough)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(SleepyButtonStyle(dragSource: true))
         .accessibilityAction {
