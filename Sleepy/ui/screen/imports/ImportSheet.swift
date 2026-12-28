@@ -98,7 +98,7 @@ struct ReplacePrefill: Equatable {
 
 /// 导入内容赢; 导入没声明的字段沿用课表自身的值。已绑定的共享作息表继续绑定,
 /// 除非导入声明了不同的节次(与当季生效的节次比也算同一套, 不因换季解绑)。
-/// ← 对齐安卓 ImportSheet.kt replacePrefill(第 1340 行起)。
+/// ← 对齐安卓 ImportSheet.kt replacePrefill。
 func replacePrefill(_ parsed: ScheduleParser.ParseResult, table: TimeTableEntity, bound: PeriodTableEntity?) -> ReplacePrefill {
     let declared = !parsed.timeJson.isEmpty
     let todayKey = HolidayTransferOps.dayKey(Date())
@@ -128,7 +128,7 @@ func replacePrefill(_ parsed: ScheduleParser.ParseResult, table: TimeTableEntity
 }
 
 /// 没声明周数的导入可以把课表延长, 不能缩短(课程实际到达的最大周次兜底)。
-/// ← 对齐安卓 ImportSheet.kt replacedMaxWeek(第 1361 行起)。
+/// ← 对齐安卓 ImportSheet.kt replacedMaxWeek。
 func replacedMaxWeek(_ parsed: ScheduleParser.ParseResult, currentMaxWeek: Int) -> Int {
     let declared: Int? = (parsed.maxWeek > 0 && !parsed.undeclared.contains(.maxWeek)) ? parsed.maxWeek : nil
     return max(declared ?? currentMaxWeek, parsed.courses.map(\.endWeek).max() ?? 0)
@@ -246,7 +246,7 @@ enum ImportFormatKey: String, Identifiable, CaseIterable {
 }
 
 /// 从其他应用打开/分享文件、正在等用户选「新建」还是「追加到已有课表」的那一份预览,
-/// 和已经定好的追加目标(← 对齐安卓 ImportSheet.kt externalImport 状态, 第 171 行)。
+/// 和已经定好的追加目标(← 对齐安卓 ImportSheet.kt externalImport 状态)。
 private struct ExternalImportChoice {
     let preview: ImportPreview
     let target: TimeTableEntity
@@ -957,7 +957,7 @@ struct ImportSheet: View {
 
     // isExternal: 这份文本是从其他应用打开/分享进来的(← 对齐安卓 acceptExternalPreview
     // 入口), 不是用户在本页粘贴框/文件选择器里自己给的 —— 只有这一种来源需要先问
-    // 「新建还是追加到已有课表」。默认 false, 其余调用方零变化。
+    // 「新建还是追加到已有课表」。
     private func prepareImport(_ text: String, presentationDelay: Bool = false, isExternal: Bool = false) {
         invalidatePreparedImport()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -1045,7 +1045,7 @@ struct ImportSheet: View {
         } catch { errorMsg = error.localizedDescription }
     }
 
-    /// ← 对齐安卓 ImportSheet.kt acceptExternalPreview(第 235 行起): 只在确实收到一份
+    /// ← 对齐安卓 ImportSheet.kt acceptExternalPreview: 只在确实收到一份
     /// 带课程的预览、且至少有一张课表可以追加时才弹「新建或追加」选择; 没有课表、
     /// 或这份预览本身没有课程(例如纯作息导入), 一律照旧走普通 acceptPreview —— 后者
     /// 自己的分支已经分别处理了"没有课表直接新建"和"内容为空"两种情况。
@@ -1479,8 +1479,8 @@ struct ImportPreviewDialog: View {
     let onDismiss: () -> Void
     let onApply: (ImportApplyMode) -> Void
 
-    /// 本次预览会让哪些星期新超过默认两层显示 —— 对齐安卓 newlyOverlappedDays
-    /// (ImportSheet.kt 第 1971 行起)。安卓这份提示随 backupOriginal/appendConflicts/
+    /// 本次预览会让哪些星期新超过默认两层显示 —— 对齐安卓 newlyOverlappedDays。
+    /// 安卓这份提示随 backupOriginal/appendConflicts/
     /// replaceCurrent 三个开关 + 同一个 Apply 按钮联动; 本端把同一张预览拆成五个各自
     /// 独立的按钮(新建/仅追加不冲突/连冲突追加/合并新建/整表覆盖), 预览阶段还没有
     /// "即将点哪个按钮"这个状态可绑定。这里取最常用的默认路径作代表:
@@ -1488,7 +1488,7 @@ struct ImportPreviewDialog: View {
     /// comparesExisting=false 整表计算; 否则按安卓未碰开关前的默认值
     /// (appendConflicts=false)计算"仅追加不冲突"会新增哪些超层星期 —— 与
     /// import_append_only 按钮的真实写入结果一致。其余四个按钮各自的实际效果不尽相同,
-    /// 但图层深度本就只是提示、从不作为写入闸门(本轮已对齐安卓删除逐候选剔除),
+    /// 但图层深度本就只是提示、从不作为写入闸门,
     /// 这里少数情形展示不完全精确不影响数据正确性。
     ///
     /// courseDecision=true(添加课程到指定课表, ← 对齐安卓 AddCourseScreen.kt 复用同一个
@@ -1603,8 +1603,8 @@ struct ImportPreviewDialog: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
                     }
-                    // 课程重叠超过两层的预告 —— 对齐安卓 ImportSheet.kt OverlapNoticeCard
-                    // (第 1986 行起): 写入之前就在预览里列出会超过默认两层显示的星期,
+                    // 课程重叠超过两层的预告 —— 对齐安卓 ImportSheet.kt OverlapNoticeCard:
+                    // 写入之前就在预览里列出会超过默认两层显示的星期,
                     // 课程都会保留, 课表上仍只直接显示两层, 其余的点「+N」查看。
                     if !overlapDays.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
@@ -1872,7 +1872,7 @@ private struct ImportConfirmDialog: View {
         return timeJson
     }
 
-    /// 课程重叠超过两层的预告 —— 对齐安卓 ImportConfirmDialog(ImportSheet.kt 第 1833 行起)。
+    /// 课程重叠超过两层的预告 —— 对齐安卓 ImportConfirmDialog。
     private var overlapDays: [Int] {
         ConflictLayoutEngine.daysWithHiddenLayers(courses, timeJson: overlapTimeJson)
     }
@@ -2198,8 +2198,8 @@ extension ImportSheet {
         confirmedStartDateRaw: String,
         confirmedTableName: String,
         confirmedTimeJson: String,
-        // #571 补充: 「覆盖当前课表」先备份原课表是可选开关, 默认开(← 对齐安卓
-        // ImportSheet.kt:1386/1667/2311)。只在 .replaceCurrent 分支生效; 其余模式忽略此参数。
+        // #571 补充: 「覆盖当前课表」先备份原课表是可选开关, 默认开(← 对齐安卓默认值)。
+        // 只在 .replaceCurrent 分支生效; 其余模式忽略此参数。
         backupOriginal: Bool = true,
         onImported: () -> Void,
         onError: (String) -> Void,
@@ -2300,10 +2300,8 @@ extension ImportSheet {
                 return nil
             }
             // 对齐安卓 v1.1.3: 冲突层数(同格超过两层)只在预览里提示, 从不作为写入闸门 ——
-            // ConflictLayoutEngine.kt/ImportSheet.kt 全文没有任何按图层数剔除候选课的代码,
             // CourseImportPolicy.selectIncoming 只按"是否与现有课程时间冲突"过滤, 和图层
-            // 深度无关。旧版 survivors 按 daysExceedingTwoLanes 逐候选剔除是本仓库自造的
-            // 行为, 与安卓不符, 已删除 —— 不冲突的候选课一律全部写入, 超两层只提示不剔除。
+            // 深度无关, 不冲突的候选课一律全部写入, 超两层只提示不剔除。
             var courses = cleanCourses
             for i in courses.indices {
                 courses[i].id = 0

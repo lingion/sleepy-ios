@@ -508,14 +508,13 @@ enum ConflictLayoutEngine {
 
     /**
      * 至少有一周的重叠层数超过默认显示层数(2 层)的星期, 升序(← 安卓
-     * ConflictLayoutEngine.kt daysWithHiddenLayers, 第 611 行起)。导入前用来提示,
+     * ConflictLayoutEngine.kt daysWithHiddenLayers)。导入前用来提示,
      * 传入的课程可以还没有 id。
      *
-     * 原 daysExceedingTwoLanes(v7.10.9)只按节点区间整段判定, 不看单双周/指定周次/
-     * 真实时间是否错开, 也不考虑学期前后半段(startWeek/endWeek)彼此不同时 — 会把从未
-     * 真正同时上过课的课程误判为冲突。改为按安卓语义逐周核验: 收集候选课可能同时出现的
-     * 全部周次(某课的显式周次列表, 或任一候选课的首周/次周, 覆盖单双周场景), 只要有一周
-     * 实际同时上课的课程里有簇的图层数超过 2, 这一天就算数。
+     * 按周逐一核验: 收集候选课可能同时出现的全部周次(某课的显式周次列表, 或任一候选课
+     * 的首周/次周, 覆盖单双周场景), 只要有一周实际同时上课的课程里有簇的图层数超过 2,
+     * 这一天就算数 —— 不看单双周/指定周次/真实时间是否错开, 也不管学期前后半段
+     * (startWeek/endWeek)彼此是否同时上课, 都不会被误判为冲突。
      */
     static func daysWithHiddenLayers(_ courses: [CourseEntity], timeJson: String? = nil) -> [Int] {
         // 预览阶段的候选课全部 id==0 —— chainGroups 按 id 从剩余课里摘除本层成员,

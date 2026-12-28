@@ -40,9 +40,9 @@ struct DialogActionButtons: View {
     // (提醒页 reminder_time_confirm / reminder_time_cancel)。默认 nil = 其他调用方零变化。
     var confirmIdentifier: String? = nil
     var dismissIdentifier: String? = nil
-    // 第三键(third)此前没有专门的锚点, 只有确认/取消两键能挂 identifier —— 三选一弹窗
-    // (如 ExternalImportTargetDialog 的「新建/追加/取消」)需要能单独点到中间那颗第三键。
-    // 默认 nil = 其他调用方零变化, 同 confirmIdentifier/dismissIdentifier 的既有约定。
+    // 第三键(third)的 XCUITest 锚点, 供需要单独点击中间那颗第三键的三选一弹窗使用
+    // (如 ExternalImportTargetDialog 的「新建/追加/取消」), 用法同
+    // confirmIdentifier/dismissIdentifier。
     var thirdIdentifier: String? = nil
 
     @State private var measuredWidth: CGFloat = 0
