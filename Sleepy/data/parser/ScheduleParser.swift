@@ -1029,16 +1029,14 @@ enum ScheduleParser {
         return result
     }
 
-    /// "yyyy-MM-dd" 严格 ISO 解析(X-SLEEPY-START-DATE 写的是原始 table.startDate, 未必是 8 位紧凑形)
+    /// "yyyy-MM-dd" 严格 ISO 解析(X-SLEEPY-START-DATE 写的是原始 table.startDate, 未必是 8 位紧凑形)。
+    /// 复用仓库里已有的严格日期解析 CourseOccurrences.parseDate(fastParseASCIIYMD 做形状校验 +
+    /// 日历往返比对拒绝语义非法日期, 效果等价于原来这里自己写的正则 + DateFormatter.isLenient=false),
+    /// 不再维护第二份。显式传入 DateUtils.isoCalendar —— 这正是下面 anchor/isoMondayOfWeek/
+    /// isoDaysBetween 用的同一个日历; 不能用 CourseOccurrences.parseDate 默认的上海时区日历,
+    /// 否则非上海时区的设备上解出的锚点日期会比 anchor 其余计算错位一天。
     private static func isoDashDate(_ s: String) -> Date? {
-        let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = Calendar(identifier: .gregorian).timeZone
-        f.dateFormat = "yyyy-MM-dd"
-        f.isLenient = false
-        return f.date(from: trimmed)
+        CourseOccurrences.parseDate(s.trimmingCharacters(in: .whitespacesAndNewlines), calendar: DateUtils.isoCalendar)
     }
 
 

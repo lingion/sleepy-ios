@@ -275,7 +275,14 @@ enum ScheduleExporter {
                 let dayCourses = CourseOccurrences.coursesForDate(date, startDate: table.startDate, maxWeek: table.maxWeek,
                     courses: courses, transfers: transfers)
                 for c in dayCourses {
-                    let extra = c.fixedDate != nil ? ["X-SLEEPY-FIXED-DATE:\(dateKey)"] : []
+                    var extra: [String] = []
+                    if c.fixedDate != nil { extra.append("X-SLEEPY-FIXED-DATE:\(dateKey)") }
+                    // 没有调休(transfers 为空)、只是组合作息展开成逐日事件时, 指定周次(type=3)的课
+                    // 也要带上 X-SLEEPY-WEEKS, 否则回导时这些单日事件会丢掉"指定周次"身份,
+                    // 被当成普通周课重新聚合。真正有调休时与安卓一致, 不带这个标记。
+                    if transfers.isEmpty, c.type == 3, let weeks = c.explicitWeeks()?.sorted() {
+                        extra.append("X-SLEEPY-WEEKS:\(escapeIcs(encodeSelectedWeeks(weeks)))")
+                    }
                     try writeEvent(c, date: date, rrule: nil, uidSuffix: "-\(dateKey)", extra: extra)
                 }
             }
