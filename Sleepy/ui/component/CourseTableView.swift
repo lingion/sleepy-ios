@@ -661,6 +661,15 @@ struct CardsGridView: View {
             let maxStandard = timeJson.isEmpty ? (timeSlots.map(\.nodeEnd).max() ?? 12)
                 : (TimeTableUtils.parseTimeSlotRows(timeJson).filter { $0.edgeClass == nil }.map(\.node).max() ?? 0)
 
+            // 设置页预览据此算出与这里相同的尺寸 ← 原版本 SideEffect { GridEnvironment.last = ... }。
+            // 普通(非 @Published)静态量赋值, 不会触发 SwiftUI 重新求值, 与 Compose SideEffect
+            // "跑在本次重组提交之后、不反哺重组"同一目的, 这里用同步赋值达到同样效果。
+            let mealBandCount = mealBreakAfterRows.filter { renderSlots.indices.contains($0) && $0 + 1 < renderSlots.count }.count
+            GridEnvironment.last = GridEnvironment(
+                outerWidth: geo.size.width, outerHeight: geo.size.height, navExtra: navExtra,
+                screenWidthDp: UIScreen.main.bounds.width, screenHeightDp: UIScreen.main.bounds.height,
+                slots: renderSlots, slotWeights: ws, mealBandCount: mealBandCount)
+
             // 整列统一字号/中点/dash 轴/列宽 — 真实行高 + 真实可用宽度输入(双指缩行/自适应联动;
             // timeW 需要 rowHeightAt 已知才能求整列字号, 因此移到 GeometryReader 内、rowLayout 之后)
             let headerGeo = HeaderColumnGeometry(

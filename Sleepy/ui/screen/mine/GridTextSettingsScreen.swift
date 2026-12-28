@@ -1,11 +1,8 @@
 // GridTextSettingsScreen.swift — ← ui/screen/mine/GridTextSettingsScreen.kt 逐行翻译 (GPL-3.0)
 // 网格课程卡片里课程名与副信息的字号、行数和位置。顶部预览固定不动, 拖动时即时变化。
-//
-// 平台偏差(交付报告详述): 原版本 预览卡尺寸取自 rememberGridPreviewMetrics(), 复用
-// 周视图网格最近一次实际测得的行高/列宽/节次样本, 与真实网格像素级一致。本次未移植该
-// 取样链路(GridEnvironment/GridPreviewMetrics, 依赖对 CardsGridView 做结构性改动, 见
-// PeriodHeaderColumnSizing.swift 顶部说明), 预览卡改用固定近似尺寸; 文字渲染本身
-// (GridCardText/CourseOverlayCard)与真实网格完全同源, 只有外框大小是近似值。
+// 预览卡尺寸取自 currentGridPreviewMetrics()(GridPreviewMetrics.swift), 复用周视图网格
+// 最近一次实际测得的行高/列宽/节次样本, 与真实网格同一套计算; 网格还没显示过时退化为
+// 十二节课样例。
 
 import SwiftUI
 
@@ -94,7 +91,7 @@ struct GridTextSettingsScreen: View {
                             }
                         }
                         .padding(.horizontal, SettingsLayout.pageInset)
-                        .padding(.bottom, SettingsLayout.pageInset + SleepyTheme.Spacing.lg)
+                        .padding(.bottom, SettingsLayout.pageInset + SettingsLayout.sectionGap)
                     }
                 }
             }
@@ -109,9 +106,17 @@ struct GridTextSettingsScreen: View {
         let room = L10n.t("grid_text_sample_room")
         let teacher = L10n.t("grid_text_sample_teacher")
         let spec = GridCardTextSpec(name: name.toSpec(), sub: sub.toSpec())
-        // 近似卡片尺寸(见文件头说明): 单节课卡与双节课卡, 宽度按常见 7 天网格一天列宽估算。
-        let cardWidth: CGFloat = 108
-        let cardHeights: [CGFloat] = [68, 140]
+        // 单节课卡与双节课卡, 尺寸与真实周视图网格同一套计算(见文件头说明)。
+        let metrics = currentGridPreviewMetrics()
+        let header = metrics.header(
+            layout: AppPrefs.shared.getPeriodHeaderLayout(), style: AppPrefs.shared.getPeriodHeaderStyle(),
+            hangingUnits: CGFloat(AppPrefs.shared.getPeriodHeaderHanging()),
+            showX: AppPrefs.shared.isPeriodHeaderShowX(), hideTime: AppPrefs.shared.isPeriodHeaderHideTime(),
+            centerTime: AppPrefs.shared.getPeriodHeaderTimeAlignment() == "center",
+            fontScale: CGFloat(AppPrefs.shared.getPeriodHeaderFontScale()),
+            widthScale: CGFloat(AppPrefs.shared.getPeriodHeaderWidthScale()))
+        let cardWidth = metrics.courseCardWidth(headerWidth: header.size.width)
+        let cardHeights: [CGFloat] = [metrics.courseCardHeight(periods: 1), metrics.courseCardHeight(periods: 2)]
         return HStack(spacing: 12) {
             ForEach(Array(cardHeights.enumerated()), id: \.offset) { index, height in
                 let course = CourseEntity(groupId: "grid-text-preview-\(index)", tableId: 0, courseName: courseName,
