@@ -47,16 +47,23 @@ enum PeriodHeaderColumnSizing {
         reservedWidthAt: (CGFloat) -> CGFloat
     ) -> Result {
         let fitting: CGFloat = maxTextScale >= 0.999 ? 1 : maxTextScale
-        let drawn = min(fitting * fontScale, max(fitting, maxTextScale))
-        let drawnWidth = (drawnWidthAt ?? reservedWidthAt)(drawn)
+        let drawn: CGFloat = min(fitting * fontScale, max(fitting, maxTextScale))
+        // 不能写成 (drawnWidthAt ?? reservedWidthAt)(drawn): reservedWidthAt 是不可逃逸参数,
+        // 只能直接调用, 不能当作值传给 ??。
+        let drawnWidth: CGFloat
+        if let drawnWidthAt {
+            drawnWidth = drawnWidthAt(drawn)
+        } else {
+            drawnWidth = reservedWidthAt(drawn)
+        }
         let reserveScale: CGFloat = fontScale <= 1 ? fontScale : max(1, drawn)
-        let reserved = max(reservedWidthAt(reserveScale), drawnWidth, minWidthDp)
-        let defaultWidth = max(reserveScale == 1 ? reserved : reservedWidthAt(1), minWidthDp)
-        let widest = max(totalWidthDp * maxWidthFraction, defaultWidth)
-        let text = max(drawnWidth - horizontalPadDp, 0)
-        let narrowest = horizontalPadDp + text * min(1, minTextScale / drawn)
-        let width = min(max(reserved * widthScale, narrowest), widest)
-        let room = width - horizontalPadDp
+        let reserved: CGFloat = max(reservedWidthAt(reserveScale), drawnWidth, minWidthDp)
+        let defaultWidth: CGFloat = max(reserveScale == 1 ? reserved : reservedWidthAt(1), minWidthDp)
+        let widest: CGFloat = max(totalWidthDp * maxWidthFraction, defaultWidth)
+        let text: CGFloat = max(drawnWidth - horizontalPadDp, 0)
+        let narrowest: CGFloat = horizontalPadDp + text * min(1, minTextScale / drawn)
+        let width: CGFloat = min(max(reserved * widthScale, narrowest), widest)
+        let room: CGFloat = width - horizontalPadDp
         let shrink: CGFloat = room < text ? room / text : 1
         return Result(widthDp: width, textScale: drawn * shrink)
     }
