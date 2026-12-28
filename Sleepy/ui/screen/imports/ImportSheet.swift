@@ -1578,7 +1578,17 @@ struct ImportPreviewDialog: View {
 }
 
 extension CourseConflict: Identifiable {
-    var id: String { "\(incoming.id)-\(existing.id)" }
+    /// 预览阶段 incoming 课程还没有入库, CourseEntity.id 恒为 0 —— 原先 "incoming.id-existing.id"
+    /// 在同一门已存在课程同时命中多条不同导入行时(例如同教室同时段被两门不同课占用)会产出
+    /// 完全相同的字符串, ForEach 按 id 去重后部分冲突行会"凭空消失"。改成对 incoming 的完整
+    /// 内容取 Hasher 摘要(CourseEntity 已是 Hashable)再拼 existing.id —— 同一进程内对相同
+    /// 内容恒定输出相同摘要(稳定), 不同内容的课程摘要碰撞概率可忽略不计(唯一), 且不依赖
+    /// 任何尚未写库的自增 id。
+    var id: String {
+        var hasher = Hasher()
+        hasher.combine(incoming)
+        return "\(existing.id)-\(hasher.finalize())"
+    }
 }
 
 private struct PrimaryDialogButton: View {
