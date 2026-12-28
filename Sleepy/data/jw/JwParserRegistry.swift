@@ -105,6 +105,8 @@ enum JwParserRegistry {
         (JwProtocol.TYPE_KINGO_ZX, 205),
         (JwProtocol.TYPE_SCAU, 200),
         (JwProtocol.TYPE_SG_ASSET, 210),
+        (JwProtocol.TYPE_BANNER, 220),
+        (JwProtocol.TYPE_STUDIP, 230),
     ]
 
     /// 单一来源：协议 type → parser 工厂。
@@ -240,6 +242,8 @@ enum JwParserRegistry {
         case JwProtocol.TYPE_NFU: return { JwUndergradSchoolParser($0, protocolType: JwProtocol.TYPE_NFU) }
         case JwProtocol.TYPE_JW_HOME: return { JwHomeParser($0) }
         case JwProtocol.TYPE_SG_ASSET: return { JwSgAssetParser($0) }
+        case JwProtocol.TYPE_BANNER: return { JwBannerParser($0) }
+        case JwProtocol.TYPE_STUDIP: return { JwStudIpParser($0) }
         case JwProtocol.TYPE_WISEDU: return { JwWiseduParser($0) }
         case JwProtocol.TYPE_WHUT: return { JwWhutParser($0) }
         case JwProtocol.TYPE_CQU: return { source in

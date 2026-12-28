@@ -121,7 +121,7 @@ final class JwSchoolStatusRegressionTests: XCTestCase {
     }
 
     func testActualRegistrySupportsAuditedProtocolSet() {
-        // v1.0.63：原 53 项 + jw_home 登记器 + sg_asset 桥；不代表逐校登录验证。
+        // 原 53 项 + jw_home 登记器 + sg_asset 桥 + v1.1.3 的 banner、studip；不代表逐校登录验证。
         let expected: Set<String> = [
             "wisedu", "whut", "cqu", "chaoxing", "boya_pp", "eams5", "classic_eams",
             "seu", "zju", "ustc", "scu", "neu", "bjtu", "urp_new", "zf_new", "zf", "zf_1",
@@ -130,8 +130,9 @@ final class JwSchoolStatusRegressionTests: XCTestCase {
             "south_soft", "login_chaoxing", "shuwei_json", "suda_post", "cumtb", "xju_post",
             "new_urp_super", "thu", "nwpu_post", "umooc", "yl", "ecupl", "ecupl_script",
             "ecupl_super", "scau", "kust", "nuit", "yethan", "cf_new", "jw_home", "sg_asset",
+            "banner", "studip",
         ]
-        XCTAssertEqual(expected.count, 55)
+        XCTAssertEqual(expected.count, 57)
         for type in expected {
             XCTAssertTrue(JwParserRegistry.supports(type), type)
             XCTAssertNotNil(JwParserRegistry.factoryFor(type), type)

@@ -1065,6 +1065,7 @@
 
 // Android v1.0.63 THU course-page navigation and recovery.
 "jw_nav_hint_thu" = "Open the course system’s Overall Timetable, select the semester, then tap Import This Page";
+"jw_nav_hint_studip" = "Select a semester in your timetable. Classes are imported weekly for the teaching period. Check alternating weeks and cancellations.";
 "jw_err_thu_course_page" = "No THU Overall Timetable course script was found. Sign in, open Overall Timetable, select the semester, then tap Import This Page.";
 
 // Android v1.0.63 — explicit-target course imports.

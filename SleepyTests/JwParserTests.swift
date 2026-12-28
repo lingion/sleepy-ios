@@ -501,9 +501,9 @@ final class JwImportViewModelLogicTests: XCTestCase {
         // 2026-10-31 B2 对齐 v1.0.62 目录资产 → 4140 (其中 1478 条带可用 URL)
         //   (安卓 v1.0.62 tag 10adc247 assets/schools.json 逐条与 iOS resources/schools.json 一致)
         let list = try loadSchools()
-        XCTAssertEqual(2890, list.count)
-        // #500 removes URL-less pending entries; all 2890 retained entries declare URLs.
-        XCTAssertEqual(2890, list.filter { !$0.url.isEmpty }.count)
+        XCTAssertEqual(2894, list.count)
+        // #500 removes URL-less pending entries; all 2894 entries declare URLs.
+        XCTAssertEqual(2894, list.filter { !$0.url.isEmpty }.count)
         let first = list[0]
         XCTAssertFalse(first.name.isEmpty)
     }

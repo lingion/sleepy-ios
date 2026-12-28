@@ -3,8 +3,8 @@ import WebKit
 @testable import Sleepy
 
 /// CHAOXING (超星综合教务) fetch JS 对齐安卓 v1.0.68 行为回归 (红绿)。
-/// 安卓真相: JwWebViewLoginScreen.kt v1.0.68 CHAOXING_FETCH_JS (1632-1775),
-/// 逐字落盘为 chaoxing_fetch_android_v1068.js 夹具 (sed 直取, 零转写)。
+/// 安卓对照脚本取自 v1.1.3 JwWebViewLoginScreen.kt 的 CHAOXING_FETCH_JS,
+/// 原样保存为 chaoxing_fetch_android_v113.js (含学生端接口回退)。
 /// 模式 (同 JwYethanFetchTests): WKWebView + 自定义 scheme 夹具页 + mock fetch +
 /// 真生产脚本注入 + 行为断言。同一 harness 同时跑 iOS 生产脚本与安卓脚本,
 /// 断言 payload 与请求序列逐项相等 (跨语言 invariant), 另加安卓 v1.0.68
@@ -89,7 +89,7 @@ final class JwChaoxingFetchV1068Tests: XCTestCase {
     // MARK: - Harness
 
     private func androidScript() throws -> String {
-        try resource("chaoxing_fetch_android_v1068", ext: "js")
+        try resource("chaoxing_fetch_android_v113", ext: "js")
     }
 
     /// responses 键: menu / grdb / xsd / sdp / clock, 缺键请求一律 reject
@@ -333,9 +333,26 @@ final class JwChaoxingFetchV1068Tests: XCTestCase {
         XCTAssertEqual(ios.requests.count, 1)
     }
 
-    /// v1.0.68 liveContext 多帧一致性: 同源 iframe 与主文档 xhid 冲突 → 拒绝且零请求;
-    /// 旧 iOS 不做一致性检查 → 红。iframe 用同步 about:blank doc.write 注入, 无时序竞态。
+    /// 多帧一致性: 同源 iframe 也是课表页(带学期选择框)且 xhid 与主文档冲突 → 拒绝且零请求。
+    /// iframe 用同步 about:blank doc.write 注入, 无时序竞态。
     func testMismatchedXhidAcrossFramesRejected() throws {
+        let responses = ["menu": (try menuJSON(), 200),
+                         "grdb": (notFoundHTML, 404),
+                         "sdp": (try sdpkkbJSON(), 200),
+                         "clock": (try clockJSON(), 200)]
+        let iframe = "<input type=\"hidden\" id=\"xqdm\" value=\"1\" />"
+            + "<select id=\"xnxq1\"><option value=\"2026-2027-1\">2026-2027-1</option></select>"
+            + "<input type=\"hidden\" id=\"xhid\" value=\"\(xhidIframe)\" />"
+        let ios = try run(ChaoxingFetchJs.js, bodyHtml: contextBody(xhidMainDoc), iframeBody: iframe, responses: responses)
+        let android = try run(try androidScript(), bodyHtml: contextBody(xhidMainDoc), iframeBody: iframe, responses: responses)
+        assertMatchesAndroid(ios, android)
+        XCTAssertEqual(ios.payload["ok"] as? Bool, false)
+        XCTAssertEqual(ios.payload["err"] as? String, "课表页面的学生、校区或学期信息不一致，请重新选择后导入")
+        XCTAssertEqual(ios.requests.count, 0)
+    }
+
+    /// 门户首页 iframe 里的 xhid 是账号编号, 没有学期选择框时不当作学生编号, 不得误报冲突。
+    func testXhidInFrameWithoutTermSelectIsIgnored() throws {
         let responses = ["menu": (try menuJSON(), 200),
                          "grdb": (notFoundHTML, 404),
                          "sdp": (try sdpkkbJSON(), 200),
@@ -344,9 +361,8 @@ final class JwChaoxingFetchV1068Tests: XCTestCase {
         let ios = try run(ChaoxingFetchJs.js, bodyHtml: contextBody(xhidMainDoc), iframeBody: iframe, responses: responses)
         let android = try run(try androidScript(), bodyHtml: contextBody(xhidMainDoc), iframeBody: iframe, responses: responses)
         assertMatchesAndroid(ios, android)
-        XCTAssertEqual(ios.payload["ok"] as? Bool, false)
-        XCTAssertEqual(ios.payload["err"] as? String, "课表页面的学生、校区或学期信息不一致，请重新选择后导入")
-        XCTAssertEqual(ios.requests.count, 0)
+        XCTAssertEqual(ios.payload["ok"] as? Bool, true, "\(ios.payload["err"] ?? "")")
+        XCTAssertGreaterThan(ios.requests.count, 0)
     }
 
     /// v1.0.68 sameContext 复查: 采集期间学期选择被改 → 拒绝; 旧 iOS 无复查 → 红。
