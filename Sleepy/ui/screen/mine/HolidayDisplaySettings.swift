@@ -9,10 +9,10 @@ struct HolidayDisplaySettings: View {
     @State private var style = AppPrefs.shared.getHolidayStyle()
     private let prefs = AppPrefs.shared
 
-    // ← v1.1.0 HolidayDisplaySettings 是 DisplaySettingsGroup(richContent=true) 内容体,
-    //   不自带卡壳(外层折叠卡/分组供面); 读写语义与控件逐项不变。
+    // 不自带卡壳 — 外层折叠卡(SettingsCard)已经供面, 这里再套一层会卡中卡;
+    // 行距改 0, 开关行各自带内距, 样式选择块改用 DisplayBlock 自带内距(对齐安卓)。
     var body: some View {
-        DisplaySettingsGroup(richContent: true) {
+        VStack(alignment: .leading, spacing: 0) {
             SettingToggleRow(label: L10n.format("settings_holiday_holiday"),
                              subtitle: L10n.format("settings_holiday_holiday_sub"), checked: holidayGrey,
                              showTopSeparator: false) {
@@ -31,18 +31,15 @@ struct HolidayDisplaySettings: View {
                 }
                 .accessibilityIdentifier("holiday_display_workday")
             }
-            // 标题、控件顺序固定, 两套主题同一写法
-            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-                Text(L10n.format("settings_holiday_style"))
-                    .font(SettingsLayout.itemStyle)
-                    .foregroundColor(colors.onSurface)
-                SettingsChoiceControl(options: [("grey", L10n.format("settings_holiday_style_grey")),
-                                                ("strikethrough", L10n.format("settings_holiday_style_strikethrough"))],
-                                      selected: style, onSelect: {
-                                          style = $0; prefs.setHolidayStyle($0)
-                                      })
+            DisplayBlock {
+                DisplayChoiceBlock(title: L10n.format("settings_holiday_style")) {
+                    SettingsChoiceControl(options: [("grey", L10n.format("settings_holiday_style_grey")),
+                                                    ("strikethrough", L10n.format("settings_holiday_style_strikethrough"))],
+                                          selected: style, onSelect: {
+                                              style = $0; prefs.setHolidayStyle($0)
+                                          })
+                }
             }
-            .padding(.vertical, SettingsLayout.descriptionGap)
         }
         .accessibilityIdentifier("holiday_display_settings")
     }

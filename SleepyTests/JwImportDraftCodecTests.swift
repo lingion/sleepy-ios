@@ -242,14 +242,99 @@ final class JwImportDraftCodecTests: XCTestCase {
             "{\"schemaVersion\":1,\"school\":{\"sortKey\":\"Q\",\"name\":\"X\"},\"courses\":[],\"periods\":[\(p)]}"
         }
         XCTAssertNil(JwImportDraftCodec.fromJson(periodJson(#"{"node":0,"start":"08:00","end":"08:45"}"#)))
-        XCTAssertNil(JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"8:00","end":"08:45"}"#)))
-        XCTAssertNil(JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"08:00","end":"07:00"}"#)))
-        XCTAssertNil(JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"","end":"08:45"}"#)), "单边空 = 非法")
+        // ← 对齐安卓 #568: 确认页的作息编辑器允许某一节只填开始或结束、或先后暂时
+        //   颠倒, 草稿按原样保存; 解码不再重复这层严格校验(一行不合格就让整份草稿
+        //   读不出来, 之前这三个断言锁的正是这个旧行为), 只要求节次编号有效,
+        //   时间是否完整留给确认页写入课表前校验。
+        let halfHourFormat = JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"8:00","end":"08:45"}"#))
+        XCTAssertEqual(halfHourFormat?.periods, [JwImportDraftPeriod(node: 1, start: "8:00", end: "08:45")],
+            "格式不规范的钟点原样保留, 不再让整份草稿读不出来")
+        let reversed = JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"08:00","end":"07:00"}"#))
+        XCTAssertEqual(reversed?.periods, [JwImportDraftPeriod(node: 1, start: "08:00", end: "07:00")],
+            "先后颠倒原样保留")
+        let halfBlank = JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"","end":"08:45"}"#))
+        XCTAssertEqual(halfBlank?.periods, [JwImportDraftPeriod(node: 1, start: "", end: "08:45")],
+            "只填一半原样保留")
         // 双空合法 (自定义时间)
         let bothBlank = JwImportDraftCodec.fromJson(periodJson(#"{"node":1,"start":"","end":""}"#))
         XCTAssertNotNil(bothBlank)
         // 完整合法
         let ok = JwImportDraftCodec.fromJson(periodJson(#"{"node":2,"start":"08:50","end":"09:35"}"#))
         XCTAssertEqual([JwImportDraftPeriod(node: 2, start: "08:50", end: "09:35")], ok?.periods)
+    }
+
+    func testTargetTableIdRoundTripsAndToleratesMissingOrInvalidValues() throws {
+        var value = validSnapshot()
+        value.targetTableId = 42
+        let json = JwImportDraftCodec.toJson(value)
+        XCTAssertEqual(try XCTUnwrap(JwImportDraftCodec.fromJson(json)).targetTableId, 42)
+
+        // 旧草稿没有这个键时仍按新建处理。
+        let legacy = try XCTUnwrap(JwImportDraftCodec.fromJson(JwImportDraftCodec.toJson(validSnapshot())))
+        XCTAssertNil(legacy.targetTableId)
+
+        // 0 或负数不写出(编码侧), 读到脏值也按新建处理, 不因为这个补充字段拖垮整份草稿。
+        var zero = validSnapshot()
+        zero.targetTableId = 0
+        XCTAssertFalse(JwImportDraftCodec.toJson(zero).contains("targetTableId"))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        object["targetTableId"] = -3
+        let negative = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        XCTAssertNil(JwImportDraftCodec.fromJson(negative)?.targetTableId)
+        object["targetTableId"] = "not-a-number"
+        let malformed = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        XCTAssertNotNil(JwImportDraftCodec.fromJson(malformed), "补充字段脏值不应拖垮整份草稿")
+        XCTAssertNil(JwImportDraftCodec.fromJson(malformed)?.targetTableId)
+    }
+
+    // MARK: - 草稿列表行映射 (← 对齐安卓 ImportDraftEntity.toDraftItem, #568/#575)
+
+    private func draftEntity(id: String = "d1", payload: String) -> ImportDraftEntity {
+        ImportDraftEntity(id: id, payloadJson: payload, createdAt: 1, updatedAt: 1)
+    }
+
+    func testRowModelPrefersEditedTableNameOverSchoolName() {
+        var snapshot = validSnapshot()
+        snapshot.tableName = "我的课表草稿"
+        let row = ImportDraftRowModel.from(draftEntity(payload: "{}"), snapshot: snapshot)
+        XCTAssertEqual(row.id, "d1")
+        XCTAssertEqual(row.name, "我的课表草稿")
+    }
+
+    func testRowModelFallsBackToSchoolNameWhenTableNameBlank() {
+        var snapshot = validSnapshot()
+        snapshot.tableName = ""
+        let row = ImportDraftRowModel.from(draftEntity(payload: "{}"), snapshot: snapshot)
+        XCTAssertEqual(row.name, snapshot.school.name)
+    }
+
+    // MARK: - 合并恢复备份时重映射 targetTableId (← 对齐安卓 JwImportDraftCodec.remapTargetTable)
+
+    func testRemapTargetTableRewritesToTheMappedNewId() throws {
+        var value = validSnapshot()
+        value.targetTableId = 5
+        let json = JwImportDraftCodec.toJson(value)
+        let remapped = JwImportDraftCodec.remapTargetTable(json, tableIds: [5: 105])
+        XCTAssertEqual(try XCTUnwrap(JwImportDraftCodec.fromJson(remapped)).targetTableId, 105)
+    }
+
+    func testRemapTargetTableClearsWhenTheOldIdIsNotInTheMap() throws {
+        var value = validSnapshot()
+        value.targetTableId = 999
+        let json = JwImportDraftCodec.toJson(value)
+        // 999 没在这次备份收录的课表里, 映射不到就清掉, 按新建课表处理。
+        let remapped = JwImportDraftCodec.remapTargetTable(json, tableIds: [5: 105])
+        XCTAssertNil(JwImportDraftCodec.fromJson(remapped)?.targetTableId)
+    }
+
+    func testRemapTargetTableLeavesJsonUntouchedWhenThereIsNoTarget() throws {
+        let json = JwImportDraftCodec.toJson(validSnapshot())
+        XCTAssertFalse(json.contains("targetTableId"))
+        XCTAssertEqual(JwImportDraftCodec.remapTargetTable(json, tableIds: [5: 105]), json)
+    }
+
+    func testRemapTargetTableReturnsTheOriginalStringOnMalformedJson() {
+        let malformed = "not json"
+        XCTAssertEqual(JwImportDraftCodec.remapTargetTable(malformed, tableIds: [5: 105]), malformed)
     }
 }

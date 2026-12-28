@@ -115,7 +115,6 @@ struct CourseOccurrenceEditor: View {
                 if let error {
                     Text(error).foregroundColor(colors.error).accessibilityIdentifier("occurrence_error")
                 }
-                Spacer().frame(height: 16)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +125,7 @@ struct CourseOccurrenceEditor: View {
     }
 
     private var occurrenceHeading: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 4) {
             Text(occurrence.course.courseName).font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onSurface)
             Text("\(HolidayTransferOps.dayKey(occurrence.displayDate)) · \(occurrence.course.nodeString())")
@@ -186,7 +185,6 @@ struct CourseOccurrenceEditor: View {
                             Text(error).foregroundColor(colors.error).accessibilityIdentifier("occurrence_error")
                         }
                         actionButton("occurrence_save", container: colors.primary, content: colors.onPrimary) { prepare(delete: false) }
-                        Spacer().frame(height: 16)
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,7 +303,8 @@ struct CourseOccurrenceEditor: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 AndroidMaterialIcon(name: .calendarMonth, size: 24).foregroundColor(colors.primary)
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .overlay(RoundedRectangle(cornerRadius: SleepyShapes.medium).stroke(colors.outline, lineWidth: 1))
         }
         .sleepyPlatformButtonStyle()

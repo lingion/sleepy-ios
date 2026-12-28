@@ -127,17 +127,6 @@ struct AllTablesScreen: View {
                     tableActions(table)
                 }
             }
-            if table.createdAt > 0 {
-                Text(L10n.format("table_created_at", Self.createdAtText(table.createdAt)))
-                    .font(SettingsLayout.descriptionStyle)
-                    .foregroundColor(isCurrent
-                        ? colors.onPrimaryContainer.opacity(SleepyTheme.Alpha.highContent)
-                        : colors.onSurfaceVariant)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, markerSize + titleGap)
-                    .padding(.top, 4)
-                    .accessibilityIdentifier("table_created_at_\(table.id)")
-            }
         }
         .padding(SettingsLayout.cardInset)
         .frame(maxWidth: .infinity)
@@ -159,7 +148,7 @@ struct AllTablesScreen: View {
                         .fill(colors.outlineVariant)
                         .frame(width: markerSize, height: markerSize)
                 }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(table.name)
                         .font(SettingsLayout.contentNameStyle)
                         .foregroundColor(isCurrent ? colors.onPrimaryContainer : colors.onSurface)
@@ -170,6 +159,14 @@ struct AllTablesScreen: View {
                         .foregroundColor(isCurrent
                             ? colors.onPrimaryContainer.opacity(SleepyTheme.Alpha.highContent)
                             : colors.onSurfaceVariant)
+                    if table.createdAt > 0 {
+                        Text(L10n.format("table_created_at", Self.createdAtText(table.createdAt)))
+                            .font(SettingsLayout.descriptionStyle)
+                            .foregroundColor(isCurrent
+                                ? colors.onPrimaryContainer.opacity(SleepyTheme.Alpha.highContent)
+                                : colors.onSurfaceVariant)
+                            .accessibilityIdentifier("table_created_at_\(table.id)")
+                    }
                 }
                 Spacer(minLength: 0)
             }

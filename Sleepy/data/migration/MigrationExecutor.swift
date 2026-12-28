@@ -95,10 +95,18 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                     guard value.type == .LONG || value.type == .INT else { throw invalid(fileName, key) }
                 case "widget_scroll_prefs", "widget_compact_window_prefs":
                     guard value.type == .BOOL else { throw invalid(fileName, key) }
-                case "widget_appearance":
+                case "widget_appearance", "widget_today_appearance":
                     // 逻辑键: opacity_<kind>/marker_<kind>/capsule_<kind> = INT,
                     // bg_<kind>/custom_colors = STRING (与安卓 prefs 键语义对应)。
-                    if key.hasPrefix("opacity_") || key.hasPrefix("marker_") || key.hasPrefix("capsule_") {
+                    // 安卓 widget_today_appearance 的真实键按小组件实例编号存(纯数字键/
+                    // course_marker_<编号>/remaining_capsule_<编号>/bg_color_<编号>), 与
+                    // iOS 按 kind 存的粒度不对应, 识别出来直接忽略, 不当非法值拒绝整包;
+                    // custom_bg_colors(色板, 与设备无关)额外放行, 合并逻辑见 prepareApply。
+                    if Self.isAndroidWidgetAppearanceInstanceKey(key) {
+                        continue
+                    } else if key == "custom_bg_colors" {
+                        guard value.type == .STRING else { throw invalid(fileName, key) }
+                    } else if key.hasPrefix("opacity_") || key.hasPrefix("marker_") || key.hasPrefix("capsule_") {
                         guard value.type == .INT || value.type == .LONG || value.type == .BOOL else {
                             throw invalid(fileName, key)
                         }
@@ -108,6 +116,9 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                         throw invalid(fileName, key)
                     }
                 default:
+                    // 安卓按小组件实例 id(纯数字)存 mode_<id>/side_<id>, 与 iOS 按 kind
+                    // (固定的几个字符串)存的粒度不对应, 跳过, 不当非法值拒绝整包。
+                    if Self.isAndroidWideGridInstanceKey(key) { continue }
                     if key.hasPrefix("mode_") {
                         guard value.type == .STRING,
                               WeekGridWideMode(rawValue: value.string.lowercased()) != nil || value.string.lowercased() == "original" else {
@@ -134,19 +145,51 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
     func prepareApply(_ snapshot: MigrationPrefsCodec.PrefsFileSnapshot, fileName: String, merge: Bool) throws -> () throws -> Void {
         try validate(snapshot, fileName: fileName)
         if widgetFiles.contains(fileName) {
-            var entries = merge ? try collectWidget(fileName).entries : [:]
-            entries.merge(snapshot.entries, uniquingKeysWith: { _, incoming in incoming })
+            var incoming = snapshot.entries
+            var androidCustomColors: [String] = []
+            if fileName == "widget_appearance" || fileName == "widget_today_appearance" {
+                // 安卓按小组件实例编号存的键(纯数字/course_marker_<编号>/
+                // remaining_capsule_<编号>/bg_color_<编号>)与 iOS 按 kind 存的粒度不
+                // 对应, 过滤掉不让它们混进下面的 appearanceFile(from:) 前缀匹配
+                // (尤其 bg_color_<编号> 本身就会命中 "bg_" 前缀, 必须先摘出去)。
+                for key in incoming.keys where Self.isAndroidWidgetAppearanceInstanceKey(key) {
+                    incoming.removeValue(forKey: key)
+                }
+                if let raw = incoming.removeValue(forKey: "custom_bg_colors")?.string {
+                    androidCustomColors = WidgetAppearanceCore.parseCustomColors(raw)
+                }
+            }
+            var entries: [String: MigrationPrefsCodec.PrefValue]
+            if fileName == "widget_today_appearance" {
+                // 这份文件永远不携带 iOS 的逐 kind 外观信息(过滤后通常为空), 不能因为
+                // 它"在包里"就按整体导入模式清空本机已有的逐 kind 设置 —— 不论覆盖
+                // 还是合并, 都以本机现状为基线, 只做合并式补充。
+                entries = try collectWidget(fileName).entries
+            } else {
+                entries = merge ? try collectWidget(fileName).entries : [:]
+            }
+            entries.merge(incoming, uniquingKeysWith: { _, incoming in incoming })
             let data: Data
             switch fileName {
             case "widget_bindings", "widget_today_nav":
                 data = try JSONEncoder().encode(entries.mapValues(\.number))
             case "widget_scroll_prefs", "widget_compact_window_prefs":
                 data = try JSONEncoder().encode(entries.mapValues(\.bool))
-            case "widget_appearance":
-                data = try JSONEncoder().encode(RuntimeMigrationPrefsStore.appearanceFile(from: entries))
+            case "widget_appearance", "widget_today_appearance":
+                var file = RuntimeMigrationPrefsStore.appearanceFile(from: entries)
+                if !androidCustomColors.isEmpty {
+                    // custom_bg_colors 与设备无关, 并入本机自选色列表(去重, 遵守数量上限),
+                    // 不因为这是安卓来源就整份替换掉本机已有的色板。
+                    file.customColors = WidgetAppearanceCore.parseCustomColors(
+                        WidgetAppearanceCore.serializeCustomColors(file.customColors + androidCustomColors))
+                }
+                data = try JSONEncoder().encode(file)
             default:
                 var root: [String: [String: String]] = [:]
                 for (key, value) in entries {
+                    // 跳过安卓按小组件实例 id 存的 mode_<id>/side_<id>, 避免把数字 id
+                    // 当成 kind 写出一条本机从不读取的幻影外观记录。
+                    if Self.isAndroidWideGridInstanceKey(key) { continue }
                     if key.hasPrefix("mode_") { root[String(key.dropFirst(5)), default: [:]]["mode"] = value.string.lowercased() }
                     else if key.hasPrefix("side_") { root[String(key.dropFirst(5)), default: [:]]["labelSide"] = value.string.lowercased() }
                 }
@@ -182,11 +225,15 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
 
     private var widgetFiles: Set<String> {
         ["widget_bindings", "widget_scroll_prefs", "widget_compact_window_prefs", "widget_today_nav",
-         "widget_wide_grid", "widget_appearance"]
+         "widget_wide_grid", "widget_appearance", "widget_today_appearance"]
     }
 
     private func widgetURL(_ name: String) -> URL {
-        AppGroupResolver.sharedDirectory().appendingPathComponent(name + ".json")
+        // widget_today_appearance 只是导入时认得的安卓协议文件名; 本地物理存储
+        // 不分叉, 两个逻辑名字共用同一份 widget_appearance.json(老用户已有数据
+        // 不受影响, 也不会多出一份本地文件)。
+        let fileName = (name == "widget_today_appearance") ? "widget_appearance" : name
+        return AppGroupResolver.sharedDirectory().appendingPathComponent(fileName + ".json")
     }
 
     private func invalid(_ file: String, _ key: String) -> MigrationPackageException {
@@ -205,7 +252,7 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
         case "widget_scroll_prefs", "widget_compact_window_prefs":
             entries = try JSONDecoder().decode([String: Bool].self, from: data)
                 .mapValues { .init(type: .BOOL, bool: $0) }
-        case "widget_appearance":
+        case "widget_appearance", "widget_today_appearance":
             // v1.1.0 #510: 逐 kind 外观 JSON → 逻辑键 (与安卓 prefs 键语义对应):
             // opacity_<kind>/marker_<kind>/capsule_<kind>/bg_<kind> + custom_colors。
             let file = try JSONDecoder().decode(WidgetAppearanceFile.self, from: data)
@@ -235,6 +282,30 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
         let snapshot = MigrationPrefsCodec.PrefsFileSnapshot(entries: entries)
         try validate(snapshot, fileName: name)
         return snapshot
+    }
+
+    /// 安卓 TodayWidgetAppearanceStore 按小组件实例编号存的键: 纯数字(opacity)、
+    /// course_marker_<编号>、remaining_capsule_<编号>、bg_color_<编号>。编号换设备
+    /// 后没有意义, 与 iOS 按 kind 存的粒度不对应, 统一识别出来直接忽略。
+    /// ← TodayWidgetAppearanceStore.read/write/remove 的四个键形状(TodayWidgetAppearance.kt)。
+    private static func isAndroidWidgetAppearanceInstanceKey(_ key: String) -> Bool {
+        func isDigits<S: StringProtocol>(_ s: S) -> Bool { !s.isEmpty && s.allSatisfy(\.isNumber) }
+        if isDigits(key) { return true }
+        for prefix in ["course_marker_", "remaining_capsule_", "bg_color_"] {
+            if key.hasPrefix(prefix), isDigits(key.dropFirst(prefix.count)) { return true }
+        }
+        return false
+    }
+
+    /// 安卓 widget_wide_grid 按小组件实例 id 存的 mode_<id>/side_<id>
+    /// (WeekGridWideSettingsStore.kt: AppWidget id, 纯数字) —— 与 iOS 按 kind
+    /// (WeekGridWideMode.widgetKind, 固定字符串)存的粒度不对应, 跳过。
+    private static func isAndroidWideGridInstanceKey(_ key: String) -> Bool {
+        func isDigits<S: StringProtocol>(_ s: S) -> Bool { !s.isEmpty && s.allSatisfy(\.isNumber) }
+        for prefix in ["mode_", "side_"] {
+            if key.hasPrefix(prefix), isDigits(key.dropFirst(prefix.count)) { return true }
+        }
+        return false
     }
 
     /// 逻辑键 → widget_appearance.json (导入侧; 缺字段用默认值补齐, 与 Store 读口径一致)。

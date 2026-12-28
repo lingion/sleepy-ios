@@ -276,10 +276,7 @@ struct SchoolSelectScreen: View {
                 .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // ← M3 supporting 文案缩进 = 字段内 16 + 屏幕边 16 = 32
-                .padding(.leading, 32)
-                .padding(.trailing, 16)
-                .padding(.bottom, 2)
+                .padding(.horizontal, SettingsLayout.pageInset)
 
             // 计数行 ← 原版本 jw_catalog_counts(总数 / 已支持且可导入 / 待验证)
             HStack {
@@ -499,6 +496,7 @@ private struct PossibleSchoolsCard: View {
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
                 }
+                .padding(.horizontal, 4)
                 Spacer()
                 if state == .locating {
                     ProgressView()
@@ -517,11 +515,13 @@ private struct PossibleSchoolsCard: View {
                 if schools.isEmpty {
                     Text(isLoadingSchools ? L10n.t("loading") : L10n.t("school_location_no_matches"))
                         .font(SettingsLayout.descriptionStyle)
+                        .padding(.horizontal, 4)
                         .padding(.top, 8)
                 } else {
                     Text(L10n.t("school_location_city_hint"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
+                        .padding(.horizontal, 4)
                         .padding(.top, 8)
                     let visible = isExpanded ? schools : Array(schools.prefix(5))
                     ForEach(visible, id: \.stableKey) { school in
@@ -574,7 +574,7 @@ private struct SchoolSectionHeader: View {
 
     var body: some View {
         SectionHeader(title: letter)
-            .padding(.vertical, 8)
+            .padding(.top, 16)
             // 滚动派生高亮的观测点: 上报 header 在列表坐标系的 minY(← firstVisibleItemIndex)
             .background(
                 GeometryReader { geo in
@@ -724,7 +724,7 @@ private struct SchoolRow: View {
                 .background(colors.primaryContainer)
                 .cornerRadius(SleepyShapes.small)
             VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     schoolStatusBadge
                     Text(school.name)
                         .font(SettingsLayout.itemStyle)
@@ -781,7 +781,7 @@ private struct SchoolRow: View {
         Text(label)
             .font(SleepyTypography.labelSmall)
             .foregroundColor(foreground)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .background(background)
             .cornerRadius(SleepyShapes.small)

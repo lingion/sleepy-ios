@@ -97,7 +97,8 @@ struct TodayScreen: View {
         let groupRowsById = Dictionary(grouping: todayCourses, by: \.groupId)
 
         ScrollView {
-            VStack(spacing: compact ? 12 : 16) {
+            // ← 对齐安卓 #574: 完整/紧凑两种布局的 LazyColumn 行距原为 16/12, 现统一收敛到 12。
+            VStack(spacing: 12) {
                 TodayHeader(
                     date: dateContext.date,
                     week: dateContext.actualWeek,
@@ -115,8 +116,10 @@ struct TodayScreen: View {
                 if todayCourses.isEmpty {
                     EmptyToday(semesterStatus: semesterStatus)
                 } else {
+                    // ← 对齐安卓 #574: 小节标题补顶部 12dp 内距。
                     SectionHead(title: L10n.format(showingNearestBusyDay ? "schedule_nearest_busy_day" : "widget_today_label"),
                                 action: L10n.format("n_periods", todayCourses.count))
+                        .padding(.top, 12)
                     // v7.10.10 冲突分栏: 单栏整宽; 多栏并排+栏间浅细竖线(与周视图同款)
                     ForEach(laneRows, id: \.courses.first!.id) { row in
                         if row.laneCount == 1 {
@@ -199,7 +202,8 @@ struct PeriodConflictBanner: View {
     let message: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        // ← 对齐安卓 #574: 图标到文字间距 10 改 12; 卡内内距从 14 改水平 16/垂直 12。
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 16))
                 .frame(width: 20, height: 20)
@@ -208,7 +212,8 @@ struct PeriodConflictBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundColor(colors.onErrorContainer)
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .background(colors.errorContainer)
         .cornerRadius(SleepyShapes.medium)
         .accessibilityElement(children: .combine)
@@ -227,7 +232,8 @@ private struct TodayContentWidthKey: PreferenceKey {
 }
 
 enum TodayAgendaLayout {
-    static let laneGap: CGFloat = 6
+    // ← 对齐安卓 #574: 栏间距 6 改 8。
+    static let laneGap: CGFloat = 8
     static let dividerWidth: CGFloat = 0.5
 
     static func laneWidth(available: CGFloat, count: Int, textSize: CGFloat = 16) -> CGFloat? {
@@ -387,7 +393,8 @@ private struct Stat: View {
             .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
             .foregroundColor(fg)
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            // ← 对齐安卓 #574: 垂直内距 6 改 4。
+            .padding(.vertical, 4)
             .background(bg)
             .cornerRadius(SleepyShapes.medium)
     }

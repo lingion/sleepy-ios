@@ -497,4 +497,29 @@ final class SleepyNativeParserTests: XCTestCase {
         let r2 = try parse("#sleepy-v1\nC高数|1|1-2|1-16||||||")
         XCTAssertEqual("", r2.courses[0].alias)
     }
+
+    // ---- #571: 覆盖已有课表时, 没声明的名称/开学日期/总周数要沿用原课表 ----
+
+    func testMinimalSingleCourseHasAllThreeFieldsUndeclared() throws {
+        // 没有 T 行: 名称、开学日期、总周数都没写。
+        let r = try parse("#sleepy-v1\nC高数|2|1-2")
+        XCTAssertEqual(r.undeclared, [.name, .startDate, .maxWeek],
+            "没有 T 行, 名称/开学日期/总周数都算未声明, 覆盖已有课表时要沿用原课表")
+    }
+
+    func testFullTableDeclaresAllThreeFieldsNotUndeclared() throws {
+        let doc = """
+            #sleepy-v1
+            T软件工程2026春|2026-03-02|20|12|n=1
+            C高等数学A|1|1-2|1-16|张三|A101|1|带好习题册||1
+            """
+        let r = try parse(doc)
+        XCTAssertTrue(r.undeclared.isEmpty, "T 行写全了名称/开学日期/总周数, 都不应算未声明")
+    }
+
+    func testTableRowWithOnlyNameDeclaresOnlyName() throws {
+        // T 行只写表名, 日期和总周数两列留空。
+        let r = try parse("#sleepy-v1\nT软件工程2026春\nC高等数学A|1|1-2|1-16")
+        XCTAssertEqual(r.undeclared, [.startDate, .maxWeek], "只写了表名, 日期和总周数仍算未声明")
+    }
 }

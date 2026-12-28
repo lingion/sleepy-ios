@@ -133,7 +133,9 @@ private struct AgendaItemCard: View {
                 .foregroundColor(colors.onSurfaceVariant)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        // ← 对齐安卓 #574: 卡内内距从四边 16 改水平 16/垂直 12。
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: SleepyShapes.medium)
                 .fill(colors.surfaceContainerLow)

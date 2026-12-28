@@ -24,6 +24,9 @@ struct JwImportDraftSnapshot: Equatable {
     var selectedSgAdapterId: String = ""
     var termWeekText: String? = nil
     var phase: JwImportDraftPhase = .configureConfirm
+    /// 草稿原是写进这张已有课表(非新建); nil = 新建课表。
+    /// ← 对齐安卓 #568 JwImportDraftSnapshot.targetTableId。
+    var targetTableId: Int64? = nil
 
     init(school: JwSchoolInfo,
          courses: [JwCourse],
@@ -38,7 +41,8 @@ struct JwImportDraftSnapshot: Equatable {
          importSourceJson: String = "",
          selectedSgAdapterId: String = "",
          termWeekText: String? = nil,
-         comboScheduleJson: String = "") {
+         comboScheduleJson: String = "",
+         targetTableId: Int64? = nil) {
         self.school = school
         self.courses = courses
         self.periods = periods
@@ -53,6 +57,7 @@ struct JwImportDraftSnapshot: Equatable {
         self.comboScheduleJson = comboScheduleJson
         self.selectedSgAdapterId = selectedSgAdapterId
         self.termWeekText = termWeekText
+        self.targetTableId = targetTableId
     }
 
     /// 恢复登录阶段草稿时, 该草稿的选校准入确认不能被跳过。
@@ -89,6 +94,29 @@ enum JwImportDraftCodec {
         return try? parse(data)
     }
 
+    /// 合并恢复备份(MERGE)时, 包内课表换了新自增 ID, 不与本机已有课表的 ID 冲突 ——
+    /// 草稿记的 targetTableId 是包里的旧 ID, 原样留着会指向错误或根本不存在的课表。
+    /// 按 tableIds(旧 ID → 新 ID)改写; 映射不到时(这份草稿原指向的课表没有被这次
+    /// 备份收录, 例如课程行已被整表删除导致该表未随备份导出)清掉, 按新建课表处理。
+    /// 解析失败一律原样返回 json, 不让这一步本身变成新的损坏源。
+    /// 覆盖恢复(OVERWRITE)原样保留包内 ID, 不走这里。
+    /// ← 对齐安卓 JwImportDraftCodec.remapTargetTable。
+    static func remapTargetTable(_ json: String, tableIds: [Int64: Int64]) -> String {
+        guard let inputData = json.data(using: .utf8),
+              var root = (try? JSONSerialization.jsonObject(with: inputData)) as? [String: Any] else { return json }
+        // Kotlin optLong("targetTableId", 0L); <=0(含缺键)视为没有目标课表, 原样返回。
+        guard let raw = root["targetTableId"], !(raw is NSNull),
+              let target = Int64(String(describing: raw)), target > 0 else { return json }
+        if let mapped = tableIds[target] {
+            root["targetTableId"] = mapped
+        } else {
+            root.removeValue(forKey: "targetTableId")
+        }
+        guard let outputData = try? JSONSerialization.data(withJSONObject: root),
+              let out = String(data: outputData, encoding: .utf8) else { return json }
+        return out
+    }
+
     static func toJson(_ snapshot: JwImportDraftSnapshot) -> String {
         var root: [String: Any] = [
             "schemaVersion": schemaVersion,
@@ -106,6 +134,7 @@ enum JwImportDraftCodec {
         if snapshot.usedDefaultTimes { root["usedDefaultTimes"] = true }
         if let text = snapshot.termWeekText { root["termWeekText"] = text }
         if !snapshot.comboScheduleJson.isEmpty { root["comboScheduleJson"] = snapshot.comboScheduleJson }
+        if let targetTableId = snapshot.targetTableId, targetTableId > 0 { root["targetTableId"] = targetTableId }
         root["courses"] = snapshot.courses.map(courseToJson)
         root["periods"] = snapshot.periods.map(periodToJson)
         guard let data = try? JSONSerialization.data(withJSONObject: root),
@@ -167,6 +196,16 @@ enum JwImportDraftCodec {
             guard let text = raw as? String, text.utf16.count <= 262_144 else { return nil }
             combo = text
         } else { combo = "" }
+        // ← 对齐安卓 root.optLong("targetTableId", 0L).coerceAtLeast(0L): 容错解码,
+        //   缺键/脏值一律按"没有指定目标课表"处理, 不因为这个补充字段拖垮整份草稿。
+        let targetTableId: Int64?
+        if let raw = root["targetTableId"] {
+            if !(raw is NSNull), let value = Int64(String(describing: raw)), value > 0 {
+                targetTableId = value
+            } else {
+                targetTableId = nil
+            }
+        } else { targetTableId = nil }
         return JwImportDraftSnapshot(
             school: school,
             courses: courses,
@@ -182,7 +221,8 @@ enum JwImportDraftCodec {
             importSourceJson: metadata,
             selectedSgAdapterId: root["selectedSgAdapterId"] as? String ?? "",
             termWeekText: termWeekText,
-            comboScheduleJson: combo
+            comboScheduleJson: combo,
+            targetTableId: targetTableId
         )
     }
 
@@ -358,13 +398,9 @@ enum JwImportDraftCodec {
             start: (json["start"] as? String) ?? "",
             end: (json["end"] as? String) ?? ""
         )
-        let blankStart = jwIsBlank(period.start)
-        let blankEnd = jwIsBlank(period.end)
-        let hhmm = { (s: String) in s.range(of: #"^\d{2}:\d{2}$"#, options: .regularExpression) != nil }
-        // Kotlin: period.takeIf { ... } — Swift 无内置 takeIf, 等价为 valid ? period : nil
-        let bothBlank = blankStart && blankEnd
-        let bothTime = hhmm(period.start) && hhmm(period.end) && period.start < period.end
-        let valid = period.node >= 1 && (bothBlank || bothTime)
-        return valid ? period : nil
+        // ← 对齐安卓 #568: 确认页的作息编辑器允许某一节只填开始或结束、或先后暂时
+        //   颠倒, 草稿按原样保存; 解码不再重复这层严格校验(一行不合格就让整份草稿
+        //   读不出来), 只要求节次编号有效。时间是否完整由确认页写入课表前校验, 不变。
+        return period.node >= 1 ? period : nil
     }
 }

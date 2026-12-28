@@ -87,6 +87,9 @@
 "import_conflict_skipped" = "次の授業は既存の授業と時間が重なるため、取り込みませんでした：%1$@";
 "import_conflict_line" = "• %1$@ ↔ %2$@（%3$@ %4$@）";
 "import_content_empty" = "内容が空です";
+"import_external_title" = "インポート先";
+"import_external_body" = "新しい時間割を作成するか、「%1$@」に授業を追加できます。";
+"import_external_append" = "現在の時間割に追加";
 "read_failed" = "読み取り失敗: %1$@";
 "import_file_too_large" = "ファイルが %1$d MB を超えているため取り込めません";
 "import_file_encoding" = "ファイルの文字コードを認識できません。UTF-8、UTF-16、GBK を使用してください";
@@ -283,6 +286,7 @@
 "export_copied_hint" = "共有パネルを開きました";
 "export_course_count" = "%1$d 授業";
 "export_failed" = "エクスポート失敗、再試行してください";
+"export_link_too_large" = "時間割が大きすぎてリンクにできません。ファイルで共有してください";
 "export_ics_subtitle" = "標準 iCalendar 形式、システムカレンダー / Google / Apple Calendar にインポート可能";
 "export_ics_title" = "ICS カレンダー";
 "export_json_subtitle" = "WakeUp などの同種アプリでインポート可能。授業の別名・グループ・配色モードは含まれません";
@@ -507,8 +511,8 @@
 "course_alias" = "別名 (任意)";
 "export_native_subtitle" = "完全バックアップ · 最小サイズ · 移行に最適";
 "export_native_title" = "Sleepy ネイティブ";
-"import_three_layers_dropped" = "次の曜日は授業が3層以上重なっているため、該当する授業をスキップしました：%1$@";
-"import_three_layers_kept" = "ご注意：%1$@に3層以上重なる授業があります。授業は保持しましたが、時間割ではまだ並べて表示できません";
+"import_overlap_title" = "授業が3層以上重なっています";
+"import_overlap_body" = "%1$@：授業はすべて保持されます。時間割には2層まで表示され、残りは「+N」から確認できます。";
 "irregular_duration_label" = "連続時間（分）";
 "irregular_node_new" = "%1$d 限（新規）";
 "irregular_node_new_title" = "新規 %1$d 限";

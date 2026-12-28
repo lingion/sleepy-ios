@@ -200,7 +200,6 @@ private func jwIsBlank(_ s: String) -> Bool {
 }
 
 private let jwDateRegex = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}$"#)
-private let jwHmRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
 
 struct JwImportFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -216,7 +215,8 @@ struct JwImportFlow: View {
     var onActiveImportChanged: ((Bool) -> Void)? = nil
     // 下滑关闭尝试外抛回调 (当处于有进度态 interactiveDismissDisabled(true) 触发)
     var onDismissAttempt: (() -> Void)? = nil
-    var targetTableId: Int64? = nil
+    // 入口给出初始目标；恢复草稿时改成草稿原来的目标课表，因此是视图状态。
+    @State var targetTableId: Int64? = nil
     var newTableOnly = false
     var updateExistingCourses = false
     var updateRepository: ScheduleRepository? = nil
@@ -846,7 +846,8 @@ struct JwImportFlow: View {
             importSourceJson: importSourceJson,
             selectedSgAdapterId: selectedSgAdapterId,
             termWeekText: configTermWeekText,
-            comboScheduleJson: configComboScheduleJson)
+            comboScheduleJson: configComboScheduleJson,
+            targetTableId: targetTableId)
     }
 
     /// 每次日期/课表名/行/智慧配置变化即快照落草稿(← checkpointDraft); 无 draftId 不建。
@@ -1006,8 +1007,19 @@ struct JwImportFlow: View {
                     totalPeriods: max(configRows.count, 1))
             // v1.0.56 T10: 默认选中「本次导入自动建作息表」(合成 id=-1)
             configBindPeriodTableId = -1
+            // ← 对齐安卓 #568: 草稿原是写进已有课表时继续导入写回原表;
+            //   原表已被删除(或从未指定)时按新建处理, 不指向别的课表。
+            if let savedTarget = snapshot.targetTableId {
+                let repo = ScheduleRepository(AppDatabase.getShared())
+                targetTableId = (try? repo.getTable(savedTarget)) != nil ? savedTarget : nil
+            } else {
+                targetTableId = nil
+            }
             exitDraftState.activeImport = requiresDraftExitConfirmation
-            let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: newTableOnly)
+            // ← 对齐安卓 JwImportSession.restoreDraft(): 落哪个子页只看这份草稿自己的
+            // targetTableId, 与从哪个入口点「恢复」无关。newTableOnly 名字沿用自
+            // webViewLogin 分支外的第三态, 这里传入的实际是"草稿是否没有指向现成课表"。
+            let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: targetTableId == nil)
             catalogNotice = route.catalogNotice
             navigateToStage(!snapshot.comboScheduleJson.isEmpty && snapshot.phase == .configureConfirm
                 ? .configureConfirm : route.stage)
@@ -1656,15 +1668,27 @@ struct JwImportFlow: View {
         let periodTimeRows = periodTables.map { ($0.id, $0.timeJson) }
         let effectiveRows = TimeTableUtils.effectiveRowsForConfirm(
             manualRows: configRows, bindId: configBindPeriodTableId, tables: periodTimeRows)
-        if let first = effectiveRows.first(where: { jwIsBlank($0.start) || jwIsBlank($0.end) }) {
-            confirmError = L10n.format("slot_time_required", first.node)
+        // ← 对齐安卓 JwImportConfigureStage.kt:213-219 的 missingNode 校验, 排在
+        // emptyRows/invalidRows 之前: 课程用到的节次在 effectiveRows 里没有作息时,
+        // 页内就近提示, 不要等落库交给 CourseImportPolicy.requirePeriodCoverage 把
+        // 这条提示包成「解析失败」。rebase 只改 startWeek/endWeek/type(见
+        // jw1064Weeks), 不动 startNode/endNode/startTime/endTime, 所以这里用平移前
+        // 的 parsedCourses 换算节次覆盖, 与安卓用平移后的 confirmedCourses 结果相同,
+        // 且不用把下方的日期平移提前、不改变其余错误提示的先后。
+        let missingNodeCourses = JwImportViewModel.toCourseEntities(
+            parsedCourses, tableId: 0, defaultColor: "#FF6750A4")
+        if let missing = TimeTableUtils.firstMissingCourseNode(courses: missingNodeCourses, rows: effectiveRows) {
+            confirmError = L10n.format("slot_time_required", missing)
             return
         }
-        if let first = effectiveRows.first(where: {
-            !jwMatchesFull(jwHmRegex, $0.start) || !jwMatchesFull(jwHmRegex, $0.end) ||
-            $0.start >= $0.end
-        }) {
-            confirmError = L10n.format("slot_time_invalid", first.node)
+        // ← 对齐安卓 JwImportConfigureStage.kt 的 emptyRows/invalidRows 校验, 现收敛进
+        // TimeTableUtils 的两个纯函数(可单测, 与 8378aef 放宽的草稿解码对应的写入前把关)。
+        if let node = TimeTableUtils.firstEmptySlotNode(effectiveRows) {
+            confirmError = L10n.format("slot_time_required", node)
+            return
+        }
+        if let node = TimeTableUtils.firstInvalidSlotNode(effectiveRows) {
+            confirmError = L10n.format("slot_time_invalid", node)
             return
         }
         let confirmedCourses: [JwCourse]
@@ -2101,7 +2125,8 @@ struct JwParserWarningCard: View {
             }
             .foregroundColor(colors.onErrorContainer)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .background(colors.errorContainer)
             .cornerRadius(SleepyShapes.large)
             .accessibilityIdentifier("jw_parser_warning")
@@ -2473,7 +2498,8 @@ struct JwImportReportDialog: View {
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: SleepyShapes.large)
                         .fill(colors.surfaceVariant))
                 if let exportDiagnostics = onExportDiagnostics {

@@ -24,15 +24,16 @@ final class UndoCaptureCoverageTests: XCTestCase {
 
     /// 会写课表数据的公开方法 — 漏一个 capture, 对应动作的撤回按钮就消失一次。
     /// 清单 = ScheduleRepository.swift 实际写库方法集(安卓 14 个共有方法 +
-    /// issue#40 节次表写路径 + iOS 侧 setGroupSourceColor 落库路径;
-    /// updateTableRemappingCourses 为安卓独有, iOS 无对应方法)。
+    /// issue#40 节次表写路径; updateTableRemappingCourses 为安卓独有, iOS 无对应方法)。
+    /// setGroupSourceColor 已删除(对齐安卓 #487: 组色只能随 saveCourseDrafts 的
+    /// pendingGroupColorHex 落库, 不再有绕过保存的独立写入口, 不需要单独进此清单)。
     private let mustCapture = [
         "insertTable", "updateTable", "deleteTable",
         "insertPeriodTable", "copyPeriodTable", "copyPeriodTableAs",
         "bindPeriodTable", "updatePeriodTable", "savePeriodTable", "deletePeriodTable",
         "insertCourse", "insertCourses", "insertCoursesKeepingGroups",
         "replaceCoursesKeepingGroups", "updateCourse", "updateCourseGroup",
-        "setGroupSourceColor", "applyDiff", "deleteCourse", "deleteCourseGroup",
+        "applyDiff", "deleteCourse", "deleteCourseGroup",
         "replaceCourses"
         // setTableReminderEnabled 有意不在清单: 提醒开关属于设置项, 不进撤回栈。
     ]

@@ -38,7 +38,9 @@ struct WebDAVBackupSection: View {
                     ?? L10n.t("webdav_section_sub"))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(SettingsLayout.cardInset)
+                    // ← 对齐安卓 #574 WebDavBackupCard: 内距从四边 16 改水平 16/垂直 12。
+                    .padding(.horizontal, SettingsLayout.cardInset)
+                    .padding(.vertical, SettingsLayout.rowInset)
                 SettingsListRow(title: L10n.t("webdav_config_title"), onClick: openSetup)
                     .disabled(unavailable)
                     .opacity(unavailable ? SleepyTheme.Alpha.disabled : 1)

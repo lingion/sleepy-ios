@@ -46,7 +46,7 @@ final class LocaleAndL10nTests: XCTestCase {
     func testImportDiagnosticsAreTranslatedInEveryLanguage() {
         let keys = ["campus_vpn_hint", "empty_semester", "header_no_node", "image_cells", "no_container",
                     "qz_vpn_hint", "session_expired", "unknown_empty", "wrong_protocol"].map { "jw_diag_" + $0 }
-            + ["import_three_layers_dropped", "import_three_layers_kept"]
+            + ["import_overlap_title", "import_overlap_body"]
         LocaleHelper.applyLanguage("zh-CN")
         let simplified = keys.map { L10n.t($0) }
         for lang in ["zh-TW", "en", "ja", "es"] {

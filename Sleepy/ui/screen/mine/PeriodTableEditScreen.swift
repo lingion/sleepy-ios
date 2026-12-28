@@ -116,7 +116,9 @@ struct PeriodTableEditScreen: View {
                     VStack(spacing: 12) {
                         FieldTextField(text: $name, label: L10n.format("period_table_name_label"))
                     }
-                    .padding(16)
+                    // ← 对齐安卓 #574: 卡内内距从四边 16 改水平 16/垂直 12(rowInset)。
+                    .padding(.horizontal, SettingsLayout.cardInset)
+                    .padding(.vertical, SettingsLayout.rowInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(colors.surfaceContainer)
                     .cornerRadius(SleepyShapes.large)
@@ -128,7 +130,10 @@ struct PeriodTableEditScreen: View {
                             timeSlotsExpanded.toggle()
                         } label: {
                             HStack {
-                                VStack(alignment: .leading, spacing: 0) {
+                                // ← 对齐安卓 #574 AccordionHeader: 标题/副标题自带垂直 8 内距、行距 2 改
+                                //   descriptionGap(4); 外层 Row 上下内距 16 改 2(左右仍 16, 无独立
+                                //   48dp 热区按钮包装 chevron, 保持两侧 16 对齐效果不变)。
+                                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                     Text(L10n.format("edit_table_time_slots"))
                                         .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
@@ -137,13 +142,16 @@ struct PeriodTableEditScreen: View {
                                         .font(SettingsLayout.descriptionStyle)
                                         .foregroundColor(colors.onSurfaceVariant)
                                 }
+                                .padding(.vertical, 8)
                                 Spacer()
                                 AndroidSettingsIcon(name: .expandMore, size: 24)
                                     .foregroundColor(colors.onSurfaceVariant)
                                     .rotationEffect(.degrees(timeSlotsExpanded ? 180 : 0))
                                     .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial, value: timeSlotsExpanded)
                             }
-                            .padding(16)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 2)
+                            .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(SleepyButtonStyle())
@@ -400,7 +408,8 @@ struct PeriodTableEditScreen: View {
                 confirmIdentifier: "period_table_preview_confirm",
                 dismissIdentifier: "period_table_preview_cancel")
         )) {
-            VStack(alignment: .leading, spacing: 8) {
+            // ← 对齐安卓 #574: 行距 8 改 descriptionGap(4)。
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                     Text(L10n.format("period_table_preview_summary",
                                      boundCount, preview.changedCourses.count, preview.unchangedCount))
                         .font(SettingsLayout.itemStyle)
@@ -446,7 +455,8 @@ struct PeriodTableEditScreen: View {
                 onDismiss: { showDeleteConfirm = false },
                 destructive: true)
         )) {
-            VStack(alignment: .leading, spacing: 8) {
+            // ← 对齐安卓 #574: 行距 8 改 descriptionGap(4)。
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(L10n.format("period_table_delete_msg_body", periodTable.name))
                 if boundCount > 0 { Text(L10n.format("period_table_delete_bound_hint", boundCount)) }
             }

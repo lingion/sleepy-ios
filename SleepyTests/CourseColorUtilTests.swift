@@ -321,7 +321,8 @@ final class CourseColorUtilTests: XCTestCase {
             .truncatingRemainder(dividingBy: 360)), accuracy: 0.01)
     }
 
-    /// ← `GROUP 行写入组色后渲染走 hasCustomColor 优先回落`(setGroupSourceColor 落库路径)
+    /// ← `GROUP 行写入组色后渲染走 hasCustomColor 优先回落`(saveCourseDrafts 的
+    /// pendingGroupColorHex 落库路径; 旧的独立 setGroupSourceColor 入口已删除)
     func testGroupRowColorChangeAffectsRendering() {
         let rows = [
             multiCourse(1, color: "#FF6750A4", mode: CourseColorMode.GROUP),
@@ -330,7 +331,7 @@ final class CourseColorUtilTests: XCTestCase {
         // 改组色前: 哨兵值 → stableHue 路径
         let before = CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
             rows[0], groupRows: rows, isDark: false, neutralColor: neutral)
-        // 模拟 setGroupSourceColor 落库后的行
+        // 模拟 saveCourseDrafts(pendingGroupColorHex) 落库后的行
         let after = rows.map { var c = $0; c.color = "#FF123456"; return c }
         let afterColor = CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
             after[0], groupRows: after, isDark: false, neutralColor: neutral)

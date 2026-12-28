@@ -102,4 +102,54 @@ final class TimeTableUtilsTests: XCTestCase {
                                  startNode: 3, step: 2, startWeek: 1, endWeek: 16, color: "#FF6750A4")
         let pn = plain.normalizeNode(timeJson: TimeTableUtils.DEFAULT_TIME_JSON); XCTAssertEqual(plain.startNode, pn.startNode); XCTAssertEqual(plain.step, pn.step); XCTAssertEqual(plain.courseName, pn.courseName)
     }
+
+    // MARK: - 确认页写入课表前的作息行校验 (← 对齐安卓 JwImportConfigureStage.kt, 呼应 8378aef)
+
+    private func row(_ node: Int, _ start: String, _ end: String) -> TimeTableUtils.TimeSlotRow {
+        TimeTableUtils.TimeSlotRow(node: node, start: start, end: end)
+    }
+
+    func testFirstEmptySlotNodeDetectsHalfFilledRow() {
+        // 只填了开始, 结束留空 —— 8378aef 放宽解码后草稿能原样存取, 写入前仍要拦下。
+        let rows = [row(1, "08:00", "08:45"), row(2, "08:55", "")]
+        XCTAssertEqual(TimeTableUtils.firstEmptySlotNode(rows), 2)
+        XCTAssertEqual(TimeTableUtils.firstEmptySlotNode([row(1, "", "08:45")]), 1)
+        XCTAssertNil(TimeTableUtils.firstEmptySlotNode([row(1, "08:00", "08:45")]))
+        // 整行留空同样被拦下: 判断只看任一栏是否为空, 不区分半填还是全空 ——
+        // 对齐安卓 JwImportConfigureStage.kt:220 的 start.isBlank() || end.isBlank()。
+        XCTAssertEqual(TimeTableUtils.firstEmptySlotNode([row(1, "", "")]), 1)
+    }
+
+    func testFirstInvalidSlotNodeDetectsMalformedFormat() {
+        XCTAssertEqual(TimeTableUtils.firstInvalidSlotNode([row(3, "8:00", "08:45")]), 3, "缺前导零不是 HH:mm")
+        XCTAssertEqual(TimeTableUtils.firstInvalidSlotNode([row(1, "08:00", "8:45")]), 1)
+        XCTAssertEqual(TimeTableUtils.firstInvalidSlotNode([row(1, "08:00am", "08:45")]), 1)
+    }
+
+    func testFirstInvalidSlotNodeDetectsReversedOrStoppedOrder() {
+        // 先后颠倒: 开始不早于结束。
+        XCTAssertEqual(TimeTableUtils.firstInvalidSlotNode([row(5, "09:00", "08:45")]), 5)
+        // 开始等于结束同样不合法(不是一段时间)。
+        XCTAssertEqual(TimeTableUtils.firstInvalidSlotNode([row(2, "08:00", "08:00")]), 2)
+    }
+
+    func testFirstEmptyAndInvalidSlotNodeReturnNilForCompleteValidRows() {
+        let rows = [row(1, "08:00", "08:45"), row(2, "08:55", "09:40")]
+        XCTAssertNil(TimeTableUtils.firstEmptySlotNode(rows))
+        XCTAssertNil(TimeTableUtils.firstInvalidSlotNode(rows))
+    }
+
+    /// 端到端: 一份经 8378aef 放宽解码后仍能存取成功的"只填一半"草稿, 恢复出来的行
+    /// 送进写入前校验必须被拦下 —— 关住放宽解码打开的那扇"坏数据一路滑到落库"的口子。
+    func testDraftRestoredWithHalfFilledPeriodStillFailsWriteTimeValidation() throws {
+        let snapshot = JwImportDraftSnapshot(
+            school: JwSchoolInfo(sortKey: "T", name: "Test school"),
+            courses: [],
+            periods: [JwImportDraftPeriod(node: 1, start: "08:00", end: ""),
+                      JwImportDraftPeriod(node: 2, start: "08:55", end: "09:40")])
+        let json = JwImportDraftCodec.toJson(snapshot)
+        let restored = try XCTUnwrap(JwImportDraftCodec.fromJson(json), "放宽后的解码应当成功读出草稿")
+        let rows = restored.periods.map { TimeTableUtils.TimeSlotRow(node: $0.node, start: $0.start, end: $0.end) }
+        XCTAssertEqual(TimeTableUtils.firstEmptySlotNode(rows), 1, "半填行必须在写入课表前被拦下")
+    }
 }

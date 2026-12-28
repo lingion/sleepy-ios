@@ -40,6 +40,10 @@ struct DialogActionButtons: View {
     // (提醒页 reminder_time_confirm / reminder_time_cancel)。默认 nil = 其他调用方零变化。
     var confirmIdentifier: String? = nil
     var dismissIdentifier: String? = nil
+    // 第三键(third)的 XCUITest 锚点, 供需要单独点击中间那颗第三键的三选一弹窗使用
+    // (如 ExternalImportTargetDialog 的「新建/追加/取消」), 用法同
+    // confirmIdentifier/dismissIdentifier。
+    var thirdIdentifier: String? = nil
 
     @State private var measuredWidth: CGFloat = 0
 
@@ -80,7 +84,8 @@ struct DialogActionButtons: View {
                                     container: thirdDestructive ? colors.errorContainer : colors.secondaryContainer,
                                     content: thirdDestructive ? colors.onErrorContainer : colors.onSecondaryContainer,
                                     enabled: thirdEnabled,
-                                    width: remainingWidth * thirdWeight)
+                                    width: remainingWidth * thirdWeight,
+                                    identifier: thirdIdentifier)
                     }
                     blockButton(text: confirmText, onClick: onConfirm,
                                 container: destructive ? colors.errorContainer : colors.primary,
@@ -107,7 +112,8 @@ struct DialogActionButtons: View {
                                     container: thirdDestructive ? colors.errorContainer : colors.secondaryContainer,
                                     content: thirdDestructive ? colors.onErrorContainer : colors.onSecondaryContainer,
                                     enabled: thirdEnabled,
-                                    width: nil)
+                                    width: nil,
+                                    identifier: thirdIdentifier)
                     }
                     blockButton(text: confirmText, onClick: onConfirm,
                                 container: destructive ? colors.errorContainer : colors.primary,

@@ -108,7 +108,8 @@ struct SettingsSection<Content: View>: View {
 }
 
 // ← #524 LocalMaterialOptionRowInset: 裸分组行自带 16pt 水平内距, 已垫卡内行归零。
-//   iOS 等价 = Environment 传递; SettingsGroupedList 提供 cardInset, SettingsGroupedContent 重置 0。
+//   iOS 等价 = Environment 传递; SettingsGroupedList 提供 cardInset, SettingsCard
+//   展开区和 DisplayBlock 各自把它重置/读取为自己需要的值。
 private struct SettingsOptionRowInsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
@@ -148,55 +149,23 @@ struct SettingsGroupedList<Content: View>: View {
     }
 }
 
-// ← SettingsGroupedContent: 已垫内容容器(默认 16/16, 左边线与分组标题重合),
-//   行内距归零(卡已垫, 行不重复)。
-struct SettingsGroupedContent<Content: View>: View {
-    var horizontalInset: CGFloat = SettingsLayout.cardInset
-    var verticalInset: CGFloat = SettingsLayout.cardInset
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
-            content()
-        }
-        .padding(.horizontal, horizontalInset)
-        .padding(.vertical, verticalInset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.settingsOptionRowInset, 0)
-    }
-}
-
 // ← DisplaySettingsGroup(ScheduleDisplayGroups.kt): 只提供既有卡面, 不加导航层。
-//   classic = surfaceContainer large 圆角 padding 16 间距 12;
-//   glasmio = SettingsGroupedList, richContent 时 SettingsGroupedContent(16/16)。
+//   安卓 v1.1.3 已简化成裸 internal fun DisplaySettingsGroup(content) = SettingsGroupedList(content),
+//   不再分 classic/glasmio 两条分支。iOS 的 SettingsGroupedList 本来就是两种界面
+//   风格共用同一实现(内距交给每个内容块自己带, 不在分组层加一层), 这里同步
+//   收口成纯转发, 去掉没人再需要的额外富内容参数和已经空摆设的 classic 自搭
+//   卡面分支(原来专门垫那层内距的小组件只被这一个分支用, 一并删除)。
 struct DisplaySettingsGroup<Content: View>: View {
-    @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var uiStyle
-    var richContent: Bool = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if uiStyle == .liquidGlass {
-            SettingsGroupedList {
-                if richContent {
-                    SettingsGroupedContent(horizontalInset: SettingsLayout.cardInset, verticalInset: 16, content: content)
-                } else {
-                    content()
-                }
-            }
-        } else {
-            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-                content()
-            }
-            .padding(SettingsLayout.cardInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.surfaceContainer)
-            .cornerRadius(SleepyShapes.large)
-        }
+        SettingsGroupedList(content: content)
     }
 }
 
-// ← SettingsFooter: 轻量页脚说明(classic 水平 16 垂直 8 内距, 12sp, onSurfaceVariant)。
+// ← SettingsFooter: 轻量页脚说明(classic 水平 16 内距, 12sp, onSurfaceVariant)。
+//   对齐安卓 #574: 上下各 8 改只留顶部 8, 与下一个元素的间距交给外层容器自己的
+//   行距承担, 不再双重叠加。
 struct SettingsFooter: View {
     @Environment(\.localWakeUpColors) private var colors
     let text: String
@@ -209,7 +178,7 @@ struct SettingsFooter: View {
             .foregroundColor(colors.onSurfaceVariant)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, SettingsLayout.cardInset)
-            .padding(.vertical, 8)
+            .padding(.top, SettingsLayout.headerGap)
     }
 }
 
@@ -304,12 +273,15 @@ struct SettingsCard<Content: View>: View {
 
     var body: some View {
         // ← v1.1.0 AccordionHeader: 只有 header 可点切换, 内容不继承点击
-        //   (header padding 水平 16 垂直 8, min 48; chevron 24 随展开旋转)。
+        //   (header padding 水平 16, min 48; chevron 24 随展开旋转)。
+        //   对齐安卓 #574: 标题文字自带垂直 8 内距, 外层 Row 上下内距 8 改 2
+        //   (默认字号下 min 48 的夹制结果不变, 大字号/无障碍缩放时更准确)。
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: SettingsLayout.headerGap) {
                 Text(title)
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
+                    .padding(.vertical, 8)
                 Spacer()
                 // 箭头随展开旋转, 与内容动画同拍
                 // ← AccordionChevron animateFloatAsState(if (expanded) 180f else 0f) 24dp
@@ -318,7 +290,7 @@ struct SettingsCard<Content: View>: View {
                     .rotationEffect(.degrees(expanded ? 180 : 0))
             }
             .padding(.horizontal, SettingsLayout.cardInset)
-            .padding(.vertical, 8)
+            .padding(.vertical, 2)
             .frame(minHeight: 48)
             .contentShape(Rectangle())
             .onTapGesture { onToggle() }
@@ -329,13 +301,13 @@ struct SettingsCard<Content: View>: View {
             .accessibilityValue(L10n.format(expanded ? "accordion_expanded" : "accordion_collapsed"))
             // 展开动画: 高度+淡入同拍 ← AccordionContent(expandVertically+fadeIn)
             if expanded {
-                // ← AccordionContent 内容 padding start/end=16 top=headerGap 8 bottom=16
+                // ← 对齐安卓 v1.1.3 AccordionContent: 卡片本身只再提供水平 16 内距,
+                //   不再补上下内距——每个内容块(DisplayBlock/SettingToggleRow 等)
+                //   自带垂直 rowInset(12), 卡片不重复叠一层。
                 VStack(alignment: .leading, spacing: 0) {
                     content()
                 }
                 .padding(.horizontal, SettingsLayout.cardInset)
-                .padding(.top, SettingsLayout.headerGap)
-                .padding(.bottom, SettingsLayout.cardInset)
                 // ← glasmio SettingsCard = SettingsGroupedList 包 AccordionContent:
                 //   卡内行同样拿到 grouped 分隔线语义(visibleDays day>1 顶线)与
                 //   零行内距(卡已垫 16, 行不重复)。classic 不画行线, 与安卓一致。
@@ -534,7 +506,9 @@ struct DisplayModeOption: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                SettingsRowDivider()
+                // ← 对齐安卓 v1.1.3 MaterialRowSeparator: 分隔线内距跟随
+                //   settingsOptionRowInset 环境值, 不再用固定 dividerInset。
+                SettingsRowDivider(inset: rowInset)
             }
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
@@ -591,7 +565,9 @@ struct SettingToggleRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                SettingsRowDivider()
+                // ← 对齐安卓 v1.1.3 MaterialRowSeparator: 分隔线内距跟随
+                //   settingsOptionRowInset 环境值, 不再用固定 dividerInset。
+                SettingsRowDivider(inset: rowInset)
             }
             HStack(spacing: SettingsLayout.controlGap) {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
@@ -635,14 +611,16 @@ struct SettingToggleRow: View {
 // ← AboutScreen.kt InfoCard; v7.10.18 提到 SettingsCards.swift 共享, LicenseScreen 也用。
 struct InfoCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
-    var inset: CGFloat = SettingsLayout.cardInset
+    var horizontalInset: CGFloat = SettingsLayout.cardInset
+    var verticalInset: CGFloat = SettingsLayout.rowInset
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content()
         }
-        .padding(inset)
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, verticalInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)

@@ -216,7 +216,7 @@ struct MigrationPreparedArchive {
         // A server archive cannot use a file name as an arbitrary UserDefaults domain.
         // Keep known cross-platform files; platform-specific file names do not acquire a local destination.
         let supported = prepared.preferences.reduce(into: [MigrationModule: MigrationPrefsCodec.PrefsSnapshot]()) { result, item in
-            let allowed = Set(MigrationPrefsFileMap.files(of: item.key))
+            let allowed = Set(MigrationPrefsFileMap.importableFiles(of: item.key))
             result[item.key] = .init(files: item.value.files.filter { allowed.contains($0.key) })
         }
         guard prepared.database != nil || supported.values.contains(where: { !$0.files.isEmpty }) else {

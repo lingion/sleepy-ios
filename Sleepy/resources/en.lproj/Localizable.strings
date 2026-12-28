@@ -87,6 +87,9 @@
 "import_conflict_skipped" = "These courses overlap existing ones and were not imported: %1$@";
 "import_conflict_line" = "• %1$@ ↔ %2$@ (%3$@ %4$@)";
 "import_content_empty" = "Content is empty";
+"import_external_title" = "Where should this go?";
+"import_external_body" = "Create a new timetable, or add these courses to \"%1$@\".";
+"import_external_append" = "Add to current timetable";
 "read_failed" = "Read failed: %1$@";
 "import_file_too_large" = "The file is larger than %1$d MB and cannot be imported";
 "import_file_encoding" = "Unrecognized file encoding. Use UTF-8, UTF-16 or GBK";
@@ -283,6 +286,7 @@
 "export_copied_hint" = "Share sheet opened";
 "export_course_count" = "%1$d courses";
 "export_failed" = "Export failed, please retry";
+"export_link_too_large" = "This timetable is too large for a link. Share it as a file instead.";
 "export_ics_subtitle" = "Standard iCalendar format, importable to system calendar / Google / Apple Calendar";
 "export_ics_title" = "ICS Calendar";
 "export_json_subtitle" = "Importable by WakeUp and similar apps. Course aliases, grouping and color mode are not included";
@@ -507,8 +511,8 @@
 "course_alias" = "Alias (optional)";
 "export_native_subtitle" = "Full backup · smallest size · recommended for migration";
 "export_native_title" = "Sleepy Native";
-"import_three_layers_dropped" = "Skipped courses with more than two overlapping layers on these days: %1$@";
-"import_three_layers_kept" = "Note: %1$@ has courses overlapping in more than two layers. They were kept, but the timetable cannot show them side by side yet";
+"import_overlap_title" = "More than two courses overlap";
+"import_overlap_body" = "%1$@: all of them are kept. The timetable shows two layers; tap \"+N\" to see the rest.";
 "irregular_duration_label" = "Duration (minutes)";
 "irregular_node_new" = "Period %1$d (new)";
 "irregular_node_new_title" = "New period %1$d";

@@ -301,3 +301,65 @@ final class MigrationPrefsCodecTests: XCTestCase {
         XCTAssertEqual(snap.entries["a_string"]?.type, .STRING)
     }
 }
+
+// MARK: - 8. 安卓/iOS 双方导出的整段 JSON 原文, 直接 decode→apply→collect 往返 (#565)
+
+extension MigrationPrefsCodecTests {
+    /// 模拟安卓 v1.1.3 之前(#565/41bfc66dd 修复前)真实导出的备份原文: 同一个
+    /// getInt 键被错误标成 LONG, 外加若干其他类型, 直接量是 JSON 字符串而不是
+    /// 程序内构造的 PrefValue —— 覆盖"解码整段原文"这一步, 不只是 apply 自身。
+    func testDecodeApplyCollectRoundTripsAnAndroidShapedBackupWithMistaggedIntKey() throws {
+        let androidShapedJson = """
+        {"files":{"sleepy_prefs":{"entries":{
+            "before_class_minutes":{"type":"LONG","bool":false,"number":25,"float":0,"string":"","stringSet":[]},
+            "course_color_mode":{"type":"INT","bool":false,"number":1,"float":0,"string":"","stringSet":[]},
+            "current_selected_table_id":{"type":"LONG","bool":false,"number":9000000000,"float":0,"string":"","stringSet":[]},
+            "is_show_date":{"type":"BOOL","bool":true,"number":0,"float":0,"string":"","stringSet":[]},
+            "week_scale":{"type":"FLOAT","bool":false,"number":0,"float":1.25,"string":"","stringSet":[]},
+            "jw_school_name":{"type":"STRING","bool":false,"number":0,"float":0,"string":"河海大学","stringSet":[]}
+        }}}}
+        """
+        let decoded = try MigrationPrefsCodec.decode(androidShapedJson)
+        let snapshot = try XCTUnwrap(decoded.files["sleepy_prefs"])
+
+        MigrationPrefsCodec.apply(defaults, snapshot, merge: false, suiteName: suiteName)
+
+        // 1) 常规读取 API 都能拿到正确的值 — 不因信封类型与本地存储宽度不一致而崩溃或读错。
+        XCTAssertEqual(defaults.integer(forKey: "before_class_minutes"), 25)
+        XCTAssertEqual(defaults.integer(forKey: "course_color_mode"), 1)
+        XCTAssertEqual((defaults.object(forKey: "current_selected_table_id") as? NSNumber)?.int64Value, 9_000_000_000)
+        XCTAssertTrue(defaults.bool(forKey: "is_show_date"))
+        XCTAssertEqual(defaults.float(forKey: "week_scale"), 1.25)
+        XCTAssertEqual(defaults.string(forKey: "jw_school_name"), "河海大学")
+
+        // 2) 重新导出: getInt 键一律自愈为 INT(即便来源信封写的是 LONG), 其余类型原样往返。
+        let again = MigrationPrefsCodec.collect(defaults, suiteName: suiteName)
+        XCTAssertEqual(again.entries["before_class_minutes"]?.type, .INT,
+                       "即便来源信封是 LONG(安卓修复前的错误导出), iOS 重导出仍按键名表自愈为 INT")
+        XCTAssertEqual(again.entries["before_class_minutes"]?.number, 25)
+        XCTAssertEqual(again.entries["course_color_mode"]?.type, .INT)
+        XCTAssertEqual(again.entries["current_selected_table_id"]?.type, .LONG)
+        XCTAssertEqual(again.entries["is_show_date"]?.type, .BOOL)
+        XCTAssertEqual(again.entries["is_show_date"]?.bool, true)
+        XCTAssertEqual(again.entries["week_scale"]?.type, .FLOAT)
+        XCTAssertEqual(again.entries["week_scale"]?.float, 1.25)
+        XCTAssertEqual(again.entries["jw_school_name"]?.string, "河海大学")
+    }
+
+    /// 同一段原文, 把 before_class_minutes 的信封换成已修复后的 INT, 结果必须一致 ——
+    /// 证明 iOS 的还原路径本就不依赖来源信封的宽度标注是否正确, 新旧两种安卓导出
+    /// 都能正确落地, 因此安卓端 #565 的那次防御性修复对 iOS 自身的备份读写路径不适用。
+    func testDecodeApplyCollectRoundTripsAnIOSShapedBackupWithCorrectIntKey() throws {
+        let iosShapedJson = """
+        {"files":{"sleepy_prefs":{"entries":{
+            "before_class_minutes":{"type":"INT","bool":false,"number":25,"float":0,"string":"","stringSet":[]}
+        }}}}
+        """
+        let decoded = try MigrationPrefsCodec.decode(iosShapedJson)
+        let snapshot = try XCTUnwrap(decoded.files["sleepy_prefs"])
+        MigrationPrefsCodec.apply(defaults, snapshot, merge: false, suiteName: suiteName)
+        XCTAssertEqual(defaults.integer(forKey: "before_class_minutes"), 25)
+        XCTAssertEqual(MigrationPrefsCodec.collect(defaults, suiteName: suiteName)
+            .entries["before_class_minutes"]?.type, .INT)
+    }
+}

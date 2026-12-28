@@ -79,10 +79,12 @@ final class GRDBNewTableImportStore: NewTableImportStore {
             tables: try TimeTableEntity.fetchAll(dbw, sql: "SELECT * FROM time_tables ORDER BY createdAt DESC"),
             courses: try CourseEntity.fetchAll(dbw, sql: "SELECT * FROM courses ORDER BY id"),
             defaultTableId: try TimeTableEntity.fetchOne(
-                dbw, sql: "SELECT * FROM time_tables WHERE isDefault = 1 LIMIT 1")?.id)
+                dbw, sql: "SELECT * FROM time_tables WHERE isDefault = 1 LIMIT 1")?.id,
+            currentTableId: AppPrefs.shared.getCurrentTableId())
         dbw.afterNextTransaction { _ in
             UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                currentTableId: snapshot.currentTableId)
         }
     }
 

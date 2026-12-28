@@ -583,6 +583,34 @@ enum TimeTableUtils {
         return true
     }
 
+    /// HH:mm 的纯格式校验(两位小时+冒号+两位分钟, 不限定数值范围) —
+    /// 与 parsePeriodClock 不同层级: 那个额外校验数值范围(hour<24), 这里只管
+    /// 确认页写入课表前"格式对不对"这一步, 与安卓 Regex("^\\d{2}:\\d{2}$") 一致。
+    private static let hmFormatRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
+
+    private static func matchesHmFormat(_ s: String) -> Bool {
+        let range = NSRange(s.startIndex..., in: s)
+        guard let m = hmFormatRegex.firstMatch(in: s, range: range) else { return false }
+        return m.range == range
+    }
+
+    /// 确认页写入课表前的作息行校验(第一步): 任一栏(开始或结束)为空就拦, 既包括只
+    /// 填了一栏的半填行, 也包括整行全空(新建尚未填写) —— 8378aef 放宽草稿解码后,
+    /// 这类行都能原样存取草稿, 但仍不能被写进课表。
+    /// ← 对齐安卓 JwImportConfigureStage.kt:220 的 emptyRows 校验
+    /// (it.start.isBlank() || it.end.isBlank(), 不区分半填还是全空)。
+    static func firstEmptySlotNode(_ rows: [TimeSlotRow]) -> Int? {
+        rows.first { $0.start.isBlank || $0.end.isBlank }?.node
+    }
+
+    /// 确认页写入课表前的作息行校验(第二步): 格式不是 HH:mm, 或开始不早于结束
+    /// (先后颠倒)。只看单行内部顺序; 跨行相邻顺序由 isTimeSlotOrderValid 另外负责
+    /// (那个只用于拖拽排序合法性判断, 不在写入前这条链上)。
+    /// ← 对齐安卓 JwImportConfigureStage.kt 的 invalidRows 校验。
+    static func firstInvalidSlotNode(_ rows: [TimeSlotRow]) -> Int? {
+        rows.first { !matchesHmFormat($0.start) || !matchesHmFormat($0.end) || $0.start >= $0.end }?.node
+    }
+
     /// The view previews a move without publishing draft changes until this validation succeeds.
     static func canReorderTimeSlot(_ rows: [TimeSlotRow], fromIndex: Int, toIndex: Int,
                                    courses: [CourseEntity] = []) -> Bool {
@@ -878,8 +906,8 @@ enum TimeTableUtils {
         let current = Dictionary(currentRows.map { ($0.node, $0) }, uniquingKeysWith: { _, last in last })
         let incoming = Dictionary(incomingRows.map { ($0.node, $0) }, uniquingKeysWith: { _, last in last })
         let declared = max(current.keys.max() ?? 0, incoming.keys.max() ?? 0)
-        let count = max(declared, requiredNodeCount)
-        guard count > 0 else { return DEFAULT_TIME_JSON }
+        if declared == 0 && requiredNodeCount <= 0 { return DEFAULT_TIME_JSON }
+        let count = max(declared, requiredNodeCount, 1)
 
         func selected(_ incoming: String?, _ current: String?) -> String? {
             incoming.flatMap { $0.isBlank ? nil : $0 } ?? current.flatMap { $0.isBlank ? nil : $0 }
@@ -892,22 +920,31 @@ enum TimeTableUtils {
         }
 
         var rows: [TimeSlotRow] = []
+        // 课前时段(节号 <=0)不在 1...count 内, 原样带过来, 否则导入确认页会丢掉它们。
+        for node in Set(current.keys).union(incoming.keys).filter({ $0 < 1 }).sorted() {
+            let complete: TimeSlotRow? = incoming[node].flatMap { $0.start.isBlank || $0.end.isBlank ? nil : $0 }
+            guard let row = complete ?? current[node] ?? incoming[node] else { continue }
+            rows.append(TimeSlotRow(node: node, start: row.start, end: row.end, edgeClass: row.edgeClass))
+        }
         var next = 0
         for node in 1...count {
+            let edgeClass = incoming[node]?.edgeClass ?? current[node]?.edgeClass
             while next < sourceStarts.count, sourceStarts[next].0 <= node { next += 1 }
             let nextStart = next < sourceStarts.count ? sourceStarts[next].1 : nil
-            let previous = rows.last
+            let previous = rows.last(where: { $0.node >= 1 })
             let start = selected(incoming[node]?.start, current[node]?.start)
             let end = selected(incoming[node]?.end, current[node]?.end)
             if let start = start, let end = end {
-                rows.append(TimeSlotRow(node: node, start: start, end: end))
+                rows.append(TimeSlotRow(node: node, start: start, end: end, edgeClass: edgeClass))
                 continue
             }
 
             let fallback = importedDefault(node: node, previous: previous, standard: defaults[node], nextStart: nextStart)
-            let candidate = TimeSlotRow(node: node, start: start ?? fallback.start, end: end ?? fallback.end)
+            let candidate = TimeSlotRow(node: node, start: start ?? fallback.start, end: end ?? fallback.end,
+                                        edgeClass: edgeClass)
             rows.append(fitsImportedGap(candidate, previous: previous, nextStart: nextStart)
-                        ? candidate : TimeSlotRow(node: node, start: start ?? "", end: end ?? ""))
+                        ? candidate
+                        : TimeSlotRow(node: node, start: start ?? "", end: end ?? "", edgeClass: edgeClass))
         }
         return buildTimeJsonFromRows(rows)
     }

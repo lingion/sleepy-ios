@@ -300,8 +300,13 @@ enum MigrationDatabaseCodec {
                 guard let newTableId = tableIdMap[row.tableId] else { continue }
                 try courseDao.insertInDb(db, toEntity(row).withId(0).withTableId(newTableId))
             }
+            // 草稿记的 targetTableId 是包里的旧课表 ID, 这张表合并落库后换了新自增 ID,
+            // 不跟着改就会在恢复继续草稿时写进别的课表或指向不存在的课表(对齐安卓
+            // JwImportDraftCodec.remapTargetTable + applyMerge 对 import_drafts 的处理)。
             for row in snapshot.importDrafts {
-                try importDraftDao.upsertInDb(db, toEntity(row))
+                var draft = toEntity(row)
+                draft.payloadJson = JwImportDraftCodec.remapTargetTable(draft.payloadJson, tableIds: tableIdMap)
+                try importDraftDao.upsertInDb(db, draft)
             }
             return tableIdMap
         }

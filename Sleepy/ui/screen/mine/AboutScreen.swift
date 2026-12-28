@@ -234,8 +234,6 @@ struct AboutScreen: View {
                         .buttonStyle(SleepyButtonStyle())
                     }
                     Spacer().frame(height: 12)
-
-                    Spacer().frame(height: 32)
                     }
                 }
                 .padding(.horizontal, SettingsLayout.pageInset)

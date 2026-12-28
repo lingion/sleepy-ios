@@ -184,7 +184,7 @@ struct CourseSelectionSheet: View {
     }
 
     private func metadata(_ text: String, icon: AndroidSettingsIcon.Name) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             AndroidSettingsIcon(name: icon, size: 14)
             Text(text).font(SettingsLayout.descriptionStyle)
         }

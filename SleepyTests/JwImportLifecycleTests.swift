@@ -205,6 +205,51 @@ final class JwImportLifecycleTests: XCTestCase {
         XCTAssertTrue(lifecycle.shouldDeleteLateSave("old-save", retainedDraftId: "current-save"))
     }
 
+    // MARK: - 草稿恢复落哪个子页 (← 对齐安卓 JwImportSession.restoreDraft, #575)
+
+    /// 恢复出的 CONFIGURE_CONFIRM 阶段草稿落哪个子页, 只看这份草稿自己是否还指向一张
+    /// 现成课表 —— 调用方(JwImportFlow.restoreIncomingDraftIfNeeded)传的 newTableOnly
+    /// 必须是"这份草稿解析出的 targetTableId == nil", 不能是启动入口所在页面的上下文,
+    /// 否则在添加课程页恢复一份"新建课表"草稿会被错误地送进预览页。
+    func testConfigureConfirmDraftRoutesByItsOwnResolvedTargetNotTheLaunchPage() {
+        var newTableDraft = snapshot
+        newTableDraft.phase = .configureConfirm
+        newTableDraft.targetTableId = nil
+        XCTAssertEqual(JwImportEntryRoute(snapshot: newTableDraft, newTableOnly: true).stage, .configureConfirm)
+
+        var existingTableDraft = snapshot
+        existingTableDraft.phase = .configureConfirm
+        existingTableDraft.targetTableId = 7
+        XCTAssertEqual(JwImportEntryRoute(snapshot: existingTableDraft, newTableOnly: false).stage, .preview)
+    }
+
+    // MARK: - 恢复/继续草稿写入成功后自动关闭添加页 (← 对齐安卓 #575 第二个子提交)
+
+    /// 只有「来自添加课表/添加课程页内的导入方式入口」且确实写入成功, 才自动关闭添加页;
+    /// 取消、保留草稿, 或直接教务导入入口(origin .direct, 没有可关的添加页)都不触发。
+    func testReturnStateClosesTheHostPageOnlyAfterACompletedImportMethodsFlow() {
+        var fromMethods = JwImportReturnState(origin: .importMethods)
+        fromMethods.record(.completed)
+        XCTAssertTrue(fromMethods.didDismiss())
+        // defer 读后复位: 再读一次不会重复触发关闭。
+        XCTAssertFalse(fromMethods.didDismiss())
+    }
+
+    func testReturnStateStaysOpenWhenTheFlowWasCancelledOrKeptAsDraft() {
+        var cancelled = JwImportReturnState(origin: .importMethods)
+        XCTAssertFalse(cancelled.didDismiss(), "没有 record(.completed) 就不该自动关闭")
+
+        var kept = JwImportReturnState(origin: .importMethods)
+        kept.record(.cancelled)
+        XCTAssertFalse(kept.didDismiss())
+    }
+
+    func testReturnStateNeverClosesForADirectEntryWithoutAHostPage() {
+        var direct = JwImportReturnState(origin: .direct)
+        direct.record(.completed)
+        XCTAssertFalse(direct.didDismiss(), "直接教务导入入口没有可关的添加页")
+    }
+
     // MARK: - 排查包导出
 
     private final class ExportCalls {

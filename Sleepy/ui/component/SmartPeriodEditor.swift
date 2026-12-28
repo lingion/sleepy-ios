@@ -6,6 +6,7 @@ import SwiftUI
 
 struct SmartPeriodEditor: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.sleepyUIStyle) private var style
     let config: SmartPeriodConfig
     let onConfigChange: (SmartPeriodConfig) -> Void
     @State private var rejectedChange: SmartPeriodValidationError?
@@ -13,6 +14,8 @@ struct SmartPeriodEditor: View {
     var body: some View {
         let assigns = config.effectiveAssignments()
         let durationAssigns = config.effectivePeriodAssignments()
+        // 经典样式按钮的触控占位已给上下留空; 玻璃按钮填满整个触控高度, 需要自己留间距。
+        let chipRowGap: CGFloat = style == .liquidGlass ? 8 : 0
 
         VStack(spacing: 0) {
             Group {
@@ -21,7 +24,7 @@ struct SmartPeriodEditor: View {
                     .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, SettingsLayout.headerGap)
+                    .padding(.bottom, 12)
 
                 // 每节时长 + 总节数
                 HStack(spacing: 8) {
@@ -36,7 +39,7 @@ struct SmartPeriodEditor: View {
                         updateConfig({ var c = config; c.totalPeriods = newN; return c }())
                     }
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
 
                 // 第一节开始时间
                 TimePickerField(value: config.startTime,
@@ -64,7 +67,7 @@ struct SmartPeriodEditor: View {
                         updateConfig({ var c = config; c.durations = config.durations + [DurationOption(minutes: 60, isLong: true)]; return c }())
                     }
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, chipRowGap)
 
                 // ===== Duration 分组区 ===== ← 原版本 L135-175
                 if !config.durations.isEmpty {
@@ -72,7 +75,7 @@ struct SmartPeriodEditor: View {
                         .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, SettingsLayout.headerGap)
+                        .padding(.bottom, 12)
 
                     ForEach(Array(config.durations.enumerated()), id: \.offset) { groupIdx, dur in
                         DurationGroupSection(
@@ -112,7 +115,7 @@ struct SmartPeriodEditor: View {
                         updateConfig({ var c = config; c.breaks = config.breaks + [BreakOption(minutes: 30, isLong: true)]; return c }())
                     }
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, chipRowGap)
 
                 // ===== Break 分组区 =====
                 if !config.breaks.isEmpty {
@@ -120,7 +123,7 @@ struct SmartPeriodEditor: View {
                         .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, SettingsLayout.headerGap)
+                        .padding(.bottom, 12)
 
                     ForEach(Array(config.breaks.enumerated()), id: \.offset) { groupIdx, br in
                         BreakGroupSection(
@@ -156,12 +159,12 @@ struct SmartPeriodEditor: View {
 
             // ===== 预览 =====
             Group {
-                Spacer().frame(height: 16)
+                Spacer().frame(height: 12)
                 Text(L10n.format("preview"))
                     .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, SettingsLayout.headerGap)
+                    .padding(.bottom, 12)
                 PreviewList(config: config, assigns: assigns)
             }
         }
@@ -258,7 +261,7 @@ private struct AssignmentGroupSection: View {
     let onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             // Header ← 原版本 Row(无 spacedBy,间距0): color chip + 名称(weight(1f)) + 显式 8dp Spacer + 分钟数 + 删除
             HStack(spacing: 0) {
                 // 颜色 chip
@@ -301,7 +304,7 @@ private struct AssignmentGroupSection: View {
         .padding(12)
         .background(colors.surfaceContainerLow)
         .cornerRadius(SleepyShapes.medium)
-        .padding(.vertical, 6)
+        .padding(.bottom, 12)
     }
 
     private var positionGrid: some View {
@@ -407,7 +410,7 @@ private struct PreviewList: View {
                 .font(SleepyTypography.bodyLarge)
                 .foregroundColor(colors.onSurfaceVariant)
         } else {
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, slot in
                     // ← 原版本 L469-476 durationLabel: 已分配 period 追加 " · N 分钟 长/短课时"
                     let durationLabel: String = {

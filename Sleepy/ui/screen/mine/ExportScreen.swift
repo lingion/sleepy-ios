@@ -13,6 +13,9 @@ import UIKit
 
 struct ExportScreen: View {
     @Environment(\.localWakeUpColors) private var colors
+    // ← Android SettingsLayout.isGlasmioSettings: 经典 Material 分组条目全靠自身纵向内距分隔,
+    //   不画分隔线; 仅玻璃(Glasmio)分组条目内置顶分隔线。对应 iOS 经典/液态玻璃两态。
+    @Environment(\.sleepyUIStyle) private var style
     @ObservedObject var viewModel: ScheduleViewModel
     let onDismiss: () -> Void
 
@@ -38,7 +41,8 @@ struct ExportScreen: View {
         let effectiveId = exportPeriodTableId != nil ? nil : (exportTableId ?? state.selectedTableId)
         let table = state.tables.first { $0.id == effectiveId }
         let selectedPeriodTable = allPeriodTables.first { $0.id == exportPeriodTableId }
-        let courseCount = effectiveId == state.selectedTableId ? state.courses.count :
+        // ← 对齐安卓 #566: 按课程名合并计数, 不是安排行数, 与我的页门数口径一致。
+        let courseCount = effectiveId == state.selectedTableId ? groupCoursesForList(state.courses).count :
             (pinnedCourseCount?.id == effectiveId ? pinnedCourseCount?.count : nil)
 
         VStack(spacing: 0) {
@@ -122,24 +126,28 @@ struct ExportScreen: View {
                                                 tableName: effective.name, startDate: effective.startDate,
                                                 maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
                                                 timeJson: effective.timeJson, courses: snapshot.courses,
-                                                periodTable: snapshot.periodTable.map {
-                                                    SleepyNativeExporter.PeriodTableExport(
-                                                        id: $0.id, name: $0.name,
-                                                        nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson)
-                                                })
+                                                // periodExport 按当天生效作息解析, 对齐安卓
+                                                // ExportSource.periodTable.timeJson = it.effectiveTimeJson(date)。
+                                                periodTable: snapshot.periodExport)
                                             shareSheet = ShareItem(text: link, subject: effective.name, url: nil)
                                             snackMessage = L10n.format("export_copied_hint")
                                         } catch {
-                                            snackMessage = L10n.format("export_failed")
+                                            // ← 对齐安卓 #566: 课表超出链接容量时提示改用文件分享, 不与其它失败共用泛化文案。
+                                            snackMessage = L10n.format(ExportLinkFailure.messageKey(for: error))
                                         }
                                     }
-                                    SettingsRowDivider()
+                                    // ← ExportScreen.kt ExportItem 经典分支不画分隔线, 只有玻璃分支靠自带顶分隔线。
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "star",
                                                title: L10n.format("settings_export_native_file_title"),
                                                subtitle: L10n.format("settings_export_native_file_sub"),
                                                id: "export_native_row") {
                                         guard let snapshot = snapshotForExport(table.id) else { return }
-                                        let table = snapshot.table
+                                        // 对齐安卓 ExportScreen.kt(source.table): 按当天生效的作息水合,
+                                        // 与同页网页链接/分享文本/JSON/ICS 四个条目同一基准。
+                                        let table = snapshot.effectiveTable
                                         // MIME 用 text/plain 规避 ImportReceiverActivity MIME 收窄问题(调查报告 P3)
                                         exportFile(displayName: table.name,
                                                    ext: "sleepy", mime: "text/plain",
@@ -148,14 +156,13 @@ struct ExportScreen: View {
                                                        maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
                                                        timeJson: table.timeJson, courses: snapshot.courses,
                                                        // issue#40 §6: 绑定了独立时间节次表时携带 P 区块(共享关系可往返)
-                                                       periodTable: snapshot.periodTable.map {
-                                                           SleepyNativeExporter.PeriodTableExport(
-                                                               id: $0.id, name: $0.name,
-                                                               nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson)
-                                                       }, importSourceJson: table.importSourceJson,
+                                                       // periodExport 同样按当天生效作息解析。
+                                                       periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson))
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "square.and.arrow.up",
                                                title: L10n.format("export_share_title"),
                                                subtitle: L10n.format("export_share_subtitle"),
@@ -163,19 +170,20 @@ struct ExportScreen: View {
                                         // ← shareText: sleepy-v1 文本(【来自Sleepy】包裹), 与原实现
                                         //   SleepyNativeExporter.exportShareText 同构(不再用 WakeUp URL JSON)
                                         guard let snapshot = snapshotForExport(table.id) else { return }
-                                        let period = snapshot.periodTable
                                         let effective = snapshot.effectiveTable
                                         shareSheet = ShareItem(text: SleepyNativeExporter.exportShareText(
                                                     tableName: effective.name, startDate: effective.startDate,
                                                     maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
                                                     timeJson: effective.timeJson, courses: snapshot.courses,
-                                                    periodTable: period.map { .init(id: $0.id, name: $0.name,
-                                                        nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson) }, importSourceJson: table.importSourceJson,
+                                                    // periodExport 同样按当天生效作息解析。
+                                                    periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson),
                                                     subject: effective.name, url: nil)
                                         snackMessage = L10n.format("export_copied_hint")
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "curlybraces",
                                                title: L10n.format("export_json_title"),
                                                subtitle: L10n.format("export_json_subtitle"),
@@ -197,7 +205,9 @@ struct ExportScreen: View {
                                                id: "export_calendar_import_row") {
                                         openCalendarImport(tableId: table.id)
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "calendar",
                                                title: L10n.format("export_ics_title"),
                                                subtitle: L10n.format("export_ics_subtitle"),
@@ -215,7 +225,9 @@ struct ExportScreen: View {
                                             snackMessage = L10n.format("export_failed")
                                         }
                                     }
-                                    SettingsRowDivider()
+                                    if style == .liquidGlass {
+                                        SettingsRowDivider()
+                                    }
                                     ExportItem(icon: "sparkles",
                                                title: L10n.format("export_xiaoai_title"),
                                                subtitle: L10n.format("export_xiaoai_subtitle"),
@@ -325,7 +337,7 @@ struct ExportScreen: View {
         pinnedCourseCount = nil
         guard exportPeriodTableId == nil, let id = exportTableId, id != state.selectedTableId,
               let snapshot = try? viewModel.loadExportSnapshot(tableId: id) else { return }
-        pinnedCourseCount = (id, snapshot.courses.count)
+        pinnedCourseCount = (id, groupCoursesForList(snapshot.courses).count)
     }
 
     // v1.0.62 B6 ← 原版本 launchXiaoaiImport: 小爱课程表一键导入。
@@ -430,8 +442,9 @@ private struct ExportTablePickerSheet: View {
                     }
                     // ---- 横向分隔线(仅存在作息表时) ----
                     if !periodTables.isEmpty {
+                        // ← 对齐安卓 #574: 分隔线上下内距 8 改 4。
                         SettingsRowDivider(inset: 0)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 4)
                     }
                     // ---- 下半: 全部作息表 ----
                     ForEach(periodTables) { pt in
@@ -480,8 +493,11 @@ private struct PickerRow: View {
                         .foregroundColor(colors.primary)
                 }
             }
-            .padding(.vertical, 10)
+            // ← 对齐安卓 #574: 垂直内距 10 改 8, 补最小触控高 48dp(安卓 heightIn(min).padding()
+            //   顺序= 48 已含内距, 这里先内距再 frame(minHeight) 对应同一顺序)。
+            .padding(.vertical, 8)
             .padding(.horizontal, 8)
+            .frame(minHeight: 48)
             .background(isSelected ? colors.primaryContainer : colors.surfaceContainer)
             .cornerRadius(SleepyShapes.small)
         }

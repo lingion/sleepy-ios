@@ -188,7 +188,17 @@ enum SleepyNativeFormat {
 
     /// 导出端转义 8 字符: \ | " \n \t < { ( — 逐 UTF-16 码元(Kotlin String 迭代口径)。
     static func escape(_ s: String) -> String {
-        let units = Array(s.utf16)
+        // ← 对齐安卓 escape(): 回车会被导入端 linesJava 当作换行切断整行(§ linesJava 注释),
+        //   先把 \r\n / 孤立 \r 归一成 \n 再转义, 不引入旧版本不认识的新转义符。
+        //   若在此之前就地转义, 裸 \r 会原样写进导出文本, 再次导入时整行被错误切断。
+        let normalized: String
+        if s.utf16.contains(0x0D) {
+            normalized = s.replacingOccurrences(of: "\r\n", with: "\n")
+                          .replacingOccurrences(of: "\r", with: "\n")
+        } else {
+            normalized = s
+        }
+        let units = Array(normalized.utf16)
         if !units.contains(where: { RESERVED_UNITS.contains($0) }) { return s }
         var out: [UInt16] = []
         out.reserveCapacity(units.count + 8)
@@ -360,18 +370,30 @@ enum SleepyNativeFormat {
         return f.string(from: monday)
     }
 
-    /// `S` / `S-E` → (startNode, endNode); 形状非法 → nil
+    /// 课前时段节号的下界(0、-1、... 为课前); 更小的值按坏数据处理(← 对齐安卓 #566)。
+    static let MIN_EDGE_NODE = -30
+
+    /// \d 而非 [0-9]: 系统正则引擎(ICU)的 \d 含全角等 Unicode 数字, 与安卓设备上的 \d 同口径;
+    /// 数值由 kotlinInt 换算(Int() 不认全角数字)。显式正号沿用本端既有的宽松读法。
+    private static let NODE_SPAN_RE = try! NSRegularExpression(
+        pattern: "^([+-]?\\d+)\\s*(?:[-–]\\s*([+-]?\\d+))?$")
+
+    /// `S` / `S-E`(短横线 – 等同 -, 节号可为 0 或负数) → (startNode, endNode); 形状非法 → nil。
+    /// (← 对齐安卓 #566 课前时段节次往返: 原按 "-"/"–" 切分的写法无法表示负数节号本身,
+    /// 一律当形状非法丢弃, 导出的课前时段在导入时全部失落; 现改用与安卓同构的正则。)
     static func parseNodeSpan(_ s: String) -> (Int, Int)? {
         let t = trimJava(s)
         if t.isEmpty { return nil }
-        let parts = t.components(separatedBy: CharacterSet(charactersIn: "-–"))
-        switch parts.count {
-        case 1: return kotlinInt(parts[0]).map { ($0, $0) }
-        case 2:
-            guard let a = kotlinInt(parts[0]), let b = kotlinInt(parts[1]) else { return nil }
-            return (a, b)
-        default: return nil
+        let full = NSRange(t.startIndex..<t.endIndex, in: t)
+        guard let m = NODE_SPAN_RE.firstMatch(in: t, range: full) else { return nil }
+        func group(_ i: Int) -> String? {
+            guard m.range(at: i).location != NSNotFound, let r = Range(m.range(at: i), in: t) else { return nil }
+            return String(t[r])
         }
+        guard let startStr = group(1), let start = kotlinInt(startStr) else { return nil }
+        guard let endStr = group(2) else { return (start, start) }
+        guard let end = kotlinInt(endStr) else { return nil }
+        return (start, end)
     }
 
     // MARK: - 周次

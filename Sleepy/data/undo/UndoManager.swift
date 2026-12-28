@@ -12,6 +12,10 @@ struct UndoSnapshot {
     var defaultTableId: Int64?
     /// 本步改动过的调休映射(存在偏好里); 恢复时写回, 空数组表示清除。
     var holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
+    /// 对齐安卓 #566 撤回与重做删除课表时一并恢复当前课表: 拍摄本步时的
+    /// "当前课表"偏好值。只有在恢复到这一步会让该表重新出现、或让眼下的
+    /// 当前课表消失时才会被用来改写偏好, 否则保留用户之后的切表。
+    var currentTableId: Int64?
 }
 
 /// 两栈在某一时刻的副本, 供放弃未保存草稿时原样放回。
@@ -110,7 +114,8 @@ final class UndoManager: ObservableObject {
         courses: [CourseEntity],
         defaultTableId: Int64?,
         periodTables: [PeriodTableEntity] = [],
-        holidayTransfers: [Int64: [HolidayTransferEntry]] = [:]
+        holidayTransfers: [Int64: [HolidayTransferEntry]] = [:],
+        currentTableId: Int64? = nil
     ) {
         lock.lock()
         guard !isRestoring, depthLimit != 0 else { lock.unlock(); return }
@@ -125,7 +130,8 @@ final class UndoManager: ObservableObject {
         }
         undoStack.append(UndoSnapshot(periodTables: periodTables, tables: tables,
                                      courses: courses, defaultTableId: defaultTableId,
-                                     holidayTransfers: holidayTransfers))
+                                     holidayTransfers: holidayTransfers,
+                                     currentTableId: currentTableId))
         Self.trim(&undoStack, to: depthLimit)
         lock.unlock()
         notifyChange()

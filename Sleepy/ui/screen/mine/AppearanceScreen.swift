@@ -355,7 +355,7 @@ private struct SystemThemeCard: View {
                     .frame(width: 56, height: 56)
                     .background(colors.primaryContainer)
                     .cornerRadius(SleepyShapes.large)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.format("theme_system"))
                         .font(SettingsLayout.itemStyle)
                         .foregroundColor(colors.onSurface)

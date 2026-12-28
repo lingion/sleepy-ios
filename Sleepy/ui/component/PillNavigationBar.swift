@@ -8,7 +8,7 @@
 //   if (dock) DockNavigationBar(...) else Box(...) 同构。
 //
 //   NavDockSpec(逐行对齐,1:1):
-//     horizontalMargin = 16pt  bottomFloat = 12pt  capsuleHeight = 64pt
+//     horizontalMargin = 16pt  bottomFloat = 12pt  capsuleHeight = 70pt(#536)
 //     itemSeat = 56pt  itemGap = 4pt  innerPad = 8pt
 //   形态常量(DockSpec / DockedSpec)集中放一处,改动单点。
 //
@@ -91,15 +91,16 @@ struct PillNavItemData: Identifiable {
 enum DockSpec {
     static let horizontalMargin: CGFloat = 16   // 左右距屏幕边缘
     static let bottomFloat: CGFloat = 12        // 胶囊底边悬于手势条上方的高度
-    static let capsuleHeight: CGFloat = 64      // 胶囊本体高(icon+label 双行)
+    static let capsuleHeight: CGFloat = 70      // 胶囊本体高(icon+label 双行, #536 加厚)
     static let itemSeat: CGFloat = 56           // 每 tab 座位宽(≥48pt 触摸目标)
     static let itemGap: CGFloat = 4             // 座位间距
     static let innerPad: CGFloat = 8            // 胶囊内边距
 
-    // 悬浮 thumb:56×52pt y=6pt → 完整罩住图标+文字(座位内容高 ~40,上下各留 6pt 呼吸)
+    // 悬浮 thumb:56×56pt y=7pt → 完整罩住图标+文字(座位内容高 ~40,上下各留 8pt 呼吸,
+    // #536: capsuleHeight 64→70 同步调整,座位内容垂直居中于 70pt → 内容顶 15pt)
     static let thumbWidth: CGFloat = 56
-    static let thumbHeight: CGFloat = 52
-    static let thumbYOffset: CGFloat = 6
+    static let thumbHeight: CGFloat = 56
+    static let thumbYOffset: CGFloat = 7
     static let iconSize: CGFloat = 24           // ← 原 24dp(贴底用 20dp)
     static let iconSpacer: CGFloat = 2          // 图标 → label 间距
     static let labelFontSize: CGFloat = 11      // labelSmall 默认 11pt
@@ -395,7 +396,7 @@ private struct DockedBar: View {
 /// iOS 26 floating tab bar 语义(v1.0.45 ff66ddd/351436d/5209767/0d7d4f6):
 ///   - 64pt 玻璃胶囊 + 16pt 水平边距 + 12pt 底部悬于手势条
 ///   - 总宽定值 itemSeat*count + itemGap*(count-1) + innerPad*2(居中,非全宽)
-///   - 选中色块 56×52pt y=6pt → 完整罩住图标+文字
+///   - 选中色块 56×56pt y=7pt → 完整罩住图标+文字(#536)
 ///   - 图标 24pt + spacer 2pt + labelSmall 整座位单色 lerp(不分字符)
 ///   - 选中色 = onSecondaryContainer(背景 secondaryContainer)
 ///   - shadow radius 12 y 4 black 0.2 + Material.ultraThinMaterial + 0.86 tint
@@ -438,7 +439,7 @@ private struct FloatingBar: View {
         return HStack(spacing: 0) {
             Spacer(minLength: 0)
             ZStack(alignment: .topLeading) {
-                // 选中色块 — 56×52pt y=6pt → 完整罩住图标+label
+                // 选中色块 — 56×56pt y=7pt → 完整罩住图标+label(#536)
                 RoundedRectangle(cornerRadius: DockSpec.thumbHeight / 2)
                     .fill(Color.clear)
                     .frame(width: DockSpec.thumbWidth, height: DockSpec.thumbHeight)

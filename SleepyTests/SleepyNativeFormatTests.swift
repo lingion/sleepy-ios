@@ -91,6 +91,13 @@ final class SleepyNativeFormatTests: XCTestCase {
         XCTAssertTrue(SleepyNativeFormat.escape("a\nb").contains("\\n"))
     }
 
+    /// ← 对齐安卓 #566 导出换行归一: \r\n 与孤立 \r 在转义前先并入 \n,
+    /// 往返后不得残留 \r(否则 linesJava 会把该字段再切断成两行)。
+    func testEscapeNormalizesCarriageReturnsBeforeEscaping() {
+        XCTAssertEqual("a\nb\nc", SleepyNativeFormat.unescape(SleepyNativeFormat.escape("a\r\nb\rc")))
+        XCTAssertFalse(SleepyNativeFormat.escape("a\rb").utf16.contains(0x0D))
+    }
+
     func testUnescapeNAndTPairs() {
         XCTAssertEqual("a\nb", SleepyNativeFormat.unescape("a\\nb"))
         XCTAssertEqual("a\tb", SleepyNativeFormat.unescape("a\\tb"))

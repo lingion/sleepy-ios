@@ -155,6 +155,60 @@ final class UndoRepositoryHistoryTests: XCTestCase {
         XCTAssertEqual(try repo.getDefaultTable()?.id, b)
     }
 
+    /// ← 对齐安卓 deletingTheDefaultTableHandsDefaultAndCurrentToTheNewestRemaining:
+    /// 删的是默认表且恰为当前表时, 默认表与当前课表偏好都要同步交给继任表,
+    /// 不依赖调用方(界面层)另行处理。
+    func testDeletingTheDefaultTableHandsDefaultAndCurrentToTheNewestRemaining() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        _ = try repo.insertTable(TimeTableEntity(name: "乙较旧", startDate: "2026-09-07", createdAt: 1))
+        let c = try repo.insertTable(TimeTableEntity(name: "丙较新", startDate: "2026-09-07", createdAt: 2))
+        AppPrefs.shared.setCurrentTableId(a)
+        defer { AppPrefs.shared.clearCurrentTableId() }
+        try repo.deleteTable(a)
+        XCTAssertEqual(try repo.getDefaultTable()?.id, c)
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), c)
+    }
+
+    /// ← 对齐安卓 undoingACurrentTableDeletionReselectsItAndRedoHandsOverAgain:
+    /// 撤回删除当前课表后, 当前课表偏好要跟着这张表一起回来; 取消撤回时再还给继任表。
+    func testUndoingACurrentTableDeletionReselectsItAndRedoHandsOverAgain() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        let b = try repo.insertTable(TimeTableEntity(name: "乙", startDate: "2026-09-07"))
+        AppPrefs.shared.setCurrentTableId(a)
+        defer { AppPrefs.shared.clearCurrentTableId() }
+        try repo.deleteTable(a)
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), b)
+        XCTAssertTrue(try repo.restoreLastSnapshot())
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), a)
+        XCTAssertEqual(try repo.getDefaultTable()?.id, a)
+        XCTAssertTrue(try repo.redoLastUndo())
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), b)
+    }
+
+    /// ← 对齐安卓 ScheduleRepository.deleteTable: 删除的是当前课表但不是默认表时,
+    /// 当前课表偏好也要换到库里现有的默认表, 不止是"删的恰好是默认表"这一种情形
+    /// 才更新当前表 — 这正是旧实现漏掉的分支。
+    func testDeletingTheCurrentNonDefaultTableHandsCurrentToTheExistingDefault() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        let b = try repo.insertTable(TimeTableEntity(name: "乙", startDate: "2026-09-07"))
+        AppPrefs.shared.setCurrentTableId(b)
+        defer { AppPrefs.shared.clearCurrentTableId() }
+        try repo.deleteTable(b)
+        XCTAssertEqual(try repo.getDefaultTable()?.id, a, "甲本就是默认表, 删除乙不应改变默认表")
+        XCTAssertEqual(AppPrefs.shared.getCurrentTableId(), a, "删的是当前表(乙), 当前课表偏好要交给现有默认表(甲)")
+    }
+
+    /// ← 对齐安卓 ScheduleRepository.deleteTable: 删掉最后一张课表(当前且默认)后,
+    /// 库里已没有默认表可接, 当前课表记录要清空, 不能残留指向已删 id。
+    func testDeletingTheLastTableClearsTheCurrentTableRecord() throws {
+        let a = try repo.insertTable(TimeTableEntity(name: "甲", startDate: "2026-09-07", isDefault: true))
+        AppPrefs.shared.setCurrentTableId(a)
+        defer { AppPrefs.shared.clearCurrentTableId() }
+        try repo.deleteTable(a)
+        XCTAssertNil(try repo.getDefaultTable())
+        XCTAssertNil(AppPrefs.shared.getCurrentTableId(), "删的是最后一张表, 当前课表记录要清空")
+    }
+
     func testUndoApplyFailureRollsBackDatabaseAndKeepsBothHistoryStacks() throws {
         try seedThreeActions()
         XCTAssertTrue(try repo.restoreLastSnapshot())

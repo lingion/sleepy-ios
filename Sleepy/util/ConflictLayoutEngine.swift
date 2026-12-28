@@ -507,22 +507,40 @@ enum ConflictLayoutEngine {
     }
 
     /**
-     * 冲突深度闸门(v7.10.9) — 同一天同一冲突区域最多 2 栏,第三层禁止存在。
-     * 返回超出 2 栏的 day 集合(空集 = 合法)。
+     * 至少有一周的重叠层数超过默认显示层数(2 层)的星期, 升序(← 安卓
+     * ConflictLayoutEngine.kt daysWithHiddenLayers)。导入前用来提示,
+     * 传入的课程可以还没有 id。
+     *
+     * 按周逐一核验: 收集候选课可能同时出现的全部周次(某课的显式周次列表, 或任一候选课
+     * 的首周/次周, 覆盖单双周场景), 只要有一周实际同时上课的课程里有簇的图层数超过 2,
+     * 这一天就算数 —— 不看单双周/指定周次/真实时间是否错开, 也不管学期前后半段
+     * (startWeek/endWeek)彼此是否同时上课, 都不会被误判为冲突。
      */
-    static func daysExceedingTwoLanes(_ courses: [CourseEntity]) -> Set<Int> {
-        let byDay = Dictionary(grouping: courses, by: { $0.day })
-        var out = Set<Int>()
+    static func daysWithHiddenLayers(_ courses: [CourseEntity], timeJson: String? = nil) -> [Int] {
+        // 预览阶段的候选课全部 id==0 —— chainGroups 按 id 从剩余课里摘除本层成员,
+        // 重复 id 会把同批候选课误判成同一门课而被整体摘除。先按出现顺序重新编号
+        // (1...N, 只在本函数内部使用, 不回写调用方数据), 对齐安卓
+        // `courses.mapIndexed { index, course -> course.copy(id = index + 1L) }`。
+        var renumbered = courses
+        for i in renumbered.indices { renumbered[i].id = Int64(i) + 1 }
+        let byDay = Dictionary(grouping: renumbered, by: { $0.day })
+        var flaggedDays: [Int] = []
         for (day, dayCourses) in byDay {
-            let sorted = dayCourses.sorted {
-                if $0.startNode != $1.startNode { return $0.startNode < $1.startNode }
-                if $0.step != $1.step { return $0.step < $1.step }
-                return $0.id < $1.id
+            // 同时上课的一组课, 必在其中某门课的首周、次周(单双周)或列出的周次里同时出现
+            var weeks = Set<Int>()
+            for c in dayCourses {
+                weeks.formUnion(c.explicitWeeks() ?? [])
+                weeks.insert(c.startWeek)
+                weeks.insert(c.startWeek + 1)
             }
-            let maxLanes = mergeOverlapping(sorted).map { chainGroups($0).count }.max() ?? 0
-            if maxLanes > 2 { out.insert(day) }
+            let hasHiddenLayer = weeks.contains { week in
+                let activeThisWeek = dayCourses.filter { $0.inWeek(week) }
+                return findClusters(activeThisWeek, timeJson: timeJson)
+                    .contains { hiddenLayerCount(chainGroups($0.courses).count) > 0 }
+            }
+            if hasHiddenLayer { flaggedDays.append(day) }
         }
-        return out
+        return flaggedDays.sorted()
     }
 
     /// 簇键公式唯一真值(v7.10.16p) — "day:startNode:step"(锚课三元组)。
