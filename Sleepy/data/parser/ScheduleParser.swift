@@ -710,6 +710,7 @@ enum ScheduleParser {
             let teacher: String, room: String, note: String
             let firstDate: Date, lastDate: Date, interval: Int
             let ownStart: String, ownEnd: String
+            let fixedDate: String?, weeksMarker: String
         }
 
         // 换行统一为 LF 并整体反折行(RFC 5545 §3.1: 换行后接空格或制表符是续行)
@@ -738,6 +739,10 @@ enum ScheduleParser {
             let description = unescapeIcs(extractIcsField(block, "DESCRIPTION") ?? "")
             let descLines = description.components(separatedBy: "\n")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
+            // ← 安卓 v1.1.3 #566: 新版教师恒走 X-SLEEPY-TEACHER(即使为空串也算"已声明",
+            // 不再退回启发式); 旧版(无此字段, 含本端历史导出与 WakeUp/NEU)按 DESCRIPTION
+            // 省略空教室/空教师行的老启发式兼容。
+            let xTeacher = extractIcsField(block, "X-SLEEPY-TEACHER").map(unescapeIcs)
 
             // WakeUp 与 Sleepy: DESCRIPTION="第X - Y节\n教室\n教师[\nHH:mm-HH:mm]"; 旧 Sleepy: "老师：X"
             let nodeFirst = extractIcsNode(normalizeFullWidth(descLines.first ?? "")) != nil
@@ -752,7 +757,11 @@ enum ScheduleParser {
 
             var teacher = ""
             var room = ""
-            if nodeFirst && fields.count == 1 {
+            if let xTeacher = xTeacher {
+                // 新版字段已声明教师(可能为空串), LOCATION 本就是导出时写的原始教室值
+                teacher = xTeacher
+                room = location
+            } else if nodeFirst && fields.count == 1 {
                 // 旧版导出只剩一行时靠 LOCATION 判断它是教室还是教师
                 let line = fields[0]
                 if !location.isEmpty && (location == line || location.hasPrefix(line + " ")) {
@@ -770,7 +779,7 @@ enum ScheduleParser {
                 }
                 room = fields.first ?? ""
             }
-            if room.isEmpty {
+            if xTeacher == nil, room.isEmpty {
                 if !location.isEmpty && !teacher.isEmpty && location.hasSuffix(teacher) {
                     room = String(location.dropLast(teacher.count)).trimmingCharacters(in: .whitespaces)
                 } else {
@@ -789,9 +798,26 @@ enum ScheduleParser {
                 continue
             }
 
+            // issue#55: 自定义时间 — 新版看 X-SLEEPY-OWN-TIME(取 DTSTART/DTEND 的钟点),
+            // 旧版看 DESCRIPTION 里的 "HH:mm-HH:mm" 行
+            let ownFlag = (extractIcsField(block, "X-SLEEPY-OWN-TIME") ?? "") == "TRUE"
+            func clockFromField(_ name: String) -> String {
+                guard let raw = extractIcsField(block, name) else { return "" }
+                let afterT: Substring
+                if let tIdx = raw.firstIndex(of: "T") { afterT = raw[raw.index(after: tIdx)...] } else { afterT = raw[...] }
+                let t = String(afterT.prefix(4))
+                guard t.range(of: #"^([01]\d|2[0-3])[0-5]\d$"#, options: .regularExpression) != nil else { return "" }
+                return "\(t.prefix(2)):\(t.suffix(2))"
+            }
+            let ownStart = ownFlag ? clockFromField("DTSTART") : (ownTimeMatch.flatMap { group($0, ownTimeLine, 1) } ?? "")
+            let ownEnd = ownFlag ? clockFromField("DTEND") : (ownTimeMatch.flatMap { group($0, ownTimeLine, 2) } ?? "")
+
             // 作息收割: NEU 走块模型整表重建(buildNeuTimetable), 不逐事件合并;
             // 非 NEU (如 WakeUp 导出带 DESCRIPTION 第X-Y节) 保留逐事件收割。
-            if !isNeuIcs { harvestNodeTimes(block, startNode, step, &nodeTimes) }
+            // ownTime/无真实作息(X-SLEEPY-NO-TIME)的事件钟点不是真实节次边界, 不得收割。
+            if !isNeuIcs, !ownFlag, (extractIcsField(block, "X-SLEEPY-NO-TIME") ?? "") != "TRUE" {
+                harvestNodeTimes(block, startNode, step, &nodeTimes)
+            }
 
             let rrule = extractIcsField(block, "RRULE") ?? ""
             let interval = rrule.contains("INTERVAL=2") ? 2 : 1
@@ -814,15 +840,19 @@ enum ScheduleParser {
             weekSpan -= weekSpan % interval
             let lastOccurrence = Calendar.isoAddDays(dtstart, weekSpan * 7)
 
-            let ownStart = ownTimeMatch.flatMap { group($0, ownTimeLine, 1) } ?? ""
-            let ownEnd = ownTimeMatch.flatMap { group($0, ownTimeLine, 2) } ?? ""
-
             let note = unescapeIcs(extractIcsField(block, "X-SLEEPY-NOTE") ?? "")
+            // ← 安卓 v1.1.3 #566: 固定日期/指定周次标记, 空白或非法日期视为未声明
+            let fixedDate: String? = extractIcsField(block, "X-SLEEPY-FIXED-DATE").map(unescapeIcs).flatMap { raw -> String? in
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                return CourseOccurrences.parseDate(trimmed) != nil ? trimmed : nil
+            }
+            let weeksMarker = unescapeIcs(extractIcsField(block, "X-SLEEPY-WEEKS") ?? "")
 
             events.append(Event(name: summary, day: day, startNode: startNode, step: step,
                                 teacher: teacher, room: room, note: note,
                                 firstDate: dtstart, lastDate: lastOccurrence, interval: interval,
-                                ownStart: ownStart, ownEnd: ownEnd))
+                                ownStart: ownStart, ownEnd: ownEnd,
+                                fixedDate: fixedDate, weeksMarker: weeksMarker))
         }
 
         let header = text.components(separatedBy: "BEGIN:VEVENT").first ?? ""
@@ -839,20 +869,28 @@ enum ScheduleParser {
             return empty
         }
 
-        // 锚点 → 周数编号基准。本应用导出的日历头带学期第一周周一, 用它保住周号与单双周;
-        // 没有该字段或它晚于最早事件时, 退回最早 DTSTART 所在周的周一。
+        // 锚点 → 周数编号基准。新版字段 X-SLEEPY-START-DATE(安卓 v1.1.3 #566 起本端导出同名)
+        // 一经声明即直接采信(与安卓 anchor = (declaredStart ?: ...).with(MONDAY) 对齐);
+        // 旧版字段 X-SLEEPY-STARTDATE(本端历史导出)保留原有"declared <= 最早事件所在周"护栏,
+        // 行为不变, 不让旧文件回导结果变差。
         var anchor = Calendar.isoMondayOfWeek(events.map { $0.firstDate }.min()!)
-        if let raw = extractIcsField(header, "X-SLEEPY-STARTDATE"),
-           let declared = parseIcsDate(String(raw.prefix(8))),
-           Calendar.isoMondayOfWeek(declared) <= anchor {
+        if let raw = extractIcsField(header, "X-SLEEPY-START-DATE"),
+           let declared = isoDashDate(raw) {
+            anchor = Calendar.isoMondayOfWeek(declared)
+        } else if let raw = extractIcsField(header, "X-SLEEPY-STARTDATE"),
+                  let declared = parseIcsDate(String(raw.prefix(8))),
+                  Calendar.isoMondayOfWeek(declared) <= anchor {
             anchor = Calendar.isoMondayOfWeek(declared)
         }
 
-        // 按 (课名,星期,节次,教师,备注) 聚合各周区间 — room 不进键:
+        // 按 (课名,星期,节次,教师,备注,固定日期,指定周次标记) 聚合各周区间 — room 不进键:
         // WakeUp 会把"每周换教室的同一门课"拆成多条 VEVENT,若 room 进键会把同一时段拆成
         // 两组各自"同奇偶间距2"的散周 → 被误判成两个假单双周(实证: 24sp 管理心理学)。
         // room 变化交给散周 room-run 合并处理。
-        struct SlotKey: Hashable { let name: String, day: Int, node: Int, step: Int, teacher: String, note: String }
+        struct SlotKey: Hashable {
+            let name: String, day: Int, node: Int, step: Int, teacher: String, note: String
+            let fixedDate: String?, weeksMarker: String
+        }
         var groups: [SlotKey: [(Int, Int, String, Int)]] = [:]   // (startW, endW, room, interval)
         var groupOrder: [SlotKey] = []
         // issue#55: 同组事件来自同一课程实体, ownTime 时间恒一致 — 取首个非空即可
@@ -860,7 +898,8 @@ enum ScheduleParser {
         func weekOf(_ d: Date) -> Int { Calendar.isoDaysBetween(anchor, d) / 7 + 1 }
         for e in events {
             let key = SlotKey(name: e.name, day: e.day, node: e.startNode, step: e.step,
-                              teacher: e.teacher, note: e.note)
+                              teacher: e.teacher, note: e.note,
+                              fixedDate: e.fixedDate, weeksMarker: e.weeksMarker)
             if groups[key] == nil { groupOrder.append(key) }
             groups[key, default: []].append((weekOf(e.firstDate), weekOf(e.lastDate), e.room, e.interval))
             if !e.ownStart.isEmpty && !e.ownEnd.isEmpty && groupOwnTime[key] == nil {
@@ -869,7 +908,8 @@ enum ScheduleParser {
         }
 
         var courses: [CourseEntity] = []
-        func emit(_ key: SlotKey, _ startWeek: Int, _ endWeek: Int, _ type: Int, _ room: String) {
+        func emit(_ key: SlotKey, _ startWeek: Int, _ endWeek: Int, _ type: Int, _ room: String,
+                  selectedWeeks: String = "", fixedDate: String? = nil) {
             let own = groupOwnTime[key]
             courses.append(CourseEntity(
                 groupId: "", tableId: defaultTableId,
@@ -880,13 +920,30 @@ enum ScheduleParser {
                 ownTime: own != nil,
                 startTime: own?.0 ?? "",
                 endTime: own?.1 ?? "",
-                id: 0
+                id: 0,
+                fixedDate: fixedDate,
+                selectedWeeks: selectedWeeks
             ))
         }
 
         for key in groupOrder {
             let sorted = groups[key]!.sorted { a, b in
                 a.0 != b.0 ? a.0 < b.0 : (a.1 != b.1 ? a.1 < b.1 : a.2 < b.2)
+            }
+
+            // ← 安卓 v1.1.3 #566: 指定周次(X-SLEEPY-WEEKS)与固定日期(X-SLEEPY-FIXED-DATE)
+            // 优先于其余所有分支还原 — 这两类事件本就各自一条 VEVENT, 不走常规周区间推导。
+            if !key.weeksMarker.isEmpty {
+                var seen = Set<Int>()
+                let markedWeeks = sorted.map { $0.0 }.filter { $0 > 0 }.filter { seen.insert($0).inserted }
+                if let first = markedWeeks.first, let last = markedWeeks.last {
+                    emit(key, first, last, 3, sorted[0].2, selectedWeeks: encodeSelectedWeeks(markedWeeks))
+                    continue
+                }
+            }
+            if let fixedDate = key.fixedDate {
+                emit(key, sorted.first!.0, sorted.last!.1, 0, sorted[0].2, fixedDate: fixedDate)
+                continue
             }
 
             // 0) 跨多周的 INTERVAL=2 事件本身就是单/双周区间, 按起始周奇偶定类型;
@@ -959,8 +1016,26 @@ enum ScheduleParser {
         //   起算的, 开学日期不能换成原课表的值, 所以 ICS 的开学日期永远算"已声明";
         //   只有日历没写标题时, 名称才算未声明。
         result.undeclared = calendarName.isEmpty ? [.name] : []
+        // ← 安卓 v1.1.3 #566: X-SLEEPY-MAX-WEEK 声明总周数时, 与课程实际落到的最大周取大者
+        if let raw = extractIcsField(header, "X-SLEEPY-MAX-WEEK"),
+           let declaredWeeks = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)), declaredWeeks > 0 {
+            result.maxWeek = max(declaredWeeks, courses.map { $0.endWeek }.max() ?? 0)
+        }
         return result
     }
+
+    /// "yyyy-MM-dd" 严格 ISO 解析(X-SLEEPY-START-DATE 写的是原始 table.startDate, 未必是 8 位紧凑形)
+    private static func isoDashDate(_ s: String) -> Date? {
+        let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = Calendar(identifier: .gregorian).timeZone
+        f.dateFormat = "yyyy-MM-dd"
+        f.isLenient = false
+        return f.date(from: trimmed)
+    }
+
 
     /// Math.round(double).toInt() 等价 — 半数向上(与 Java 一致, 非 Swift 默认 toNearestOrEven)
     private static func roundHalfUp(_ x: Double) -> Int {
