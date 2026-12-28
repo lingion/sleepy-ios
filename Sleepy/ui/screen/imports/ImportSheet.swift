@@ -242,6 +242,13 @@ enum ImportFormatKey: String, Identifiable, CaseIterable {
     }
 }
 
+/// 从其他应用打开/分享文件、正在等用户选「新建」还是「追加到已有课表」的那一份预览,
+/// 和已经定好的追加目标(← 对齐安卓 ImportSheet.kt externalImport 状态, 第 171 行)。
+private struct ExternalImportChoice {
+    let preview: ImportPreview
+    let target: TimeTableEntity
+}
+
 struct ImportSheet: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
@@ -291,6 +298,9 @@ struct ImportSheet: View {
     @State private var preparationId = UUID()
     @SleepyNavigationState private var manualEditor: ManualEditorSession? = nil
     @State private var cachedPeriodTables: [PeriodTableEntity] = []
+    // 从其他应用打开/分享文件时, 已有课表就先问新建还是追加; 没有课表时跳过这步直接
+    // 新建(← 对齐安卓 externalImport 状态)。应用内「从文件导入」按钮不走这个状态。
+    @State private var externalImportChoice: ExternalImportChoice? = nil
 
     private var canImport: Bool {
         !isLoading && (targetTableId == nil || viewModel.state.tables.contains { $0.id == targetTableId })
@@ -472,6 +482,25 @@ struct ImportSheet: View {
             set: { if !$0 { errorMsg = nil } }
         )) {
             ImportErrorDialog(message: errorMsg ?? "", onDismiss: { errorMsg = nil })
+        }
+        // 从其他应用打开/分享文件、已有课表可追加时的「新建或追加」选择
+        // (← 对齐安卓 externalImport?.let { ExternalImportTargetDialog(...) })。
+        .centeredDialog(isPresented: Binding(
+            get: { externalImportChoice != nil },
+            set: { if !$0 { externalImportChoice = nil } }
+        )) {
+            if let choice = externalImportChoice {
+                ExternalImportTargetDialog(tableName: choice.target.name,
+                    onNewTable: {
+                        externalImportChoice = nil
+                        acceptExternalNewTable(choice.preview)
+                    },
+                    onAppend: {
+                        externalImportChoice = nil
+                        acceptExternalAppend(choice.preview, target: choice.target)
+                    },
+                    onDismiss: { externalImportChoice = nil })
+            }
         }
         .centeredDialog(isPresented: $showExistingTables) {
             existingTablesDialog
@@ -911,7 +940,7 @@ struct ImportSheet: View {
                 presentWakeUpShare(text)
                 return
             }
-            prepareImport(text)
+            prepareImport(text, isExternal: true)
         }
     }
 
@@ -923,7 +952,10 @@ struct ImportSheet: View {
         previewSession.replacePreview(nil)
     }
 
-    private func prepareImport(_ text: String, presentationDelay: Bool = false) {
+    // isExternal: 这份文本是从其他应用打开/分享进来的(← 对齐安卓 acceptExternalPreview
+    // 入口), 不是用户在本页粘贴框/文件选择器里自己给的 —— 只有这一种来源需要先问
+    // 「新建还是追加到已有课表」。默认 false, 其余调用方零变化。
+    private func prepareImport(_ text: String, presentationDelay: Bool = false, isExternal: Bool = false) {
         invalidatePreparedImport()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             errorMsg = L10n.format("import_content_empty")
@@ -945,7 +977,8 @@ struct ImportSheet: View {
                     try? await Task.sleep(nanoseconds: 300_000_000)
                     guard deliveryId == preparationId else { return }
                 }
-                acceptPreview(Self.buildImportPreview(result, targetTableId: tableId))
+                let built = Self.buildImportPreview(result, targetTableId: tableId)
+                if isExternal { acceptExternalPreview(built) } else { acceptPreview(built) }
             }
             isParsing = false
         }
@@ -1006,6 +1039,51 @@ struct ImportSheet: View {
                 // 不进预览弹窗(← 对齐安卓 acceptPreview 的 courses.isEmpty 分支)。
                 errorMsg = L10n.format("import_content_empty")
             }
+        } catch { errorMsg = error.localizedDescription }
+    }
+
+    /// ← 对齐安卓 ImportSheet.kt acceptExternalPreview(第 235 行起): 只在确实收到一份
+    /// 带课程的预览、且至少有一张课表可以追加时才弹「新建或追加」选择; 没有课表、
+    /// 或这份预览本身没有课程(例如纯作息导入), 一律照旧走普通 acceptPreview —— 后者
+    /// 自己的分支已经分别处理了"没有课表直接新建"和"内容为空"两种情况。
+    private func acceptExternalPreview(_ preview: ImportPreview?) {
+        guard let preview, !preview.parseResult.courses.isEmpty else {
+            acceptPreview(preview)
+            return
+        }
+        let repo = ScheduleRepository(AppDatabase.getShared())
+        let tables = (try? repo.getAllTables()) ?? []
+        let target = externalAppendTarget(tables: tables,
+            shownTableId: viewModel.state.selectedTableId, savedTableId: AppPrefs.shared.getCurrentTableId())
+        guard let target else {
+            acceptPreview(preview)
+            return
+        }
+        externalImportChoice = ExternalImportChoice(preview: preview, target: target)
+    }
+
+    /// 选了「新建」: 丢掉已经解析出的目标课表(哪怕它原本是按首页选中课表算出来的),
+    /// 强制按新课表(targetTableId=0)重建一份预览再走普通新建确认流程 ——
+    /// 和应用内「创建新课表」入口完全同一条路径, 不另写一套。
+    private func acceptExternalNewTable(_ preview: ImportPreview) {
+        guard let retargeted = Self.buildImportPreview(preview.parseResult, targetTableId: 0) else { return }
+        refreshPeriodTablesCache()
+        previewSession.replacePreview(retargeted)
+        if canCreateNewTable { configureNewTableConfirmation(retargeted) }
+    }
+
+    /// 选了「追加」: 按选好的目标课表重新跑一遍冲突检测(← 对齐安卓
+    /// acceptPreview(buildImportPreview(value.parseResult, current.id, context))),
+    /// 再复用"添加课程到指定课表"同一条验证/勾选流程(pendingSelection →
+    /// CourseSelectionSheet → 普通 ImportPreviewDialog), 不另写一套导入。
+    private func acceptExternalAppend(_ preview: ImportPreview, target: TimeTableEntity) {
+        let repo = ScheduleRepository(AppDatabase.getShared())
+        guard let retargeted = Self.buildImportPreview(preview.parseResult, targetTableId: target.id, repository: repo) else { return }
+        do {
+            _ = try AddCoursesImport.target(repository: repo, tableId: target.id)
+            try AddCoursesImport.validate(retargeted.parseResult)
+            refreshPeriodTablesCache()
+            pendingSelection = retargeted
         } catch { errorMsg = error.localizedDescription }
     }
 
