@@ -139,7 +139,9 @@ struct ExportScreen: View {
                                                subtitle: L10n.format("settings_export_native_file_sub"),
                                                id: "export_native_row") {
                                         guard let snapshot = snapshotForExport(table.id) else { return }
-                                        let table = snapshot.table
+                                        // 对齐安卓 ExportScreen.kt(source.table): 按当天生效的作息水合,
+                                        // 与同页网页链接/分享文本/JSON/ICS 四个条目同一基准。
+                                        let table = snapshot.effectiveTable
                                         // MIME 用 text/plain 规避 ImportReceiverActivity MIME 收窄问题(调查报告 P3)
                                         exportFile(displayName: table.name,
                                                    ext: "sleepy", mime: "text/plain",
