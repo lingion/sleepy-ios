@@ -771,12 +771,54 @@ final class ConflictLayoutEngineTests: XCTestCase {
         XCTAssertEqual(rb.laneStartFraction, 0.5, accuracy: 0.001)
     }
 
-    func testDaysExceedingTwoLanesDetectsThirdLayer() {
-        // 三课完全重叠 → 3 栏 → day 1 违规
-        let a = course(1, 1, 1, 2), b = course(2, 1, 1, 2), c = course(3, 1, 1, 2)
-        XCTAssertEqual(ConflictLayoutEngine.daysExceedingTwoLanes([a, b, c]), [1])
-        // 两课重叠合法
-        XCTAssertEqual(ConflictLayoutEngine.daysExceedingTwoLanes([a, b]), [])
+    /// ← 安卓 ConflictLayoutEngineTest.kt `days with hidden layers are found for courses
+    /// that have no id yet`。原 daysExceedingTwoLanes(已删除)只按节点区间整段判定, 不区分
+    /// 单双周/真实时间, 与安卓语义不符; daysWithHiddenLayers 替代之, 下面两个用例移植安卓
+    /// 原断言, 且把本用例改名以说明"预览阶段课程全部 id==0 也要能正确识别"这个核心约束。
+    func testDaysWithHiddenLayersFoundForCoursesWithoutIdYet() {
+        func days(_ courses: CourseEntity...) -> [Int] {
+            let withoutIds = courses.map { c -> CourseEntity in var m = c; m.id = 0; return m }
+            return ConflictLayoutEngine.daysWithHiddenLayers(withoutIds, timeJson: defaultTimeJson)
+        }
+        XCTAssertEqual(days(), [])
+        XCTAssertEqual(
+            days(course(1, 1, 1, 3), course(2, 1, 1, 4), course(3, 1, 4, 3)),
+            [], "两层都直接显示"
+        )
+        XCTAssertEqual(days(
+            course(1, 5, 1, 2), course(2, 5, 1, 3), course(3, 5, 2, 3),
+            course(4, 2, 6, 2), course(5, 2, 6, 2), course(6, 2, 7, 2),
+            course(7, 3, 1, 2), course(8, 3, 1, 2)
+        ), [2, 5])
+    }
+
+    /// ← 安卓同文件 `hidden layers are counted within one week and by real time`:
+    /// 单双周/学期前后半段/指定周次从未真正同时上课的课程不算重叠; 节次相同但真实时间
+    /// 错开(ownTime)也不算重叠 —— 分层判定要用课表页同一套"按周核验"算法, 不能只看节点区间。
+    func testHiddenLayersCountedWithinOneWeekAndByRealTime() {
+        func days(_ courses: CourseEntity...) -> [Int] {
+            ConflictLayoutEngine.daysWithHiddenLayers(courses, timeJson: defaultTimeJson)
+        }
+        let base = [course(1, 1, 1, 2), course(2, 1, 1, 2)]
+
+        var secondHalfOnly = course(3, 1, 1, 2); secondHalfOnly.startWeek = 9
+        var firstHalfOnly = course(2, 1, 1, 2); firstHalfOnly.endWeek = 8
+        XCTAssertEqual(days(course(1, 1, 1, 2), firstHalfOnly, secondHalfOnly), [], "前后半学期不同时上")
+
+        var oddWeeks = course(2, 1, 1, 2); oddWeeks.type = 1
+        var evenWeeks = course(3, 1, 1, 2); evenWeeks.type = 2
+        XCTAssertEqual(days(course(1, 1, 1, 2), oddWeeks, evenWeeks), [], "单双周不同时上")
+
+        var everyOtherWeek = course(3, 1, 1, 2); everyOtherWeek.type = 2
+        XCTAssertEqual(days(base[0], base[1], everyOtherWeek), [1], "双周课从第 2 周才同时出现")
+
+        var onlyWeek7 = course(3, 1, 1, 2)
+        onlyWeek7.type = 3
+        onlyWeek7.selectedWeeks = encodeSelectedWeeks([7])
+        XCTAssertEqual(days(base[0], base[1], onlyWeek7), [1], "只在列出的周次重叠")
+
+        let realTimeApart = ownCourse(3, 1, 1, 2, start: "09:45", end: "10:30")
+        XCTAssertEqual(days(base[0], base[1], realTimeApart), [], "节次相同但真实时间错开")
     }
 
     func testWeekLaneSegmentsMultiDayInputOutputIsDeterministic() {
