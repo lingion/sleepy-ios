@@ -62,7 +62,9 @@ struct DatePickerField: View {
 
     private func openPicker() {
         pickerDate = parseISO(value) ?? Date()
-        hasSelection = false
+        // ← 对齐安卓 #566: 字段已有现值时, 选择器按现值初始化即视为"已选中"(确定键
+        // 立即可点); 只有字段本就空白、没有可初始化的日期时, 才要求用户先实际选一次。
+        hasSelection = parseISO(value) != nil
         showPicker = true
     }
 
@@ -152,6 +154,8 @@ struct DatePickerField: View {
                     },
                     dismissText: L10n.format("cancel"),
                     onDismiss: { showPicker = false },
+                    // ← 对齐安卓 #566: 未选日期时确定按钮禁用, 而不是可点但点击无效果。
+                    confirmEnabled: hasSelection,
                     confirmIdentifier: "date_picker_confirm",
                     dismissIdentifier: "date_picker_cancel"
                 )

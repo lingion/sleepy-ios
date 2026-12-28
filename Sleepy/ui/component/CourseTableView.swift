@@ -1337,7 +1337,9 @@ struct FullWeekView: View {
                           greyDays: greyDays,
                           scale: weekScale, cornerRatio: cornerRatio, useAlias: useAlias)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
+                    // ← #557: 顶部留白交给课表页头部的 sectionGap 统一负责, 周视图自己
+                    // 不再叠加一份, 避免和切换栏/顶栏到内容的间距重复相加。
+                    .padding(.bottom, 6)
                 DetailPanel(byDay: byDay, visibleDays: visibleDays, displayMode: displayMode,
                             timeJson: timeJson, dayTimeJson: dayTimeJson,
                             today: today, todayDate: todayDate,

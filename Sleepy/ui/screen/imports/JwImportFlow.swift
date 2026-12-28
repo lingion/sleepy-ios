@@ -216,7 +216,8 @@ struct JwImportFlow: View {
     var onActiveImportChanged: ((Bool) -> Void)? = nil
     // 下滑关闭尝试外抛回调 (当处于有进度态 interactiveDismissDisabled(true) 触发)
     var onDismissAttempt: (() -> Void)? = nil
-    var targetTableId: Int64? = nil
+    // 入口给出初始目标；恢复草稿时改成草稿原来的目标课表，因此是视图状态。
+    @State var targetTableId: Int64? = nil
     var newTableOnly = false
     var updateExistingCourses = false
     var updateRepository: ScheduleRepository? = nil
@@ -846,7 +847,8 @@ struct JwImportFlow: View {
             importSourceJson: importSourceJson,
             selectedSgAdapterId: selectedSgAdapterId,
             termWeekText: configTermWeekText,
-            comboScheduleJson: configComboScheduleJson)
+            comboScheduleJson: configComboScheduleJson,
+            targetTableId: targetTableId)
     }
 
     /// 每次日期/课表名/行/智慧配置变化即快照落草稿(← checkpointDraft); 无 draftId 不建。
@@ -1006,6 +1008,14 @@ struct JwImportFlow: View {
                     totalPeriods: max(configRows.count, 1))
             // v1.0.56 T10: 默认选中「本次导入自动建作息表」(合成 id=-1)
             configBindPeriodTableId = -1
+            // ← 对齐安卓 #568: 草稿原是写进已有课表时继续导入写回原表;
+            //   原表已被删除(或从未指定)时按新建处理, 不指向别的课表。
+            if let savedTarget = snapshot.targetTableId {
+                let repo = ScheduleRepository(AppDatabase.getShared())
+                targetTableId = (try? repo.getTable(savedTarget)) != nil ? savedTarget : nil
+            } else {
+                targetTableId = nil
+            }
             exitDraftState.activeImport = requiresDraftExitConfirmation
             let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: newTableOnly)
             catalogNotice = route.catalogNotice

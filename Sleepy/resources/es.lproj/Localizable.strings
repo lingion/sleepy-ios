@@ -87,6 +87,9 @@
 "import_conflict_skipped" = "Estos cursos se solapan con los existentes y no se importaron: %1$@";
 "import_conflict_line" = "• %1$@ ↔ %2$@ (%3$@ %4$@)";
 "import_content_empty" = "El contenido está vacío";
+"import_external_title" = "¿Dónde importar?";
+"import_external_body" = "Crea un horario nuevo o añade estos cursos a \"%1$@\".";
+"import_external_append" = "Añadir al horario actual";
 "read_failed" = "Error de lectura: %1$@";
 "import_file_too_large" = "El archivo supera los %1$d MB y no se puede importar";
 "import_file_encoding" = "Codificación de archivo no reconocida. Usa UTF-8, UTF-16 o GBK";
@@ -507,8 +510,8 @@
 "course_alias" = "Alias (opcional)";
 "export_native_subtitle" = "Copia completa · tamaño mínimo · ideal para migrar";
 "export_native_title" = "Nativo de Sleepy";
-"import_three_layers_dropped" = "Se omitieron asignaturas con más de dos capas superpuestas en estos días: %1$@";
-"import_three_layers_kept" = "Aviso: %1$@ tiene asignaturas superpuestas en más de dos capas. Se han conservado, pero el horario aún no puede mostrarlas en columnas";
+"import_overlap_title" = "Más de dos cursos superpuestos";
+"import_overlap_body" = "%1$@: se conservan todos. El horario muestra dos capas; toca \"+N\" para ver el resto.";
 "irregular_duration_label" = "Duración (minutos)";
 "irregular_node_new" = "Periodo %1$d (nuevo)";
 "irregular_node_new_title" = "Nuevo periodo %1$d";

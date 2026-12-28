@@ -69,6 +69,21 @@ final class TimeTableUtilsMergeTests: XCTestCase {
                        TimeTableUtils.mergeMostComplete(currentJson: "", incomingJson: ""))
     }
 
+    /// 课前时段(节号 <=0)与边界标记在合并时原样保留: 导入方时间完整用导入方, 否则用现有课表的。
+    func testMergeMostCompleteKeepsEdgeRowsAndEdgeClass() {
+        let current = """
+        [{"node":-1,"start":"06:30","end":"07:10","edge":"before"},{"node":0,"start":"07:20","end":"08:00","edge":"before"},{"node":1,"start":"08:20","end":"09:05"},{"node":2,"start":"21:00","end":"21:45","edge":"after"}]
+        """
+        let incoming = """
+        [{"node":0,"start":"07:30","end":"08:05","edge":"before"},{"node":1,"start":"08:30","end":"09:15"}]
+        """
+        let rows = TimeTableUtils.parseTimeSlotRows(
+            TimeTableUtils.mergeMostComplete(currentJson: current, incomingJson: incoming))
+        XCTAssertEqual(rows.map(\.node), [-1, 0, 1, 2])
+        XCTAssertEqual(rows.map(\.start), ["06:30", "07:30", "08:30", "21:00"])
+        XCTAssertEqual(rows.map(\.edgeClass), [.before, .before, nil, .after])
+    }
+
     func testRequiredNodeCountExtendsBeyondBothSources() {
         let current = jrows([(1, "08:00", "08:45")])
         let incoming = jrows([(1, "08:30", "09:10"), (2, "09:20", "10:00")])

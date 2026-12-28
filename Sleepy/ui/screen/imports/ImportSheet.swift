@@ -24,6 +24,9 @@ enum ImportApplyMode {
 
 struct CourseConflict {
     let incoming: CourseEntity
+    /// incoming 在本次导入课程列表(parseResult.courses)中的序号 —— 两行内容完全相同的
+    /// 导入课程撞上同一门已有课程时, 内容摘要分不出它们, 靠这个序号兜底唯一。
+    let incomingIndex: Int
     let existing: CourseEntity
 }
 
@@ -40,9 +43,25 @@ struct ImportPreview {
     var effectiveTimeJson: String = ""
     var sourceDraftId: String? = nil
 
-    var incomingCount: Int { parseResult.courses.count }
-    var conflictCount: Int { conflicts.count }
-    var cleanCount: Int { incomingCount - conflictCount }
+    /// 门数全部改走 我的页/管理页 同一个 groupCoursesForList 入口(← 对齐安卓同一函数),
+    /// 不再另写一份按名聚合的 key — 预览上的"门数"要和用户在其他页面看到的门数一致。
+    ///
+    /// 导入课程门数: 按课程名合并, 不是安排行数(← 对齐安卓 #566)。
+    var incomingCount: Int { groupCoursesForList(parseResult.courses).count }
+    /// 冲突课程门数: 名下至少一行冲突即计入 —— 部分时段冲突的课程同时计入冲突和可追加,
+    /// 与"仅追加无冲突时段"的实际写入行为一致, 两者之和可能大于导入课程门数。
+    var conflictCount: Int { groupCoursesForList(conflicts.map(\.incoming)).count }
+    /// 可追加课程门数: 名下至少一行不冲突即计入。
+    ///
+    /// 预览阶段的课程还没有入库, CourseEntity.id 一律是默认值 0 —— 按 id 判断冲突会把
+    /// 所有预览课程都当成同一条(conflictingIds = {0}), 可追加永远算成 0。改成按整行内容
+    /// 相减(CourseEntity 已是 Hashable), 对齐安卓
+    /// `courseCount(parseResult.courses - conflicts.map { it.incoming }.toSet())`。
+    var cleanCount: Int {
+        let conflictingCourses = Set(conflicts.map(\.incoming))
+        let cleanCourses = parseResult.courses.filter { !conflictingCourses.contains($0) }
+        return groupCoursesForList(cleanCourses).count
+    }
 }
 
 /// Preview and confirmation belong to the same document. Replacing it invalidates old actions.
@@ -54,6 +73,8 @@ struct ImportPreviewSession {
     var confirmedStartDate = ""
     var confirmedTimeJson = ""
     var confirmedBindPeriodTableId: Int64? = nil
+    // #571 补充: 「覆盖当前课表」确认框的备份开关, 默认开(← 对齐安卓默认值)。
+    var confirmedBackupOriginal = true
 
     mutating func replacePreview(_ preview: ImportPreview?) {
         self = ImportPreviewSession(preview: preview)
@@ -65,6 +86,61 @@ struct ImportPreviewSession {
         replacePreview(nil)
         return true
     }
+}
+
+/// 覆盖已有课表的确认框起始值(← 对齐安卓 ImportSheet.kt ReplacePrefill, #571)。
+struct ReplacePrefill: Equatable {
+    var tableName: String
+    var startDate: String
+    var timeJson: String
+    var bindPeriodTableId: Int64?
+}
+
+/// 导入内容赢; 导入没声明的字段沿用课表自身的值。已绑定的共享作息表继续绑定,
+/// 除非导入声明了不同的节次(与当季生效的节次比也算同一套, 不因换季解绑)。
+/// ← 对齐安卓 ImportSheet.kt replacePrefill。
+func replacePrefill(_ parsed: ScheduleParser.ParseResult, table: TimeTableEntity, bound: PeriodTableEntity?) -> ReplacePrefill {
+    let declared = !parsed.timeJson.isEmpty
+    let todayKey = HolidayTransferOps.dayKey(Date())
+    let keepBound: PeriodTableEntity? = bound.flatMap { candidate -> PeriodTableEntity? in
+        let rows = TimeTableUtils.parseTimeSlotRows(parsed.timeJson)
+        let matches = !declared
+            || rows == TimeTableUtils.parseTimeSlotRows(candidate.timeJson)
+            || rows == TimeTableUtils.parseTimeSlotRows(candidate.timeJson(forDateKey: todayKey))
+        return matches ? candidate : nil
+    }
+    let timeJson: String
+    if let keepBound {
+        timeJson = keepBound.timeJson
+    } else {
+        timeJson = TimeTableUtils.mergeMostComplete(
+            currentJson: declared ? "" : table.timeJson,
+            incomingJson: parsed.timeJson,
+            requiredNodeCount: max(parsed.nodesPerDay, parsed.courses.map { $0.startNode + $0.step - 1 }.max() ?? 0))
+    }
+    let nameDeclared = !parsed.tableName.isEmpty && !parsed.undeclared.contains(.name)
+    let startDateDeclared = !parsed.startDate.isEmpty && !parsed.undeclared.contains(.startDate)
+    return ReplacePrefill(
+        tableName: nameDeclared ? parsed.tableName : table.name,
+        startDate: startDateDeclared ? parsed.startDate : table.startDate,
+        timeJson: timeJson,
+        bindPeriodTableId: keepBound?.id)
+}
+
+/// 没声明周数的导入可以把课表延长, 不能缩短(课程实际到达的最大周次兜底)。
+/// ← 对齐安卓 ImportSheet.kt replacedMaxWeek。
+func replacedMaxWeek(_ parsed: ScheduleParser.ParseResult, currentMaxWeek: Int) -> Int {
+    let declared: Int? = (parsed.maxWeek > 0 && !parsed.undeclared.contains(.maxWeek)) ? parsed.maxWeek : nil
+    return max(declared ?? currentMaxWeek, parsed.courses.map(\.endWeek).max() ?? 0)
+}
+
+/// ← 对齐安卓 ImportSheet.kt acceptPreview: `else if (value.parseResult.courses.isEmpty())`
+/// 一支, 在预览弹窗弹出前就把"什么都没解析到"的情况拦掉 —— 这份解析结果没有课程可以
+/// 展示, 也就没有"覆盖当前课表"/"追加"/"新建"可言, 不能让用户点进一个空预览再点按钮
+/// 落到仓库层才报错。纯作息导入(courses 为空但带 periodTable)是既有的合法例外,
+/// 走的是 PurePeriodImportDialog, 不受这里拦截。
+func parseResultShowableInPreview(_ parsed: ScheduleParser.ParseResult) -> Bool {
+    !parsed.courses.isEmpty || parsed.periodTable != nil
 }
 
 // 外部打开 json → 主壳 pendingImportText(← MainActivity companion, iOS 为全局)
@@ -169,6 +245,13 @@ enum ImportFormatKey: String, Identifiable, CaseIterable {
     }
 }
 
+/// 从其他应用打开/分享文件、正在等用户选「新建」还是「追加到已有课表」的那一份预览,
+/// 和已经定好的追加目标(← 对齐安卓 ImportSheet.kt externalImport 状态)。
+private struct ExternalImportChoice {
+    let preview: ImportPreview
+    let target: TimeTableEntity
+}
+
 struct ImportSheet: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
@@ -218,6 +301,9 @@ struct ImportSheet: View {
     @State private var preparationId = UUID()
     @SleepyNavigationState private var manualEditor: ManualEditorSession? = nil
     @State private var cachedPeriodTables: [PeriodTableEntity] = []
+    // 从其他应用打开/分享文件时, 已有课表就先问新建还是追加; 没有课表时跳过这步直接
+    // 新建(← 对齐安卓 externalImport 状态)。应用内「从文件导入」按钮不走这个状态。
+    @State private var externalImportChoice: ExternalImportChoice? = nil
 
     private var canImport: Bool {
         !isLoading && (targetTableId == nil || viewModel.state.tables.contains { $0.id == targetTableId })
@@ -400,6 +486,25 @@ struct ImportSheet: View {
         )) {
             ImportErrorDialog(message: errorMsg ?? "", onDismiss: { errorMsg = nil })
         }
+        // 从其他应用打开/分享文件、已有课表可追加时的「新建或追加」选择
+        // (← 对齐安卓 externalImport?.let { ExternalImportTargetDialog(...) })。
+        .centeredDialog(isPresented: Binding(
+            get: { externalImportChoice != nil },
+            set: { if !$0 { externalImportChoice = nil } }
+        )) {
+            if let choice = externalImportChoice {
+                ExternalImportTargetDialog(tableName: choice.target.name,
+                    onNewTable: {
+                        externalImportChoice = nil
+                        acceptExternalNewTable(choice.preview)
+                    },
+                    onAppend: {
+                        externalImportChoice = nil
+                        acceptExternalAppend(choice.preview, target: choice.target)
+                    },
+                    onDismiss: { externalImportChoice = nil })
+            }
+        }
         .centeredDialog(isPresented: $showExistingTables) {
             existingTablesDialog
         }
@@ -471,6 +576,19 @@ struct ImportSheet: View {
                 guard let currentPreview = previewSession.preview,
                       currentPreview.id == box.preview.id else { return }
                 let existingTable = Self.effectiveTargetTable(currentPreview.targetTableId)
+                if mode == .replaceCurrent, let existingTable {
+                    // #571/undeclared: 覆盖已有课表时, 解析器没声明的名称/开学日期/
+                    // 作息要沿用原课表, 不能写成解析器自己的占位文案和今天的日期
+                    // (对齐安卓 ImportSheet.kt replacePrefill)。
+                    let bound = existingTable.periodTableId.flatMap { id in
+                        cachedPeriodTables.first { $0.id == id }
+                    }
+                    let prefill = replacePrefill(currentPreview.parseResult, table: existingTable, bound: bound)
+                    previewSession.confirmedStartDate = prefill.startDate
+                    previewSession.confirmedTableName = prefill.tableName
+                    previewSession.confirmedTimeJson = prefill.timeJson
+                    previewSession.confirmedBindPeriodTableId = prefill.bindPeriodTableId
+                } else {
                 previewSession.confirmedStartDate = currentPreview.parseResult.startDate.isEmpty
                     ? (existingTable?.startDate ?? Self.todayISO())
                     : currentPreview.parseResult.startDate
@@ -484,6 +602,7 @@ struct ImportSheet: View {
                     currentJson: existingTable?.timeJson ?? "",
                     incomingJson: currentPreview.parseResult.timeJson,
                     requiredNodeCount: currentPreview.parseResult.nodesPerDay)
+                }
                 // ★ 架构对齐 原版本 v1.0.62 (ImportSheet.kt: `if (preview != null &&
                 //   pendingMode != null)` 同时组合 ImportPreviewDialog 与 ImportConfirmDialog):
                 //   原版本 的预览**不关**, 确认框作为第二个 Dialog 叠在上面, 两者共存。
@@ -773,6 +892,11 @@ struct ImportSheet: View {
             onSelectPeriodTable: { previewSession.confirmedBindPeriodTableId = $0 },
             periodTableTimeJsonById: Dictionary(
                 uniqueKeysWithValues: cachedPeriodTables.map { ($0.id, $0.timeJson) }),
+            // #571 补充: 只在「覆盖当前课表」显示备份开关, 默认开; 关闭时 applyImportPreview
+            // 内部对 replaceTableWithImport 传 backupName: nil, 不产生备份表。
+            showBackupToggle: previewSession.pendingMode == .replaceCurrent,
+            backupOriginal: previewSession.confirmedBackupOriginal,
+            onBackupOriginalChange: { previewSession.confirmedBackupOriginal = $0 },
             onConfirm: {
                 guard let mode = previewSession.pendingMode, let currentPreview = previewSession.confirmedPreview,
                       currentPreview.id == previewSession.preview?.id else { return }
@@ -785,6 +909,7 @@ struct ImportSheet: View {
                     confirmedStartDateRaw: previewSession.confirmedStartDate,
                     confirmedTableName: previewSession.confirmedTableName,
                     confirmedTimeJson: previewSession.confirmedTimeJson,
+                    backupOriginal: previewSession.confirmedBackupOriginal,
                     onImported: { finishImported(currentPreview) },
                     onError: { msg in errorMsg = msg },
                     bindPeriodTableId: previewSession.confirmedBindPeriodTableId)
@@ -818,7 +943,7 @@ struct ImportSheet: View {
                 presentWakeUpShare(text)
                 return
             }
-            prepareImport(text)
+            prepareImport(text, isExternal: true)
         }
     }
 
@@ -830,7 +955,10 @@ struct ImportSheet: View {
         previewSession.replacePreview(nil)
     }
 
-    private func prepareImport(_ text: String, presentationDelay: Bool = false) {
+    // isExternal: 这份文本是从其他应用打开/分享进来的(← 对齐安卓 acceptExternalPreview
+    // 入口), 不是用户在本页粘贴框/文件选择器里自己给的 —— 只有这一种来源需要先问
+    // 「新建还是追加到已有课表」。
+    private func prepareImport(_ text: String, presentationDelay: Bool = false, isExternal: Bool = false) {
         invalidatePreparedImport()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             errorMsg = L10n.format("import_content_empty")
@@ -852,7 +980,8 @@ struct ImportSheet: View {
                     try? await Task.sleep(nanoseconds: 300_000_000)
                     guard deliveryId == preparationId else { return }
                 }
-                acceptPreview(Self.buildImportPreview(result, targetTableId: tableId))
+                let built = Self.buildImportPreview(result, targetTableId: tableId)
+                if isExternal { acceptExternalPreview(built) } else { acceptPreview(built) }
             }
             isParsing = false
         }
@@ -903,12 +1032,61 @@ struct ImportSheet: View {
                 _ = try AddCoursesImport.target(repository: ScheduleRepository(AppDatabase.getShared()), tableId: targetTableId)
                 try AddCoursesImport.validate(preview.parseResult)
                 pendingSelection = preview
-            } else {
+            } else if parseResultShowableInPreview(preview.parseResult) {
                 previewSession.replacePreview(preview)
                 // Prepare before SwiftUI constructs the dialog's @State values.
                 // An onAppear callback runs after its initial date/name were captured.
                 if canCreateNewTable { configureNewTableConfirmation(preview) }
+            } else {
+                // 没有课程也没有作息表区块, 没什么可预览的, 直接报"内容为空",
+                // 不进预览弹窗(← 对齐安卓 acceptPreview 的 courses.isEmpty 分支)。
+                errorMsg = L10n.format("import_content_empty")
             }
+        } catch { errorMsg = error.localizedDescription }
+    }
+
+    /// ← 对齐安卓 ImportSheet.kt acceptExternalPreview: 只在确实收到一份
+    /// 带课程的预览、且至少有一张课表可以追加时才弹「新建或追加」选择; 没有课表、
+    /// 或这份预览本身没有课程(例如纯作息导入), 一律照旧走普通 acceptPreview —— 后者
+    /// 自己的分支已经分别处理了"没有课表直接新建"和"内容为空"两种情况。
+    private func acceptExternalPreview(_ preview: ImportPreview?) {
+        guard let preview, !preview.parseResult.courses.isEmpty else {
+            acceptPreview(preview)
+            return
+        }
+        let repo = ScheduleRepository(AppDatabase.getShared())
+        let tables = (try? repo.getAllTables()) ?? []
+        let target = externalAppendTarget(tables: tables,
+            shownTableId: viewModel.state.selectedTableId, savedTableId: AppPrefs.shared.getCurrentTableId())
+        guard let target else {
+            acceptPreview(preview)
+            return
+        }
+        externalImportChoice = ExternalImportChoice(preview: preview, target: target)
+    }
+
+    /// 选了「新建」: 丢掉已经解析出的目标课表(哪怕它原本是按首页选中课表算出来的),
+    /// 强制按新课表(targetTableId=0)重建一份预览再走普通新建确认流程 ——
+    /// 和应用内「创建新课表」入口完全同一条路径, 不另写一套。
+    private func acceptExternalNewTable(_ preview: ImportPreview) {
+        guard let retargeted = Self.buildImportPreview(preview.parseResult, targetTableId: 0) else { return }
+        refreshPeriodTablesCache()
+        previewSession.replacePreview(retargeted)
+        if canCreateNewTable { configureNewTableConfirmation(retargeted) }
+    }
+
+    /// 选了「追加」: 按选好的目标课表重新跑一遍冲突检测(← 对齐安卓
+    /// acceptPreview(buildImportPreview(value.parseResult, current.id, context))),
+    /// 再复用"添加课程到指定课表"同一条验证/勾选流程(pendingSelection →
+    /// CourseSelectionSheet → 普通 ImportPreviewDialog), 不另写一套导入。
+    private func acceptExternalAppend(_ preview: ImportPreview, target: TimeTableEntity) {
+        let repo = ScheduleRepository(AppDatabase.getShared())
+        guard let retargeted = Self.buildImportPreview(preview.parseResult, targetTableId: target.id, repository: repo) else { return }
+        do {
+            _ = try AddCoursesImport.target(repository: repo, tableId: target.id)
+            try AddCoursesImport.validate(retargeted.parseResult)
+            refreshPeriodTablesCache()
+            pendingSelection = retargeted
         } catch { errorMsg = error.localizedDescription }
     }
 
@@ -1301,6 +1479,37 @@ struct ImportPreviewDialog: View {
     let onDismiss: () -> Void
     let onApply: (ImportApplyMode) -> Void
 
+    /// 本次预览会让哪些星期新超过默认两层显示 —— 对齐安卓 newlyOverlappedDays。
+    /// 安卓这份提示随 backupOriginal/appendConflicts/
+    /// replaceCurrent 三个开关 + 同一个 Apply 按钮联动; 本端把同一张预览拆成五个各自
+    /// 独立的按钮(新建/仅追加不冲突/连冲突追加/合并新建/整表覆盖), 预览阶段还没有
+    /// "即将点哪个按钮"这个状态可绑定。这里取最常用的默认路径作代表:
+    /// 没有可追加的目标课表(targetTableId == 0, 只有"新建"一个按钮)时按安卓
+    /// comparesExisting=false 整表计算; 否则按安卓未碰开关前的默认值
+    /// (appendConflicts=false)计算"仅追加不冲突"会新增哪些超层星期 —— 与
+    /// import_append_only 按钮的真实写入结果一致。其余四个按钮各自的实际效果不尽相同,
+    /// 但图层深度本就只是提示、从不作为写入闸门,
+    /// 这里少数情形展示不完全精确不影响数据正确性。
+    ///
+    /// courseDecision=true(添加课程到指定课表, ← 对齐安卓 AddCourseScreen.kt 复用同一个
+    /// ImportPreviewDialog, allowReplace=false, 恒有目标课表)时这里算的就是精确值 ——
+    /// 该流程本身就只有 backupOriginal/appendConflicts 两个开关、没有"新建"或"整表覆盖",
+    /// 与安卓 newlyOverlappedDays(preview, decision.appendConflicts, comparesExisting=true)
+    /// 完全同构, 开关切换时下面这份提示跟着实时重算(decision 是 @State, SwiftUI 自动重渲染)。
+    private var overlapDays: [Int] {
+        let timeJson = preview.effectiveTimeJson
+        guard preview.targetTableId != 0 else {
+            return ConflictLayoutEngine.daysWithHiddenLayers(preview.parseResult.courses, timeJson: timeJson)
+        }
+        let existing = preview.existingCourses
+        let added = decision.appendConflicts
+            ? preview.parseResult.courses
+            : ImportSheet.splitByConflict(preview.parseResult.courses, existing: existing, timeJson: timeJson).clean
+        let before = Set(ConflictLayoutEngine.daysWithHiddenLayers(existing, timeJson: timeJson))
+        let after = Set(ConflictLayoutEngine.daysWithHiddenLayers(existing + added, timeJson: timeJson))
+        return after.subtracting(before).sorted()
+    }
+
     var body: some View {
         ZStack {
             if showConfirm {
@@ -1389,6 +1598,19 @@ struct ImportPreviewDialog: View {
                             if preview.parseResult.warnings.count > 4 {
                                 Text(L10n.format("import_conflict_more", preview.parseResult.warnings.count - 4)).font(SleepyTypography.labelSmall)
                             }
+                        }
+                        .foregroundColor(colors.onSecondaryContainer)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
+                    }
+                    // 课程重叠超过两层的预告 —— 对齐安卓 ImportSheet.kt OverlapNoticeCard:
+                    // 写入之前就在预览里列出会超过默认两层显示的星期,
+                    // 课程都会保留, 课表上仍只直接显示两层, 其余的点「+N」查看。
+                    if !overlapDays.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.format("import_overlap_title")).font(SettingsLayout.cardTitleStyle)
+                            Text(L10n.format("import_overlap_body", ImportSheet.dayNames(overlapDays)))
+                                .font(SettingsLayout.descriptionStyle)
                         }
                         .foregroundColor(colors.onSecondaryContainer)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1502,7 +1724,15 @@ struct ImportPreviewDialog: View {
 }
 
 extension CourseConflict: Identifiable {
-    var id: String { "\(incoming.id)-\(existing.id)" }
+    /// 预览阶段 incoming 课程还没有入库, CourseEntity.id 恒为 0, 只能靠内容摘要区分;
+    /// 两行导入内容完全相同又撞上同一门已有课程时摘要也会相同, 所以再拼上 incomingIndex
+    /// (该 incoming 在本次导入列表里的序号)兜底唯一。同一份预览重算时课程列表顺序不变,
+    /// 序号和内容摘要都不变, id 因此保持稳定。
+    var id: String {
+        var hasher = Hasher()
+        hasher.combine(incoming)
+        return "\(existing.id)-\(incomingIndex)-\(hasher.finalize())"
+    }
 }
 
 private struct PrimaryDialogButton: View {
@@ -1618,6 +1848,10 @@ private struct ImportConfirmDialog: View {
     var onSelectPeriodTable: (Int64?) -> Void = { _ in }
     // id -> timeJson, 绑表时确认校验/落库以表 timeJson 为真源 (用户反馈 2026-09-20 误报修复)
     var periodTableTimeJsonById: [Int64: String] = [:]
+    // #571 补充: 「覆盖当前课表」是否先备份原课表, 只在该模式显示; 默认开(对齐安卓默认值)。
+    var showBackupToggle: Bool = false
+    @State var backupOriginal: Bool = true
+    var onBackupOriginalChange: (Bool) -> Void = { _ in }
     let onConfirm: () -> Void
 
     @State private var rows: [TimeTableUtils.TimeSlotRow] = []
@@ -1631,6 +1865,18 @@ private struct ImportConfirmDialog: View {
     // (缺时间/畸形/断号) → 最简默认兜底, TimeSlotEditor 保持手动模式 + 既有校验。
     @State private var smartConfig = SmartPeriodConfig()
 
+    /// 绑了既有作息表时以表的 timeJson 为真源, 否则用本框正在编辑的 timeJson
+    /// (← 对齐安卓 overlapTimeJson = selectedPeriodTableId?.let { periodTableTimeJsonById[it] } ?: timeJson)。
+    private var overlapTimeJson: String {
+        if let id = selectedPeriodTableId, let bound = periodTableTimeJsonById[id] { return bound }
+        return timeJson
+    }
+
+    /// 课程重叠超过两层的预告 —— 对齐安卓 ImportConfirmDialog。
+    private var overlapDays: [Int] {
+        ConflictLayoutEngine.daysWithHiddenLayers(courses, timeJson: overlapTimeJson)
+    }
+
     var body: some View {
         CenteredPickerDialog(title: L10n.format("import_confirm_title"), titleIdentifier: "import_confirm_title", maxContentHeight: 560,
                              onDismiss: { if !isApplying { onDismiss() } },
@@ -1643,7 +1889,8 @@ private struct ImportConfirmDialog: View {
                                 confirmIdentifier: "import_dialog_confirm",
                                 dismissIdentifier: "import_dialog_back"))) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(L10n.format("export_course_count", courses.count))
+                // ← 对齐安卓 #566: 按课程名合并计数, 不是安排行数, 与我的页/导出页口径一致。
+                Text(L10n.format("export_course_count", groupCoursesForList(courses).count))
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
                     .accessibilityIdentifier("import_confirm_course_count")
@@ -1655,12 +1902,35 @@ private struct ImportConfirmDialog: View {
                         Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     }
                 }
+                if !overlapDays.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L10n.format("import_overlap_title")).font(SettingsLayout.cardTitleStyle)
+                        Text(L10n.format("import_overlap_body", ImportSheet.dayNames(overlapDays)))
+                            .font(SettingsLayout.descriptionStyle)
+                    }
+                    .foregroundColor(colors.onSecondaryContainer)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
+                    .accessibilityIdentifier("import_confirm_overlap")
+                }
                 ForEach(warnings, id: \.self) {
                     Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                 }
                 Text(L10n.format("import_confirm_body"))
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurfaceVariant)
+
+                if showBackupToggle {
+                    Toggle(isOn: $backupOriginal) {
+                        VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                            Text(L10n.format("import_backup_original")).font(SettingsLayout.itemStyle)
+                            Text(L10n.format("import_backup_original_sub")).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
+                        }
+                    }
+                    .toggleStyle(SleepyToggleStyle(showsLabel: true)).tint(colors.primary)
+                    .onChange(of: backupOriginal) { onBackupOriginalChange($0) }
+                    .accessibilityIdentifier("import_confirm_backup")
+                }
 
                 if showTableName {
                     FieldTextField(text: $tableName, label: L10n.format("import_table_name"))
@@ -1888,9 +2158,9 @@ extension ImportSheet {
             incoming: parseResult.timeJson, requiredNodes: max(parseResult.nodesPerDay,
                 parseResult.courses.map { $0.startNode + $0.step - 1 }.max() ?? 0),
             bound: existingTable?.periodTableId != nil)
-        let conflicts = parseResult.courses.compactMap { incoming in
+        let conflicts = parseResult.courses.enumerated().compactMap { index, incoming in
             existingCourses.first { CourseImportPolicy.conflicts(incoming, $0, timeJson: effectiveTimeJson) }
-                .map { CourseConflict(incoming: incoming, existing: $0) }
+                .map { CourseConflict(incoming: incoming, incomingIndex: index, existing: $0) }
         }
         let warnings = Dictionary(grouping: parseResult.courses, by: \.groupId).compactMap { group, rows -> String? in
             guard !group.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -1928,6 +2198,9 @@ extension ImportSheet {
         confirmedStartDateRaw: String,
         confirmedTableName: String,
         confirmedTimeJson: String,
+        // #571 补充: 「覆盖当前课表」先备份原课表是可选开关, 默认开(← 对齐安卓默认值)。
+        // 只在 .replaceCurrent 分支生效; 其余模式忽略此参数。
+        backupOriginal: Bool = true,
         onImported: () -> Void,
         onError: (String) -> Void,
         // v1.0.56 T6: 第三 Tab「作息表」绑定 — 非 nil 且 ImportAsNew 时, 新建课表直接绑该表
@@ -1944,15 +2217,42 @@ extension ImportSheet {
         do {
         switch mode {
         case .replaceCurrent:
+            // 确认框打开期间目标课表可能已在别处被删除(多窗口/撤回等) —— 不写入, 提示用户,
+            // 复用既有的"课表数据未找到"文案(5 语言已齐全, 行为同 EditTableScreen 空态)。
+            guard let target = try repo.getTable(preview.targetTableId) else {
+                onError(L10n.format("edit_table_not_found"))
+                return nil
+            }
+            // repo.replaceTableWithImport 内部对空课程只抛 TableEditSaveError.invalidCourseDraft
+            // (没有 LocalizedError 文案), 真走到那里会被最外层 catch 吐出一句本地化不到的系统
+            // 错误; 这里提前给出和 acceptPreview 一致的提示(← 对齐安卓 acceptPreview 的
+            // courses.isEmpty 分支), 同时防住任何绕过预览弹窗直接调用本函数的场景。
+            guard !preview.parseResult.courses.isEmpty else {
+                onError(L10n.format("import_content_empty"))
+                return nil
+            }
             let name = confirmedTableName.trimmingCharacters(in: .whitespacesAndNewlines)
-            try repo.replaceImportedTable(preview.targetTableId,
-                name: name.isEmpty ? preview.parseResult.tableName : name,
-                startDate: confirmedStartDate, maxWeek: preview.parseResult.maxWeek,
-                nodesPerDay: preview.parseResult.nodesPerDay, timeJson: confirmedTimeJson,
-                courses: preview.parseResult.courses, keepGroups: preview.parseResult.groupIdsAuthoritative,
-                jwSchoolSourceJson: preview.parseResult.jwSchoolSourceJson)
-            let badDays = ConflictLayoutEngine.daysExceedingTwoLanes(preview.parseResult.courses)
-            if !badDays.isEmpty { onError(L10n.format("import_three_layers_kept", dayNames(badDays))) }
+            // #571: 覆盖当前课表改走 replaceTableWithImport —— 同一事务内先备份原表、
+            // 失败整体回滚(对齐安卓); 旧的 replaceImportedTable 两者都不做, 且
+            // 周数直接信了解析结果, 没有 replacedMaxWeek 的"只能变长不能变短"兜底。
+            let nodesPerDay = max(TimeTableUtils.parseTimeSlotRows(confirmedTimeJson).count,
+                                   preview.parseResult.nodesPerDay)
+            var imported = target
+            imported.name = name.isEmpty ? preview.parseResult.tableName : name
+            imported.startDate = confirmedStartDate
+            imported.maxWeek = replacedMaxWeek(preview.parseResult, currentMaxWeek: target.maxWeek)
+            imported.nodesPerDay = nodesPerDay
+            imported.timeJson = confirmedTimeJson
+            imported.importSourceJson = preview.parseResult.importSourceJson
+            imported.jwSchoolSourceJson = preview.parseResult.jwSchoolSourceJson
+            imported.jwSchoolSourceVerified = false
+            try repo.replaceTableWithImport(preview.targetTableId, imported: imported,
+                courses: preview.parseResult.courses,
+                bindPeriodTableId: bindPeriodTableId,
+                keepGroups: preview.parseResult.groupIdsAuthoritative,
+                // #571 补充: 备份开关关闭时传 nil —— replaceTableWithImport 的 backupName
+                // 本就是 String? = nil 表示不备份, 仓库层无需改动。
+                backupName: backupOriginal ? L10n.format("import_backup_name", target.name) : nil)
             onImported()
             return preview.targetTableId
         case .importAsNew:
@@ -1988,11 +2288,6 @@ extension ImportSheet {
                 periodTable: importedPeriod,
                 bindPeriodTableId: bindPeriodTableId,
                 keepGroups: preview.parseResult.groupIdsAuthoritative)
-            // v7.10.12: 整表新建不过闸门, 超层时提示(同 ReplaceCurrent 策略)
-            let badDaysNew = ConflictLayoutEngine.daysExceedingTwoLanes(preview.parseResult.courses)
-            if !badDaysNew.isEmpty {
-                onError(L10n.format("import_three_layers_kept", dayNames(badDaysNew)))
-            }
             onImported()
             return newTableId
         case .appendNonConflict:
@@ -2004,27 +2299,10 @@ extension ImportSheet {
                 onError(L10n.format("import_all_conflict"))
                 return nil
             }
-            // v7.10.16x 三层闸门改相对判定(用户 2026-09-10 报"预览 8 门全不冲突,
-            // 仅追加不冲突却 toast 全部冲突"): 旧绝对判定连坐原表已有超层天上的无辜候选。
-            // 与 AppendAsNew(v7.10.16j)同规: 只剔**让某天新超 2 层**的候选(因它而恶化才拦)。
-            let baseExceeding = ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses)
-            var survivors: [CourseEntity] = []
-            var droppedDays = Set<Int>()
-            for cand in cleanCourses {
-                if ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses + [cand]) == baseExceeding {
-                    survivors.append(cand)
-                } else {
-                    droppedDays.insert(cand.day)
-                }
-            }
-            if survivors.isEmpty {
-                onError(L10n.format("import_all_conflict"))
-                return nil
-            }
-            if survivors.count < cleanCourses.count {
-                notes.append(L10n.format("import_three_layers_dropped", dayNames(droppedDays)))
-            }
-            var courses = survivors
+            // 对齐安卓 v1.1.3: 冲突层数(同格超过两层)只在预览里提示, 从不作为写入闸门 ——
+            // CourseImportPolicy.selectIncoming 只按"是否与现有课程时间冲突"过滤, 和图层
+            // 深度无关, 不冲突的候选课一律全部写入, 超两层只提示不剔除。
+            var courses = cleanCourses
             for i in courses.indices {
                 courses[i].id = 0
                 courses[i].tableId = preview.targetTableId
@@ -2073,12 +2351,6 @@ extension ImportSheet {
             } else {
                 oldCourses = []
             }
-            let beforeDays = ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses)
-            let afterDays = ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses + cleanIncoming)
-            if afterDays != beforeDays {
-                let droppedDays = afterDays.subtracting(beforeDays)
-                notes.append(L10n.format("import_three_layers_kept", dayNames(droppedDays)))
-            }
             // 全量合并入库: 老课 + 全部非重复导入课(仅提示, 不再剔除 — 闸门只拦编辑恶化,
             // 合并是新建课表, 用户明确要的就是并集)
             // AppendAsNew 合并新老课: 导入侧 groupId 权威时仅对导入课保组, 老课照原样保组
@@ -2107,10 +2379,6 @@ extension ImportSheet {
             if allCourses.isEmpty {
                 onError(L10n.format("import_content_empty"))
                 return nil
-            }
-            let badDaysAll = ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses + allCourses)
-            if !badDaysAll.isEmpty {
-                onError(L10n.format("import_three_layers_kept", dayNames(badDaysAll)))
             }
             var courses = allCourses
             for i in courses.indices {
@@ -2199,8 +2467,8 @@ extension ImportSheet {
         return DateUtils.fullDate(DateUtils.mondayOf(parsed))
     }
 
-    /// 被剔除课所在 day 的本地化名(dayNames: " / " join)
-    static func dayNames(_ days: Set<Int>) -> String {
+    /// 若干 day 的本地化名拼接(dayNames: " / " join) —— 供"超过两层"提示等按 day 列举的场景复用。
+    static func dayNames(_ days: [Int]) -> String {
         days.sorted().map { DateUtils.localizedDay($0) }.joined(separator: " / ")
     }
 

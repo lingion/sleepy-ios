@@ -65,14 +65,15 @@ final class ScheduleRepository {
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db),
                 tables: tables, courses: try CourseEntity.fetchAll(db),
-                defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                currentTableId: AppPrefs.shared.getCurrentTableId())
             let before = try Int.fetchOne(db, sql: "SELECT total_changes()")
             let result = try updates(db)
             if try Int.fetchOne(db, sql: "SELECT total_changes()") != before {
                 db.afterNextTransaction { _ in
                     UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
                         defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
-                        holidayTransfers: holidayTransfers)
+                        holidayTransfers: holidayTransfers, currentTableId: snapshot.currentTableId)
                 }
             }
             return result
@@ -85,7 +86,8 @@ final class ScheduleRepository {
             periodTables: try periodTableDao.getAll(),
             tables: try tableDao.getAll(),
             courses: try courseDao.getAllCourses(),
-            defaultTableId: try tableDao.getDefault()?.id
+            defaultTableId: try tableDao.getDefault()?.id,
+            currentTableId: AppPrefs.shared.getCurrentTableId()
         )
     }
 
@@ -113,6 +115,17 @@ final class ScheduleRepository {
             for c in snap.courses { var c = c; try c.insert(db, onConflict: .replace) }
             if let defId = snap.defaultTableId {
                 try db.execute(sql: "UPDATE time_tables SET isDefault = (id = ?)", arguments: [defId])
+            }
+            // ← 对齐安卓 #566: 当时的当前表因本次恢复重新出现, 或眼下的当前表
+            //   因本次恢复消失时, 当前课表偏好跟随快照改写; 否则保留用户之后的
+            //   切表。写在事务提交前, 界面收到新表列表时读到的已是新值。
+            let presentIds = Set(current.map(\.id))
+            let restoredIds = Set(snap.tables.map(\.id))
+            if let previous = snap.currentTableId, restoredIds.contains(previous) {
+                let liveCurrent = AppPrefs.shared.getCurrentTableId()
+                if !presentIds.contains(previous) || liveCurrent == nil || !restoredIds.contains(liveCurrent!) {
+                    AppPrefs.shared.setCurrentTableId(previous)
+                }
             }
         }
     }
@@ -693,17 +706,28 @@ final class ScheduleRepository {
             let ids = try Int64.fetchAll(db, sql: "SELECT id FROM courses WHERE tableId = ?", arguments: [id])
             let wasDefault = try TimeTableEntity.fetchOne(db, key: id)?.isDefault == true
             try TimeTableEntity.deleteOne(db, key: id)
-            // 删的是默认表: 交给剩余课程最多的一张, 应用与小组件的回退结果一致。
-            if wasDefault, let next = try Int64.fetchOne(db, sql: """
-                SELECT t.id FROM time_tables t
-                ORDER BY (SELECT COUNT(*) FROM courses c WHERE c.tableId = t.id) DESC, t.id LIMIT 1
-                """) {
+            // ← 对齐安卓 #566: 默认表被删时在同一事务里指定继任者, 与界面兜底
+            //   同序(最新创建的一张, getAll() 的 createdAt DESC), 不按课程数挑选,
+            //   否则库里没有默认表, 界面、小组件、提醒各自回落到不同的表。
+            if wasDefault, let next = try Int64.fetchOne(db, sql:
+                "SELECT id FROM time_tables ORDER BY createdAt DESC LIMIT 1") {
                 try tableDao.setDefaultInDb(db, next)
             }
             return ids
         }
         // issue#44: 同步清该表调休映射(UserDefaults 孤儿 key 防残留)
         AppPrefs.shared.clearHolidayTransfers(id)
+        // ← 对齐安卓 ScheduleRepository.deleteTable: 删的是当前课表时, 不论它是否
+        //   恰好也是默认表, 当前课表偏好都要交给库里现有的默认表(上面刚指定继任者的
+        //   情形, 或者删的本就不是默认表、默认表另有其表的情形); 删的是最后一张表、
+        //   库里已没有默认表时, 清除当前课表记录, 不能残留指向已删 id。
+        if AppPrefs.shared.getCurrentTableId() == id {
+            if let defaultId = try tableDao.getDefault()?.id {
+                AppPrefs.shared.setCurrentTableId(defaultId)
+            } else {
+                AppPrefs.shared.clearCurrentTableId()
+            }
+        }
         if !orphanCourseIds.isEmpty {
             NotificationScheduler.shared.cancelCourseAlarms(courseIds: orphanCourseIds)
         }
@@ -841,7 +865,8 @@ final class ScheduleRepository {
             if onlyIfUnbound && !owners.isEmpty { return false }
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db),
                 tables: tables, courses: try CourseEntity.fetchAll(db),
-                defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                currentTableId: AppPrefs.shared.getCurrentTableId())
             for owner in owners {
                 var frozen = owner.hydratedWith(period)
                 frozen.periodTableId = nil
@@ -851,7 +876,8 @@ final class ScheduleRepository {
             try PeriodTableEntity.deleteOne(db, key: id)
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                    defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                    defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                    currentTableId: snapshot.currentTableId)
             }
             return true
         }
@@ -950,7 +976,8 @@ final class ScheduleRepository {
             }
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db), tables: tables,
-                                        courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                                        courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                                        currentTableId: AppPrefs.shared.getCurrentTableId())
             try CourseEntity.deleteOne(db, key: source.id)
             for var row in remaining + (replacement.map { [$0] } ?? []) { try row.insert(db) }
             if replacement != nil, !source.groupId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -980,7 +1007,8 @@ final class ScheduleRepository {
             }
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                                           currentTableId: snapshot.currentTableId)
             }
             return true
         }
@@ -1068,7 +1096,8 @@ final class ScheduleRepository {
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(
                 periodTables: try PeriodTableEntity.fetchAll(db), tables: tables,
-                courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                currentTableId: AppPrefs.shared.getCurrentTableId())
             var remaining: [CourseEntity] = []
             if source.fixedDate == nil, source.startWeek < sourceWeek,
                let left = Self.occurrenceRange(source, first: source.startWeek, last: sourceWeek - 1) {
@@ -1092,7 +1121,8 @@ final class ScheduleRepository {
             try reclaimUnusedEdgeNodes(source.tableId, in: db)
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                                           currentTableId: snapshot.currentTableId)
             }
             return true
         }
@@ -1376,6 +1406,111 @@ final class ScheduleRepository {
         pruneDefaultTopPrefs()
     }
 
+    /// 覆盖/追加导入前先备份原表 — 两个入口共用同一份快照逻辑。
+    /// ← Android ScheduleRepository.insertImportBackup (随 #571 一并提取)。
+    private func insertImportBackup(_ db: Database, effective: TimeTableEntity,
+                                    existing: [CourseEntity], backupName: String) throws {
+        let names = try String.fetchAll(db, sql: "SELECT name FROM time_tables")
+        let periodNames = try String.fetchAll(db, sql: "SELECT name FROM period_tables")
+        var backup = effective
+        backup.id = 0
+        backup.name = TimeTableUtils.suggestUniqueName(backupName,
+            courseTableNames: names, periodTableNames: periodNames)
+        backup.isDefault = false
+        backup.reminderEnabled = false
+        backup.reminderOverride = nil
+        backup.periodTableId = nil
+        backup.preBindSnapshotJson = ""
+        backup.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
+        // ← 对齐安卓 insertImportBackup 与本文件 duplicateTable: 备份表不继承教务
+        //   认证来源, 否则备份会被误判成"已验证学校"允许走教务更新入口。
+        backup.jwSchoolSourceJson = ""
+        backup.jwSchoolSourceVerified = false
+        let backupId = try tableDao.insertInDb(db, backup)
+        _ = try courseDao.insertAllInDb(db, existing.map { row in
+            var copy = row
+            copy.id = 0
+            copy.tableId = backupId
+            return copy
+        })
+    }
+
+    /// 用导入内容整体替换一张课表(覆盖式导入, 对齐安卓 #571 恢复覆盖当前课表):
+    /// 名称、开学日期、作息、课程一次性换成导入内容; 表本身的 id、颜色、提醒设置
+    /// 保留; 导入名称与原表相同时不改名, 不同名时在其余课表/作息表名称间取一个
+    /// 不冲突的名字。共享作息表只重新绑定(bindPeriodTableId), 从不被就地改写；
+    /// 传入全新的 periodTable 时插入一张新作息表并绑定。可选先备份原表, 全程在
+    /// 同一事务内完成, 随 writeWithUndo 一起纳入撤回/重做。
+    func replaceTableWithImport(_ tableId: Int64, imported: TimeTableEntity, courses: [CourseEntity],
+                                periodTable: PeriodTableEntity? = nil, bindPeriodTableId: Int64? = nil,
+                                keepGroups: Bool = false, backupName: String? = nil) throws {
+        guard !courses.isEmpty else { throw TableEditSaveError.invalidCourseDraft }
+        guard imported.maxWeek > 0 else { throw TableEditSaveError.invalidWeekCount }
+        try writeWithUndo { db in
+            guard var table = try TimeTableEntity.fetchOne(db, key: tableId) else {
+                throw TableEditSaveError.missingTable
+            }
+            var bound: PeriodTableEntity?
+            if let boundId = bindPeriodTableId {
+                guard let found = try PeriodTableEntity.fetchOne(db, key: boundId) else {
+                    throw TableEditSaveError.missingPeriodTable
+                }
+                bound = found
+            }
+            try CourseImportPolicy.requirePeriodCoverage(courses,
+                timeJson: bound?.timeJson ?? periodTable?.timeJson ?? imported.timeJson)
+
+            if let backupName {
+                let current = try table.periodTableId.flatMap { try PeriodTableEntity.fetchOne(db, key: $0) }
+                let existing = try CourseEntity.fetchAll(db,
+                    sql: "SELECT * FROM courses WHERE tableId = ? ORDER BY id", arguments: [tableId])
+                try insertImportBackup(db, effective: table.hydratedWith(current), existing: existing,
+                    backupName: backupName)
+            }
+
+            var rows = courses.map { row -> CourseEntity in
+                var copy = row; copy.id = 0; copy.tableId = tableId; return copy
+            }
+            // 名册须在删课之前读取(assignGroupIds 内部整表 SELECT): 这张表自己
+            // 将被覆盖的旧课程仍参与认亲, 导入内容里同名课程沿用原有颜色。
+            if !keepGroups { rows = try assignGroupIds(rows, in: db) }
+            try db.execute(sql: "DELETE FROM courses WHERE tableId = ?", arguments: [tableId])
+            _ = try courseDao.insertAllInDb(db, rows)
+            _ = CourseColorWriteGlue.persistNewGroupHuesInDb(dbw: db, dao: courseColorDao, entities: rows)
+
+            let otherNames = try String.fetchAll(db, sql: "SELECT name FROM time_tables WHERE id != ?", arguments: [tableId])
+            let periodNames = try String.fetchAll(db, sql: "SELECT name FROM period_tables")
+            let name = imported.name == table.name ? table.name
+                : TimeTableUtils.suggestUniqueName(imported.name, courseTableNames: otherNames, periodTableNames: periodNames)
+
+            var periodId: Int64?
+            if let bound {
+                periodId = bound.id
+            } else if let periodTable {
+                var insertedPeriod = periodTable
+                insertedPeriod.id = 0
+                insertedPeriod.name = TimeTableUtils.suggestUniqueName(periodTable.name,
+                    courseTableNames: otherNames + [name], periodTableNames: periodNames)
+                periodId = try periodTableDao.insertInDb(db, insertedPeriod)
+            }
+
+            table.name = name
+            table.startDate = imported.startDate
+            table.maxWeek = imported.maxWeek
+            table.nodesPerDay = imported.nodesPerDay
+            table.timeJson = imported.timeJson
+            table.smartConfigJson = imported.smartConfigJson
+            table.periodTableId = periodId
+            table.preBindSnapshotJson = ""
+            table.importSourceJson = imported.importSourceJson
+            table.jwSchoolSourceJson = imported.jwSchoolSourceJson
+            table.jwSchoolSourceVerified = imported.jwSchoolSourceVerified
+            try table.update(db)
+            try tableDao.setDefaultInDb(db, tableId)
+        }
+        onDataChanged()
+    }
+
     func appendImportedCourses(_ tableId: Int64, courses: [CourseEntity], incomingTimeJson: String,
                                requiredNodeCount: Int, keepGroups: Bool) throws {
         try writeWithUndo { db in
@@ -1433,25 +1568,8 @@ final class ScheduleRepository {
             try CourseImportPolicy.requirePeriodCoverage(accepted, timeJson: extended)
 
             if backupOriginal {
-                let names = try String.fetchAll(db, sql: "SELECT name FROM time_tables")
-                let periodNames = try String.fetchAll(db, sql: "SELECT name FROM period_tables")
-                var backup = effective
-                backup.id = 0
-                backup.name = TimeTableUtils.suggestUniqueName(L10n.format("import_backup_name", table.name),
-                    courseTableNames: names, periodTableNames: periodNames)
-                backup.isDefault = false
-                backup.reminderEnabled = false
-                backup.reminderOverride = nil
-                backup.periodTableId = nil
-                backup.preBindSnapshotJson = ""
-                backup.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
-                let backupId = try tableDao.insertInDb(db, backup)
-                _ = try courseDao.insertAllInDb(db, existing.map { row in
-                    var copy = row
-                    copy.id = 0
-                    copy.tableId = backupId
-                    return copy
-                })
+                try insertImportBackup(db, effective: effective, existing: existing,
+                    backupName: L10n.format("import_backup_name", table.name))
             }
 
             var prepared = accepted

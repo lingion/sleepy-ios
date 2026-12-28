@@ -87,6 +87,9 @@
 "import_conflict_skipped" = "以下課程與現有課程時間衝突，未匯入：%1$@";
 "import_conflict_line" = "• %1$@ ↔ %2$@（%3$@ %4$@）";
 "import_content_empty" = "內容為空";
+"import_external_title" = "匯入到哪張課表";
+"import_external_body" = "可以新建一張課表，也可以把課程追加到「%1$@」。";
+"import_external_append" = "追加到目前課表";
 "read_failed" = "讀取失敗: %1$@";
 "import_file_too_large" = "檔案超過 %1$d MB，無法匯入";
 "import_file_encoding" = "無法識別檔案編碼，請使用 UTF-8、UTF-16 或 GBK";
@@ -507,8 +510,8 @@
 "course_alias" = "別名 (可選)";
 "export_native_subtitle" = "完整備份·體積最小·推薦遷移分享";
 "export_native_title" = "Sleepy 原生格式";
-"import_three_layers_dropped" = "以下日期存在超過兩層的衝突課程，已略過：%1$@";
-"import_three_layers_kept" = "提示：%1$@存在超過兩層重疊的課程，已保留（課表暫不支援分欄顯示）";
+"import_overlap_title" = "課程重疊超過兩層";
+"import_overlap_body" = "%1$@：課程都會保留，課表上直接顯示兩層，其餘點「+N」查看。";
 "irregular_duration_label" = "持續時長（分鐘）";
 "irregular_node_new" = "第 %1$d 節（新建）";
 "irregular_node_new_title" = "新建第 %1$d 節";
