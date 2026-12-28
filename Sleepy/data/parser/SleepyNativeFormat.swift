@@ -188,7 +188,17 @@ enum SleepyNativeFormat {
 
     /// 导出端转义 8 字符: \ | " \n \t < { ( — 逐 UTF-16 码元(Kotlin String 迭代口径)。
     static func escape(_ s: String) -> String {
-        let units = Array(s.utf16)
+        // ← 对齐安卓 escape(): 回车会被导入端 linesJava 当作换行切断整行(§ linesJava 注释),
+        //   先把 \r\n / 孤立 \r 归一成 \n 再转义, 不引入旧版本不认识的新转义符。
+        //   若在此之前就地转义, 裸 \r 会原样写进导出文本, 再次导入时整行被错误切断。
+        let normalized: String
+        if s.utf16.contains(0x0D) {
+            normalized = s.replacingOccurrences(of: "\r\n", with: "\n")
+                          .replacingOccurrences(of: "\r", with: "\n")
+        } else {
+            normalized = s
+        }
+        let units = Array(normalized.utf16)
         if !units.contains(where: { RESERVED_UNITS.contains($0) }) { return s }
         var out: [UInt16] = []
         out.reserveCapacity(units.count + 8)
