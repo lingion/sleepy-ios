@@ -1406,6 +1406,107 @@ final class ScheduleRepository {
         pruneDefaultTopPrefs()
     }
 
+    /// 覆盖/追加导入前先备份原表 — 两个入口共用同一份快照逻辑。
+    /// ← Android ScheduleRepository.insertImportBackup (随 #571 一并提取)。
+    private func insertImportBackup(_ db: Database, effective: TimeTableEntity,
+                                    existing: [CourseEntity], backupName: String) throws {
+        let names = try String.fetchAll(db, sql: "SELECT name FROM time_tables")
+        let periodNames = try String.fetchAll(db, sql: "SELECT name FROM period_tables")
+        var backup = effective
+        backup.id = 0
+        backup.name = TimeTableUtils.suggestUniqueName(backupName,
+            courseTableNames: names, periodTableNames: periodNames)
+        backup.isDefault = false
+        backup.reminderEnabled = false
+        backup.reminderOverride = nil
+        backup.periodTableId = nil
+        backup.preBindSnapshotJson = ""
+        backup.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
+        let backupId = try tableDao.insertInDb(db, backup)
+        _ = try courseDao.insertAllInDb(db, existing.map { row in
+            var copy = row
+            copy.id = 0
+            copy.tableId = backupId
+            return copy
+        })
+    }
+
+    /// 用导入内容整体替换一张课表(覆盖式导入, 对齐安卓 #571 恢复覆盖当前课表):
+    /// 名称、开学日期、作息、课程一次性换成导入内容; 表本身的 id、颜色、提醒设置
+    /// 保留; 导入名称与原表相同时不改名, 不同名时在其余课表/作息表名称间取一个
+    /// 不冲突的名字。共享作息表只重新绑定(bindPeriodTableId), 从不被就地改写；
+    /// 传入全新的 periodTable 时插入一张新作息表并绑定。可选先备份原表, 全程在
+    /// 同一事务内完成, 随 writeWithUndo 一起纳入撤回/重做。
+    func replaceTableWithImport(_ tableId: Int64, imported: TimeTableEntity, courses: [CourseEntity],
+                                periodTable: PeriodTableEntity? = nil, bindPeriodTableId: Int64? = nil,
+                                keepGroups: Bool = false, backupName: String? = nil) throws {
+        guard !courses.isEmpty else { throw TableEditSaveError.invalidCourseDraft }
+        guard imported.maxWeek > 0 else { throw TableEditSaveError.invalidWeekCount }
+        try writeWithUndo { db in
+            guard var table = try TimeTableEntity.fetchOne(db, key: tableId) else {
+                throw TableEditSaveError.missingTable
+            }
+            var bound: PeriodTableEntity?
+            if let boundId = bindPeriodTableId {
+                guard let found = try PeriodTableEntity.fetchOne(db, key: boundId) else {
+                    throw TableEditSaveError.missingPeriodTable
+                }
+                bound = found
+            }
+            try CourseImportPolicy.requirePeriodCoverage(courses,
+                timeJson: bound?.timeJson ?? periodTable?.timeJson ?? imported.timeJson)
+
+            if let backupName {
+                let current = try table.periodTableId.flatMap { try PeriodTableEntity.fetchOne(db, key: $0) }
+                let existing = try CourseEntity.fetchAll(db,
+                    sql: "SELECT * FROM courses WHERE tableId = ? ORDER BY id", arguments: [tableId])
+                try insertImportBackup(db, effective: table.hydratedWith(current), existing: existing,
+                    backupName: backupName)
+            }
+
+            var rows = courses.map { row -> CourseEntity in
+                var copy = row; copy.id = 0; copy.tableId = tableId; return copy
+            }
+            // 名册须在删课之前读取(assignGroupIds 内部整表 SELECT): 这张表自己
+            // 将被覆盖的旧课程仍参与认亲, 导入内容里同名课程沿用原有颜色。
+            if !keepGroups { rows = try assignGroupIds(rows, in: db) }
+            try db.execute(sql: "DELETE FROM courses WHERE tableId = ?", arguments: [tableId])
+            _ = try courseDao.insertAllInDb(db, rows)
+            _ = CourseColorWriteGlue.persistNewGroupHuesInDb(dbw: db, dao: courseColorDao, entities: rows)
+
+            let otherNames = try String.fetchAll(db, sql: "SELECT name FROM time_tables WHERE id != ?", arguments: [tableId])
+            let periodNames = try String.fetchAll(db, sql: "SELECT name FROM period_tables")
+            let name = imported.name == table.name ? table.name
+                : TimeTableUtils.suggestUniqueName(imported.name, courseTableNames: otherNames, periodTableNames: periodNames)
+
+            var periodId: Int64?
+            if let bound {
+                periodId = bound.id
+            } else if let periodTable {
+                var insertedPeriod = periodTable
+                insertedPeriod.id = 0
+                insertedPeriod.name = TimeTableUtils.suggestUniqueName(periodTable.name,
+                    courseTableNames: otherNames + [name], periodTableNames: periodNames)
+                periodId = try periodTableDao.insertInDb(db, insertedPeriod)
+            }
+
+            table.name = name
+            table.startDate = imported.startDate
+            table.maxWeek = imported.maxWeek
+            table.nodesPerDay = imported.nodesPerDay
+            table.timeJson = imported.timeJson
+            table.smartConfigJson = imported.smartConfigJson
+            table.periodTableId = periodId
+            table.preBindSnapshotJson = ""
+            table.importSourceJson = imported.importSourceJson
+            table.jwSchoolSourceJson = imported.jwSchoolSourceJson
+            table.jwSchoolSourceVerified = imported.jwSchoolSourceVerified
+            try table.update(db)
+            try tableDao.setDefaultInDb(db, tableId)
+        }
+        onDataChanged()
+    }
+
     func appendImportedCourses(_ tableId: Int64, courses: [CourseEntity], incomingTimeJson: String,
                                requiredNodeCount: Int, keepGroups: Bool) throws {
         try writeWithUndo { db in
@@ -1463,25 +1564,8 @@ final class ScheduleRepository {
             try CourseImportPolicy.requirePeriodCoverage(accepted, timeJson: extended)
 
             if backupOriginal {
-                let names = try String.fetchAll(db, sql: "SELECT name FROM time_tables")
-                let periodNames = try String.fetchAll(db, sql: "SELECT name FROM period_tables")
-                var backup = effective
-                backup.id = 0
-                backup.name = TimeTableUtils.suggestUniqueName(L10n.format("import_backup_name", table.name),
-                    courseTableNames: names, periodTableNames: periodNames)
-                backup.isDefault = false
-                backup.reminderEnabled = false
-                backup.reminderOverride = nil
-                backup.periodTableId = nil
-                backup.preBindSnapshotJson = ""
-                backup.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
-                let backupId = try tableDao.insertInDb(db, backup)
-                _ = try courseDao.insertAllInDb(db, existing.map { row in
-                    var copy = row
-                    copy.id = 0
-                    copy.tableId = backupId
-                    return copy
-                })
+                try insertImportBackup(db, effective: effective, existing: existing,
+                    backupName: L10n.format("import_backup_name", table.name))
             }
 
             var prepared = accepted

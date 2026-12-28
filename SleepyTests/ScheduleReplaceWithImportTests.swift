@@ -1,0 +1,201 @@
+// ScheduleReplaceWithImportTests.swift — ← Android ScheduleRepository.replaceTableWithImport
+// 测试锁 (#571 恢复覆盖当前课表, GPL-3.0)。
+
+import XCTest
+import GRDB
+@testable import Sleepy
+
+final class ScheduleReplaceWithImportTests: XCTestCase {
+    private var previousDepth = 5
+
+    override func setUp() {
+        super.setUp()
+        previousDepth = Sleepy.UndoManager.shared.maxDepth
+        Sleepy.UndoManager.shared.clear()
+        Sleepy.UndoManager.shared.applyMaxDepth(5)
+    }
+
+    override func tearDown() {
+        Sleepy.UndoManager.shared.clear()
+        Sleepy.UndoManager.shared.applyMaxDepth(previousDepth)
+        super.tearDown()
+    }
+
+    private func course(_ table: Int64, name: String = "Incoming", day: Int = 2,
+                        node: Int = 1, step: Int = 1, endWeek: Int = 16,
+                        groupId: String = "default-group") -> CourseEntity {
+        CourseEntity(groupId: groupId, tableId: table, courseName: name,
+            day: day, startNode: node, step: step, startWeek: 1, endWeek: endWeek, color: "#FF123456")
+    }
+
+    private struct Fixture {
+        let database: AppDatabase
+        let repository: ScheduleRepository
+        let target: Int64
+        let other: Int64
+    }
+
+    private func fixture(targetIsDefault: Bool = false) throws -> Fixture {
+        let database = try AppDatabase.inMemory()
+        let repository = ScheduleRepository(database)
+        let target = try repository.insertTable(TimeTableEntity(name: "原课表", startDate: "2026-09-07", maxWeek: 16,
+            nodesPerDay: 1, timeJson: #"[{"node":1,"start":"08:00","end":"08:45"}]"#, color: "#FFAABBCC",
+            isDefault: targetIsDefault))
+        let other = try repository.insertTable(TimeTableEntity(name: "另一张", startDate: "2026-09-07",
+            isDefault: !targetIsDefault))
+        _ = try repository.insertCourse(course(target, name: "旧课", day: 1, node: 1))
+        try repository.setTableReminderEnabled(id: target, enabled: false)
+        Sleepy.UndoManager.shared.clear()
+        return Fixture(database: database, repository: repository, target: target, other: other)
+    }
+
+    private func importedTable(name: String = "导入课表", startDate: String = "2026-10-05",
+                               timeJson: String = #"[{"node":1,"start":"09:00","end":"09:45"}]"#) -> TimeTableEntity {
+        TimeTableEntity(name: name, startDate: startDate, maxWeek: 20, nodesPerDay: 1, timeJson: timeJson)
+    }
+
+    func testReplaceSwapsFieldsAndCoursesButKeepsIdColorAndReminder() throws {
+        let f = try fixture()
+        let before = try XCTUnwrap(f.repository.getTable(f.target))
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0, name: "新课", day: 3, node: 1)])
+        let after = try XCTUnwrap(f.repository.getTable(f.target))
+        XCTAssertEqual(after.id, before.id)
+        XCTAssertEqual(after.color, before.color, "颜色沿用原课表")
+        XCTAssertEqual(after.reminderEnabled, false, "提醒设置沿用原课表")
+        XCTAssertEqual(after.name, "导入课表")
+        XCTAssertEqual(after.startDate, "2026-10-05")
+        XCTAssertEqual(after.maxWeek, 20)
+        XCTAssertEqual(after.timeJson, #"[{"node":1,"start":"09:00","end":"09:45"}]"#)
+        let courses = try f.repository.getCourses(f.target)
+        XCTAssertEqual(courses.map(\.courseName), ["新课"])
+    }
+
+    func testReplaceKeepsOriginalNameWhenImportedNameMatches() throws {
+        let f = try fixture()
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(name: "原课表"),
+            courses: [course(0)])
+        XCTAssertEqual(try f.repository.getTable(f.target)?.name, "原课表")
+    }
+
+    func testReplaceRenamesToAvoidCollisionWithAnotherTable() throws {
+        let f = try fixture()
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(name: "另一张"),
+            courses: [course(0)])
+        XCTAssertEqual(try f.repository.getTable(f.target)?.name, "另一张2", "与现有课表重名时取一个不冲突的名字")
+    }
+
+    func testReplaceAlwaysMakesTheTableDefault() throws {
+        let f = try fixture(targetIsDefault: false)
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0)])
+        XCTAssertEqual(try f.repository.getDefaultTable()?.id, f.target, "覆盖的是正在展示的课表, 覆盖后应成为默认表")
+    }
+
+    func testReplaceRejectsEmptyCourses() throws {
+        let f = try fixture()
+        XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: []))
+    }
+
+    func testReplaceRejectsNonPositiveWeekCount() throws {
+        let f = try fixture()
+        var bad = importedTable(); bad.maxWeek = 0
+        XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target, imported: bad, courses: [course(0)]))
+    }
+
+    func testReplaceThrowsForMissingTable() throws {
+        let f = try fixture()
+        XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target + 999, imported: importedTable(),
+            courses: [course(0)]))
+    }
+
+    func testReplaceThrowsForMissingBoundPeriodTable() throws {
+        let f = try fixture()
+        XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0)], bindPeriodTableId: 999))
+    }
+
+    func testReplaceRejectsCoursesOutsideTheIncomingSchedule() throws {
+        let f = try fixture()
+        XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0, node: 5)]), "导入课程超出导入作息覆盖的节次时拒绝写入")
+    }
+
+    func testReplaceRebindsExistingSharedPeriodTableWithoutEditingIt() throws {
+        let f = try fixture()
+        let period = try f.repository.insertPeriodTable(PeriodTableEntity(name: "共享作息", nodesPerDay: 2,
+            timeJson: #"[{"node":1,"start":"08:00","end":"08:45"},{"node":2,"start":"09:00","end":"09:45"}]"#))
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0, node: 1)],
+            bindPeriodTableId: period)
+        let after = try XCTUnwrap(f.repository.getTable(f.target))
+        XCTAssertEqual(after.periodTableId, period)
+        let periodAfter = try XCTUnwrap(f.repository.getPeriodTable(period))
+        XCTAssertEqual(periodAfter.name, "共享作息", "共享作息表只重新绑定, 不被就地改写")
+    }
+
+    func testReplaceInsertsAndBindsANewPeriodTableWhenGiven() throws {
+        let f = try fixture()
+        let newPeriod = PeriodTableEntity(name: "新作息", nodesPerDay: 1,
+            timeJson: #"[{"node":1,"start":"09:00","end":"09:45"}]"#)
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0)],
+            periodTable: newPeriod)
+        let after = try XCTUnwrap(f.repository.getTable(f.target))
+        let boundId = try XCTUnwrap(after.periodTableId)
+        let bound = try XCTUnwrap(f.repository.getPeriodTable(boundId))
+        XCTAssertEqual(bound.name, "新作息")
+        XCTAssertEqual(bound.timeJson, newPeriod.timeJson)
+    }
+
+    func testReplaceClearsThePreBindSnapshot() throws {
+        let f = try fixture()
+        var edited = try XCTUnwrap(f.repository.getTable(f.target))
+        edited.preBindSnapshotJson = "{\"t\":\"x\"}"
+        try f.repository.updateTable(edited)
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0)])
+        XCTAssertEqual(try f.repository.getTable(f.target)?.preBindSnapshotJson, "")
+    }
+
+    func testReplaceKeepsColorForSameNamedCourseAcrossTheOverwrite() throws {
+        let f = try fixture()
+        let oldCourses = try f.repository.getCourses(f.target)
+        XCTAssertEqual(oldCourses.map(\.courseName), ["旧课"])
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0, name: "旧课", day: 5, node: 1, groupId: "incoming-placeholder")])
+        let after = try f.repository.getCourses(f.target)
+        XCTAssertEqual(after.first?.groupId, oldCourses.first?.groupId,
+            "导入内容里同名课程按名字认亲, 沿用原课程组, 颜色跟着保留")
+    }
+
+    func testReplaceKeepsProvidedGroupIdsWhenKeepGroupsIsTrue() throws {
+        let f = try fixture()
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0, name: "新课", groupId: "authoritative-group")], keepGroups: true)
+        let after = try f.repository.getCourses(f.target)
+        XCTAssertEqual(after.first?.groupId, "authoritative-group")
+    }
+
+    func testReplaceCanBeBackedUpAndUndone() throws {
+        let f = try fixture()
+        let originalName = try XCTUnwrap(f.repository.getTable(f.target)).name
+        let originalCourseNames = try f.repository.getCourses(f.target).map(\.courseName)
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+            courses: [course(0, name: "新课")], backupName: "备份名")
+        XCTAssertEqual(try f.repository.getCourses(f.target).map(\.courseName), ["新课"])
+        let backup = try XCTUnwrap(f.repository.getAllTables().first { $0.name == "备份名" })
+        XCTAssertEqual(try f.repository.getCourses(backup.id).map(\.courseName), originalCourseNames)
+        XCTAssertFalse(backup.isDefault)
+        XCTAssertFalse(backup.reminderEnabled, "备份表不参与提醒")
+
+        XCTAssertTrue(try f.repository.restoreLastSnapshot())
+        XCTAssertEqual(try f.repository.getTable(f.target)?.name, originalName)
+        XCTAssertEqual(try f.repository.getCourses(f.target).map(\.courseName), originalCourseNames)
+        XCTAssertNil(try f.repository.getAllTables().first { $0.name == "备份名" }, "撤回连备份表一起撤销")
+    }
+
+    func testReplaceFiresOnDataChangedExactlyOnce() throws {
+        let f = try fixture()
+        var changed = 0
+        f.repository.onDataChangedHook = { changed += 1 }
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0)])
+        XCTAssertEqual(changed, 1)
+    }
+}
