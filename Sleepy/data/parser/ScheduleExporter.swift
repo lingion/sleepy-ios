@@ -226,8 +226,10 @@ enum ScheduleExporter {
                 let s = nodeTimesByNode[c.startNode]?.0
                 let e = nodeTimesByNode[c.startNode + c.step - 1]?.1
                 missing = (s == nil || e == nil)
-                startTime = s ?? "080000"
-                endTime = e ?? "090000"
+                // 起止只要缺一个就整体用兜底时间, 不能缺哪个补哪个 — 否则会写出
+                // "开始取到了真实节次时间、结束却是兜底 09:00"这种开始晚于结束的事件。
+                startTime = missing ? "080000" : s!
+                endTime = missing ? "090000" : e!
             }
 
             let ymd = df.string(from: date)
