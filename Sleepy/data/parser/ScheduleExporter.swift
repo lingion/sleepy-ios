@@ -163,13 +163,15 @@ enum ScheduleExporter {
     /// hasDatedBells 为本端"组合作息"功能的附加触发条件。
     static func exportIcsOrThrow(_ table: TimeTableEntity, _ courses: [CourseEntity],
                                  transfers: [HolidayTransferEntry] = [], periodTable: PeriodTableEntity? = nil) throws -> String {
-        var lines: [String] = []
-        lines.append("BEGIN:VCALENDAR")
-        lines.append("VERSION:2.0")
-        lines.append("PRODID:-//Sleepy//课程表//ZH")
-        lines.append("CALSCALE:GREGORIAN")
-        lines.append("METHOD:PUBLISH")
-        lines.append("X-WR-CALNAME:\(escapeIcs(table.name))")
+        // 所有逻辑行都走 line(_:) → foldedLine(_:), 统一折行与行尾, 不在这个函数外再拼字符串。
+        var output = ""
+        func line(_ text: String) { output += foldedLine(text) }
+        line("BEGIN:VCALENDAR")
+        line("VERSION:2.0")
+        line("PRODID:-//Sleepy//课程表//ZH")
+        line("CALSCALE:GREGORIAN")
+        line("METHOD:PUBLISH")
+        line("X-WR-CALNAME:\(escapeIcs(table.name))")
 
         // 学期起始日规范化为周一(应用约定 day=1 对应周一;导入数据可能非周一,直接 plusDays(day-1) 会整体偏移)
         var cal = Calendar(identifier: .gregorian)
@@ -191,8 +193,8 @@ enum ScheduleExporter {
         df.dateFormat = "yyyyMMdd"
         // ← 原版本 写原始 table.startDate(非周一归一值); 周数仍按下面归一的 start 计算,
         // 两端各自在回导时重新归一周一, 字段值保持与安卓逐字节一致。
-        lines.append("X-SLEEPY-START-DATE:\(table.startDate)")
-        lines.append("X-SLEEPY-MAX-WEEK:\(table.maxWeek)")
+        line("X-SLEEPY-START-DATE:\(table.startDate)")
+        line("X-SLEEPY-MAX-WEEK:\(table.maxWeek)")
 
         func dateOf(_ week: Int, _ day: Int) -> Date {
             cal.date(byAdding: .day, value: (week - 1) * 7 + (day - 1), to: start)!
@@ -233,30 +235,30 @@ enum ScheduleExporter {
             }
 
             let ymd = df.string(from: date)
-            lines.append("BEGIN:VEVENT")
+            line("BEGIN:VEVENT")
             // ← UID:${c.id}-${c.courseName.hashCode()}$uidSuffix@sleepy (hashCode 用稳定 djb2 代理,Kotlin hashCode 不跨语言)
-            lines.append("UID:\(c.id)-\(stableHash(c.courseName))\(uidSuffix)@sleepy")
+            line("UID:\(c.id)-\(stableHash(c.courseName))\(uidSuffix)@sleepy")
             // ← ZonedDateTime.now(UTC) 形如 2026-08-24T09:30:00.123Z[TZID 无],剔非数字保留 15 位+"Z"
             let stamp = utcStampCompact()
-            lines.append("DTSTAMP:\(stamp)Z")
-            lines.append("DTSTART:\(ymd)T\(startTime)")
-            lines.append("DTEND:\(ymd)T\(endTime)")
-            if let rrule = rrule { lines.append(rrule) }
-            lines.append("SUMMARY:\(escapeIcs(c.courseName))")
-            if isNotBlank(c.room) { lines.append("LOCATION:\(escapeIcs(c.room))") }
+            line("DTSTAMP:\(stamp)Z")
+            line("DTSTART:\(ymd)T\(startTime)")
+            line("DTEND:\(ymd)T\(endTime)")
+            if let rrule = rrule { line(rrule) }
+            line("SUMMARY:\(escapeIcs(c.courseName))")
+            if isNotBlank(c.room) { line("LOCATION:\(escapeIcs(c.room))") }
             // DESCRIPTION 布局固定为 节次\n教室\n教师[\n时间], 空项保留空行, 与 WakeUp 按行号读取一致。
             // issue#55: ownTime 卡再追加 "\nHH:mm-HH:mm" 行(导入端按末行恢复 ownTime)。
             let ownTimeLine = own ? "\\n\(c.startTime)-\(c.endTime)" : ""
-            lines.append("DESCRIPTION:第\(c.startNode) - \(c.startNode + c.step - 1)节" +
+            line("DESCRIPTION:第\(c.startNode) - \(c.startNode + c.step - 1)节" +
                 "\\n\(escapeIcs(c.room))\\n\(escapeIcs(c.teacher))" + ownTimeLine)
             // ← 原版本 X-SLEEPY-TEACHER/NOTE 恒写(即使为空), 不按 isNotBlank 跳过
-            lines.append("X-SLEEPY-TEACHER:\(escapeIcs(c.teacher))")
-            lines.append("X-SLEEPY-NOTE:\(escapeIcs(c.note))")
-            if own { lines.append("X-SLEEPY-OWN-TIME:TRUE") }
+            line("X-SLEEPY-TEACHER:\(escapeIcs(c.teacher))")
+            line("X-SLEEPY-NOTE:\(escapeIcs(c.note))")
+            if own { line("X-SLEEPY-OWN-TIME:TRUE") }
             // 兜底时间不是真实作息, 回导时不得收进节次表
-            if missing { lines.append("X-SLEEPY-NO-TIME:TRUE") }
-            extra.forEach { lines.append($0) }
-            lines.append("END:VEVENT")
+            if missing { line("X-SLEEPY-NO-TIME:TRUE") }
+            extra.forEach { line($0) }
+            line("END:VEVENT")
         }
 
         if !transfers.isEmpty || hasDatedBells {
@@ -331,8 +333,8 @@ enum ScheduleExporter {
                 try writeEvent(c, date: startDate, rrule: rrule, uidSuffix: "", extra: [])
             }
         }
-        lines.append("END:VCALENDAR")
-        return lines.joined(separator: "\n") + "\n"  // ← appendLine 每行带 \n
+        line("END:VCALENDAR")
+        return output
     }
 
     private static func escapeIcs(_ s: String) -> String {
@@ -342,6 +344,32 @@ enum ScheduleExporter {
             .replacingOccurrences(of: ",", with: "\\,")
             .replacingOccurrences(of: ";", with: "\\;")
             .replacingOccurrences(of: "\n", with: "\\n")
+    }
+
+    /// RFC 5545 §3.1 行折叠: 按 UTF-8 字节每行最多 75 字节折行(续行以一个空格开头,
+    /// 不拆开一个码点), 行尾统一 CRLF。导出函数里所有逻辑行都要经过这个函数,
+    /// 不能有的走折行有的不走。← Kotlin appendFolded(sb, text): 逐 codePoint 累计字节数,
+    /// 超过 75 就先换行(续行前缀一个空格,计 1 字节)再继续追加同一个码点。
+    private static func foldedLine(_ text: String) -> String {
+        var out = ""
+        var bytes = 0
+        for scalar in text.unicodeScalars {
+            let size: Int
+            switch scalar.value {
+            case 0..<0x80: size = 1
+            case 0x80..<0x800: size = 2
+            case 0x800..<0x10000: size = 3
+            default: size = 4
+            }
+            if bytes + size > 75 {
+                out += "\r\n "
+                bytes = 1
+            }
+            out.unicodeScalars.append(scalar)
+            bytes += size
+        }
+        out += "\r\n"
+        return out
     }
 
     /// 将 "HH:mm" 自定义时间压缩为 ICS 的 "HHmmss" 格式(补足秒)
