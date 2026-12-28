@@ -36,7 +36,8 @@ struct AppearanceNavigationRow: View {
                         .foregroundColor(colors.onSurfaceVariant)
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: SettingsLayout.minRowHeight)
             }
             .buttonStyle(SleepyButtonStyle())
             .frame(maxWidth: .infinity)

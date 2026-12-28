@@ -50,7 +50,7 @@ struct CourseColorSection: View {
     }
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 12) {
             SettingsChoiceControl(
                 options: [
                     (-1, L10n.format("course_color_uniform")),
@@ -72,17 +72,13 @@ struct CourseColorSection: View {
                         .font(SleepyTypography.labelMedium)
                         .foregroundColor(colors.onSurface)
                 }
-                .padding(.horizontal, 8)
                 HueSlider(hue: sliderHue,
                           onHueChange: onSliderChange,
                           onHueCommit: onSeedCommit,
                           initialHue: initialHue)
-                    .padding(.horizontal, 8)
                     .frame(height: style == .liquidGlass ? 44 : 36)
                     .clipShape(RoundedRectangle(cornerRadius: SleepyShapes.large))
             }
-
-            Spacer().frame(height: 4)
 
             Text(L10n.format("course_color_preview"))
                 .font(SleepyTypography.labelMedium)
@@ -111,7 +107,7 @@ struct CourseColorSection: View {
             }
 
             if !colorless {
-                Spacer().frame(height: 8)
+                Spacer().frame(height: 4)
 
                 Button(action: onRecalc) {
                     Text(L10n.format("course_color_recalc"))
@@ -127,7 +123,8 @@ struct CourseColorSection: View {
                 .accessibilityIdentifier("course_color_recalc")
             }
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
@@ -140,7 +137,7 @@ struct CourseColorSection: View {
                 isDark: isDark, onSurface: colors.onSurface))
             .lineLimit(1)
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.vertical, 8)
             .background(background)
             .clipShape(RoundedRectangle(cornerRadius: SleepyShapes.small))
     }

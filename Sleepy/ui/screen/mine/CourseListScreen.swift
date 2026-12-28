@@ -90,9 +90,9 @@ private struct CourseGroupCard: View {
             Text(L10n.format("course_list_arrangements", group.rows.count))
                 .font(SleepyTypography.labelSmall) // ← labelSmall(11sp Medium)
                 .foregroundColor(colors.onSurfaceVariant)
-            VStack(alignment: .leading, spacing: group.hasSharedTeacherAndRoom ? 2 : 8) {
+            VStack(alignment: .leading, spacing: group.hasSharedTeacherAndRoom ? 4 : 8) {
                 ForEach(group.rows, id: \.id) { row in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         ArrangementRowView(row: row)
                         if !group.hasSharedTeacherAndRoom {
                             TeacherAndRoomView(row: row)
@@ -130,7 +130,7 @@ private struct MetaRow: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             AndroidSettingsIcon(name: icon, size: 14) // ← 原 Modifier.size(14.dp)
                 .foregroundColor(colors.onSurfaceVariant)
             Text(text)

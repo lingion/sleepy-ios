@@ -635,14 +635,16 @@ struct SettingToggleRow: View {
 // ← AboutScreen.kt InfoCard; v7.10.18 提到 SettingsCards.swift 共享, LicenseScreen 也用。
 struct InfoCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
-    var inset: CGFloat = SettingsLayout.cardInset
+    var horizontalInset: CGFloat = SettingsLayout.cardInset
+    var verticalInset: CGFloat = SettingsLayout.rowInset
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content()
         }
-        .padding(inset)
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, verticalInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)

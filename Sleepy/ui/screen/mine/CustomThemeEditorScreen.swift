@@ -368,7 +368,8 @@ private struct EditorActionEntry: View {
                 }
                 Spacer()
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainer)
             .cornerRadius(SleepyShapes.large)
@@ -406,7 +407,7 @@ private struct EditorRoleRow: View {
                     .frame(width: 32, height: 32)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainer)
             .cornerRadius(SleepyShapes.large)
@@ -456,11 +457,11 @@ private struct DraftPreview: View {
                     .background(scheme.primary)
                     .cornerRadius(999)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.format("theme_editor_preview_card_title"))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(scheme.onSecondaryContainer)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Text("1-2")
                             .font(.system(size: 11, weight: .medium))   // ← labelSmall 11sp Medium (Theme.kt:316)
                             .foregroundColor(scheme.onTertiary)
@@ -473,7 +474,7 @@ private struct DraftPreview: View {
                             .foregroundColor(scheme.onSecondaryContainer)
                     }
                 }
-                .padding(10)
+                .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(scheme.secondaryContainer)
                 .cornerRadius(SleepyShapes.medium)
