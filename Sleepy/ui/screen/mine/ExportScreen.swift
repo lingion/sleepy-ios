@@ -38,7 +38,8 @@ struct ExportScreen: View {
         let effectiveId = exportPeriodTableId != nil ? nil : (exportTableId ?? state.selectedTableId)
         let table = state.tables.first { $0.id == effectiveId }
         let selectedPeriodTable = allPeriodTables.first { $0.id == exportPeriodTableId }
-        let courseCount = effectiveId == state.selectedTableId ? state.courses.count :
+        // ← 对齐安卓 #566: 按课程名合并计数, 不是安排行数, 与我的页门数口径一致。
+        let courseCount = effectiveId == state.selectedTableId ? groupCoursesForList(state.courses).count :
             (pinnedCourseCount?.id == effectiveId ? pinnedCourseCount?.count : nil)
 
         VStack(spacing: 0) {
@@ -325,7 +326,7 @@ struct ExportScreen: View {
         pinnedCourseCount = nil
         guard exportPeriodTableId == nil, let id = exportTableId, id != state.selectedTableId,
               let snapshot = try? viewModel.loadExportSnapshot(tableId: id) else { return }
-        pinnedCourseCount = (id, snapshot.courses.count)
+        pinnedCourseCount = (id, groupCoursesForList(snapshot.courses).count)
     }
 
     // v1.0.62 B6 ← 原版本 launchXiaoaiImport: 小爱课程表一键导入。

@@ -995,7 +995,8 @@ extension ScheduleViewModel {
 
     /// 删表确认要告知会一并删除多少课程: 按被删课表查库, 与主页当前选中哪张表无关。
     func courseCountForDeletion(tableId: Int64) -> Int {
-        (try? repo.getCourses(tableId))?.count ?? 0
+        // ← 对齐安卓 #566: 删表提示按课程名合并计数, 不是安排行数。
+        groupCoursesForList((try? repo.getCourses(tableId)) ?? []).count
     }
 
     /// v1.0.56 T9: 全局唯一名预填用 — 课表名 + 作息表名。
