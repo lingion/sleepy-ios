@@ -44,6 +44,8 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
         let other = try repository.insertTable(TimeTableEntity(name: "另一张", startDate: "2026-09-07",
             isDefault: !targetIsDefault))
         _ = try repository.insertCourse(course(target, name: "旧课", day: 1, node: 1))
+        // 未手动设置时, 非当前课表的提醒本来就算关闭, 直接关不会写库。先开再关, 才留下手动选择。
+        try repository.setTableReminderEnabled(id: target, enabled: true)
         try repository.setTableReminderEnabled(id: target, enabled: false)
         Sleepy.UndoManager.shared.clear()
         return Fixture(database: database, repository: repository, target: target, other: other)
@@ -76,7 +78,9 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
         let after = try XCTUnwrap(f.repository.getTable(f.target))
         XCTAssertEqual(after.id, before.id)
         XCTAssertEqual(after.color, before.color, "颜色沿用原课表")
-        XCTAssertEqual(after.reminderEnabled, false, "提醒设置沿用原课表")
+        XCTAssertEqual(before.reminderOverride, false, "准备数据须带有手动关闭的提醒")
+        XCTAssertEqual(after.reminderOverride, before.reminderOverride, "手动提醒选择沿用原课表")
+        XCTAssertEqual(after.reminderEnabled, before.reminderEnabled, "提醒设置沿用原课表")
         XCTAssertEqual(after.name, "导入课表")
         XCTAssertEqual(after.startDate, "2026-10-05")
         XCTAssertEqual(after.maxWeek, 20)
