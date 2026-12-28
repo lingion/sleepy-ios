@@ -878,8 +878,8 @@ enum TimeTableUtils {
         let current = Dictionary(currentRows.map { ($0.node, $0) }, uniquingKeysWith: { _, last in last })
         let incoming = Dictionary(incomingRows.map { ($0.node, $0) }, uniquingKeysWith: { _, last in last })
         let declared = max(current.keys.max() ?? 0, incoming.keys.max() ?? 0)
-        let count = max(declared, requiredNodeCount)
-        guard count > 0 else { return DEFAULT_TIME_JSON }
+        if declared == 0 && requiredNodeCount <= 0 { return DEFAULT_TIME_JSON }
+        let count = max(declared, requiredNodeCount, 1)
 
         func selected(_ incoming: String?, _ current: String?) -> String? {
             incoming.flatMap { $0.isBlank ? nil : $0 } ?? current.flatMap { $0.isBlank ? nil : $0 }
@@ -892,22 +892,31 @@ enum TimeTableUtils {
         }
 
         var rows: [TimeSlotRow] = []
+        // 课前时段(节号 <=0)不在 1...count 内, 原样带过来, 否则导入确认页会丢掉它们。
+        for node in Set(current.keys).union(incoming.keys).filter({ $0 < 1 }).sorted() {
+            let complete: TimeSlotRow? = incoming[node].flatMap { $0.start.isBlank || $0.end.isBlank ? nil : $0 }
+            guard let row = complete ?? current[node] ?? incoming[node] else { continue }
+            rows.append(TimeSlotRow(node: node, start: row.start, end: row.end, edgeClass: row.edgeClass))
+        }
         var next = 0
         for node in 1...count {
+            let edgeClass = incoming[node]?.edgeClass ?? current[node]?.edgeClass
             while next < sourceStarts.count, sourceStarts[next].0 <= node { next += 1 }
             let nextStart = next < sourceStarts.count ? sourceStarts[next].1 : nil
-            let previous = rows.last
+            let previous = rows.last(where: { $0.node >= 1 })
             let start = selected(incoming[node]?.start, current[node]?.start)
             let end = selected(incoming[node]?.end, current[node]?.end)
             if let start = start, let end = end {
-                rows.append(TimeSlotRow(node: node, start: start, end: end))
+                rows.append(TimeSlotRow(node: node, start: start, end: end, edgeClass: edgeClass))
                 continue
             }
 
             let fallback = importedDefault(node: node, previous: previous, standard: defaults[node], nextStart: nextStart)
-            let candidate = TimeSlotRow(node: node, start: start ?? fallback.start, end: end ?? fallback.end)
+            let candidate = TimeSlotRow(node: node, start: start ?? fallback.start, end: end ?? fallback.end,
+                                        edgeClass: edgeClass)
             rows.append(fitsImportedGap(candidate, previous: previous, nextStart: nextStart)
-                        ? candidate : TimeSlotRow(node: node, start: start ?? "", end: end ?? ""))
+                        ? candidate
+                        : TimeSlotRow(node: node, start: start ?? "", end: end ?? "", edgeClass: edgeClass))
         }
         return buildTimeJsonFromRows(rows)
     }
