@@ -204,8 +204,13 @@ struct ScheduleScreen: View {
                         selected: viewMode,
                         onSelect: { viewMode = $0 }, height: 32)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
+                        // ← #557: 顶栏到切换栏的间距只记一次(顶栏自身不再留底边距),
+                        // 切换栏自身不留顶部留白, 避免和顶栏的间距重复叠加。
+                        .padding(.top, ScheduleHeaderSpacing.sectionGap)
                 }
+
+                // 顶栏(隐藏切换栏时)或切换栏到课表内容的间距, 两种情形数值一致 (#557)。
+                Color.clear.frame(height: ScheduleHeaderSpacing.sectionGap)
 
                 if state.hasPeriodConflict {
                     PeriodConflictBanner(message: L10n.format("period_conflict_detected_banner", state.periodValidation.errorMessage))
@@ -1092,7 +1097,9 @@ private struct ScheduleTopBar: View {
         }
         .frame(height: barWidth > 0 ? layout.height : actionSize)
         .onPreferenceChange(TopBarWidthKey.self) { barWidth = $0 }
-        .padding(.vertical, 6)
+        // ← #557: 只留安全区到可见控件顶部这一段(sectionGap 由切换栏/课表内容的
+        // 顶部留白负责, 顶栏自身不再重复留底边距, 两种界面风格共用同一套数值)。
+        .padding(.top, ScheduleHeaderSpacing.topInset)
         .background(colors.surface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("schedule_toolbar")
@@ -1272,6 +1279,9 @@ private struct WeekNavButton: View {
         .frame(width: platformSize, height: platformSize)
         .scaleEffect(actionSize / platformSize)
         .frame(width: actionSize, height: actionSize)
+        // ← #557: 可见/布局尺寸不变, 触摸位按 ScheduleHeaderSpacing.minTouchTarget
+        // 向外溢出到相邻留白, 不占用顶栏的布局间距(对应 原版本"触摸位居中并溢出到相邻留白")。
+        .contentShape(Rectangle().inset(by: -ScheduleHeaderSpacing.touchOverflow(visibleSize: actionSize)))
         .tint(colors.surfaceContainerHigh)
         // ← G5: 周导航箭头锚点(chevron.left → week_prev / chevron.right → week_next)
         .accessibilityIdentifier(icon == .chevronLeft ? "week_prev" : "week_next")
