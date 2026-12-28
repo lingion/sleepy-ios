@@ -594,9 +594,11 @@ enum TimeTableUtils {
         return m.range == range
     }
 
-    /// 确认页写入课表前的作息行校验(第一步): 只填了开始或结束的半填行 —
-    /// 8378aef 放宽草稿解码后, 这类半填行能原样存取草稿, 但仍不能被写进课表。
-    /// ← 对齐安卓 JwImportConfigureStage.kt 的 emptyRows 校验。
+    /// 确认页写入课表前的作息行校验(第一步): 任一栏(开始或结束)为空就拦, 既包括只
+    /// 填了一栏的半填行, 也包括整行全空(新建尚未填写) —— 8378aef 放宽草稿解码后,
+    /// 这类行都能原样存取草稿, 但仍不能被写进课表。
+    /// ← 对齐安卓 JwImportConfigureStage.kt:220 的 emptyRows 校验
+    /// (it.start.isBlank() || it.end.isBlank(), 不区分半填还是全空)。
     static func firstEmptySlotNode(_ rows: [TimeSlotRow]) -> Int? {
         rows.first { $0.start.isBlank || $0.end.isBlank }?.node
     }

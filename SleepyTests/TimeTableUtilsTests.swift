@@ -115,8 +115,9 @@ final class TimeTableUtilsTests: XCTestCase {
         XCTAssertEqual(TimeTableUtils.firstEmptySlotNode(rows), 2)
         XCTAssertEqual(TimeTableUtils.firstEmptySlotNode([row(1, "", "08:45")]), 1)
         XCTAssertNil(TimeTableUtils.firstEmptySlotNode([row(1, "08:00", "08:45")]))
-        // 整行留空(新建尚未填写)不算"半填", 留给 invalid 之外的正常空态处理。
-        XCTAssertNil(TimeTableUtils.firstEmptySlotNode([row(1, "", "")]))
+        // 整行留空同样被拦下: 判断只看任一栏是否为空, 不区分半填还是全空 ——
+        // 对齐安卓 JwImportConfigureStage.kt:220 的 start.isBlank() || end.isBlank()。
+        XCTAssertEqual(TimeTableUtils.firstEmptySlotNode([row(1, "", "")]), 1)
     }
 
     func testFirstInvalidSlotNodeDetectsMalformedFormat() {
