@@ -250,10 +250,13 @@ final class SleepyShareLinkCodecTests: XCTestCase {
             "share_format_json",
             "share_format_ics",
         ], "ShareScheduleSheet")
-        // Sheet 与安卓一致: web link 不带 periodTable(编码调用不得夹带 periodTable 实参)。
+        // Sheet 与安卓一致: 安卓 ExportSource.of 绑定作息时, webLink(courses) 内部
+        // 已经带着当天生效的 periodTable(ExportSource.webLink 调用
+        // encodeScheduleLink(..., periodTable = periodTable)); Sheet 的网页链接
+        // 编码同样要带 periodTable 实参, 不能不传。
         // 块边界 = 标记前最近的 ShareRow( 到标记后下一个 ShareRow( — 不用魔数回看, 块增长不失效。
         let webBlock = try rowBlock(text, marker: "share_format_web_link", rowOpener: "ShareRow(")
-        XCTAssertFalse(webBlock.contains("periodTable:"), "Sheet 的 web link 编码不得带 periodTable(对齐安卓)")
+        XCTAssertTrue(webBlock.contains("periodTable: periodTable"), "Sheet 的 web link 编码必须带 periodTable(对齐安卓 ExportSource.webLink)")
     }
 
     func testExportScreenWebLinkIsFirstInSharingGroup() throws {
@@ -264,11 +267,13 @@ final class SleepyShareLinkCodecTests: XCTestCase {
             "export_share_row",
             "export_json_row",
         ], "ExportScreen 分享组")
-        // 导出页 web link 必须带绑定作息(hydratedTable 优先): 编码调用消费 snapshot.periodTable。
+        // 导出页 web link 必须带绑定作息(hydratedTable 优先): 编码调用消费
+        // snapshot.periodExport(按当天生效作息水合后的导出结构, 对齐安卓
+        // ExportSource.periodTable, 即 of() 里 it.effectiveTimeJson(date))。
         // 块边界 = 标记前最近的 ExportItem( 到标记后下一个 ExportItem( — 不用魔数回看。
         let webBlock = try rowBlock(text, marker: "export_web_link_row", rowOpener: "ExportItem(")
         XCTAssertTrue(webBlock.contains("snapshot.effectiveTable"), "web link 必须用 hydratedTable(snapshot.effectiveTable)")
-        XCTAssertTrue(webBlock.contains("periodTable: snapshot.periodTable"), "web link 必须带绑定作息")
+        XCTAssertTrue(webBlock.contains("periodTable: snapshot.periodExport"), "web link 必须带绑定作息")
     }
 
     /// 取标记所在条目的完整源码块: [标记前最近的 rowOpener, 标记后下一个 rowOpener)。
