@@ -125,7 +125,8 @@ struct TimeSlotEditor: View {
                     if next == .auto { switchToAuto() } else { mode = next }
                 },
                 hasPeriodTableTab: !periodTableOptions.isEmpty || selectedPeriodTableId != nil)
-            Spacer().frame(height: 8)
+            // ← 对齐安卓 #574: 8dp 改 SettingsLayout.controlGap(12dp)
+            Spacer().frame(height: SettingsLayout.controlGap)
 
             switch mode {
             case .manual:
@@ -211,7 +212,7 @@ private struct PeriodTableBindTab: View {
         if nestedInFixedScroll {
             rowsList
         } else {
-            // ← 原版本 Column .heightIn(max = 240.dp) + verticalScroll + spacedBy(6.dp)
+            // ← 原版本 Column .heightIn(max = 240.dp) + verticalScroll + spacedBy(8.dp)(#574 由 6dp 改 8dp)
             ScrollView {
                 rowsList
             }
@@ -220,7 +221,8 @@ private struct PeriodTableBindTab: View {
     }
 
     private var rowsList: some View {
-        LazyVStack(spacing: 6) {
+        // ← 对齐安卓 #574: 行间距 6dp 改为 8dp
+        LazyVStack(spacing: 8) {
             // 未绑定 = 不绑, 用解析出的/本表内置节次
             BindChoiceRow(title: L10n.format("period_table_unbound"),
                           selected: selectedId == nil,
@@ -264,8 +266,10 @@ private struct BindChoiceRow: View {
                         .foregroundColor(colors.onPrimaryContainer)
                 }
             }
+            // ← 对齐安卓 #574: 补最小触控高 48dp, 垂直内距 10dp 改 12dp
+            .frame(minHeight: 48)
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(selected ? colors.primaryContainer : colors.surface)
             .cornerRadius(SleepyShapes.medium)
@@ -297,6 +301,10 @@ private struct ManualTimeSlotEditor: View {
     @State private var rowHeights: [Int: CGFloat] = [:]
     @State private var rowContainerWidth: CGFloat = 0
     @State private var showInvalidDrop = false
+
+    // ← 对齐安卓 compactRows: maxWidth < 240.dp(fontScale 相对), 窄屏收紧两侧内距。
+    //   提到 body 顶部, 让页头和作息行共用同一份判断(此前只有作息行读到)。
+    private var isCompactRow: Bool { rowContainerWidth > 0 && rowContainerWidth < regularMinimumWidth }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -333,29 +341,32 @@ private struct ManualTimeSlotEditor: View {
                 .tint(colors.secondaryContainer)
                 .accessibilityIdentifier("slot_add")
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 6)
+            // ← 对齐安卓 #574: 水平内距 compactRows?4:16(原 ?4:12), 下内距 8(原 6)
+            .padding(.horizontal, isCompactRow ? 4 : 16)
+            .padding(.bottom, 8)
 
             if reorderEnabled {
                 Text(L10n.t("timeslot_longpress_to_reorder"))
                     .font(SleepyTypography.bodyMedium)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 6)
+                    // ← 对齐安卓 #574: start/end 16(原 12), bottom 8(原 6)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
                 if rows.contains(where: { $0.edgeClass != nil || $0.node <= 0 }) {
+                    // iOS 专有提示(安卓无对应字符串), 内距与上一条提示保持一致
                     Text(L10n.t("timeslot_reorder_standard_only"))
                         .font(SleepyTypography.bodySmall)
                         .foregroundColor(colors.onSurfaceVariant)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 6)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
                 }
             }
 
             // Rows
-            let isCompactRow = rowContainerWidth > 0 && rowContainerWidth < regularMinimumWidth
-            LazyVStack(spacing: 10) {
+            // ← 对齐安卓 #574: ROW_GAP_DP 由 10dp 改 8dp
+            LazyVStack(spacing: 8) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     let dragging = draggingNode == row.node
                     let target = targetIndex == index && !dragging
@@ -400,7 +411,8 @@ private struct ManualTimeSlotEditor: View {
                         .transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)
                 }
             }
-            .padding(10)
+            // ← 对齐安卓 #574: 容器内距 compactRows?4:8(原 10 不分窄屏)
+            .padding(isCompactRow ? 4 : 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colors.surfaceContainerLow)
             .cornerRadius(SleepyShapes.large)
@@ -547,17 +559,18 @@ private struct TimeSlotRowItem: View {
                 .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultEffects, value: dropInvalid)
                 .animation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultEffects, value: conflict)
             )
+            // ← 对齐安卓 #574: 两条提示水平内距 12 改 8(start/end 12→8, bottom 4 由外层 VStack spacing 4 承担不变)
             if isBlank {
                 Text(L10n.t("timeslot_row_blank_hint"))
                     .font(SleepyTypography.bodySmall)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 8)
             }
             if let conflict = conflict {
                 Text(conflict.errorMessage)
                     .font(SleepyTypography.bodySmall)
                     .foregroundColor(colors.error)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 8)
                     .accessibilityIdentifier("slot_error_\(row.node)")
             }
         }
@@ -604,7 +617,8 @@ private struct TimeSlotRowItem: View {
             } else { Spacer().frame(width: 48) }
             }
         }
-        .padding(.horizontal, compact ? 4 : 10)
+        // ← 对齐安卓 #574: 非紧凑时水平内距 10 改 8
+        .padding(.horizontal, compact ? 4 : 8)
         .padding(.vertical, 8)
     }
 }

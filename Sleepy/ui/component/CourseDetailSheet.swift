@@ -43,8 +43,9 @@ struct CourseDetailSheet: View {
             ContentFittingSheet {
                 VStack(alignment: .leading, spacing: 0) {
                     // 有意差异: 原版本 无关闭按钮(下滑手势/点遮罩关闭), iOS 补充 ✕
+                    // ← 对齐安卓 #574「课程详情完整显示超长课名」: maxLines 传 nil 不截断
                     SheetHeader(title: orBlank(course.courseName, L10n.format("course_detail_title")),
-                                closeIdentifier: "detail_close") { onDismiss() }
+                                closeIdentifier: "detail_close", maxLines: nil) { onDismiss() }
 
                     // Body
                     VStack(alignment: .leading, spacing: 12) {
@@ -52,8 +53,7 @@ struct CourseDetailSheet: View {
                             TimeChip(text: timeString)
                         }
 
-                        DetailRow(key: L10n.format("course_field_name"),
-                                  value: orBlank(course.courseName, "—"))
+                        // ← 对齐安卓 #574: 课名已经是标题, 这里的课名详情行是重复说明, 已删除。
                         if isNotBlank(course.teacher) {
                             DetailRow(key: L10n.format("course_field_teacher"), value: course.teacher)
                         }
@@ -89,9 +89,10 @@ struct CourseDetailSheet: View {
                             .accessibilityIdentifier("detail_edit")
                         }
                     }
+                    // ← 对齐安卓 #574: 去掉正文自己的上下 12dp, 与标题的间距改由标题自身的
+                    //   下内距承担(SheetHeader 自带 bottom=12), 底部 24dp 保持不变。
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .padding(.bottom, 24)   // ← 原 外层 Column padding(bottom = 24.dp),此前 12 少了 12pt
+                    .padding(.bottom, 24)
                 }
             }
             // The native sheet retains its rounded corners, grabber and swipe dismissal.
@@ -119,6 +120,9 @@ struct SheetHeader: View {
     @Environment(\.sleepyUIStyle) private var style
     let title: String
     let closeIdentifier: String
+    // ← 对齐安卓 #574 SleepySheetTitle(maxLines): 默认仍是 3 行(分享弹层等调用方不传);
+    //   courseName 可能很长, 课程详情页传 nil 显示不截断。
+    var maxLines: Int? = 3
     let onClose: () -> Void
 
     var body: some View {
@@ -126,7 +130,7 @@ struct SheetHeader: View {
             Text(title)
                 .font(SleepyTypography.titleLarge)
                 .foregroundColor(colors.onSurface)
-                .lineLimit(3)
+                .lineLimit(maxLines)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button(action: onClose) {
@@ -167,12 +171,12 @@ private struct DefaultTopPickerSection: View {
         // 选择置顶无意义 — ← 原 `if (layers.size < 2) return`(用户报障「没有冲突的课也弹默认置顶」)
         Group {
             if layers.count >= 2 {
-                VStack(alignment: .leading, spacing: 2) {
+                // ← 对齐安卓 #574: 组内行距 2 改 4, 标题下内距去掉(只留 top=4)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.format("conflict_default_top_title"))
                         .font(SettingsLayout.cardTitleStyle)
                         .foregroundColor(colors.onSurface)
                         .padding(.top, 4)
-                        .padding(.bottom, 4)
 
                     if style == .liquidGlass {
                         Picker(L10n.format("conflict_default_top_title"), selection: Binding<Int64?>(
@@ -229,8 +233,9 @@ private struct TimeChip: View {
         Text(text)
             .sleepyScaledFont(12, weight: .medium, relativeTo: .caption)
             .foregroundColor(colors.onSecondaryContainer)
+            // ← 对齐安卓 #574: 垂直内距 6 改 4
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
             .background(colors.secondaryContainer)
             .cornerRadius(SleepyShapes.medium)
     }
