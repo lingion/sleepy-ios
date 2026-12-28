@@ -65,14 +65,15 @@ final class ScheduleRepository {
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db),
                 tables: tables, courses: try CourseEntity.fetchAll(db),
-                defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                currentTableId: AppPrefs.shared.getCurrentTableId())
             let before = try Int.fetchOne(db, sql: "SELECT total_changes()")
             let result = try updates(db)
             if try Int.fetchOne(db, sql: "SELECT total_changes()") != before {
                 db.afterNextTransaction { _ in
                     UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
                         defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
-                        holidayTransfers: holidayTransfers)
+                        holidayTransfers: holidayTransfers, currentTableId: snapshot.currentTableId)
                 }
             }
             return result
@@ -85,7 +86,8 @@ final class ScheduleRepository {
             periodTables: try periodTableDao.getAll(),
             tables: try tableDao.getAll(),
             courses: try courseDao.getAllCourses(),
-            defaultTableId: try tableDao.getDefault()?.id
+            defaultTableId: try tableDao.getDefault()?.id,
+            currentTableId: AppPrefs.shared.getCurrentTableId()
         )
     }
 
@@ -113,6 +115,17 @@ final class ScheduleRepository {
             for c in snap.courses { var c = c; try c.insert(db, onConflict: .replace) }
             if let defId = snap.defaultTableId {
                 try db.execute(sql: "UPDATE time_tables SET isDefault = (id = ?)", arguments: [defId])
+            }
+            // ← 对齐安卓 #566: 当时的当前表因本次恢复重新出现, 或眼下的当前表
+            //   因本次恢复消失时, 当前课表偏好跟随快照改写; 否则保留用户之后的
+            //   切表。写在事务提交前, 界面收到新表列表时读到的已是新值。
+            let presentIds = Set(current.map(\.id))
+            let restoredIds = Set(snap.tables.map(\.id))
+            if let previous = snap.currentTableId, restoredIds.contains(previous) {
+                let liveCurrent = AppPrefs.shared.getCurrentTableId()
+                if !presentIds.contains(previous) || liveCurrent == nil || !restoredIds.contains(liveCurrent!) {
+                    AppPrefs.shared.setCurrentTableId(previous)
+                }
             }
         }
     }
@@ -689,21 +702,29 @@ final class ScheduleRepository {
         //   删完后这些 id 已不在库里,当天的课前闹钟会残留到点继续响。
         //   因此必须在删除前捕获 id 列表,删除后对这些"孤儿 id"显式取消通知。
         let transfers = AppPrefs.shared.getHolidayTransfers(id)
+        var nextDefaultId: Int64?
         let orphanCourseIds = try writeWithUndo(holidayTransfers: transfers.isEmpty ? [:] : [id: transfers]) { db in
             let ids = try Int64.fetchAll(db, sql: "SELECT id FROM courses WHERE tableId = ?", arguments: [id])
             let wasDefault = try TimeTableEntity.fetchOne(db, key: id)?.isDefault == true
             try TimeTableEntity.deleteOne(db, key: id)
-            // 删的是默认表: 交给剩余课程最多的一张, 应用与小组件的回退结果一致。
-            if wasDefault, let next = try Int64.fetchOne(db, sql: """
-                SELECT t.id FROM time_tables t
-                ORDER BY (SELECT COUNT(*) FROM courses c WHERE c.tableId = t.id) DESC, t.id LIMIT 1
-                """) {
+            // ← 对齐安卓 #566: 默认表被删时在同一事务里指定继任者, 与界面兜底
+            //   同序(最新创建的一张, getAll() 的 createdAt DESC), 不按课程数挑选,
+            //   否则库里没有默认表, 界面、小组件、提醒各自回落到不同的表。
+            if wasDefault, let next = try Int64.fetchOne(db, sql:
+                "SELECT id FROM time_tables ORDER BY createdAt DESC LIMIT 1") {
                 try tableDao.setDefaultInDb(db, next)
+                nextDefaultId = next
             }
             return ids
         }
         // issue#44: 同步清该表调休映射(UserDefaults 孤儿 key 防残留)
         AppPrefs.shared.clearHolidayTransfers(id)
+        // ← 对齐安卓 #566 「删除默认课表后指定继任默认表并同步当前表」:
+        //   删的是当前课表时, 当前课表偏好跟着继任默认表一起换, 不依赖调用方
+        //   (界面层)另行处理, 否则界面与小组件各自回退到的表可能不一致。
+        if AppPrefs.shared.getCurrentTableId() == id, let next = nextDefaultId {
+            AppPrefs.shared.setCurrentTableId(next)
+        }
         if !orphanCourseIds.isEmpty {
             NotificationScheduler.shared.cancelCourseAlarms(courseIds: orphanCourseIds)
         }
@@ -841,7 +862,8 @@ final class ScheduleRepository {
             if onlyIfUnbound && !owners.isEmpty { return false }
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db),
                 tables: tables, courses: try CourseEntity.fetchAll(db),
-                defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                currentTableId: AppPrefs.shared.getCurrentTableId())
             for owner in owners {
                 var frozen = owner.hydratedWith(period)
                 frozen.periodTableId = nil
@@ -851,7 +873,8 @@ final class ScheduleRepository {
             try PeriodTableEntity.deleteOne(db, key: id)
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                    defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                    defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                    currentTableId: snapshot.currentTableId)
             }
             return true
         }
@@ -950,7 +973,8 @@ final class ScheduleRepository {
             }
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(periodTables: try PeriodTableEntity.fetchAll(db), tables: tables,
-                                        courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                                        courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                                        currentTableId: AppPrefs.shared.getCurrentTableId())
             try CourseEntity.deleteOne(db, key: source.id)
             for var row in remaining + (replacement.map { [$0] } ?? []) { try row.insert(db) }
             if replacement != nil, !source.groupId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -980,7 +1004,8 @@ final class ScheduleRepository {
             }
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                                           currentTableId: snapshot.currentTableId)
             }
             return true
         }
@@ -1068,7 +1093,8 @@ final class ScheduleRepository {
             let tables = try TimeTableEntity.fetchAll(db)
             let snapshot = UndoSnapshot(
                 periodTables: try PeriodTableEntity.fetchAll(db), tables: tables,
-                courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id)
+                courses: try CourseEntity.fetchAll(db), defaultTableId: tables.first(where: { $0.isDefault })?.id,
+                currentTableId: AppPrefs.shared.getCurrentTableId())
             var remaining: [CourseEntity] = []
             if source.fixedDate == nil, source.startWeek < sourceWeek,
                let left = Self.occurrenceRange(source, first: source.startWeek, last: sourceWeek - 1) {
@@ -1092,7 +1118,8 @@ final class ScheduleRepository {
             try reclaimUnusedEdgeNodes(source.tableId, in: db)
             db.afterNextTransaction { _ in
                 UndoManager.shared.capture(tables: snapshot.tables, courses: snapshot.courses,
-                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables)
+                                           defaultTableId: snapshot.defaultTableId, periodTables: snapshot.periodTables,
+                                           currentTableId: snapshot.currentTableId)
             }
             return true
         }
