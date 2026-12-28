@@ -26,9 +26,9 @@ final class ShareScheduleSheetExportTests: XCTestCase {
     func testEffectiveTableHydratesWithBoundPeriodTable() {
         let stale = #"[{"node":1,"start":"08:00","end":"08:45"}]"#
         let current = #"[{"node":1,"start":"08:30","end":"09:15"}]"#
-        let table = TimeTableEntity(id: 1, name: "课表", startDate: "2026-03-02",
-                                     nodesPerDay: 1, timeJson: stale, periodTableId: 7)
-        let bound = PeriodTableEntity(id: 7, name: "夏季作息", nodesPerDay: 1, timeJson: current)
+        let table = TimeTableEntity(name: "课表", startDate: "2026-03-02",
+                                     nodesPerDay: 1, timeJson: stale, periodTableId: 7, id: 1)
+        let bound = PeriodTableEntity(name: "夏季作息", nodesPerDay: 1, timeJson: current, id: 7)
 
         XCTAssertEqual(table.hydratedWith(bound).timeJson, current,
                        "绑定作息表后导出要用表的当前作息, 不是课表自身的旧基准列")
@@ -45,10 +45,10 @@ final class ShareScheduleSheetExportTests: XCTestCase {
         {"publicSchedules":[{"name":"秋季调课","startDate":"2026-09-20","endDate":"2026-09-20",
           "timeSlots":[{"number":1,"startTime":"09:30","endTime":"10:15"}]}]}
         """
-        let table = TimeTableEntity(id: 1, name: "课表", startDate: "2026-09-01", nodesPerDay: 1,
-                                    timeJson: staleBaseline, periodTableId: 7)
-        let bound = PeriodTableEntity(id: 7, name: "秋季作息", nodesPerDay: 1,
-                                      timeJson: staleBaseline, comboScheduleJson: seasonal)
+        let table = TimeTableEntity(name: "课表", startDate: "2026-09-01", nodesPerDay: 1,
+                                    timeJson: staleBaseline, periodTableId: 7, id: 1)
+        let bound = PeriodTableEntity(name: "秋季作息", nodesPerDay: 1,
+                                      timeJson: staleBaseline, comboScheduleJson: seasonal, id: 7)
         let course = CourseEntity(groupId: "g1", tableId: 1, courseName: "高数", day: 1,
                                   startNode: 1, step: 1, startWeek: 1, endWeek: 16, color: "#FF6750A4")
 
@@ -70,7 +70,7 @@ final class ShareScheduleSheetExportTests: XCTestCase {
     /// (hydratedWith(nil, forDateKey:) 原样返回, 与未绑定场景的既有行为一致)。
     func testWebLinkWithoutBoundPeriodTableUsesTableOwnSchedule() throws {
         let own = #"[{"node":1,"start":"08:00","end":"08:45"}]"#
-        let table = TimeTableEntity(id: 1, name: "课表", startDate: "2026-09-01", nodesPerDay: 1, timeJson: own)
+        let table = TimeTableEntity(name: "课表", startDate: "2026-09-01", nodesPerDay: 1, timeJson: own, id: 1)
         let course = CourseEntity(groupId: "g1", tableId: 1, courseName: "高数", day: 1,
                                   startNode: 1, step: 1, startWeek: 1, endWeek: 16, color: "#FF6750A4")
 

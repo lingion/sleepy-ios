@@ -57,10 +57,10 @@ final class ScheduleParityPersistenceTests: XCTestCase {
         {"publicSchedules":[{"name":"测试期间的季节覆盖","startDate":"2020-01-01","endDate":"2099-12-31",
           "timeSlots":[{"number":1,"startTime":"09:30","endTime":"10:15"}]}]}
         """
-        let table = TimeTableEntity(id: 1, name: "课表", startDate: "2026-09-01", nodesPerDay: 1,
-                                    timeJson: staleBaseline, periodTableId: 7)
-        let bound = PeriodTableEntity(id: 7, name: "作息", nodesPerDay: 1,
-                                      timeJson: staleBaseline, comboScheduleJson: seasonal)
+        let table = TimeTableEntity(name: "课表", startDate: "2026-09-01", nodesPerDay: 1,
+                                    timeJson: staleBaseline, periodTableId: 7, id: 1)
+        let bound = PeriodTableEntity(name: "作息", nodesPerDay: 1,
+                                      timeJson: staleBaseline, comboScheduleJson: seasonal, id: 7)
         let snapshot = ScheduleExportSnapshot(table: table, courses: [], periodTable: bound)
 
         XCTAssertEqual(snapshot.effectiveTable.timeJson, snapshot.periodExport?.timeJson,
