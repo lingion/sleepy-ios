@@ -702,7 +702,6 @@ final class ScheduleRepository {
         //   删完后这些 id 已不在库里,当天的课前闹钟会残留到点继续响。
         //   因此必须在删除前捕获 id 列表,删除后对这些"孤儿 id"显式取消通知。
         let transfers = AppPrefs.shared.getHolidayTransfers(id)
-        var nextDefaultId: Int64?
         let orphanCourseIds = try writeWithUndo(holidayTransfers: transfers.isEmpty ? [:] : [id: transfers]) { db in
             let ids = try Int64.fetchAll(db, sql: "SELECT id FROM courses WHERE tableId = ?", arguments: [id])
             let wasDefault = try TimeTableEntity.fetchOne(db, key: id)?.isDefault == true
@@ -713,17 +712,21 @@ final class ScheduleRepository {
             if wasDefault, let next = try Int64.fetchOne(db, sql:
                 "SELECT id FROM time_tables ORDER BY createdAt DESC LIMIT 1") {
                 try tableDao.setDefaultInDb(db, next)
-                nextDefaultId = next
             }
             return ids
         }
         // issue#44: 同步清该表调休映射(UserDefaults 孤儿 key 防残留)
         AppPrefs.shared.clearHolidayTransfers(id)
-        // ← 对齐安卓 #566 「删除默认课表后指定继任默认表并同步当前表」:
-        //   删的是当前课表时, 当前课表偏好跟着继任默认表一起换, 不依赖调用方
-        //   (界面层)另行处理, 否则界面与小组件各自回退到的表可能不一致。
-        if AppPrefs.shared.getCurrentTableId() == id, let next = nextDefaultId {
-            AppPrefs.shared.setCurrentTableId(next)
+        // ← 对齐安卓 ScheduleRepository.deleteTable: 删的是当前课表时, 不论它是否
+        //   恰好也是默认表, 当前课表偏好都要交给库里现有的默认表(上面刚指定继任者的
+        //   情形, 或者删的本就不是默认表、默认表另有其表的情形); 删的是最后一张表、
+        //   库里已没有默认表时, 清除当前课表记录, 不能残留指向已删 id。
+        if AppPrefs.shared.getCurrentTableId() == id {
+            if let defaultId = try tableDao.getDefault()?.id {
+                AppPrefs.shared.setCurrentTableId(defaultId)
+            } else {
+                AppPrefs.shared.clearCurrentTableId()
+            }
         }
         if !orphanCourseIds.isEmpty {
             NotificationScheduler.shared.cancelCourseAlarms(courseIds: orphanCourseIds)
