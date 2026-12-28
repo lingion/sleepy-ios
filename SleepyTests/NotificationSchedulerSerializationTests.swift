@@ -140,6 +140,10 @@ final class NotificationSchedulerSerializationTests: XCTestCase {
             pending.remove(id)
             events.append("cancel:\(id)")
         }
+        func cancelDelivered(id: String) {
+            lock.lock(); defer { lock.unlock() }
+            events.append("cancelDelivered:\(id)")
+        }
 
         func pendingIdentifiers() async -> Set<String> { pendingIDs() }
 
