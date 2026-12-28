@@ -131,6 +131,15 @@ func replacedMaxWeek(_ parsed: ScheduleParser.ParseResult, currentMaxWeek: Int) 
     return max(declared ?? currentMaxWeek, parsed.courses.map(\.endWeek).max() ?? 0)
 }
 
+/// ← 对齐安卓 ImportSheet.kt acceptPreview: `else if (value.parseResult.courses.isEmpty())`
+/// 一支, 在预览弹窗弹出前就把"什么都没解析到"的情况拦掉 —— 这份解析结果没有课程可以
+/// 展示, 也就没有"覆盖当前课表"/"追加"/"新建"可言, 不能让用户点进一个空预览再点按钮
+/// 落到仓库层才报错。纯作息导入(courses 为空但带 periodTable)是既有的合法例外,
+/// 走的是 PurePeriodImportDialog, 不受这里拦截。
+func parseResultShowableInPreview(_ parsed: ScheduleParser.ParseResult) -> Bool {
+    !parsed.courses.isEmpty || parsed.periodTable != nil
+}
+
 // 外部打开 json → 主壳 pendingImportText(← MainActivity companion, iOS 为全局)
 enum PendingImportText {
     static let changedNotification = Notification.Name("sleepy.import.pending.changed")
@@ -987,11 +996,15 @@ struct ImportSheet: View {
                 _ = try AddCoursesImport.target(repository: ScheduleRepository(AppDatabase.getShared()), tableId: targetTableId)
                 try AddCoursesImport.validate(preview.parseResult)
                 pendingSelection = preview
-            } else {
+            } else if parseResultShowableInPreview(preview.parseResult) {
                 previewSession.replacePreview(preview)
                 // Prepare before SwiftUI constructs the dialog's @State values.
                 // An onAppear callback runs after its initial date/name were captured.
                 if canCreateNewTable { configureNewTableConfirmation(preview) }
+            } else {
+                // 没有课程也没有作息表区块, 没什么可预览的, 直接报"内容为空",
+                // 不进预览弹窗(← 对齐安卓 acceptPreview 的 courses.isEmpty 分支)。
+                errorMsg = L10n.format("import_content_empty")
             }
         } catch { errorMsg = error.localizedDescription }
     }
@@ -2062,6 +2075,14 @@ extension ImportSheet {
             // 复用既有的"课表数据未找到"文案(5 语言已齐全, 行为同 EditTableScreen 空态)。
             guard let target = try repo.getTable(preview.targetTableId) else {
                 onError(L10n.format("edit_table_not_found"))
+                return nil
+            }
+            // repo.replaceTableWithImport 内部对空课程只抛 TableEditSaveError.invalidCourseDraft
+            // (没有 LocalizedError 文案), 真走到那里会被最外层 catch 吐出一句本地化不到的系统
+            // 错误; 这里提前给出和 acceptPreview 一致的提示(← 对齐安卓 acceptPreview 的
+            // courses.isEmpty 分支), 同时防住任何绕过预览弹窗直接调用本函数的场景。
+            guard !preview.parseResult.courses.isEmpty else {
+                onError(L10n.format("import_content_empty"))
                 return nil
             }
             let name = confirmedTableName.trimmingCharacters(in: .whitespacesAndNewlines)
