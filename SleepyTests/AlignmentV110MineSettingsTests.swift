@@ -104,9 +104,12 @@ final class AlignmentV110MineSettingsTests: XCTestCase {
         // ← SettingsItem: 图标/披露锚点(安卓 testTag mine-entry-icon / settings-disclosure)
         XCTAssertTrue(text.contains("accessibilityIdentifier(\"mine-entry-icon\")"))
         XCTAssertTrue(text.contains("accessibilityIdentifier(\"settings-disclosure\")"))
-        // 行模型度量: 图标盒 36、行垂直 padding 12、min 高走 SettingsLayout.minRowHeight、
+        // 行模型度量: 图标盒 28(classic 图标 18、圆角 small, 对齐安卓 MineScreen.kt
+        // SettingsItem 的 Modifier.size(28.dp).clip(SleepyTheme.shapes.small)、
+        // Icon size(18.dp), 由 3669da6 从 36/20/medium 改过来)、行垂直 padding 12、
+        // min 高走 SettingsLayout.minRowHeight、
         // 分隔线水平内距走 dividerInset, 首行不画(group 内 HDivider 只出现在行与行之间)
-        XCTAssertTrue(text.contains(".frame(width: 36, height: 36)"))
+        XCTAssertTrue(text.contains(".frame(width: 28, height: 28)"))
         XCTAssertTrue(text.contains(".padding(.vertical, 12)"))
         XCTAssertTrue(text.contains("minHeight: SettingsLayout.minRowHeight"))
         XCTAssertTrue(text.contains(".padding(.horizontal, SettingsLayout.dividerInset)"))
@@ -121,11 +124,14 @@ final class AlignmentV110MineSettingsTests: XCTestCase {
 
     func testStatsCardMetricContract() throws {
         let text = try source("Sleepy/ui/screen/mine/MineScreen.swift")
-        // ← headlineSmall 24 Bold / labelMedium 12 / 值标间距 4 / 卡 vertical 16
+        // ← headlineSmall 24 Bold / labelMedium 12 / 值标间距 4 / 卡 vertical 12
+        // (对齐安卓 MineScreen.kt StatsCard 的
+        // .padding(vertical = SleepyTheme.Spacing.sm, ...), sm = 12.dp;
+        // 由 3669da6 从 16 改过来)
         XCTAssertTrue(text.contains(".font(.system(size: 24, weight: .bold))"))
         XCTAssertTrue(text.contains(".font(.system(size: 12, weight: .medium))"))
         XCTAssertTrue(text.contains("VStack(spacing: 4)"))
-        XCTAssertTrue(text.contains(".padding(.vertical, 16)"))
+        XCTAssertTrue(text.contains(".padding(.vertical, 12)"))
         // VDivider 36x1 outlineVariant@hairline
         XCTAssertTrue(text.contains(".frame(width: 1, height: 36)"))
         XCTAssertTrue(text.contains("colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline)"))
