@@ -166,6 +166,52 @@ struct ScheduleDisplayContent: View {
     }
 }
 
+// ← ScheduleDisplayGroups.kt DisplayBlock: 组内非标准行内容的内距; 标准设置行
+//   (SettingToggleRow/DisplayModeOption)自带内距, 不能再套这一层。折叠卡
+//   (SettingsCard)内经典/玻璃两种样式的左右内距都由卡片本身的 cardInset 提供,
+//   这里只读外层的 settingsOptionRowInset 环境值(裸放在 SettingsCard 里时为 0,
+//   放在 SettingsGroupedList/DisplaySettingsGroup 里时为 cardInset), 自己只再补
+//   垂直 rowInset(12), 内部各行间距 cardGap(12)。
+struct DisplayBlock<Content: View>: View {
+    @Environment(\.settingsOptionRowInset) private var rowInset
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
+            content()
+        }
+        .padding(.horizontal, rowInset)
+        .padding(.vertical, SettingsLayout.rowInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// ← ScheduleDisplayGroups.kt DisplayChoiceBlock: 卡片内的多选一, 标题、(可选)
+//   说明、控件顺序固定。
+struct DisplayChoiceBlock<Control: View>: View {
+    @Environment(\.localWakeUpColors) private var colors
+    let title: String
+    var description: String? = nil
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
+                Text(title)
+                    .font(SettingsLayout.itemStyle)
+                    .foregroundColor(colors.onSurface)
+                if let description {
+                    Text(description)
+                        .font(SettingsLayout.descriptionStyle)
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+            }
+            control()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // ← v1.1.0 课表显示页本体: 共同设置节(CommonDisplaySettings+公共页脚) +
 //   视图专属设置节(周/网格折叠卡 → 节次表头导航行 → 冲突/节假日折叠卡, 顺序固定)。
 //   四折叠卡默认全收起(rememberSaveable false 等价); 折叠态入独立键
@@ -222,8 +268,11 @@ struct ScheduleDisplayScreen: View {
                                          expanded: expandedSections.contains("conflict"),
                                          onToggle: { toggleSection("conflict") }) {
                                 // SettingsCard 的展开内容已经自带卡面内距和背景色,
-                                // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡。
-                                ScheduleDisplayContent(section: .conflict)
+                                // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡;
+                                // 内容本身不再贴卡边, 改用 DisplayBlock 自带内距(对齐安卓)。
+                                DisplayBlock {
+                                    ScheduleDisplayContent(section: .conflict)
+                                }
                             }
                             SettingsCard(title: L10n.format("settings_appearance_holidays"),
                                          expanded: expandedSections.contains("holiday"),
@@ -259,7 +308,7 @@ struct ScheduleDisplayScreen: View {
 //   (安卓在 VM 层收集 prefs 流重算, iOS 显式调用, 行为不变)。
 struct CommonDisplaySettings: View {
     @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var uiStyle
+    @Environment(\.settingsOptionRowInset) private var rowInset
     var viewModel: ScheduleViewModel? = nil
     @Binding var expandedSections: Set<String>
     let onToggleSection: (String) -> Void
@@ -343,13 +392,12 @@ struct CommonDisplaySettings: View {
                      expanded: expandedSections.contains("visibleDays"),
                      onToggle: { onToggleSection("visibleDays") }) {
             VStack(alignment: .leading, spacing: 0) {
-                if uiStyle == .liquidGlass {
-                    SettingsFooter(L10n.format("settings_visible_days_sub"))
-                } else {
-                    Text(L10n.format("settings_visible_days_sub"))
-                        .font(SettingsLayout.descriptionStyle)
-                        .foregroundColor(colors.onSurfaceVariant)
-                }
+                // ← 对齐安卓: 两种界面风格共用同一条说明文字, 只补水平内距,
+                //   不再按 uiStyle 分叉成 SettingsFooter/纯文字两条路径。
+                Text(L10n.format("settings_visible_days_sub"))
+                    .font(SettingsLayout.descriptionStyle)
+                    .foregroundColor(colors.onSurfaceVariant)
+                    .padding(.horizontal, rowInset)
                 ForEach(1...7, id: \.self) { day in
                     // classicRowTap: 旧 VisibleDayRow 两态整行点击通路恢复
                     // (2026-10 XCUITest「点可见日行」修复不随迁移丢失)。
@@ -476,9 +524,12 @@ struct WeekDisplaySettings: View {
 
     var body: some View {
         // SettingsCard(settings_start_view_full)已经给展开内容垫了卡面内距和背景,
-        // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡。
-        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-            ScheduleDisplayContent(section: .week)
+        // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡; 行距改 0, 各行
+        // (DisplayBlock/SettingToggleRow/DisplayModeOption)各自带内距, 不再外加。
+        VStack(alignment: .leading, spacing: 0) {
+            DisplayBlock {
+                ScheduleDisplayContent(section: .week)
+            }
             SettingToggleRow(label: L10n.format("settings_week_two_column"),
                              checked: twoColumn, showTopSeparator: false) {
                 twoColumn = $0; prefs.setWeekTwoColumn($0)
@@ -508,7 +559,7 @@ struct WeekDisplaySettings: View {
 //   网格缩放/圆角滑杆 → 副信息标签+三档分段 → 别名 → 高级实验标题 → 实验开关组。
 struct GridDisplaySettings: View {
     @Environment(\.localWakeUpColors) private var colors
-    @Environment(\.sleepyUIStyle) private var uiStyle
+    @Environment(\.settingsOptionRowInset) private var rowInset
     @State private var subInfo: String = AppPrefs.shared.getGridSubInfo()
     @State private var useAlias: Bool = AppPrefs.shared.isGridUseAlias()
     private let prefs = AppPrefs.shared
@@ -517,42 +568,39 @@ struct GridDisplaySettings: View {
 
     var body: some View {
         // SettingsCard(settings_start_view_cards)已经给展开内容垫了卡面内距和背景,
-        // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡。
-        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-            ScheduleDisplayContent(section: .grid)
-            VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
-                Text(L10n.format("settings_grid_sub_info"))
-                    .font(SettingsLayout.itemStyle)
-                    .foregroundColor(colors.onSurface)
-                SettingsChoiceControl(
-                    options: [("room", L10n.format("settings_grid_sub_room")),
-                              ("teacher", L10n.format("settings_grid_sub_teacher")),
-                              ("none", L10n.format("settings_grid_sub_none"))],
-                    selected: subInfo,
-                    onSelect: { v in
-                        guard v != subInfo else { return }
-                        subInfo = v
-                        prefs.setGridSubInfo(v)
-                        refreshWidgets()
-                    },
-                    accessibilityTitle: L10n.format("settings_grid_sub_info"))
+        // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡; 行距改 0, 各行
+        // (DisplayBlock/SettingToggleRow)各自带内距, 不再外加; 两种界面风格共用
+        // 同一条分隔线+说明文字结构, 不再分支(对齐安卓, 也少一组没人需要的分叉)。
+        VStack(alignment: .leading, spacing: 0) {
+            DisplayBlock {
+                ScheduleDisplayContent(section: .grid)
+                DisplayChoiceBlock(title: L10n.format("settings_grid_sub_info")) {
+                    SettingsChoiceControl(
+                        options: [("room", L10n.format("settings_grid_sub_room")),
+                                  ("teacher", L10n.format("settings_grid_sub_teacher")),
+                                  ("none", L10n.format("settings_grid_sub_none"))],
+                        selected: subInfo,
+                        onSelect: { v in
+                            guard v != subInfo else { return }
+                            subInfo = v
+                            prefs.setGridSubInfo(v)
+                            refreshWidgets()
+                        },
+                        accessibilityTitle: L10n.format("settings_grid_sub_info"))
+                }
             }
-            .padding(.vertical, SettingsLayout.descriptionGap)
             SettingToggleRow(label: L10n.format("settings_grid_alias"),
                              checked: useAlias, showTopSeparator: false) {
                 useAlias = $0; prefs.setGridUseAlias($0)
             }
-            if uiStyle == .liquidGlass {
-                SettingsFooter(L10n.format("settings_appearance_advanced_experimental"))
-            } else {
-                Rectangle()
-                    .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
-                    .frame(height: 1)
-                Text(L10n.format("settings_appearance_advanced_experimental"))
-                    .font(SettingsLayout.descriptionStyle)
-                    .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.top, SettingsLayout.headerGap)
-            }
+            Rectangle()
+                .fill(colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline))
+                .frame(height: 1)
+            Text(L10n.format("settings_appearance_advanced_experimental"))
+                .font(SettingsLayout.descriptionStyle)
+                .foregroundColor(colors.onSurfaceVariant)
+                .padding(.horizontal, rowInset)
+                .padding(.top, SettingsLayout.rowInset)
             GridLabSettings(refreshWidgets: refreshWidgets)
         }
     }
@@ -563,6 +611,7 @@ struct GridDisplaySettings: View {
 //   iOS 原实现也只读不显, 偏好键本身保留在 AppPrefs 不动)。
 struct GridLabSettings: View {
     @Environment(\.localWakeUpColors) private var colors
+    @Environment(\.settingsOptionRowInset) private var rowInset
     let refreshWidgets: () -> Void
 
     @State private var gridAdaptiveHeight: Bool = AppPrefs.shared.isGridAdaptiveHeight()
@@ -575,7 +624,9 @@ struct GridLabSettings: View {
     private let prefs = AppPrefs.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+        // 行距改 0, 这组实验开关与 GridDisplaySettings 的其余行同属一个零间距序列,
+        // 每行自带 rowInset 垂直内距(对齐安卓 GridDisplaySettings 同级平铺结构)。
+        VStack(alignment: .leading, spacing: 0) {
             SettingToggleRow(label: L10n.format("settings_grid_adaptive_height"),
                              subtitle: L10n.format("settings_grid_adaptive_height_sub"),
                              checked: gridAdaptiveHeight) {
@@ -610,6 +661,7 @@ struct GridLabSettings: View {
                     )
                     .frame(width: 150)
                 }
+                .padding(.horizontal, rowInset)
                 .padding(.vertical, 8)
             }
             SettingToggleRow(label: L10n.format("settings_grid_show_separators"),

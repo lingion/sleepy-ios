@@ -334,13 +334,13 @@ struct SettingsCard<Content: View>: View {
             .accessibilityValue(L10n.format(expanded ? "accordion_expanded" : "accordion_collapsed"))
             // 展开动画: 高度+淡入同拍 ← AccordionContent(expandVertically+fadeIn)
             if expanded {
-                // ← AccordionContent 内容 padding start/end=16 top=headerGap 8 bottom=16
+                // ← 对齐安卓 v1.1.3 AccordionContent: 卡片本身只再提供水平 16 内距,
+                //   不再补上下内距——每个内容块(DisplayBlock/SettingToggleRow 等)
+                //   自带垂直 rowInset(12), 卡片不重复叠一层。
                 VStack(alignment: .leading, spacing: 0) {
                     content()
                 }
                 .padding(.horizontal, SettingsLayout.cardInset)
-                .padding(.top, SettingsLayout.headerGap)
-                .padding(.bottom, SettingsLayout.cardInset)
                 // ← glasmio SettingsCard = SettingsGroupedList 包 AccordionContent:
                 //   卡内行同样拿到 grouped 分隔线语义(visibleDays day>1 顶线)与
                 //   零行内距(卡已垫 16, 行不重复)。classic 不画行线, 与安卓一致。
