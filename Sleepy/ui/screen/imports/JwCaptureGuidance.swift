@@ -4,7 +4,13 @@ import Foundation
 /// Keep the capture status authoritative so login and transport errors retain their diagnostics.
 enum JwCaptureGuidance {
     static func navigationHint(for schoolType: String?) -> String {
-        L10n.t(schoolType == JwProtocol.TYPE_THU ? "jw_nav_hint_thu" : "jw_nav_hint")
+        let key: String
+        switch schoolType {
+        case JwProtocol.TYPE_THU: key = "jw_nav_hint_thu"
+        case JwProtocol.TYPE_STUDIP: key = "jw_nav_hint_studip"
+        default: key = "jw_nav_hint"
+        }
+        return L10n.t(key)
     }
 
     static func errorHint(for result: FrameCaptureResult, schoolType: String?, currentURL: String) -> String {

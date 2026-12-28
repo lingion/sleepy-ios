@@ -22,6 +22,17 @@ private struct PerSchoolEntry {
     let usage: String
 }
 
+/// 测试专用只读入口 — foundationalEntries/perSchoolEntries 是本文件内的顶层
+/// private 常量（跨文件不可见，即便 @testable import 也一样），数量锁测试
+/// 需要一个同文件内的 internal 包装来读它们，而不改动这两个数组本身的可见性。
+enum LicenseScreenAttributions {
+    static var foundationalEntryCount: Int { foundationalEntries.count }
+    static var perSchoolEntryCount: Int { perSchoolEntries.count }
+    static func foundationalUsage(titled title: String) -> String? {
+        foundationalEntries.first { $0.title == title }?.usage
+    }
+}
+
 private let foundationalEntries: [FoundationalEntry] = [
     FoundationalEntry(
         title: "Android Material Icons",
@@ -97,6 +108,26 @@ private let foundationalEntries: [FoundationalEntry] = [
         title: "「上课」shangkeschedule (qiqqqqq517)",
         meta: "Apache-2.0",
         usage: "1776 校学校登记表在名单交叉复核中的对照数据源"
+    ),
+    FoundationalEntry(
+        title: "港澳台个人课表导出调研",
+        meta: "香港高校个人课表导出流程调研",
+        usage: "GarytheNoob/hku-timetable-exporter (GarytheNoob, MIT)\nTOHgoto/cuhk-timetable-exporter (TOHgoto, MIT)"
+    ),
+    FoundationalEntry(
+        title: "Ellucian Banner 协议调研",
+        meta: "Banner 个人课表与教务页面结构调研",
+        usage: "minervaclient/minervaclient (minervaclient, BSD-2-Clause)\nGlavin001/Self-Service (Glavin001, MIT)\nralacher/banner-notifications (ralacher, MIT)"
+    ),
+    FoundationalEntry(
+        title: "Stud.IP 协议调研",
+        meta: "Stud.IP 课程表接口及客户端调研",
+        usage: "tleilax/studip-trunk (tleilax, GPL-2.0)\nnod3zer0/studip-docs-translated (nod3zer0, 许可未确认)\ntareksander/Stud.IP-App (tareksander, GPL-3.0)\nelan-ev/StudIPAndroidApp (elan-ev, GPL-3.0)\nRedstoneMedia/stud-ip-scraper (RedstoneMedia, GPL-3.0)"
+    ),
+    FoundationalEntry(
+        title: "超星学生端课表接口核对",
+        meta: "超星综合教务课表接口路径与参数核对，未复制代码",
+        usage: "Kelejun/XATUHelper (Kelejun, 保留所有权利)\nHaoZai000/edu-ai-dock (HaoZai000, 未声明许可)\ntabew/hbut-jw-bot-plugin (tabew, GPL-3.0)\nannoc/AISchedule (annoc, Apache-2.0)"
     ),
 ]
 

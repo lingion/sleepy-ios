@@ -73,6 +73,7 @@ enum JwSourceCalendar {
         if type == "wist" && schoolName.contains("武汉船舶职业技术学院") { return 20 }
         if type == JwProtocol.TYPE_THU, let semester = JwThuCapturePayload.semesterJson(source), let root = JwSgSourceMetadata.object(semester) { return jw1064Integer(root["weekCount"]) ?? 16 }
         guard let root = JwSgSourceMetadata.object(source) else { return 0 }
+        if type == JwProtocol.TYPE_STUDIP { return JwStudIpParser.teachingPeriod(root)?.weeks ?? 0 }
         var value: Any?
         switch type {
         case JwProtocol.TYPE_SG_ASSET:
@@ -90,6 +91,10 @@ enum JwSourceCalendar {
         return count
     }
     static func resolveStartDate(_ source: String, _ type: String?, capturedDate: String) -> String {
+        if type == JwProtocol.TYPE_STUDIP {
+            guard let root = JwSgSourceMetadata.object(source) else { return "" }
+            return JwStudIpParser.teachingPeriod(root).map { stamp($0.monday) } ?? ""
+        }
         let root = JwSgSourceMetadata.object(source)
         if type == JwProtocol.TYPE_SG_ASSET, root?["sleepySgAsset"] as? Bool == true,
            let config = root?["config"] as? [String: Any], config.keys.contains("semesterStartDate") {
@@ -98,6 +103,7 @@ enum JwSourceCalendar {
         if type == "shsmu" { return root.flatMap(JwShsmuCaptureCalendar.resolve).map(stamp) ?? "" }
         let declared: String?
         switch type {
+        case JwProtocol.TYPE_BANNER: declared = JwBannerParser(source).termStartDate
         case "ccibe": declared = (root?["calendar"] as? [String: Any])?["startTime"] as? String
         case "cppu": declared = root?["startDate"] as? String
         default: declared = nil

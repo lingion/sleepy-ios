@@ -18,9 +18,21 @@
     var text = await response.text();
     var finalUrl = response.url ? new URL(response.url, location.href) : target;
     if (finalUrl.origin !== location.origin || /\/(?:login|cas|sso)(?:\/|$)/i.test(finalUrl.pathname) ||
-        loginHtml(text) || response.status === 401 || response.status === 403) throw sessionError();
-    if (!response.ok && !(allowMissing && response.status === 404)) throw Error('教务请求失败 HTTP ' + response.status);
-    return {text:text,missing:response.status === 404};
+        loginHtml(text)) throw sessionError();
+    // Staff-only endpoints answer a logged-in student with HTTP 400 "Student Access Denied".
+    var denied = !response.ok && /student access denied/i.test(text);
+    if (!denied && (response.status === 401 || response.status === 403)) throw sessionError();
+    var missing = denied || response.status === 404;
+    if (!response.ok && !(allowMissing && missing)) throw Error('教务请求失败 HTTP ' + response.status);
+    return {text:text,missing:missing,denied:denied};
+  }
+  async function firstAvailable(paths, usable) {
+    var result;
+    for (var i = 0; i < paths.length; i++) {
+      result = await get(base + paths[i],i < paths.length - 1);
+      if (!result.missing && usable(result.text)) return result;
+    }
+    return result;
   }
   function json(result) {
     var value;
@@ -38,9 +50,12 @@
     if (explicit.length > 1) throw Error('课表页存在多个已选学期');
     return options.length === 1 ? String(options[0].value) : '';
   }
-  function context(doc, live) {
+  function context(doc, live, timetable) {
     function field(id) { var element = doc.querySelector(id); return element ? String(element.value || '') : ''; }
-    return {xhid:field('#xhid'),xqid:field('#xqdm'),xnxq:selectedTerm(doc.querySelector('#xnxq1'),live)};
+    var select = doc.querySelector('#xnxq1');
+    // The portal home reuses #xhid for the account id, so read it only from a timetable page:
+    // one known by its address, or one that has the semester control.
+    return {xhid:timetable || select ? field('#xhid') : '',xqid:field('#xqdm'),xnxq:selectedTerm(select,live)};
   }
   function merge(primary, fallback) {
     return {xhid:primary.xhid || fallback.xhid || '',xqid:primary.xqid || fallback.xqid || '',
@@ -64,7 +79,7 @@
       var source = sources[j], body = source.doc.body && source.doc.body.innerHTML || '';
       var address = new URL(source.url,location.href);
       if (/\/(?:login|cas|sso)(?:\/|$)/i.test(address.pathname) || loginHtml(body)) throw sessionError();
-      var current = context(source.doc,true);
+      var current = context(source.doc,true,/\/queryKbForXsd(?:\/|$)/i.test(address.pathname));
       if (!current.xhid) current.xhid = address.searchParams.get('xhid') || '';
       if (!current.xhid && source.doc === document) {
         var found = body.match(/xhid['":\s=]+['"]?([A-Za-z0-9_-]{60,})/);
@@ -106,19 +121,21 @@
     var result = await get(base + '/pkgl/xskb/queryKbForGrdb?sf_request_type=ajax',true);
     var rows;
     if (result.missing || result.text.trim().startsWith('<')) {
+      // Students denied by the staff endpoint go straight to the student ones.
+      var roots = ['/pkgl/xskb','/xsd/pkgl/xskb'];
+      if (result.denied) roots.reverse();
       if (!selected.xhid || !selected.xnxq) {
-        var page = await get(base + '/pkgl/xskb/queryKbForXsd');
-        if (!page.text.trim().startsWith('<')) throw Error('旧版课表入口响应无效');
+        var page = await firstAvailable(roots.map(function(root){return root + '/queryKbForXsd';}),
+          function(text){return text.trim().startsWith('<');});
+        if (!page.text.trim().startsWith('<')) throw Error('课表入口响应无效');
         var doc = new DOMParser().parseFromString(page.text,'text/html');
-        selected = merge(live,merge(context(doc,false),selected));
+        selected = merge(live,merge(context(doc,false,true),selected));
       }
       if (!selected.xhid || !selected.xnxq) throw Error('请先打开我的课表并明确选择学期后导入');
       var params = '?xnxq=' + encodeURIComponent(selected.xnxq) + '&xhid=' + encodeURIComponent(selected.xhid) +
         '&xqdm=' + encodeURIComponent(selected.xqid) + '&zdzc=&zxzc=&xskbxslx=0';
-      result = await get(base + '/pkgl/xskb/sdpkkbList' + params,true);
-      if (result.missing || result.text.trim().startsWith('<')) {
-        result = await get(base + '/xsd/pkgl/xskb/sdpkkbList' + params);
-      }
+      result = await firstAvailable(roots.map(function(root){return root + '/sdpkkbList' + params;}),
+        function(text){return !text.trim().startsWith('<');});
     }
     var payload = json(result);
     rows = Array.isArray(payload) ? payload : payload && (payload.data || payload.rows);
