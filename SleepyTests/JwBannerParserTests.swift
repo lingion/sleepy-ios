@@ -130,9 +130,9 @@ final class JwBannerParserTests: XCTestCase {
         let tuesday = JwCourse(name: "Business", room: "Loyola Academic 273", teacher: "Corrigan",
             day: 2, startNode: 1, endNode: 2, startWeek: 2, endWeek: 16,
             startTime: "16:00", endTime: "17:15", credit: 3, note: "Lecture")
-        var thursday = tuesday
-        thursday.day = 4
-        thursday.startWeek = 1
+        let thursday = JwCourse(name: "Business", room: "Loyola Academic 273", teacher: "Corrigan",
+            day: 4, startNode: 1, endNode: 2, startWeek: 1, endWeek: 16,
+            startTime: "16:00", endTime: "17:15", credit: 3, note: "Lecture")
         XCTAssertEqual(courses, [tuesday, thursday])
     }
 

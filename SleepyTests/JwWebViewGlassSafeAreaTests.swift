@@ -50,19 +50,20 @@ final class JwWebViewGlassSafeAreaTests: XCTestCase {
         let (window, controller) = try hostedScreen(style: style)
         defer { window.isHidden = true }
         let webViews: [WKWebView] = descendants(controller.view)
-        guard let webView = webViews.first else {
-            throw XCTSkip("本次环境下没有挂载出真实 WKWebView（例如无可用 window scene），跳过而不是误报红")
-        }
+        let webView = try XCTUnwrap(webViews.first, "\(style): 登录页应挂载出 WKWebView")
         let frameInWindow = webView.convert(webView.bounds, to: window)
         let topInset = window.safeAreaInsets.top
+        XCTAssertGreaterThan(topInset, 0, "测试机型应有状态栏安全区，否则本断言没有意义")
         XCTAssertGreaterThanOrEqual(frameInWindow.minY, topInset - 0.5,
             "\(style): WKWebView 顶边 y=\(frameInWindow.minY) 不应绘入状态栏安全区（安全区下沿 y=\(topInset)）")
     }
 
+    @MainActor
     func testClassicThemeWebViewStaysBelowStatusBar() throws {
         try assertWebViewStaysBelowStatusBar(.classic)
     }
 
+    @MainActor
     func testLiquidGlassThemeWebViewStaysBelowStatusBar() throws {
         try assertWebViewStaysBelowStatusBar(.liquidGlass)
     }

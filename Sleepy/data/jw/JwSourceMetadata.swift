@@ -93,7 +93,7 @@ enum JwSourceCalendar {
     static func resolveStartDate(_ source: String, _ type: String?, capturedDate: String) -> String {
         if type == JwProtocol.TYPE_STUDIP {
             guard let root = JwSgSourceMetadata.object(source) else { return "" }
-            return JwStudIpParser.teachingPeriod(root)?.monday.map(stamp) ?? ""
+            return JwStudIpParser.teachingPeriod(root).map { stamp($0.monday) } ?? ""
         }
         let root = JwSgSourceMetadata.object(source)
         if type == JwProtocol.TYPE_SG_ASSET, root?["sleepySgAsset"] as? Bool == true,
