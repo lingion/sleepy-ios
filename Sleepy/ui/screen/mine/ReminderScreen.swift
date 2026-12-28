@@ -400,7 +400,7 @@ struct ReminderScreen: View {
                     .background(colors.surfaceContainerHighest)
                     .cornerRadius(SleepyTheme.fieldShape)
                 }
-                .padding(.top, SettingsLayout.rowInset)
+                .padding(.top, 8)
                 .padding(.bottom, SettingsLayout.descriptionGap)
                 Text(beforeClassPreviewText)
                     .font(SettingsLayout.descriptionStyle)
