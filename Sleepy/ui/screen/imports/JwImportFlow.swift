@@ -200,7 +200,6 @@ private func jwIsBlank(_ s: String) -> Bool {
 }
 
 private let jwDateRegex = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}$"#)
-private let jwHmRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
 
 struct JwImportFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1671,15 +1670,14 @@ struct JwImportFlow: View {
         let periodTimeRows = periodTables.map { ($0.id, $0.timeJson) }
         let effectiveRows = TimeTableUtils.effectiveRowsForConfirm(
             manualRows: configRows, bindId: configBindPeriodTableId, tables: periodTimeRows)
-        if let first = effectiveRows.first(where: { jwIsBlank($0.start) || jwIsBlank($0.end) }) {
-            confirmError = L10n.format("slot_time_required", first.node)
+        // ← 对齐安卓 JwImportConfigureStage.kt 的 emptyRows/invalidRows 校验, 现收敛进
+        // TimeTableUtils 的两个纯函数(可单测, 与 8378aef 放宽的草稿解码对应的写入前把关)。
+        if let node = TimeTableUtils.firstEmptySlotNode(effectiveRows) {
+            confirmError = L10n.format("slot_time_required", node)
             return
         }
-        if let first = effectiveRows.first(where: {
-            !jwMatchesFull(jwHmRegex, $0.start) || !jwMatchesFull(jwHmRegex, $0.end) ||
-            $0.start >= $0.end
-        }) {
-            confirmError = L10n.format("slot_time_invalid", first.node)
+        if let node = TimeTableUtils.firstInvalidSlotNode(effectiveRows) {
+            confirmError = L10n.format("slot_time_invalid", node)
             return
         }
         let confirmedCourses: [JwCourse]

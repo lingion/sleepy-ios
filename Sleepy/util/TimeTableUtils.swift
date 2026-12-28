@@ -583,6 +583,32 @@ enum TimeTableUtils {
         return true
     }
 
+    /// HH:mm 的纯格式校验(两位小时+冒号+两位分钟, 不限定数值范围) —
+    /// 与 parsePeriodClock 不同层级: 那个额外校验数值范围(hour<24), 这里只管
+    /// 确认页写入课表前"格式对不对"这一步, 与安卓 Regex("^\\d{2}:\\d{2}$") 一致。
+    private static let hmFormatRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
+
+    private static func matchesHmFormat(_ s: String) -> Bool {
+        let range = NSRange(s.startIndex..., in: s)
+        guard let m = hmFormatRegex.firstMatch(in: s, range: range) else { return false }
+        return m.range == range
+    }
+
+    /// 确认页写入课表前的作息行校验(第一步): 只填了开始或结束的半填行 —
+    /// 8378aef 放宽草稿解码后, 这类半填行能原样存取草稿, 但仍不能被写进课表。
+    /// ← 对齐安卓 JwImportConfigureStage.kt 的 emptyRows 校验。
+    static func firstEmptySlotNode(_ rows: [TimeSlotRow]) -> Int? {
+        rows.first { $0.start.isBlank || $0.end.isBlank }?.node
+    }
+
+    /// 确认页写入课表前的作息行校验(第二步): 格式不是 HH:mm, 或开始不早于结束
+    /// (先后颠倒)。只看单行内部顺序; 跨行相邻顺序由 isTimeSlotOrderValid 另外负责
+    /// (那个只用于拖拽排序合法性判断, 不在写入前这条链上)。
+    /// ← 对齐安卓 JwImportConfigureStage.kt 的 invalidRows 校验。
+    static func firstInvalidSlotNode(_ rows: [TimeSlotRow]) -> Int? {
+        rows.first { !matchesHmFormat($0.start) || !matchesHmFormat($0.end) || $0.start >= $0.end }?.node
+    }
+
     /// The view previews a move without publishing draft changes until this validation succeeds.
     static func canReorderTimeSlot(_ rows: [TimeSlotRow], fromIndex: Int, toIndex: Int,
                                    courses: [CourseEntity] = []) -> Bool {
