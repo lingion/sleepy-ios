@@ -32,6 +32,43 @@ final class SleepyNativeExporterTests: XCTestCase {
         XCTAssertTrue(url.lastPathComponent.hasPrefix("sleepy_春季课表 🌸_"))
     }
 
+    /// ← 对齐安卓 #566 beforeEdgePeriodsSurviveRoundTrip: 课前时段(节号 <=0)的节次与课程
+    /// 在本应用格式往返中此前会全部丢失(时间行节号要求 >0、节次列按短横线切分无法表示
+    /// 负数本身、课程节号一律钳到第 1 节)。现核对往返后节号、isIrregularNode 与课前标记
+    /// 都保真, 且导入确认页合并(mergeMostComplete)不会丢掉课前行。
+    func testBeforeEdgePeriodsSurviveRoundTrip() throws {
+        let json = """
+        [{"node":-1,"start":"06:30","end":"07:10","edge":"before"},{"node":0,"start":"07:20","end":"08:00","edge":"before"},{"node":1,"start":"08:20","end":"09:05"}]
+        """
+        let courses = [
+            course("晨跑", day: 1, startNode: -1, step: 1),
+            course("早读", day: 2, startNode: 0, step: 1),
+            course("高数", day: 3, startNode: 1, step: 1),
+        ]
+        let exported = SleepyNativeExporter.exportFile(tableName: "软件工程2026春", startDate: "2026-03-02",
+                                                        maxWeek: 20, nodesPerDay: 12, timeJson: json, courses: courses)
+        let parsed = try parse(exported)
+        // 导出按课程名排序, 用课名对应节次/钳制状态核对, 不依赖行序。
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: parsed.courses.map { ($0.courseName, $0.startNode) }),
+                       ["晨跑": -1, "早读": 0, "高数": 1])
+        XCTAssertEqual(Set(parsed.courses.map(\.step)), [1])
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: parsed.courses.map { ($0.courseName, $0.isIrregularNode) }),
+                       ["晨跑": true, "早读": true, "高数": false])
+        let rows = TimeTableUtils.parseTimeSlotRows(parsed.timeJson)
+        XCTAssertEqual(rows.map(\.node), [-1, 0, 1])
+        XCTAssertEqual(rows.map(\.edgeClass), [.before, .before, nil])
+        // 导入确认页的合并也不能丢掉课前时段。
+        let merged = TimeTableUtils.parseTimeSlotRows(
+            TimeTableUtils.mergeMostComplete(currentJson: "", incomingJson: parsed.timeJson, requiredNodeCount: 2))
+        XCTAssertEqual(merged.map(\.node), [-1, 0, 1, 2])
+        XCTAssertEqual(Array(merged.prefix(3)).map(\.edgeClass), rows.map(\.edgeClass))
+        // 没有声明时间行的 0 节仍按第 1 节处理并上报。
+        let undeclared = try parse("#sleepy-v1\nC早读|1|0|1-16")
+        XCTAssertEqual(undeclared.courses[0].startNode, 1)
+        XCTAssertEqual(undeclared.courses[0].step, 1)
+        XCTAssertEqual(undeclared.droppedLines.count, 1)
+    }
+
     private func parse(_ text: String) throws -> ScheduleParser.ParseResult {
         switch ScheduleParser.parse(text, defaultTableId: 1) {
         case .success(let r): return r
