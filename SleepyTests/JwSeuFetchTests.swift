@@ -452,11 +452,13 @@ final class JwWebViewFetchDeliveryTests: XCTestCase {
             configuration.userContentController.removeScriptMessageHandler(forName: "__sleepyBridge")
         }
         webView.loadHTMLString("<!doctype html><html><body>Capture fixture</body></html>", baseURL: nil)
-        wait(for: [loaded], timeout: 10)
+        // 线上机器偶发停顿时, 网页进程启动可能超过 10 秒; 本文件其他页面加载等待
+        // (如第 117 行)用的都是 30 秒, 这里改成一致, 避免假失败。
+        wait(for: [loaded], timeout: 30)
         coordinator.evaluateFetchWithTimeout("""
         window.webkit.messageHandlers.__sleepyBridge.postMessage({json:JSON.stringify({ok:true,data:'[]'})});
         """, captureId: "adapter-a")
-        wait(for: [drained], timeout: 10)
+        wait(for: [drained], timeout: 30)
         return results
     }
 
