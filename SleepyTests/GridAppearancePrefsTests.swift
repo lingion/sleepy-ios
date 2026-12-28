@@ -44,7 +44,15 @@ final class GridAppearancePrefsTests: XCTestCase {
             sub: GridTextSpec(scale: 0.8, maxLines: 1, x: 1, y: 0.5))
         prefs.setGridCardText(written)
         let readBack = AppPrefs(defaults: defaults).getGridCardText()
-        XCTAssertEqual(readBack, written)
+        // 字号以 Float 存储, 读回 CGFloat 有末位误差; 位置取值可被 Float 精确表示。
+        XCTAssertEqual(readBack.name.scale, written.name.scale, accuracy: 0.0001)
+        XCTAssertEqual(readBack.name.maxLines, written.name.maxLines)
+        XCTAssertEqual(readBack.name.x, written.name.x)
+        XCTAssertEqual(readBack.name.y, written.name.y)
+        XCTAssertEqual(readBack.sub.scale, written.sub.scale, accuracy: 0.0001)
+        XCTAssertEqual(readBack.sub.maxLines, written.sub.maxLines)
+        XCTAssertEqual(readBack.sub.x, written.sub.x)
+        XCTAssertEqual(readBack.sub.y, written.sub.y)
     }
 
     func testPeriodHeaderSizeScalesRoundTrip() {

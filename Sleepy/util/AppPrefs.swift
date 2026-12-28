@@ -1262,7 +1262,7 @@ final class AppPrefs {
         let prefs = sp()
         func clampedLines(_ raw: Int, _ range: ClosedRange<Int>) -> Int { min(max(raw, range.lowerBound), range.upperBound) }
         func clampedScale(_ raw: Float) -> CGFloat {
-            CGFloat(min(max(raw, Self.GRID_CARD_TEXT_SCALE_RANGE.lowerBound), Self.GRID_CARD_TEXT_SCALE_RANGE.upperBound))
+            min(max(CGFloat(raw), Self.GRID_CARD_TEXT_SCALE_RANGE.lowerBound), Self.GRID_CARD_TEXT_SCALE_RANGE.upperBound)
         }
         func clampedPos(_ raw: Float) -> CGFloat { CGFloat(min(max(raw, 0), 1)) }
         let hasName = prefs.object(forKey: Self.KEY_GRID_NAME_TEXT_SCALE) != nil
