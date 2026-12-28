@@ -66,6 +66,8 @@ struct PeriodHeaderSettingsScreen: View {
                             }
                         }
                         if layout == "three_line" {
+                            // ← 对齐安卓 v1.1.3 DisplayBlock: 这块说明+滑杆补垂直 rowInset(12)
+                            //   内距(此前没有套 SettingsGroupedContent, 起点是 0, 直接补到目标值)。
                             VStack(spacing: 4) {
                                 Text("\(L10n.t("appearance_header_hanging"))  \(String(format: "%+.1f", hangingUnits))")
                                     .font(SettingsLayout.itemStyle)   // ← bodyMedium
@@ -86,6 +88,7 @@ struct PeriodHeaderSettingsScreen: View {
                                     hapticIntervals: 20) // -1...1 按 0.1 取整, 共 20 段
                                     .frame(height: 44)
                             }
+                            .padding(.vertical, SettingsLayout.rowInset)
                         }
                     }
                     .padding(SettingsLayout.cardInset)
@@ -179,7 +182,8 @@ private struct HeaderStylePreviews: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // ← 对齐安卓 v1.1.3: 行距 8 改 controlGap(12)。
+        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             Text(L10n.t("appearance_header_preview"))
                 .font(SettingsLayout.cardTitleStyle)   // ← titleSmall
                 .foregroundColor(colors.onSurface)
@@ -200,7 +204,8 @@ private struct HeaderStylePreviews: View {
         return Button {
             onStyleSelected(value)
         } label: {
-            VStack(spacing: 5) {
+            // ← 对齐安卓 v1.1.3: 行距 5 改 descriptionGap(4, 对应安卓 Spacing.xxs)。
+            VStack(spacing: SettingsLayout.descriptionGap) {
                 // 预览卡: 宽 = contentWidths[styleIndex] (实测, ≥46pt 下限), 高 52pt。
                 // 3pt 内边距在卡面之内 (Surface(w×52){ Box(padding 3){ cell } }):
                 // cell .padding(pad) 先包内容, 再 .frame(w×52) 定卡面 — 内容盒 =
@@ -231,7 +236,8 @@ private struct HeaderStylePreviews: View {
                     .font(.system(size: 11))   // ← labelSmall
                     .foregroundColor(isSelected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
             }
-            .padding(6)
+            // ← 对齐安卓 v1.1.3: 内距 6 改 headerGap(8, 对应安卓 Spacing.xs)。
+            .padding(SettingsLayout.headerGap)
             // ← 原版本 Surface widthIn(min = 76.dp): 外卡最小宽 76pt, 实际随内容变宽
             .frame(minWidth: 76)
             .background(isSelected ? colors.primaryContainer : colors.surfaceContainer)
