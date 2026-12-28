@@ -63,6 +63,19 @@ enum HolidayManager {
     private static var diskParsedCache: [String: [HolidayEntry]] = [:]
     /// 各年数据是否拉取成功过(空结果+成功=false => 网络失败)
     private static var yearFetchFailed: [Int: Bool] = [:]
+    /// 拉取失败的单调时刻(秒), 冷却期内不再发请求。 ← yearFailedAt
+    private static var yearFailedAt: [Int: TimeInterval] = [:]
+    private static let FAILURE_COOLDOWN_S: TimeInterval = 5 * 60
+
+    /// 纯判定: failedAt 为 nil(从未失败过)→ 不在冷却期; 否则距上次失败不足
+    /// FAILURE_COOLDOWN_S 才算在冷却期内。← inFailureCooldown
+    static func inFailureCooldown(_ failedAt: TimeInterval?, now: TimeInterval) -> Bool {
+        guard let failedAt else { return false }
+        return now - failedAt < FAILURE_COOLDOWN_S
+    }
+
+    /// 系统运行时长, 不随墙钟调整漂移 ← monotonicMs
+    private static func monotonicNow() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     /// ★ 线程安全(2026-10-26 崩溃修复): iOS 26 原生 TabView 同时实例化 4 页,
     ///   多 async 任务并发读写上面两个 static 字典 → SIGSEGV(objc_msgSend 野指针,
@@ -86,6 +99,14 @@ enum HolidayManager {
     private static func failedPut(_ year: Int, _ failed: Bool) {
         cacheLock.lock(); defer { cacheLock.unlock() }
         if failed { yearFetchFailed[year] = true } else { yearFetchFailed.removeValue(forKey: year) }
+    }
+    private static func failedAtGet(_ year: Int) -> TimeInterval? {
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        return yearFailedAt[year]
+    }
+    private static func failedAtPut(_ year: Int, _ at: TimeInterval?) {
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        if let at { yearFailedAt[year] = at } else { yearFailedAt.removeValue(forKey: year) }
     }
 
     /**
@@ -277,7 +298,14 @@ enum HolidayManager {
             cachePut(year, hit)
             return hit
         }
+        // 离线时提醒与勿扰重排会逐日逐表调用, 刚失败过就直接按不可用返回
+        if inFailureCooldown(failedAtGet(year), now: monotonicNow()) { return [] }
         let entries = await fetchEntries(year)
+        if entries.isEmpty && isYearFetchFailed(year) {
+            failedAtPut(year, monotonicNow())
+        } else {
+            failedAtPut(year, nil)
+        }
         if !entries.isEmpty || !isYearFetchFailed(year) {
             // 成功(含空年份, loaded 标记保证空数据也算已缓存)才落盘; 网络失败不缓存失败态
             cachePut(year, entries)
