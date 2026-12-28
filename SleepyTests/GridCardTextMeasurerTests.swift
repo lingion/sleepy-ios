@@ -6,6 +6,7 @@
 // 例如可用高度 60pt 按自然行高能塞进 5 行, 5×13=65pt 超出 60pt。
 // 本文件锁定修复后的行为: 换行决策与渲染高度必须用同一个行高。
 
+import UIKit
 import XCTest
 @testable import Sleepy
 

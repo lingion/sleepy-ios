@@ -54,7 +54,7 @@ final class PeriodHeaderColumnSizingTests: XCTestCase {
         let result = PeriodHeaderColumnSizing.solve(
             fontScale: 1.3, widthScale: 1, maxTextScale: 1.5,
             minWidthDp: 46, horizontalPadDp: 6, totalWidthDp: 300,
-            reservedWidthAt: { scale in 60 * scale }, drawnWidthAt: { scale in 60 * scale })
+            drawnWidthAt: { scale in 60 * scale }, reservedWidthAt: { scale in 60 * scale })
         XCTAssertEqual(result.textScale, 1.3, accuracy: 0.01)
     }
 
