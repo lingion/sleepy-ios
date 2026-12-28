@@ -266,10 +266,11 @@ private struct BindChoiceRow: View {
                         .foregroundColor(colors.onPrimaryContainer)
                 }
             }
-            // ← 对齐安卓 #574: 补最小触控高 48dp, 垂直内距 10dp 改 12dp
-            .frame(minHeight: 48)
+            // 最小触控高 48 包含内距(对应安卓 heightIn(min=48dp).padding(12dp)):
+            // 先内距再约束最小高度, 顺序反了内距会叠加在 48 之上, 行高变成 72。
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
+            .frame(minHeight: 48)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(selected ? colors.primaryContainer : colors.surface)
             .cornerRadius(SleepyShapes.medium)
