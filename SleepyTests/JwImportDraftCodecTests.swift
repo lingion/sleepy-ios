@@ -286,4 +286,55 @@ final class JwImportDraftCodecTests: XCTestCase {
         XCTAssertNotNil(JwImportDraftCodec.fromJson(malformed), "补充字段脏值不应拖垮整份草稿")
         XCTAssertNil(JwImportDraftCodec.fromJson(malformed)?.targetTableId)
     }
+
+    // MARK: - 草稿列表行映射 (← 对齐安卓 ImportDraftEntity.toDraftItem, #568/#575)
+
+    private func draftEntity(id: String = "d1", payload: String) -> ImportDraftEntity {
+        ImportDraftEntity(id: id, payloadJson: payload, createdAt: 1, updatedAt: 1)
+    }
+
+    func testRowModelPrefersEditedTableNameOverSchoolName() {
+        var snapshot = validSnapshot()
+        snapshot.tableName = "我的课表草稿"
+        let row = ImportDraftRowModel.from(draftEntity(payload: "{}"), snapshot: snapshot)
+        XCTAssertEqual(row.id, "d1")
+        XCTAssertEqual(row.name, "我的课表草稿")
+    }
+
+    func testRowModelFallsBackToSchoolNameWhenTableNameBlank() {
+        var snapshot = validSnapshot()
+        snapshot.tableName = ""
+        let row = ImportDraftRowModel.from(draftEntity(payload: "{}"), snapshot: snapshot)
+        XCTAssertEqual(row.name, snapshot.school.name)
+    }
+
+    // MARK: - 合并恢复备份时重映射 targetTableId (← 对齐安卓 JwImportDraftCodec.remapTargetTable)
+
+    func testRemapTargetTableRewritesToTheMappedNewId() throws {
+        var value = validSnapshot()
+        value.targetTableId = 5
+        let json = JwImportDraftCodec.toJson(value)
+        let remapped = JwImportDraftCodec.remapTargetTable(json, tableIds: [5: 105])
+        XCTAssertEqual(try XCTUnwrap(JwImportDraftCodec.fromJson(remapped)).targetTableId, 105)
+    }
+
+    func testRemapTargetTableClearsWhenTheOldIdIsNotInTheMap() throws {
+        var value = validSnapshot()
+        value.targetTableId = 999
+        let json = JwImportDraftCodec.toJson(value)
+        // 999 没在这次备份收录的课表里, 映射不到就清掉, 按新建课表处理。
+        let remapped = JwImportDraftCodec.remapTargetTable(json, tableIds: [5: 105])
+        XCTAssertNil(JwImportDraftCodec.fromJson(remapped)?.targetTableId)
+    }
+
+    func testRemapTargetTableLeavesJsonUntouchedWhenThereIsNoTarget() throws {
+        let json = JwImportDraftCodec.toJson(validSnapshot())
+        XCTAssertFalse(json.contains("targetTableId"))
+        XCTAssertEqual(JwImportDraftCodec.remapTargetTable(json, tableIds: [5: 105]), json)
+    }
+
+    func testRemapTargetTableReturnsTheOriginalStringOnMalformedJson() {
+        let malformed = "not json"
+        XCTAssertEqual(JwImportDraftCodec.remapTargetTable(malformed, tableIds: [5: 105]), malformed)
+    }
 }

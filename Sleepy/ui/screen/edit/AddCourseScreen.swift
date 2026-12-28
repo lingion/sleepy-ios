@@ -251,11 +251,42 @@ struct AddCourseScreen: View {
         return lines.joined(separator: "\n")
     }
 
-    private var groupColorConfirmMessage: String {
-        let note = L10n.format("group_color_confirm_msg")
-        guard let hex = pendingGroupColorHex else { return note }
-        let label = CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
-        return label + "\n" + note
+    /// ← 对齐安卓 AlertDialog text: Row(色块 + hex/自动文案) 在上, 影响说明文字在下;
+    /// 色块由 groupColorConfirmDialog(_:) 另画, 这里只出说明文字那一段。
+    private var groupColorConfirmMessage: String { L10n.format("group_color_confirm_msg") }
+
+    /// 改组色确认弹窗: 色块预览 + hex/自动文案 + 影响说明, OK/取消两键(← 对齐安卓同名弹窗)。
+    private func groupColorConfirmDialog(_ hex: String) -> some View {
+        let label = Self.groupColorDisplayLabel(hex)
+        return CenteredPickerDialog(
+            title: L10n.format("group_color_confirm_title"),
+            titleIdentifier: "confirm_group_color",
+            onDismiss: { pendingGroupColorHex = nil },
+            footer: AnyView(
+                DialogActionButtons(
+                    confirmText: L10n.format("ok"),
+                    onConfirm: {
+                        pendingGroupColorHex = nil
+                        confirmGroupColor(hex)
+                    },
+                    dismissText: L10n.t("cancel"),
+                    onDismiss: { pendingGroupColorHex = nil },
+                    confirmIdentifier: "confirm_dialog_confirm",
+                    dismissIdentifier: "confirm_dialog_cancel")
+            )
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    GroupColorSwatch(hex: hex)
+                    Text(label)
+                        .font(SleepyTypography.bodySmall)
+                        .foregroundColor(colors.onSurfaceVariant)
+                }
+                Text(groupColorConfirmMessage)
+                    .font(SleepyTypography.bodySmall)
+                    .foregroundColor(colors.onSurfaceVariant)
+            }
+        }
     }
 
     /// issue#9/issue#23: 生效时间表 = 课表 timeJson + 本次会话暂存的新建槽位 + 槽位时间编辑。
@@ -303,25 +334,26 @@ struct AddCourseScreen: View {
             loadIfNeeded(state: viewModel.state)
         }
         // 改组色弹层(issue#22 spec §6.2/§6.3 恢复): 调色盘 + 全组影响确认。
-        // 编辑模式才弹(新建模式无 groupId, showGroupColorPicker 永远不会置 true)
+        // 新建/编辑两种模式都会弹(基础信息卡的「改组色」按钮两种模式下都在, 见下方
+        // GroupColorSection 的调用条件 !meetingBlocks.isEmpty, 不看 editingCourse) ——
+        // 对齐安卓 GroupColorSection 同一行为, 新建课程页同样可以先定组色, 创建时写入。
         .sheet(isPresented: $showGroupColorPicker) {
             NativeColorPicker(initialHex: groupSourceColorHex.isEmpty ? "#FF6750A4" : groupSourceColorHex, requiresConfirmation: true) { hex in
                 showGroupColorPicker = false
                 pendingGroupColorHex = hex
             }
         }
-        .sleepyConfirmDialog(
-            isPresented: Binding(
-                get: { pendingGroupColorHex != nil },
-                set: { if !$0 { pendingGroupColorHex = nil } }),
-            title: L10n.format("group_color_confirm_title"),
-            titleIdentifier: "confirm_group_color",
-            message: groupColorConfirmMessage,
-            confirmText: L10n.format("ok"),
-            // 弹窗关闭会先清掉暂存值, 这里在构建弹窗时取走本次选中的颜色
-            onConfirm: { [hex = pendingGroupColorHex] in
-                if let hex { confirmGroupColor(hex) }
-            })
+        // ← 对齐安卓确认弹窗的色块预览(Row { GroupColorSwatch + hex/自动文案 } 在说明文字之上):
+        // 通用的 sleepyConfirmDialog 只接受纯文字 message, 没有色块预览, 这里改用
+        // CenteredPickerDialog 自带内容槽直接画色块, 补回这一处可见的差异。
+        .centeredDialog(isPresented: Binding(
+            get: { pendingGroupColorHex != nil },
+            set: { if !$0 { pendingGroupColorHex = nil } }
+        )) {
+            if let hex = pendingGroupColorHex {
+                groupColorConfirmDialog(hex)
+            }
+        }
         .sleepyConfirmDialog(
             isPresented: $showDeleteConfirm,
             title: L10n.format("confirm_delete"),
@@ -1076,6 +1108,14 @@ struct AddCourseScreen: View {
         let count = range.end - range.start + 1
         return count == 1 ? L10n.format("slot_summary_period_single", range.start)
             : L10n.format("slot_summary_period_range", range.start, range.end, count)
+    }
+
+    /// 组色的展示文案: 有自定义色就显示它的 hex, 否则显示"自动(黄金角)" —
+    /// GroupColorSection 的色块行与改组色确认弹窗共用同一条判断(← 对齐安卓两处
+    /// 各自重复的 `if (hasCustom) groupSourceColorHex else stringResource(color_group_auto)`,
+    /// 这里收成一个纯函数, 两个调用点都改引用它, 避免两处措辞各自漂移)。
+    static func groupColorDisplayLabel(_ hex: String) -> String {
+        CourseColorUtil.hasCustomColorHex(hex) ? hex : L10n.format("color_group_auto")
     }
 
     static func findSameNameCourse(_ existing: [CourseEntity], courseName: String) -> CourseEntity? {
@@ -1988,9 +2028,7 @@ private struct GroupColorSection: View {
                 .foregroundColor(colors.onSurfaceVariant)
             HStack(spacing: 8) {
                 GroupColorSwatch(hex: groupSourceColorHex)
-                Text(hasCustom
-                     ? groupSourceColorHex
-                     : L10n.format("color_group_auto"))
+                Text(AddCourseScreen.groupColorDisplayLabel(groupSourceColorHex))
                     .font(SleepyTypography.labelSmall)
                     .foregroundColor(colors.onSurfaceVariant)
                 Spacer()

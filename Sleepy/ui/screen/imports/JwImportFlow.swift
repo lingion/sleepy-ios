@@ -200,7 +200,6 @@ private func jwIsBlank(_ s: String) -> Bool {
 }
 
 private let jwDateRegex = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}-\d{2}$"#)
-private let jwHmRegex = try! NSRegularExpression(pattern: #"^\d{2}:\d{2}$"#)
 
 struct JwImportFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1017,7 +1016,10 @@ struct JwImportFlow: View {
                 targetTableId = nil
             }
             exitDraftState.activeImport = requiresDraftExitConfirmation
-            let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: newTableOnly)
+            // ← 对齐安卓 JwImportSession.restoreDraft(): 落哪个子页只看这份草稿自己的
+            // targetTableId, 与从哪个入口点「恢复」无关。newTableOnly 名字沿用自
+            // webViewLogin 分支外的第三态, 这里传入的实际是"草稿是否没有指向现成课表"。
+            let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: targetTableId == nil)
             catalogNotice = route.catalogNotice
             navigateToStage(!snapshot.comboScheduleJson.isEmpty && snapshot.phase == .configureConfirm
                 ? .configureConfirm : route.stage)
@@ -1666,15 +1668,14 @@ struct JwImportFlow: View {
         let periodTimeRows = periodTables.map { ($0.id, $0.timeJson) }
         let effectiveRows = TimeTableUtils.effectiveRowsForConfirm(
             manualRows: configRows, bindId: configBindPeriodTableId, tables: periodTimeRows)
-        if let first = effectiveRows.first(where: { jwIsBlank($0.start) || jwIsBlank($0.end) }) {
-            confirmError = L10n.format("slot_time_required", first.node)
+        // ← 对齐安卓 JwImportConfigureStage.kt 的 emptyRows/invalidRows 校验, 现收敛进
+        // TimeTableUtils 的两个纯函数(可单测, 与 8378aef 放宽的草稿解码对应的写入前把关)。
+        if let node = TimeTableUtils.firstEmptySlotNode(effectiveRows) {
+            confirmError = L10n.format("slot_time_required", node)
             return
         }
-        if let first = effectiveRows.first(where: {
-            !jwMatchesFull(jwHmRegex, $0.start) || !jwMatchesFull(jwHmRegex, $0.end) ||
-            $0.start >= $0.end
-        }) {
-            confirmError = L10n.format("slot_time_invalid", first.node)
+        if let node = TimeTableUtils.firstInvalidSlotNode(effectiveRows) {
+            confirmError = L10n.format("slot_time_invalid", node)
             return
         }
         let confirmedCourses: [JwCourse]

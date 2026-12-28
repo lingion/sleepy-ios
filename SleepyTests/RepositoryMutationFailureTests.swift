@@ -202,9 +202,15 @@ final class RepositoryMutationFailureTests: XCTestCase {
         }
     }
 
-    func testFailedColorUpdatePreservesBothCompleteStacks() throws {
+    /// setGroupSourceColor 已删除(对齐安卓 #487: 不再有绕过保存的独立写入口);
+    /// 组色落库现在只走 saveCourseDrafts 的 pendingGroupColorHex 扫尾写, 这里改为
+    /// 对那条路径注入同一处 UPDATE 失败, 覆盖的写路径和回滚断言与原测试一致。
+    func testFailedGroupColorSavePreservesBothCompleteStacks() throws {
         try block("UPDATE", on: "courses")
-        try assertFailurePreservesHistory { try repo.setGroupSourceColor(table.id, course.groupId, "#112233") }
+        try assertFailurePreservesHistory {
+            try repo.saveCourseDrafts(tableId: table.id, editingGroupId: course.groupId,
+                                      drafts: [course], pendingGroupColorHex: "#112233")
+        }
     }
 
     func testFailedTableDeletionPreservesBothCompleteStacks() throws {

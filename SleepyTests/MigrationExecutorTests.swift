@@ -412,6 +412,92 @@ final class MigrationExecutorTests: XCTestCase {
         XCTAssertNil(try selectionAfterImport(.OVERWRITE, modules: [.DATABASE], packaged: nil))
     }
 
+    /// 合并恢复备份时, 包内课表换新自增 ID 不与本机课表冲突 —— 草稿记的 targetTableId
+    /// 跟着改, 继续草稿才不会写进别的课表; 映射不到的草稿(目标课表没随这次备份收录)
+    /// 清掉按新建处理。覆盖恢复(OVERWRITE)保留原始 ID, 草稿的 targetTableId 原样有效,
+    /// 不需要重映射 —— applyOverwrite 不调用 remapTargetTable, 见 MigrationDatabaseCodec.swift。
+    /// ← 对齐安卓 JwImportDraftCodec.remapTargetTable + MigrationDatabaseCodec.applyMerge。
+    func testMergeImportRemapsImportDraftTargetTableId() throws {
+        let db = try newDb()
+        var table = TimeTableEntity(name: "t", startDate: "2026-09-07", timeJson: "[]", createdAt: 1)
+        table.id = 5
+        _ = try db.timeTableDao.insert(table)
+
+        let school = JwSchoolInfo(sortKey: "H", name: "哈尔滨工程大学", url: "https://jw.example.edu.cn",
+                                  type: "qz", status: JwSchoolInfo.STATUS_SUPPORTED,
+                                  aliases: [], sortKeyFull: "haerbingongchengdaxue", enableFetch: true)
+        // 草稿 A: 指向包内也收录的课表(targetTableId=5) —— 应跟随新 ID 改写。
+        let draftA = JwImportDraftSnapshot(school: school, courses: [], periods: [], targetTableId: 5)
+        // 草稿 B: 指向这次备份没收录的课表(targetTableId=999) —— 映射不到, 清掉按新建处理。
+        let draftB = JwImportDraftSnapshot(school: school, courses: [], periods: [], targetTableId: 999)
+        try db.importDraftDao.insert(ImportDraftEntity(id: "draft-a", payloadJson: JwImportDraftCodec.toJson(draftA),
+                                                       createdAt: 1, updatedAt: 1))
+        try db.importDraftDao.insert(ImportDraftEntity(id: "draft-b", payloadJson: JwImportDraftCodec.toJson(draftB),
+                                                       createdAt: 1, updatedAt: 1))
+
+        let store = makeStore("sleepy_prefs")
+        let exported = try MigrationExecutor.export(
+            selected: [.DATABASE], prefsStore: store,
+            courseDao: db.courseDao, timeTableDao: db.timeTableDao,
+            periodTableDao: db.periodTableDao, importDraftDao: db.importDraftDao,
+            dbQueue: db.dbQueue
+        )
+
+        let target = try newDb()
+        // 目标端已有本机课表(id=1), 合并落库时包内课表必然改分配新 ID, 不会巧合撞回原值 5。
+        var localTable = TimeTableEntity(name: "本机", startDate: "2026-02-23", timeJson: "[]", createdAt: 1)
+        localTable.id = 1
+        _ = try target.timeTableDao.insert(localTable)
+
+        _ = try MigrationExecutor.import(
+            bytes: exported.bytes, mode: .MERGE, prefsStore: store,
+            courseDao: target.courseDao, timeTableDao: target.timeTableDao,
+            periodTableDao: target.periodTableDao, importDraftDao: target.importDraftDao,
+            dbQueue: target.dbQueue
+        )
+
+        let restoredTables = try target.timeTableDao.getAll()
+        let importedTable = try XCTUnwrap(restoredTables.first { $0.name == "t" })
+        XCTAssertNotEqual(importedTable.id, 5)
+
+        let drafts = try target.importDraftDao.getAll()
+        let restoredA = try XCTUnwrap(drafts.first { $0.id == "draft-a" })
+        let restoredB = try XCTUnwrap(drafts.first { $0.id == "draft-b" })
+        XCTAssertEqual(try XCTUnwrap(JwImportDraftCodec.fromJson(restoredA.payloadJson)).targetTableId, importedTable.id)
+        XCTAssertNil(JwImportDraftCodec.fromJson(restoredB.payloadJson)?.targetTableId)
+    }
+
+    /// 覆盖恢复按原 ID 落库, 草稿的 targetTableId 原样有效, 不需要重映射。
+    func testOverwriteImportKeepsImportDraftTargetTableIdUnchanged() throws {
+        let db = try newDb()
+        var table = TimeTableEntity(name: "t", startDate: "2026-09-07", timeJson: "[]", createdAt: 1)
+        table.id = 5
+        _ = try db.timeTableDao.insert(table)
+        let school = JwSchoolInfo(sortKey: "H", name: "哈尔滨工程大学")
+        let draft = JwImportDraftSnapshot(school: school, courses: [], periods: [], targetTableId: 5)
+        try db.importDraftDao.insert(ImportDraftEntity(id: "draft-a", payloadJson: JwImportDraftCodec.toJson(draft),
+                                                       createdAt: 1, updatedAt: 1))
+
+        let store = makeStore("sleepy_prefs")
+        let exported = try MigrationExecutor.export(
+            selected: [.DATABASE], prefsStore: store,
+            courseDao: db.courseDao, timeTableDao: db.timeTableDao,
+            periodTableDao: db.periodTableDao, importDraftDao: db.importDraftDao,
+            dbQueue: db.dbQueue
+        )
+
+        let target = try newDb()
+        _ = try MigrationExecutor.import(
+            bytes: exported.bytes, mode: .OVERWRITE, prefsStore: store,
+            courseDao: target.courseDao, timeTableDao: target.timeTableDao,
+            periodTableDao: target.periodTableDao, importDraftDao: target.importDraftDao,
+            dbQueue: target.dbQueue
+        )
+
+        let restored = try XCTUnwrap(try target.importDraftDao.getAll().first { $0.id == "draft-a" })
+        XCTAssertEqual(try XCTUnwrap(JwImportDraftCodec.fromJson(restored.payloadJson)).targetTableId, 5)
+    }
+
     // ← corrupt package is rejected before touching local data
     func testCorruptPackageIsRejectedBeforeTouchingLocalData() throws {
         let store = makeStore("sleepy_prefs")

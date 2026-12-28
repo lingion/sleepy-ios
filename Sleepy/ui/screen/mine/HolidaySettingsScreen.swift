@@ -147,7 +147,7 @@ struct HolidaySettingsScreen: View {
         VStack(spacing: 0) {
             SettingsTopBar(title: L10n.format("settings_holiday_title_rules"), scrolled: topScrolled, onBack: onDismiss)
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: SettingsLayout.cardGap) {
                     yearSwitcher
                     dataSourceCard
                     makeupCard
@@ -241,7 +241,7 @@ struct HolidaySettingsScreen: View {
     //   Loading 态图标位转圈占位(行高稳定); Failed/Empty 提示行单独挂卡底(信息行不可省)。
     private var dataSourceCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text(L10n.format("holiday_data_source"))
                     .font(SettingsLayout.cardTitleStyle)
                     .foregroundColor(colors.onSurface)
@@ -272,16 +272,16 @@ struct HolidaySettingsScreen: View {
                 Text(L10n.format("holiday_data_failed"))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.error)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 8)
             } else if case .empty = state {
                 Text(L10n.format("holiday_data_empty"))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 8)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
@@ -363,9 +363,12 @@ struct HolidaySettingsScreen: View {
                             Text(seg.name.isBlank ? segmentDateLabel(seg) : seg.name)
                                 .font(SettingsLayout.itemStyle)
                                 .foregroundColor(colors.onSurface)
-                            Text(segmentDateLabel(seg))
-                                .font(SettingsLayout.descriptionStyle)
-                                .foregroundColor(colors.onSurfaceVariant)
+                            // 无名称时标题已是日期, 不再重复一行
+                            if !seg.name.isBlank {
+                                Text(segmentDateLabel(seg))
+                                    .font(SettingsLayout.descriptionStyle)
+                                    .foregroundColor(colors.onSurfaceVariant)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         AndroidSettingsIcon(name: .edit, size: 24)
@@ -676,7 +679,8 @@ private struct HolidayTransferRow: View {
             .frame(maxWidth: .infinity)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 6)
+        // 行自身不再加内距 — 上下间距统一由外层 HolidayCollapsibleGroup 的行间距提供,
+        // 避免两层内距叠加。
         // "其他日期…" → 系统日期滚轮确认 ← 原版本 DatePickerDialog(ZoneId Asia/Shanghai)
         .sheet(isPresented: $showDatePicker) {
             makeupDatePicker
@@ -734,7 +738,7 @@ private struct HolidayRemovedCard: View {
                     .frame(minHeight: 48)
                     .tint(colors.secondaryContainer)
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
                 // ← 原版本 HorizontalDivider: outlineVariant @ hairline
                 if index != segments.count - 1 {
                     SettingsRowDivider(inset: 0)

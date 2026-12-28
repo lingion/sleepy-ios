@@ -518,10 +518,7 @@ final class AppRootViewModel: ObservableObject {
         let entities = (try? draftRepository.getAll()) ?? []
         importDrafts = entities.compactMap { entity in
             guard let snapshot = JwImportDraftCodec.fromJson(entity.payloadJson) else { return nil }
-            return ImportDraftRowModel(
-                id: entity.id,
-                name: snapshot.tableName.isEmpty ? snapshot.school.name : snapshot.tableName,
-                details: L10n.format("export_course_count", snapshot.courses.count))
+            return ImportDraftRowModel.from(entity, snapshot: snapshot)
         }
     }
 

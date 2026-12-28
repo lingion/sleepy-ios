@@ -94,6 +94,29 @@ enum JwImportDraftCodec {
         return try? parse(data)
     }
 
+    /// 合并恢复备份(MERGE)时, 包内课表换了新自增 ID, 不与本机已有课表的 ID 冲突 ——
+    /// 草稿记的 targetTableId 是包里的旧 ID, 原样留着会指向错误或根本不存在的课表。
+    /// 按 tableIds(旧 ID → 新 ID)改写; 映射不到时(这份草稿原指向的课表没有被这次
+    /// 备份收录, 例如课程行已被整表删除导致该表未随备份导出)清掉, 按新建课表处理。
+    /// 解析失败一律原样返回 json, 不让这一步本身变成新的损坏源。
+    /// 覆盖恢复(OVERWRITE)原样保留包内 ID, 不走这里。
+    /// ← 对齐安卓 JwImportDraftCodec.remapTargetTable。
+    static func remapTargetTable(_ json: String, tableIds: [Int64: Int64]) -> String {
+        guard let inputData = json.data(using: .utf8),
+              var root = (try? JSONSerialization.jsonObject(with: inputData)) as? [String: Any] else { return json }
+        // Kotlin optLong("targetTableId", 0L); <=0(含缺键)视为没有目标课表, 原样返回。
+        guard let raw = root["targetTableId"], !(raw is NSNull),
+              let target = Int64(String(describing: raw)), target > 0 else { return json }
+        if let mapped = tableIds[target] {
+            root["targetTableId"] = mapped
+        } else {
+            root.removeValue(forKey: "targetTableId")
+        }
+        guard let outputData = try? JSONSerialization.data(withJSONObject: root),
+              let out = String(data: outputData, encoding: .utf8) else { return json }
+        return out
+    }
+
     static func toJson(_ snapshot: JwImportDraftSnapshot) -> String {
         var root: [String: Any] = [
             "schemaVersion": schemaVersion,

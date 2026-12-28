@@ -1248,27 +1248,6 @@ final class ScheduleRepository {
         onDataChanged()
     }
 
-    /// 改组色(issue#22 spec §6.2 "改组色"按钮的落库路径):
-    /// 把选中色写到同 groupId 所有 colorMode=GROUP 行的 color 字段。
-    ///
-    /// 只动 GROUP 行 — AUTO 行 hue 源来自组色源(groupSourceColorHex),组色变则
-    /// 自动行跟着变(spec §5.2"组色变则自动跟随"),不需要写;CUSTOM 行独立色不跟组。
-    /// 落所有 GROUP 行而非只落最小 id 行:避免 RowKeyDiffer 把未改 GROUP 行 diff 出假更新。
-    func setGroupSourceColor(_ tableId: Int64, _ groupId: String, _ hex: String) throws {
-        if groupId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
-        let changed = try writeWithUndo { db -> Bool in
-            let group = try CourseEntity.fetchAll(db, sql: "SELECT * FROM courses WHERE tableId = ? AND groupId = ?",
-                                                 arguments: [tableId, groupId])
-                .filter { $0.colorMode == CourseColorMode.GROUP }
-            for var row in group {
-                row.color = hex
-                try row.update(db)
-            }
-            return !group.isEmpty
-        }
-        if changed { onDataChanged() }
-    }
-
     func deleteCourse(_ id: Int64) throws {
         let changed = try writeWithUndo { db -> Bool in
             guard let course = try CourseEntity.fetchOne(db, key: id) else { return false }
