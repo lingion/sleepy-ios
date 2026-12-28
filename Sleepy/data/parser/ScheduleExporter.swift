@@ -179,7 +179,7 @@ enum ScheduleExporter {
             throw ExportError.invalidStartDate(table.startDate)
         }
         let start = mondayOfWeek(parsedStart, cal)
-        let nodeStartTimes = parseNodeTimes(table.hydratedWith(periodTable).timeJson)
+        let nodeTimesByNode = nodeTimesByNumber(table.hydratedWith(periodTable).timeJson)
         let hasDatedBells = periodTable.map {
             !$0.comboScheduleJson.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         } ?? false
@@ -222,10 +222,9 @@ enum ScheduleExporter {
                 startTime = compactTime(c.startTime)
                 endTime = compactTime(c.endTime)
             } else {
-                let sIdx = c.startNode - 1
-                let eIdx = c.startNode + c.step - 2
-                let s = (sIdx >= 0 && sIdx < nodeStartTimes.count) ? nodeStartTimes[sIdx].0 : nil
-                let e = (eIdx >= 0 && eIdx < nodeStartTimes.count) ? nodeStartTimes[eIdx].1 : nil
+                // 按节次号(node)建表查, 不按数组位置 — 作息缺节或含第 0 节时不会取到别的节次的时间。
+                let s = nodeTimesByNode[c.startNode]?.0
+                let e = nodeTimesByNode[c.startNode + c.step - 1]?.1
                 missing = (s == nil || e == nil)
                 startTime = s ?? "080000"
                 endTime = e ?? "090000"
@@ -350,16 +349,13 @@ enum ScheduleExporter {
         return t
     }
 
-    private static func parseNodeTimes(_ jsonStr: String) -> [(String, String)] {
-        guard let data = jsonStr.data(using: .utf8),
-              let arr = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
-        return arr.map { o in
-            let start = ((o["start"] as? String) ?? "00:00").replacingOccurrences(of: ":", with: "")
-            let end = ((o["end"] as? String) ?? "00:00").replacingOccurrences(of: ":", with: "")
-            let startCompact = start.count == 4 ? start + "00" : start
-            let endCompact = end.count == 4 ? end + "00" : end
-            return (startCompact, endCompact)
-        }
+    /// 节次号 → (开始, 结束) 的 ICS 紧凑时间; 复用仓库里统一的节次解析(TimeTableUtils.parseNodes),
+    /// 不再自行重新解析 timeJson, 并按节次号(而非数组位置)建表 — 对齐安卓 associate { it.node to ... }。
+    private static func nodeTimesByNumber(_ jsonStr: String) -> [Int: (String, String)] {
+        Dictionary(uniqueKeysWithValues: TimeTableUtils.parseNodes(jsonStr).map { node in
+            (node.node, (compactTime(TimeTableUtils.formatTime(node.start)),
+                         compactTime(TimeTableUtils.formatTime(node.end))))
+        })
     }
 
     // MARK: - URL 编码
