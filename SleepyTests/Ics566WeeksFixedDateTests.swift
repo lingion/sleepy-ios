@@ -48,7 +48,9 @@ final class Ics566WeeksFixedDateTests: XCTestCase {
         course.selectedWeeks = weeks.map(String.init).joined(separator: ",")
 
         let text = try ScheduleExporter.exportIcsOrThrow(table(), [course])
-        XCTAssertTrue(text.contains("X-SLEEPY-WEEKS:3,4,7,11"), "应写指定周次标记: \(text.prefix(2000))")
+        // ICS 逗号是保留分隔符, 导出 escapeIcs(逐字符对齐安卓 ScheduleExporter.kt
+        // escapeIcs: "," → "\,")会把周次列表里的逗号转义, 断言要写转义后的样子。
+        XCTAssertTrue(text.contains("X-SLEEPY-WEEKS:3\\,4\\,7\\,11"), "应写指定周次标记(逗号已转义): \(text.prefix(2000))")
         // RRULE 表达不了离散周, 每周各自一条不带 RRULE 的事件
         XCTAssertFalse(text.contains("RRULE:"))
         XCTAssertEqual(text.components(separatedBy: "BEGIN:VEVENT").count - 1, weeks.count)

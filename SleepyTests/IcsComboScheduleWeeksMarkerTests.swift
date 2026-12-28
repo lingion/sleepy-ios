@@ -23,8 +23,10 @@ final class IcsComboScheduleWeeksMarkerTests: XCTestCase {
         course.selectedWeeks = "2,4"
 
         let text = try ScheduleExporter.exportIcsOrThrow(table, [course], periodTable: period)
-        XCTAssertTrue(text.contains("X-SLEEPY-WEEKS:2,4"),
-                      "没有调休, 只是组合作息展开, 指定周次的课也要带 X-SLEEPY-WEEKS: \(text)")
+        // escapeIcs 会把周次列表里的逗号转义成 "\,"(逐字符对齐安卓
+        // ScheduleExporter.kt escapeIcs), 断言要写转义后的样子。
+        XCTAssertTrue(text.contains("X-SLEEPY-WEEKS:2\\,4"),
+                      "没有调休, 只是组合作息展开, 指定周次的课也要带 X-SLEEPY-WEEKS(逗号已转义): \(text)")
 
         let parsed = try ScheduleParser.parse(text, defaultTableId: 1).get()
         XCTAssertEqual(parsed.courses.count, 1, "不能被拆/并成不止一门")
