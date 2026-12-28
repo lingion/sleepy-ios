@@ -2,7 +2,7 @@
 // 网格卡片里的课程名与副信息, 普通课程卡(CourseOverlayCard)、冲突课程卡(ConflictCourseCard)
 // 和设置页预览共用。
 //
-// 平台偏差(有意保留, 见交付报告): Compose 版靠 Layout + onTextLayout 读取「实际笔画左右范围」
+// 平台差异: Compose 版靠 Layout + onTextLayout 读取「实际笔画左右范围」
 // (InkBounds)做换行后定位; SwiftUI 没有等价的运行期逐行 ink 读数接口, 改用 TextKit
 // (NSLayoutManager/NSTextContainer) 在渲染前离线量出换行结果与每行实际宽度, 按同一套公式
 // (GridCardTextLayout)解算位置, 再用显式 frame+offset 落位, 不依赖 SwiftUI Text 自身的
