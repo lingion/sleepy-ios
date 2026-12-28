@@ -26,7 +26,7 @@ final class ImportPreviewCountTests: XCTestCase {
         let chemistry = makeCourse(name: "化学", groupId: "g3", day: 3)
         let existing = makeCourse(name: "数学(已存在)", groupId: "g1-existing", day: 1)
         let p = preview(courses: [math, physics, chemistry],
-                        conflicts: [CourseConflict(incoming: math, existing: existing)])
+                        conflicts: [CourseConflict(incoming: math, incomingIndex: 0, existing: existing)])
 
         XCTAssertEqual(p.incomingCount, 3)
         XCTAssertEqual(p.conflictCount, 1)
@@ -40,7 +40,7 @@ final class ImportPreviewCountTests: XCTestCase {
         let wednesdayRow = makeCourse(name: "英语", groupId: "g-en", day: 3)
         let existing = makeCourse(name: "英语(已存在)", groupId: "g-en-existing", day: 1)
         let p = preview(courses: [mondayRow, wednesdayRow],
-                        conflicts: [CourseConflict(incoming: mondayRow, existing: existing)])
+                        conflicts: [CourseConflict(incoming: mondayRow, incomingIndex: 0, existing: existing)])
 
         XCTAssertEqual(p.incomingCount, 1, "两行同名只算一门课")
         XCTAssertEqual(p.conflictCount, 1, "周一那行冲突, 这门课要计入冲突门数")

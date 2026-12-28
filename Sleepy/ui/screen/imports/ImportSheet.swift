@@ -24,6 +24,9 @@ enum ImportApplyMode {
 
 struct CourseConflict {
     let incoming: CourseEntity
+    /// incoming 在本次导入课程列表(parseResult.courses)中的序号 —— 两行内容完全相同的
+    /// 导入课程撞上同一门已有课程时, 内容摘要分不出它们, 靠这个序号兜底唯一。
+    let incomingIndex: Int
     let existing: CourseEntity
 }
 
@@ -1721,16 +1724,14 @@ struct ImportPreviewDialog: View {
 }
 
 extension CourseConflict: Identifiable {
-    /// 预览阶段 incoming 课程还没有入库, CourseEntity.id 恒为 0 —— 原先 "incoming.id-existing.id"
-    /// 在同一门已存在课程同时命中多条不同导入行时(例如同教室同时段被两门不同课占用)会产出
-    /// 完全相同的字符串, ForEach 按 id 去重后部分冲突行会"凭空消失"。改成对 incoming 的完整
-    /// 内容取 Hasher 摘要(CourseEntity 已是 Hashable)再拼 existing.id —— 同一进程内对相同
-    /// 内容恒定输出相同摘要(稳定), 不同内容的课程摘要碰撞概率可忽略不计(唯一), 且不依赖
-    /// 任何尚未写库的自增 id。
+    /// 预览阶段 incoming 课程还没有入库, CourseEntity.id 恒为 0, 只能靠内容摘要区分;
+    /// 两行导入内容完全相同又撞上同一门已有课程时摘要也会相同, 所以再拼上 incomingIndex
+    /// (该 incoming 在本次导入列表里的序号)兜底唯一。同一份预览重算时课程列表顺序不变,
+    /// 序号和内容摘要都不变, id 因此保持稳定。
     var id: String {
         var hasher = Hasher()
         hasher.combine(incoming)
-        return "\(existing.id)-\(hasher.finalize())"
+        return "\(existing.id)-\(incomingIndex)-\(hasher.finalize())"
     }
 }
 
@@ -2157,9 +2158,9 @@ extension ImportSheet {
             incoming: parseResult.timeJson, requiredNodes: max(parseResult.nodesPerDay,
                 parseResult.courses.map { $0.startNode + $0.step - 1 }.max() ?? 0),
             bound: existingTable?.periodTableId != nil)
-        let conflicts = parseResult.courses.compactMap { incoming in
+        let conflicts = parseResult.courses.enumerated().compactMap { index, incoming in
             existingCourses.first { CourseImportPolicy.conflicts(incoming, $0, timeJson: effectiveTimeJson) }
-                .map { CourseConflict(incoming: incoming, existing: $0) }
+                .map { CourseConflict(incoming: incoming, incomingIndex: index, existing: $0) }
         }
         let warnings = Dictionary(grouping: parseResult.courses, by: \.groupId).compactMap { group, rows -> String? in
             guard !group.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
