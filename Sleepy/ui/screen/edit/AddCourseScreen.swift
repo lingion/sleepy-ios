@@ -177,6 +177,11 @@ struct AddCourseScreen: View {
     @State private var endWeek = 16
     @State private var validationIssues: [ValidationIssue] = []
     @State private var meetingBlocks: [MeetingBlockDraft] = []
+    // 进页面要自动展开并滚到的那张卡(← 原版本 pendingLanding/landingBlockIndex)。
+    // iOS 的分组回填是同步函数(loadIfNeeded/adoptExistingCourse 直接返回结果, 不经协程
+    // 挂起), 没有原版本"查询提前结束导致 effect 被重启取消"那条竞态, 落地只需要在
+    // meetingBlocks 刷新后滚一次; 消费后置空, 之后用户自己拖动不会被拽回去。
+    @State private var pendingLandingBlockId: Int? = nil
     @State private var showDeleteConfirm = false
     // 改组色弹层状态(issue#22 spec §6.2 恢复): 编辑模式才有组色源, 新建模式无组
     @State private var showGroupColorPicker = false
@@ -395,6 +400,7 @@ struct AddCourseScreen: View {
     }
 
     private func fullCourseForm(currentTable: TimeTableEntity?) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 14) {
                 Spacer().frame(height: 2)
@@ -426,6 +432,7 @@ struct AddCourseScreen: View {
                         onPickEdge: { edgePickTargetIndex = index },
                         onEditSlot: { node, s, e in slotEditTarget = SlotEditTarget(node: node, start: s, end: e) },
                         onDeselectEdge: { released in deselectEdge(from: index, released: released) })
+                        .id(block.id)
                 }
 
                 // 新增时段按钮 (← 原版本: LazyColumn 独立 item, spacing 14)
@@ -496,6 +503,20 @@ struct AddCourseScreen: View {
                 Spacer().frame(height: 32)
             }
             .padding(.horizontal, 16)
+        }
+        // 进页面落地: 自动展开的那张卡同时滚到可见(← 原版本 pendingLanding 效果的落点)。
+        // 一次性消费: 滚完即清空, 之后用户自己怎么拖都不会被拽回去。
+        .onChange(of: pendingLandingBlockId) { target in
+            guard let target else { return }
+            withAnimation { proxy.scrollTo(target, anchor: .top) }
+            pendingLandingBlockId = nil
+        }
+        .onAppear {
+            if let target = pendingLandingBlockId {
+                withAnimation { proxy.scrollTo(target, anchor: .top) }
+                pendingLandingBlockId = nil
+            }
+        }
         }
     }
 
@@ -697,6 +718,7 @@ struct AddCourseScreen: View {
         validationIssues = []
         pendingEdgeInserts = []
         pendingEdgeEdits = []
+        pendingLandingBlockId = nil
         do {
             editorContext = try CourseEditorContext.load(editingCourse: editingCourse,
                 targetTableId: targetTableId, initialSlot: initialSlot, selectedTableId: state.selectedTableId,
@@ -781,6 +803,8 @@ struct AddCourseScreen: View {
                     if Int(b.durationText) == 0 { b.durationText = "" }
                 }
                 b.isExpanded = courses.contains { $0.id == source?.id }
+                // 点进来的那一行所在的卡: 进页面自动展开并滚到这里(← 原版本 findTargetBlockIndex)。
+                if b.isExpanded { pendingLandingBlockId = b.id }
                 blocks.append(b)
                 bid += 1
             }
@@ -867,6 +891,9 @@ struct AddCourseScreen: View {
             existingBlocks[0].isExpanded = true
         }
         meetingBlocks = existingBlocks + carried
+        // 带着草稿转进来时落到带过来的第一张卡(按对象身份, 这里用新分配的 id 即可); 否则落到
+        // 本课第一张回填出来的卡(← 原版本 landingBlockIndex 的 carriedFirst 分支)。
+        pendingLandingBlockId = carried.first?.id ?? existingBlocks.first?.id
         validationIssues = []
     }
 
