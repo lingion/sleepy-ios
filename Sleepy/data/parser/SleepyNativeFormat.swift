@@ -373,8 +373,10 @@ enum SleepyNativeFormat {
     /// 课前时段节号的下界(0、-1、... 为课前); 更小的值按坏数据处理(← 对齐安卓 #566)。
     static let MIN_EDGE_NODE = -30
 
+    /// \d 而非 [0-9]: 系统正则引擎(ICU)的 \d 含全角等 Unicode 数字, 与安卓设备上的 \d 同口径;
+    /// 数值由 kotlinInt 换算(Int() 不认全角数字)。显式正号沿用本端既有的宽松读法。
     private static let NODE_SPAN_RE = try! NSRegularExpression(
-        pattern: "^(-?[0-9]+)\\s*(?:[-–]\\s*(-?[0-9]+))?$")
+        pattern: "^([+-]?\\d+)\\s*(?:[-–]\\s*([+-]?\\d+))?$")
 
     /// `S` / `S-E`(短横线 – 等同 -, 节号可为 0 或负数) → (startNode, endNode); 形状非法 → nil。
     /// (← 对齐安卓 #566 课前时段节次往返: 原按 "-"/"–" 切分的写法无法表示负数节号本身,
@@ -388,9 +390,9 @@ enum SleepyNativeFormat {
             guard m.range(at: i).location != NSNotFound, let r = Range(m.range(at: i), in: t) else { return nil }
             return String(t[r])
         }
-        guard let startStr = group(1), let start = Int(startStr) else { return nil }
+        guard let startStr = group(1), let start = kotlinInt(startStr) else { return nil }
         guard let endStr = group(2) else { return (start, start) }
-        guard let end = Int(endStr) else { return nil }
+        guard let end = kotlinInt(endStr) else { return nil }
         return (start, end)
     }
 
