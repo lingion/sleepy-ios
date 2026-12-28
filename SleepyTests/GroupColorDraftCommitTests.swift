@@ -357,4 +357,17 @@ final class GroupColorDraftCommitTests: XCTestCase {
                                                                  savedGroupColorHex: "")
         XCTAssertEqual(emptySaved, [fresh])
     }
+
+    // MARK: - 组色展示文案 (← 本轮核对: 改组色确认弹窗补色块预览后, 弹窗与
+    // GroupColorSection 两处改为共用同一个文案判断, 这里锁住两处共用的那份逻辑)
+
+    func testGroupColorDisplayLabelShowsHexForCustomColor() {
+        XCTAssertEqual(AddCourseScreen.groupColorDisplayLabel("#FF00FF00"), "#FF00FF00")
+    }
+
+    func testGroupColorDisplayLabelShowsAutoTextWhenNotCustom() {
+        let autoText = L10n.format("color_group_auto")
+        XCTAssertEqual(AddCourseScreen.groupColorDisplayLabel(""), autoText)
+        XCTAssertEqual(AddCourseScreen.groupColorDisplayLabel(Self.unset), autoText)
+    }
 }
