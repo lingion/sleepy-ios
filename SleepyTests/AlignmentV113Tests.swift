@@ -58,4 +58,22 @@ final class AlignmentV113Tests: XCTestCase {
                       "我的头像按住时须左右轻晃 rotationZ=14·press、x=1.3·press, 与安卓 personHeadMotion 按住分支 1:1")
     }
 
+    // ==== #542 河海大学本科理论课表 — 核对: 已随安卓 1.0.64 一并移植 ====
+
+    func testHhuUndergraduateTimetableParserAlreadyWiredIntoRegistry() throws {
+        let source = try sourceText("Sleepy/data/jw/JwParserRegistry.swift")
+        XCTAssertTrue(source.contains("hhuParser(type, html, school)"),
+                      "河海大学五大节网格解析器须接入 parserFor 通路 (随 iOS #102 一并移植, 对应安卓 #542)")
+    }
+
+    // ==== #553 南宁师范大学教务入口迁移至 CAS 单点登录 ====
+
+    func testNanningNormalUniversityUsesCasSsoEntry() throws {
+        let source = try sourceText("Sleepy/resources/schools.json")
+        XCTAssertTrue(source.contains("https://sso.nnnu.edu.cn/login?service=http://jw.nnnu.edu.cn/sso.jsp"),
+                      "南宁师范大学教务入口需迁移到统一身份认证(CAS)单点登录地址, 与安卓 #553 一致; 旧 jsxsd 直连地址已不是学校当前配置的入口")
+        XCTAssertFalse(source.contains("\"url\": \"http://jw.nnnu.edu.cn/jsxsd/\""),
+                       "不应再保留南宁师范大学旧的 jsxsd 直连地址")
+    }
+
 }
