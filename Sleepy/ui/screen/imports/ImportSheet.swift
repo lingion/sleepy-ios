@@ -2073,7 +2073,7 @@ extension ImportSheet {
             var imported = target
             imported.name = name.isEmpty ? preview.parseResult.tableName : name
             imported.startDate = confirmedStartDate
-            imported.maxWeek = replacedMaxWeek(preview.parseResult, target.maxWeek)
+            imported.maxWeek = replacedMaxWeek(preview.parseResult, currentMaxWeek: target.maxWeek)
             imported.nodesPerDay = nodesPerDay
             imported.timeJson = confirmedTimeJson
             imported.importSourceJson = preview.parseResult.importSourceJson
