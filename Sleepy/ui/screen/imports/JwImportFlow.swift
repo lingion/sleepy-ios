@@ -1017,7 +1017,12 @@ struct JwImportFlow: View {
                 targetTableId = nil
             }
             exitDraftState.activeImport = requiresDraftExitConfirmation
-            let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: newTableOnly)
+            // ← 对齐安卓 JwImportSession.restoreDraft(): CONFIGURE_CONFIRM 阶段落哪个子页
+            // 只看这份草稿自己(刚恢复出的) targetTableId 是否还指向一张真实存在的课表,
+            // 与从添加课表页还是添加课程页点的「恢复」无关(#575 两个入口共用同一套恢复)。
+            // newTableOnly 这个名字留给 JwImportEntryRoute 的 webViewLogin 分支外的第三态用,
+            // 这里传的实际是"这份草稿有没有指向一张现成课表"。
+            let route = JwImportEntryRoute(snapshot: snapshot, newTableOnly: targetTableId == nil)
             catalogNotice = route.catalogNotice
             navigateToStage(!snapshot.comboScheduleJson.isEmpty && snapshot.phase == .configureConfirm
                 ? .configureConfirm : route.stage)
