@@ -199,8 +199,8 @@ struct ScheduleScreen: View {
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    // Segmented Switcher — 用户令 2026-09-23: 切换栏可隐藏(AppPrefs show_view_switcher,
-                    // 默认 true)。隐藏只释放这根 Bar 的空间, 不改 viewMode 与启动默认页。
+                    // 切换栏(SegmentedSwitcher)可隐藏, 由 AppPrefs 的 show_view_switcher 控制,
+                    // 默认显示; 隐藏只释放这一栏的空间, 不改变 viewMode 与启动默认页。
                     // iOS 无 changeBus: 设置页返回后父级重建 → body 重算即生效(AppPrefs.swift:349 同模式)。
                     if AppPrefs.shared.isShowViewSwitcher() {
                         SegmentedSwitcher(
