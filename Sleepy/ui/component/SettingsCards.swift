@@ -506,7 +506,9 @@ struct DisplayModeOption: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                SettingsRowDivider()
+                // ← 对齐安卓 v1.1.3 MaterialRowSeparator: 分隔线内距跟随
+                //   settingsOptionRowInset 环境值, 不再用固定 dividerInset。
+                SettingsRowDivider(inset: rowInset)
             }
             Button(action: onClick) {
                 HStack(spacing: SettingsLayout.controlGap) {
@@ -563,7 +565,9 @@ struct SettingToggleRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showTopSeparator && groupedSeparators && uiStyle == .liquidGlass {
-                SettingsRowDivider()
+                // ← 对齐安卓 v1.1.3 MaterialRowSeparator: 分隔线内距跟随
+                //   settingsOptionRowInset 环境值, 不再用固定 dividerInset。
+                SettingsRowDivider(inset: rowInset)
             }
             HStack(spacing: SettingsLayout.controlGap) {
                 VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {

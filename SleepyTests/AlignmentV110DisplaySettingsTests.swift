@@ -276,10 +276,16 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         XCTAssertTrue(text.contains(".environment(\\.settingsOptionRowInset, 0)"))
         // 分隔线只在玻璃 grouped-list 绘制
         XCTAssertTrue(text.contains("showTopSeparator && groupedSeparators && uiStyle == .liquidGlass"))
-        // 行分隔线水平内距 dividerInset
+        // 行分隔线默认水平内距 dividerInset(SettingsListRow 自成一体的场景走这个默认值)
         XCTAssertTrue(text.contains("var inset: CGFloat = SettingsLayout.dividerInset"))
-        // 三种行组件共用一个分隔线视图, 颜色不叠透明度
-        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider()").count - 1, 3)
+        // 三种行组件共用一个分隔线视图, 颜色不叠透明度; DisplayModeOption/
+        // SettingToggleRow 对齐安卓 v1.1.3 MaterialRowSeparator, 改传 settingsOptionRowInset
+        // 环境值, 只有 SettingsListRow(没有安卓对应组件, 自带固定 16 水平内距)
+        // 仍用无参数的默认内距。
+        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider(").count - 1, 3,
+                       "三种行组件应共用同一个 SettingsRowDivider")
+        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider(inset: rowInset)").count - 1, 2,
+                       "DisplayModeOption/SettingToggleRow 的分隔线内距应跟随 settingsOptionRowInset")
         XCTAssertFalse(text.contains("colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline)"))
         // 展开动效走 SleepyMotionPolicy, 减少动态效果时不做位移
         XCTAssertTrue(text.contains(".transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)"))
