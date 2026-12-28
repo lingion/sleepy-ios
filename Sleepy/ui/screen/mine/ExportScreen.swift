@@ -431,8 +431,9 @@ private struct ExportTablePickerSheet: View {
                     }
                     // ---- 横向分隔线(仅存在作息表时) ----
                     if !periodTables.isEmpty {
+                        // ← 对齐安卓 #574: 分隔线上下内距 8 改 4。
                         SettingsRowDivider(inset: 0)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 4)
                     }
                     // ---- 下半: 全部作息表 ----
                     ForEach(periodTables) { pt in
@@ -481,8 +482,11 @@ private struct PickerRow: View {
                         .foregroundColor(colors.primary)
                 }
             }
-            .padding(.vertical, 10)
+            // ← 对齐安卓 #574: 垂直内距 10 改 8, 补最小触控高 48dp(安卓 heightIn(min).padding()
+            //   顺序= 48 已含内距, 这里先内距再 frame(minHeight) 对应同一顺序)。
+            .padding(.vertical, 8)
             .padding(.horizontal, 8)
+            .frame(minHeight: 48)
             .background(isSelected ? colors.primaryContainer : colors.surfaceContainer)
             .cornerRadius(SleepyShapes.small)
         }

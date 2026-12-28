@@ -34,7 +34,8 @@ struct CalendarImportDialog: View {
     var body: some View {
         CenteredPickerDialog(title: L10n.t("calendar_import_title"), maxContentHeight: 560,
                              onDismiss: onDismiss, footer: AnyView(doneButtons)) {
-                VStack(spacing: 10) {
+                // ← 对齐安卓 #574: 组内间距统一改 12(原 10 加一处单独补的 2dp, 现改成均匀 12)。
+                VStack(spacing: 12) {
                     if calendars.isEmpty {
                         Text(L10n.t("calendar_no_writable_calendar"))
                             .font(SleepyTypography.bodyMedium)
@@ -196,7 +197,9 @@ struct CalendarImportDialog: View {
                 }
             }
         }
-        .padding(12)
+        // ← 对齐安卓 #574: 卡内内距从四边 12 改水平 16/垂直 12。
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.medium)
     }
@@ -327,7 +330,8 @@ struct CalendarImportDialog: View {
                     .padding(.vertical, style == .liquidGlass ? 0 : 8)
             }
             .disabled(p.rows.isEmpty || busy)
-            VStack(alignment: .leading, spacing: 5) {
+            // ← 对齐安卓 #574: 预览卡行距 5 改 4。
+            VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.format("calendar_preview_count", p.rows.count))
                     .font(SleepyTypography.labelLarge)
                     .foregroundColor(colors.onSurface)
@@ -359,7 +363,9 @@ struct CalendarImportDialog: View {
                     confirmButton.buttonStyle(.bordered)
                 }
             }
-            .padding(12)
+            // ← 对齐安卓 #574: 预览卡内距从四边 12 改水平 16/垂直 12。
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .background(colors.surfaceContainer)
             .cornerRadius(SleepyShapes.medium)
         }

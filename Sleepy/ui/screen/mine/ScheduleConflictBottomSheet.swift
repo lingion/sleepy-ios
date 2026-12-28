@@ -48,7 +48,8 @@ struct ScheduleConflictBottomSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 headerSection
                 optionList
-                Spacer().frame(height: 20)
+                // ← 对齐安卓 #574: 20dp 改 16dp。
+                Spacer().frame(height: 16)
                 cancelButton
             }
             .padding(.horizontal, 16)
@@ -70,7 +71,8 @@ struct ScheduleConflictBottomSheet: View {
             Text(L10n.format("schedule_conflict_dialog_summary", periodTableName, summaryTail))
                 .font(SettingsLayout.itemStyle)
                 .foregroundColor(colors.onSurfaceVariant)
-            Spacer().frame(height: 20)
+            // ← 对齐安卓 #574: 20dp 改 16dp。
+            Spacer().frame(height: 16)
         }
     }
 
@@ -111,7 +113,8 @@ struct ScheduleConflictBottomSheet: View {
                 .font(SleepyTypography.labelLarge)
                 .foregroundColor(colors.onSecondaryContainer)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
+                // ← 对齐安卓 #574: 14dp 改 12dp。
+                .padding(.vertical, 12)
                 .background(colors.secondaryContainer)
                 .cornerRadius(SleepyShapes.large)
         }
@@ -123,18 +126,18 @@ struct ScheduleConflictBottomSheet: View {
     //   padding horizontal 16 vertical 14, clip shapes.large
     private func ConflictOption(title: String, subtitle: String, onClick: @escaping () -> Void) -> some View {
         Button(action: onClick) {
-            VStack(alignment: .leading, spacing: 2) {
+            // ← 对齐安卓 #574: 标题/副标题行距 2 改 4, 卡内垂直内距 14 改 16。
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
-                // ← Spacer(2dp) → VStack spacing 2
                 Text(subtitle)
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.vertical, 16)
             .background(colors.surfaceContainer)
             .cornerRadius(SleepyShapes.large)
         }
