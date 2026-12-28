@@ -250,29 +250,53 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
 
     func testSettingsCardHeaderOnlyToggleContract() throws {
         let text = try source("Sleepy/ui/component/SettingsCards.swift")
-        // header: padding h16 v8 + min 48 + chevron 24 + stateDescription
+        // header: 标题自带 v8 + 外层 Row 上下内距 2 + min 48 + chevron 24 + stateDescription
+        // (对齐安卓 v1.1.3 AccordionHeader contentPadding: start16/top2/end4/bottom2 的改法)
         XCTAssertTrue(text.contains(".padding(.vertical, 8)"))
+        XCTAssertTrue(text.contains(".padding(.vertical, 2)"))
         XCTAssertTrue(text.contains(".frame(minHeight: 48)"))
         XCTAssertTrue(text.contains("AndroidSettingsIcon(name: .expandMore, size: 24)"))
         XCTAssertTrue(text.contains("accessibilityValue(L10n.format(expanded ? \"accordion_expanded\" : \"accordion_collapsed\"))"))
-        // 内容 padding: h-cardInset top-headerGap bottom-cardInset
-        XCTAssertTrue(text.contains(".padding(.top, SettingsLayout.headerGap)"))
-        // 行内距委托: SettingsGroupedList 提供 cardInset, SettingsGroupedContent 归零
+        // 内容 padding: 对齐安卓 v1.1.3 AccordionContent — 折叠卡本身只再提供水平
+        // cardInset, 不补上下; 上下留白改由每个内容块(DisplayBlock/标准行)自带。
+        if let contentStart = text.range(of: "if expanded {"),
+           let contentEnd = text.range(of: "settingsGroupedSeparators", range: contentStart.upperBound..<text.endIndex) {
+            let contentBody = text[contentStart.lowerBound..<contentEnd.upperBound]
+            XCTAssertTrue(contentBody.contains(".padding(.horizontal, SettingsLayout.cardInset)"),
+                          "展开区应保留水平 cardInset 内距")
+            XCTAssertFalse(contentBody.contains(".padding(.top, SettingsLayout.headerGap)"),
+                           "展开区不应再补顶部内距(已改由内容块自带)")
+            XCTAssertFalse(contentBody.contains(".padding(.bottom, SettingsLayout.cardInset)"),
+                           "展开区不应再补底部内距(已改由内容块自带)")
+        } else {
+            XCTFail("SettingsCard 展开区结构缺失")
+        }
+        // 行内距委托: SettingsGroupedList 提供 cardInset, 展开区归零(内容块自己读取)
         XCTAssertTrue(text.contains(".environment(\\.settingsOptionRowInset, SettingsLayout.cardInset)"))
         XCTAssertTrue(text.contains(".environment(\\.settingsOptionRowInset, 0)"))
         // 分隔线只在玻璃 grouped-list 绘制
         XCTAssertTrue(text.contains("showTopSeparator && groupedSeparators && uiStyle == .liquidGlass"))
-        // 行分隔线水平内距 dividerInset
+        // 行分隔线默认水平内距 dividerInset(SettingsListRow 自成一体的场景走这个默认值)
         XCTAssertTrue(text.contains("var inset: CGFloat = SettingsLayout.dividerInset"))
-        // 三种行组件共用一个分隔线视图, 颜色不叠透明度
-        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider()").count - 1, 3)
+        // 三种行组件共用一个分隔线视图, 颜色不叠透明度; DisplayModeOption/
+        // SettingToggleRow 对齐安卓 v1.1.3 MaterialRowSeparator, 改传 settingsOptionRowInset
+        // 环境值, 只有 SettingsListRow(没有安卓对应组件, 自带固定 16 水平内距)
+        // 仍用无参数的默认内距。
+        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider(").count - 1, 3,
+                       "三种行组件应共用同一个 SettingsRowDivider")
+        XCTAssertEqual(text.components(separatedBy: "SettingsRowDivider(inset: rowInset)").count - 1, 2,
+                       "DisplayModeOption/SettingToggleRow 的分隔线内距应跟随 settingsOptionRowInset")
         XCTAssertFalse(text.contains("colors.outlineVariant.opacity(SleepyTheme.Alpha.hairline)"))
         // 展开动效走 SleepyMotionPolicy, 减少动态效果时不做位移
         XCTAssertTrue(text.contains(".transition(SleepyMotionPolicy(reduceMotion: reduceMotion).expand)"))
         XCTAssertFalse(text.contains(".move(edge: .top)"))
         XCTAssertFalse(text.contains("sleepySettingsExpand"))
-        // richContent 20/16
-        XCTAssertTrue(text.contains("SettingsGroupedContent(horizontalInset: SettingsLayout.cardInset, verticalInset: 16"))
+        // ← 对齐安卓 v1.1.3: DisplaySettingsGroup 已简化成裸转发 SettingsGroupedList,
+        // 不再有 richContent 分支、也不再有专门垫 20/16 内距的 SettingsGroupedContent。
+        XCTAssertFalse(text.contains("richContent"), "DisplaySettingsGroup 不应再有 richContent 参数")
+        XCTAssertFalse(text.contains("SettingsGroupedContent"), "SettingsGroupedContent 应随 richContent 分支一并删除")
+        XCTAssertTrue(text.contains("SettingsGroupedList(content: content)"),
+                      "DisplaySettingsGroup 应直接转发 SettingsGroupedList")
     }
 
     // MARK: - 整行点击契约(glasmio SettingsPreferenceEntry onClick + visibleDays 旧通路)
@@ -308,13 +332,23 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
         // 否则卡内 SettingToggleRow(showTopSeparator: day > 1) 的顶线永不绘制。
         XCTAssertTrue(cards.contains(".environment(\\.settingsGroupedSeparators, uiStyle == .liquidGlass)"),
                       "SettingsCard 内容未提供 groupedSeparators 环境(玻璃 visibleDays 顶线丢失)")
-        // Holiday 样式切换: 独占一行, 标题到控件 12, 整块上下 4
+        // Holiday 样式切换: 独占一行, 套 DisplayBlock+DisplayChoiceBlock(对齐安卓
+        // v1.1.3 DisplayBlock{ DisplayChoiceBlock(title=holiday_style){control} }),
+        // 标题到控件间距、整块垂直内距都由这两个共用块自带, 不在 Holiday 自己的
+        // 文件里重复写字面值。
         let holiday = try source("Sleepy/ui/screen/mine/HolidayDisplaySettings.swift")
-        XCTAssertTrue(holiday.contains("VStack(alignment: .leading, spacing: SettingsLayout.controlGap)"),
-                      "Holiday 样式标题与控件间距缺失")
+        XCTAssertTrue(holiday.contains("DisplayBlock {"), "Holiday 样式切换未套 DisplayBlock")
+        XCTAssertTrue(holiday.contains("DisplayChoiceBlock(title: L10n.format(\"settings_holiday_style\"))"),
+                      "Holiday 样式切换未用 DisplayChoiceBlock")
         XCTAssertTrue(holiday.contains("SettingsChoiceControl("), "Holiday 样式切换未用公共多选组件")
-        XCTAssertTrue(holiday.contains(".padding(.vertical, SettingsLayout.descriptionGap)"),
-                      "Holiday 样式切换块上下内距缺失")
+        // DisplayBlock/DisplayChoiceBlock 自身的内距在 ScheduleDisplayScreen.swift 里定义
+        let groups = try source("Sleepy/ui/screen/mine/ScheduleDisplayScreen.swift")
+        XCTAssertTrue(groups.contains("struct DisplayBlock<Content: View>: View"),
+                      "DisplayBlock 共用块缺失")
+        XCTAssertTrue(groups.contains("struct DisplayChoiceBlock<Control: View>: View"),
+                      "DisplayChoiceBlock 共用块缺失")
+        XCTAssertTrue(groups.contains(".padding(.vertical, SettingsLayout.rowInset)"),
+                      "DisplayBlock 垂直内距缺失(对齐安卓 rowInset=12)")
     }
 
     // MARK: - UI 测试隔离: 折叠键复位(新旧两键都清)
