@@ -195,11 +195,14 @@ final class CourseEditorTargetTests: XCTestCase {
         }
     }
 
+    /// setGroupColor/setGroupSourceColor 已删除(对齐安卓 #487: 不再有绕过保存的独立
+    /// 组色写入口); 组色落库现在只随 context.save 的 pendingGroupColorHex 一起走,
+    /// 这里改用该路径复现同一个"落库仍按 tableId+groupId 限定, 不跨表"场景。
     func testGroupColorAndDeleteRemainScopedToTheEditingTable() throws {
         let f = try fixture()
         let context = try XCTUnwrap(CourseEditorContext.load(editingCourse: f.targetCourses.first,
             selectedTableId: f.selectedId, repository: f.repository))
-        _ = try context.setGroupColor("#FFABCDEF", repository: f.repository)
+        try context.save(drafts: f.targetCourses, repository: f.repository, pendingGroupColorHex: "#FFABCDEF")
         XCTAssertTrue(try f.repository.getCourses(f.targetId).allSatisfy { $0.color == "#FFABCDEF" })
         XCTAssertEqual(try f.repository.getCourses(f.selectedId), f.selectedCourses)
         try context.deleteGroup(repository: f.repository)

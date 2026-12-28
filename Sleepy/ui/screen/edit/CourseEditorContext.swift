@@ -79,11 +79,4 @@ struct CourseEditorContext {
         guard let editingCourse else { throw ScheduleRepository.TableEditSaveError.invalidCourseDraft }
         try repository.deleteCourseGroup(table.id, editingCourse.groupId)
     }
-
-    func setGroupColor(_ hex: String, repository: ScheduleRepository) throws -> String {
-        try validateEditingSource(in: repository)
-        guard let editingCourse else { throw ScheduleRepository.TableEditSaveError.invalidCourseDraft }
-        try repository.setGroupSourceColor(table.id, editingCourse.groupId, hex)
-        return CourseColorUtil.groupSourceColorHex(try repository.getGroupCourses(table.id, editingCourse.groupId))
-    }
 }
