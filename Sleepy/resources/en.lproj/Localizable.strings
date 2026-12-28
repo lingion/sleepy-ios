@@ -87,6 +87,9 @@
 "import_conflict_skipped" = "These courses overlap existing ones and were not imported: %1$@";
 "import_conflict_line" = "• %1$@ ↔ %2$@ (%3$@ %4$@)";
 "import_content_empty" = "Content is empty";
+"import_external_title" = "Where should this go?";
+"import_external_body" = "Create a new timetable, or add these courses to \"%1$@\".";
+"import_external_append" = "Add to current timetable";
 "read_failed" = "Read failed: %1$@";
 "import_file_too_large" = "The file is larger than %1$d MB and cannot be imported";
 "import_file_encoding" = "Unrecognized file encoding. Use UTF-8, UTF-16 or GBK";

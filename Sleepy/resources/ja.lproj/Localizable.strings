@@ -87,6 +87,9 @@
 "import_conflict_skipped" = "次の授業は既存の授業と時間が重なるため、取り込みませんでした：%1$@";
 "import_conflict_line" = "• %1$@ ↔ %2$@（%3$@ %4$@）";
 "import_content_empty" = "内容が空です";
+"import_external_title" = "インポート先";
+"import_external_body" = "新しい時間割を作成するか、「%1$@」に授業を追加できます。";
+"import_external_append" = "現在の時間割に追加";
 "read_failed" = "読み取り失敗: %1$@";
 "import_file_too_large" = "ファイルが %1$d MB を超えているため取り込めません";
 "import_file_encoding" = "ファイルの文字コードを認識できません。UTF-8、UTF-16、GBK を使用してください";
