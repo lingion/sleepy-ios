@@ -245,7 +245,11 @@ final class NotificationScheduler {
             return max(0, 60 - other - reservedSummaries)
         }
         func cancel(id: String) {
-            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+            // ← 对齐安卓 #566: 课前提醒横幅按课程区分通知编号, 删课时不只撤销闹钟,
+            // 已经展示在通知中心/横幅里的那条也要一并撤掉, 否则残留的旧提醒还挂在屏幕上。
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: [id])
+            center.removeDeliveredNotifications(withIdentifiers: [id])
         }
     }
 
