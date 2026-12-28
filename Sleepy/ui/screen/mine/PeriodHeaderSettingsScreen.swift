@@ -23,6 +23,11 @@ struct PeriodHeaderSettingsScreen: View {
     // 同一页面身份内仅捕获一次，切换布局/重复 onAppear 都保留进页基线。
     @State private var baselineHanging: Float? = nil
     @State private var topScrolled = false
+    // v1.1.3 #576: 字号/栏宽系数, 范围 0.7...1.5, 默认 1(← AppPrefs.PERIOD_HEADER_SIZE_RANGE)
+    @State private var headerFontScale: Float = AppPrefs.shared.getPeriodHeaderFontScale()
+    @State private var headerWidthScale: Float = AppPrefs.shared.getPeriodHeaderWidthScale()
+    @State private var baselineHeaderFontScale: Float? = nil
+    @State private var baselineHeaderWidthScale: Float? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,6 +43,8 @@ struct PeriodHeaderSettingsScreen: View {
                         showX: showX,
                         hideTime: hideTime,
                         centerTime: timeAlignment == "center",
+                        fontScale: headerFontScale,
+                        widthScale: headerWidthScale,
                         onStyleSelected: { value in
                             style = value
                             prefs.setPeriodHeaderStyle(value)
@@ -101,6 +108,58 @@ struct PeriodHeaderSettingsScreen: View {
                                              prefs.setPeriodHeaderTimeAlignment(timeAlignment)
                                          }))
                     }
+
+                    // v1.1.3 #576: 左侧节次栏字号与栏宽, 70%..150%, 默认 100%, 可一键恢复默认。
+                    // 已接入真实周视图网格(CardsGridView, periodHeaderColumnSize/gridHeaderColumn),
+                    // 上方实时预览与网格同一入口, 拖动滑杆时预览与网格同步变化。
+                    VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
+                        VStack(spacing: 4) {
+                            Text("\(L10n.t("appearance_text_size"))  \(Int((headerFontScale * 100).rounded()))%")
+                                .font(SettingsLayout.itemStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            NativeBaselineSlider(
+                                value: Double(headerFontScale),
+                                range: Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.lowerBound)...Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.upperBound),
+                                baseline: baselineHeaderFontScale.map { Double($0) },
+                                label: L10n.t("appearance_text_size"),
+                                valueText: "\(Int((headerFontScale * 100).rounded()))%",
+                                onValueChange: { v in headerFontScale = Float((v * 20).rounded() / 20) },
+                                onFinished: { prefs.setPeriodHeaderFontScale(headerFontScale) },
+                                step: 0.05)
+                                .frame(height: 44)
+                        }
+                        VStack(spacing: 4) {
+                            Text("\(L10n.t("appearance_header_width"))  \(Int((headerWidthScale * 100).rounded()))%")
+                                .font(SettingsLayout.itemStyle)
+                                .foregroundColor(colors.onSurfaceVariant)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            NativeBaselineSlider(
+                                value: Double(headerWidthScale),
+                                range: Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.lowerBound)...Double(AppPrefs.PERIOD_HEADER_SIZE_RANGE.upperBound),
+                                baseline: baselineHeaderWidthScale.map { Double($0) },
+                                label: L10n.t("appearance_header_width"),
+                                valueText: "\(Int((headerWidthScale * 100).rounded()))%",
+                                onValueChange: { v in headerWidthScale = Float((v * 20).rounded() / 20) },
+                                onFinished: { prefs.setPeriodHeaderWidthScale(headerWidthScale) },
+                                step: 0.05)
+                                .frame(height: 44)
+                        }
+                        Text(L10n.t("appearance_header_size_note"))
+                            .font(SettingsLayout.descriptionStyle)
+                            .foregroundColor(colors.onSurfaceVariant)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ResetAppearanceButton(tag: "period-header-size-reset", label: L10n.t("appearance_reset_header_size")) {
+                            headerFontScale = 1
+                            headerWidthScale = 1
+                            prefs.setPeriodHeaderFontScale(1)
+                            prefs.setPeriodHeaderWidthScale(1)
+                        }
+                    }
+                    .padding(SettingsLayout.cardInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(colors.surfaceContainer)
+                    .cornerRadius(SleepyShapes.large)
                 }
                 .padding(16)
                 .background(SettingsTopBarScrollProbe(scrolled: $topScrolled))
@@ -115,15 +174,17 @@ struct PeriodHeaderSettingsScreen: View {
     private func captureBaselines() {
         guard baselineHanging == nil else { return }
         baselineHanging = hangingUnits
+        baselineHeaderFontScale = headerFontScale
+        baselineHeaderWidthScale = headerWidthScale
     }
 }
 
 // MARK: - 预览网格(样式选择)
 
-/// 五种样式的实时预览 — 每张卡 = 选中样式渲染一个 previewSlot(node 12, 08:00-08:45)。
-/// 视觉对齐 Compose HeaderStylePreviews: 卡片宽 = 逐样式实测(threeLineWidthDp/
-/// legacyLineWidthDp, scale=1)+ 46pt 防挤压下限, 高 52pt — "谁的内容更长谁的卡片
-/// 变宽, 禁硬钉宽"; 三行式五卡共享同一 previewFont(字号统一);
+/// 五种样式的实时预览 — 每张卡取网格当前真实列宽/行高/字号(currentGridPreviewMetrics +
+/// metrics.header(当前选中样式)), 五张卡同宽同高同字号; 未选中的样式文字放不下时由
+/// 单元格自身缩字, 选中后才按它自己解出的列宽显示, 渲染用的那一节节次取
+/// metrics.sampleSlot(网格里的最后一节, 节号通常最宽)。
 /// 选中态 primaryContainer, 未选中 surfaceContainer, 圆角 medium。
 private struct HeaderStylePreviews: View {
     @Environment(\.localWakeUpColors) private var colors
@@ -134,12 +195,10 @@ private struct HeaderStylePreviews: View {
     // v1.0.62 B4: 旧式表头「隐藏时间行」实时值(预览卡与列宽同步反映)
     let hideTime: Bool
     let centerTime: Bool
+    // v1.1.3 #576: 左侧节次栏字号/栏宽用户系数, 与真实网格同一入口共用。
+    let fontScale: Float
+    let widthScale: Float
     let onStyleSelected: (String) -> Void
-
-    /// 预览槽位(previewSlot: label "12", 08:00-08:45, nodeStart=nodeEnd=12)
-    private static let previewSlot = TimeSlot(
-        label: "12", startHour: 8, startMinute: 0, endHour: 8, endMinute: 45,
-        nodeStart: 12)
 
     /// ← 原版本 styles: 五种样式的 FlowRow 标签
     private static let styles: [(String, String)] = [
@@ -150,33 +209,27 @@ private struct HeaderStylePreviews: View {
         ("roman", "Ⅰ  Ⅱ  Ⅲ"),
     ]
 
-    /// ← 原版本 styleWidths: 每种样式按自己的文字包络实测卡宽 (dp→pt 1:1)。
-    /// legacy 布局同样按实测 (标签/时间串取大) — 与三行式同一精神, 禁硬钉 68dp。
-    private var styleWidths: [CGFloat] {
-        let slots = [Self.previewSlot]
-        return Self.styles.map { value, _ in
-            layout == "three_line"
-                ? threeLineWidthDp(slots: slots, headerStyle: value, scale: 1,
-                                   hangingUnits: CGFloat(hangingUnits), showX: showX)
-                : legacyTimeWidthDp(slots: slots, headerStyle: value, scale: 1,
-                                    showX: showX, hideTime: hideTime, centerTime: centerTime)
-        }
+    /// 五个样式选项的卡片取网格当前的列宽、行高、字号和圆角, 与网格里的节次卡片一样大;
+    /// 未选中的样式也用这个大小, 文字放不下时由单元格自行缩小, 选中后才按它自己的列宽显示;
+    /// 五个样式共用同一次 metrics.header(selectedStyle) 求解结果。
+    private var metrics: GridPreviewMetrics { currentGridPreviewMetrics() }
+
+    private var column: GridHeaderColumn {
+        metrics.header(layout: layout, style: selectedStyle, hangingUnits: CGFloat(hangingUnits),
+                        showX: showX, hideTime: hideTime, centerTime: centerTime,
+                        fontScale: CGFloat(fontScale), widthScale: CGFloat(widthScale))
     }
 
-    /// ← 原版本 contentWidths: 防挤压下限 46dp (= 网格 d(46f) 的 scale=1 基准)
-    private var contentWidths: [CGFloat] {
-        styleWidths.map { max($0, 46) }
+    private static let labelFont = UIFont.systemFont(ofSize: 11)
+    private var labelSizes: [CGSize] {
+        Self.styles.map { _, label in (label as NSString).size(withAttributes: [.font: Self.labelFont]) }
     }
 
-    /// ← 原版本 previewFont: 字号统一 = 同一算法(forPreview)、同一输入
-    /// (最长样式实测宽 + 52pt 卡高) — 圈圈/罗马/汉字五卡全同字号;
-    /// legacy 无自适应字号链 → nil (各卡走基准字号)。
-    private var previewFont: PeriodHeaderAdaptiveFont? {
-        guard layout == "three_line" else { return nil }
-        return PeriodHeaderAdaptiveFont.forPreview(
-            cardWidthSp: styleWidths.max() ?? 46,
-            cardHeightSp: 52)
+    /// 外层方块的宽度: 卡片本身的列宽(全样式共用)与最长标签文字宽两者取大, 下限 60pt。
+    private var tileContentWidth: CGFloat {
+        max(60, column.size.width, labelSizes.map(\.width).max() ?? 0)
     }
+    private var labelHeight: CGFloat { labelSizes.map(\.height).max() ?? 0 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -185,55 +238,53 @@ private struct HeaderStylePreviews: View {
                 .foregroundColor(colors.onSurface)
 
             // ← FlowRow 等价: 换行流式布局
-            FlowLayout(spacing: 8, estimatedWidths: contentWidths.map { max($0 + 12, 76) }, items: Self.styles) { idx, pair in
-                styleCard(value: pair.0, label: pair.1,
-                          contentWidth: contentWidths[idx],
-                          sharedFont: previewFont)
+            FlowLayout(spacing: 8, estimatedWidths: Self.styles.map { _ in tileContentWidth + 12 }, items: Self.styles) { _, pair in
+                styleCard(value: pair.0, label: pair.1)
             }
         }
     }
 
-    private func styleCard(value: String, label: String,
-                           contentWidth: CGFloat,
-                           sharedFont: PeriodHeaderAdaptiveFont?) -> some View {
+    private func styleCard(value: String, label: String) -> some View {
         let isSelected = value == selectedStyle
+        let column = self.column
+        let shape = RoundedRectangle(cornerRadius: 8 * metrics.scale * min(metrics.cornerRatio, 1))
         return Button {
             onStyleSelected(value)
         } label: {
             VStack(spacing: 5) {
-                // 预览卡: 宽 = contentWidths[styleIndex] (实测, ≥46pt 下限), 高 52pt。
-                // 3pt 内边距在卡面之内 (Surface(w×52){ Box(padding 3){ cell } }):
-                // cell .padding(pad) 先包内容, 再 .frame(w×52) 定卡面 — 内容盒 =
-                // (w - 2×pad) × 46pt, 与 SingleTimeHeadCell 的 3dp 内边距逐层相等
-                // (2026-09-28 令: padding 只由卡片层负责, 两条链必须相等)。
-                // 旧写法 frame→background→padding 把 pad 挤出卡面 (内容 52 满高 +
-                // 82×58 布局足迹), 现已按 原版本 层序归位。
+                // 预览卡: 宽高取网格当前真实列宽/行高(currentGridPreviewMetrics), 全部样式共用
+                // 同一尺寸; 整列对齐(sharedPlacement/legacyAxis)只属于选中的样式, 其余各自居中。
+                // 3pt 内边距在卡面之内, 与 SingleTimeHeadCell 的 3dp 内边距逐层相等。
                 PeriodHeaderCellContent(
-                    displayStart: Self.previewSlot.displayStart,
-                    displayEnd: Self.previewSlot.displayEnd,
-                    nodeStart: Self.previewSlot.nodeStart,
-                    nodeEnd: Self.previewSlot.nodeEnd,
-                    isPlaceholder: Self.previewSlot.isPlaceholder,
+                    displayStart: metrics.sampleSlot.displayStart,
+                    displayEnd: metrics.sampleSlot.displayEnd,
+                    nodeStart: metrics.sampleSlot.nodeStart,
+                    nodeEnd: metrics.sampleSlot.nodeEnd,
+                    isPlaceholder: metrics.sampleSlot.isPlaceholder,
                     layout: layout,
                     style: value,
-                    scale: 1,
+                    scale: metrics.scale,
                     hangingUnitsOverride: CGFloat(hangingUnits),
                     showXOverride: showX,
                     hideTimeOverride: hideTime,
                     centerTimeOverride: centerTime,
-                    sharedFont: sharedFont)
-                .padding(periodHeaderCardPadDp)
-                .frame(width: contentWidth, height: 52)
+                    sharedFont: column.font,
+                    sharedPlacement: isSelected ? column.placements?.last : nil,
+                    sharedLegacyAxis: isSelected ? column.legacyAxis : nil,
+                    textScale: column.size.textScale)
+                .padding(periodHeaderCardPadDp * metrics.scale)
+                .frame(width: column.size.width, height: metrics.headerCardHeight)
                 .background(colors.surfaceContainerLow)
-                .cornerRadius(SleepyShapes.small)
+                .clipShape(shape)
 
                 Text(label)
+                    .frame(height: labelHeight)
                     .font(.system(size: 11))   // ← labelSmall
                     .foregroundColor(isSelected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
             }
             .padding(6)
-            // ← 原版本 Surface widthIn(min = 76.dp): 外卡最小宽 76pt, 实际随内容变宽
-            .frame(minWidth: 76)
+            // 五个样式方块同宽(tileContentWidth), 与里面的节次卡片宽度各自独立。
+            .frame(width: tileContentWidth)
             .background(isSelected ? colors.primaryContainer : colors.surfaceContainer)
             .cornerRadius(SleepyShapes.medium)
         }

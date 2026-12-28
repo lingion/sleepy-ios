@@ -52,6 +52,13 @@ struct PeriodHeaderPlacement: Equatable {
     let contentWidth: CGFloat
 }
 
+extension PeriodHeaderPlacement {
+    /// 按用户的字号系数整体缩放。
+    func scaledBy(_ factor: CGFloat) -> PeriodHeaderPlacement {
+        factor == 1 ? self : PeriodHeaderPlacement(timeBaseLeft: timeBaseLeft * factor, labelLeft: labelLeft * factor, contentWidth: contentWidth * factor)
+    }
+}
+
 extension PeriodHeaderMetrics {
     /// 元素矩形左缘归零的排布: 谁在最左谁贴 0, 卡片宽 = 矩形宽。
     func solvePlacement(u: CGFloat) -> PeriodHeaderPlacement {
@@ -90,7 +97,7 @@ func solveColumnPlacement(rows: [PeriodHeaderMetrics], u: CGFloat) -> [PeriodHea
     // 基准行元素中点 (矩形内坐标)
     let baseTimeMid = base.timeBaseLeft + baseMetrics.timeMax / 2
     let baseLabelMid = base.labelLeft + baseMetrics.labelWidth / 2
-    return perRow.enumerated().map { (i, p) in
+    let aligned = perRow.enumerated().map { (i, p) -> PeriodHeaderPlacement in
         let m = rows[i]
         let timeMid = p.timeBaseLeft + m.timeMax / 2
         let labelMid = p.labelLeft + m.labelWidth / 2
@@ -102,6 +109,16 @@ func solveColumnPlacement(rows: [PeriodHeaderMetrics], u: CGFloat) -> [PeriodHea
             labelLeft: baseLabelMid - m.labelWidth / 2,
             contentWidth: base.contentWidth
         )
+    }
+    // 时间更宽而标签更窄的行平移后会越出基准行, 所以最后按全列并集归零:
+    // 每行都落在 [0, contentWidth] 内, contentWidth 全列相同 (← 原版本 932c0c43c 修复)。
+    let left = aligned.indices.map { min(aligned[$0].timeBaseLeft, aligned[$0].labelLeft) }.min() ?? 0
+    let right = aligned.indices.map { i -> CGFloat in
+        max(aligned[i].timeBaseLeft + rows[i].timeMax, aligned[i].labelLeft + rows[i].labelWidth)
+    }.max() ?? 0
+    return aligned.map {
+        PeriodHeaderPlacement(timeBaseLeft: $0.timeBaseLeft - left, labelLeft: $0.labelLeft - left,
+                              contentWidth: right - left)
     }
 }
 
@@ -133,6 +150,11 @@ struct PeriodHeaderAdaptiveFont: Equatable {
     /// 总行高 = 行间距行高 + 内边距, 保留三行距总和 (sp).
     var lineHeightSp: CGFloat { max(timeSize * 1.25, timeSize + 1) }
 
+    /// 按用户的字号系数整体缩放。
+    func scaledBy(_ factor: CGFloat) -> PeriodHeaderAdaptiveFont {
+        factor == 1 ? self : PeriodHeaderAdaptiveFont(timeSize: timeSize * factor, labelSize: labelSize * factor)
+    }
+
     /// 单行的字号约束输入 — 整列取最紧约束统一字号 (用户 2026-09-29 令).
     struct RowConstraint: Equatable {
         let inkWidthSp: CGFloat
@@ -155,6 +177,17 @@ struct PeriodHeaderAdaptiveFont: Equatable {
     /// 基准字号 — 墨迹宽度测量用, 与自适应字号无关.
     static let BASE_LABEL_SP: CGFloat = 12
     static let BASE_TIME_SP: CGFloat = 11
+
+    /// 卡片内容高 (pt) 折算成字号可用的高 (sp)。系统字体放大或网格放大时同一字号占更多高度,
+    /// 先扣掉再定字号; 不足 1 的系数不回补, 默认外观不变。
+    static func heightForFont(contentHeightDp: CGFloat, scale: CGFloat, systemFontScale: CGFloat) -> CGFloat {
+        contentHeightDp / max(1, scale * systemFontScale)
+    }
+
+    /// 三行行盒总高恰好等于 [cardHeightSp] 时的标签字号。
+    static func labelSpForHeight(_ cardHeightSp: CGFloat) -> CGFloat {
+        (max(cardHeightSp, 1) + 2.5) / HEIGHT_TO_LABEL_RATIO
+    }
 
     /**
      * @param cardWidthSp   卡片内容宽 (sp, 已扣内边距)

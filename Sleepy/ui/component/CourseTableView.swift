@@ -248,7 +248,7 @@ extension TimetableViewportPolicy.SlotRef {
 let placeholderTextRequiredDp: CGFloat = 19
 
 /// 原版本 LocalConfiguration.fontScale 近似 — UIFontMetrics 动态字号比例。
-private var systemFontScaleProxy: CGFloat {
+var systemFontScaleProxy: CGFloat {
     let base = UIFont.preferredFont(forTextStyle: .body).pointSize
     let standard = UIFont.systemFont(ofSize: 17).pointSize
     guard standard > 0, base.isFinite, base > 0 else { return 1 }
@@ -509,76 +509,41 @@ private struct HeaderColumnGeometry {
     let columnFont: PeriodHeaderAdaptiveFont?
     let columnPlacements: [PeriodHeaderPlacement]?
     let legacyAxis: CGFloat?
+    /// 列宽(pt) ← 原 CardsGridView 外部 timeW, 现与整列字号/排布同源同解(periodHeaderColumnSize)。
+    let columnWidth: CGFloat
+    /// 经典布局的用户字号系数(节次栏「字号」滑杆); 三行布局已乘进 columnFont, 这里恒为 1。
+    let headerTextScale: CGFloat
 
     /// ← 原版本 CardsGridView BoxWithConstraints 段: columnFont(整列统一字号)/
     /// columnPlacements(整列统一中点)/ legacyAxis(列级 dash 轴)。
     /// headerContentHeightSp = 最矮非占位行内容高(真实行高输入 — 用户令 2026-10-03,
     /// 双指缩行/自适应行高联动;假 52f*scale 输入曾使矮卡字号过大 → 三行行盒互叠)。
+    ///
+    /// 列宽与整列字号系数(用户「字号」「栏宽」两条滑杆)由 periodHeaderColumnSize/gridHeaderColumn
+    /// 统一求解(PeriodHeaderColumnSizing.swift), 与设置页预览(GridPreviewMetrics)同一入口 —
+    /// 不在本结构体内重复实现列宽算法。
     init(renderSlots: [TimeSlot], layout: String, style: String, hanging: CGFloat, showX: Bool,
-         centerTime: Bool, scale: CGFloat, rowHeightAt: (Int) -> CGFloat, gapH: CGFloat, rowHeightDp: CGFloat) {
+         centerTime: Bool, hideTime: Bool, scale: CGFloat, rowHeightAt: (Int) -> CGFloat, gapH: CGFloat,
+         rowHeightDp: CGFloat, totalWidthDp: CGFloat, fontScale: CGFloat, widthScale: CGFloat) {
         let padDp = 2 * periodHeaderCardPadDp * scale
         var computedMinRow: CGFloat?
-        var nonPlaceholderSlots: [TimeSlot] = []
-        nonPlaceholderSlots.reserveCapacity(renderSlots.count)
         for (index, slot) in renderSlots.enumerated() where !slot.isPlaceholder {
-            nonPlaceholderSlots.append(slot)
             let h = max(rowHeightAt(index) - gapH, 0)
             computedMinRow = computedMinRow.map { min($0, h) } ?? h
         }
         let minRowDp = computedMinRow ?? max(rowHeightDp - gapH, 0)
         let headerContentHeightSp = max(minRowDp - padDp, 1)
 
-        let timeFont = UIFont.systemFont(ofSize: 11 * scale)   // ← headerTimeStyle(scale)
-        let labelFont = UIFont.systemFont(ofSize: 12 * scale, weight: .semibold) // ← headerLabelStyle(scale)
-
-        func label(of slot: TimeSlot) -> String {
-            (showX && slot.nodeStart == slot.nodeEnd)
-                ? PeriodHeaderFormatter.fullLabel(slot.nodeStart, style)
-                : PeriodHeaderFormatter.range(slot.nodeStart, slot.nodeEnd, style)
-        }
-
-        if layout != "three_line" {
-            // legacy: 列级 dash 轴 — 几何与 legacyLineWidthDp 同一解(pad 已在列宽, 轴不含 pad)
-            columnFont = nil
-            columnPlacements = nil
-            let dashPx = textWidth("-", font: timeFont)
-            let rows = nonPlaceholderSlots.map { slot -> LegacyDashRowInk in
-                LegacyDashRowInk(
-                    labelPx: textWidth(label(of: slot), font: labelFont),
-                    timeLeftPx: textWidth(slot.displayStart, font: timeFont),
-                    dashPx: dashPx,
-                    timeRightPx: textWidth(slot.displayEnd, font: timeFont))
-            }
-            legacyAxis = legacyTimeColumnPx(rows: rows, padPx: 0, centerTime: centerTime).dashCenterX
-        } else {
-            let metricsRows = nonPlaceholderSlots.map { slot -> PeriodHeaderMetrics in
-                PeriodHeaderMetrics(
-                    startWidth: textWidth(slot.displayStart, font: timeFont),
-                    endWidth: textWidth(slot.displayEnd, font: timeFont),
-                    labelWidth: textWidth(label(of: slot), font: labelFont),
-                    showX: showX && slot.nodeStart == slot.nodeEnd)
-            }
-            // 整列统一字号: 全列行约束由最紧约束算一次(用户 2026-09-29 令: 禁逐行独立自适应)
-            let constraints = metricsRows.map { m -> PeriodHeaderAdaptiveFont.RowConstraint in
-                let timeMaxW = max(m.startWidth, m.endWidth)
-                return PeriodHeaderAdaptiveFont.RowConstraint(
-                    inkWidthSp: timeMaxW + m.labelWidth,   // 联合包络(端点异锚中点)
-                    timeMaxWidthSp: timeMaxW,
-                    labelWidthSp: m.labelWidth)
-            }
-            columnFont = PeriodHeaderAdaptiveFont.forColumn(
-                cardWidthSp: 240, cardHeightSp: headerContentHeightSp, rows: constraints)
-            // 整列统一中点: 与渲染自适应字号同一 16sp 投影口径(用户令 2026-09-30: 卡宽恒等, 禁参差)
-            let projection = PeriodHeaderAdaptiveFont.MAX_LABEL_SP / PeriodHeaderAdaptiveFont.BASE_LABEL_SP
-            let projected = metricsRows.map { m in
-                PeriodHeaderMetrics(startWidth: m.startWidth * projection,
-                                    endWidth: m.endWidth * projection,
-                                    labelWidth: m.labelWidth * projection,
-                                    showX: m.showX)
-            }
-            columnPlacements = solveColumnPlacement(rows: projected, u: hanging)
-            legacyAxis = nil
-        }
+        let column = gridHeaderColumn(
+            slots: renderSlots, layout: layout, style: style, hangingUnits: hanging, showX: showX,
+            hideTime: hideTime, centerTime: centerTime, scale: scale, systemFontScale: systemFontScaleProxy,
+            contentHeightDp: headerContentHeightSp, totalWidthDp: totalWidthDp, fontScale: fontScale,
+            widthScale: widthScale)
+        columnFont = column.font
+        columnPlacements = column.placements
+        legacyAxis = column.legacyAxis
+        columnWidth = column.size.width
+        headerTextScale = layout == "three_line" ? 1 : column.size.textScale
     }
 }
 
@@ -656,22 +621,13 @@ struct CardsGridView: View {
         let sortedDays = visibleDays.sorted()
         let dayCount = max(sortedDays.count, 1)
 
-        // 布局常量 — timeW 实测(三行式墨迹包络 / 老式 dash 轴, 下限 d(46) 防极窄机型挤压;
-        // 上限不死钉 68dp — "第 X 节"长标签交给实测回传) ← 原版本 timeW
         let headerStyle = AppPrefs.shared.getPeriodHeaderStyle()
         let headerLayout = AppPrefs.shared.getPeriodHeaderLayout()
         let headerHanging = CGFloat(AppPrefs.shared.getPeriodHeaderHanging())
         let headerShowX = AppPrefs.shared.isPeriodHeaderShowX()
         let headerCenterTime = headerTimeAlignment == "center"
-        let timeW: CGFloat
-        if headerLayout == "three_line" {
-            timeW = max(threeLineWidthDp(slots: renderSlots, headerStyle: headerStyle, scale: scale,
-                                         hangingUnits: headerHanging, showX: headerShowX), d(46))
-        } else {
-            timeW = max(legacyTimeWidthDp(slots: renderSlots, headerStyle: headerStyle, scale: scale,
-                                          showX: headerShowX, hideTime: headerHideTime,
-                                          centerTime: headerCenterTime), d(46))
-        }
+        let headerFontScale = CGFloat(AppPrefs.shared.getPeriodHeaderFontScale())
+        let headerWidthScale = CGFloat(AppPrefs.shared.getPeriodHeaderWidthScale())
         let headH = d(52)
         let gapH = d(4)
         let gapW = d(5)
@@ -705,11 +661,19 @@ struct CardsGridView: View {
             let maxStandard = timeJson.isEmpty ? (timeSlots.map(\.nodeEnd).max() ?? 12)
                 : (TimeTableUtils.parseTimeSlotRows(timeJson).filter { $0.edgeClass == nil }.map(\.node).max() ?? 0)
 
-            // 整列统一字号/中点/dash 轴 — 真实行高输入(双指缩行/自适应联动)
+            // 设置页预览据此算出与这里相同的尺寸 ← 原版本 SideEffect { GridEnvironment.last = ... }。
+            let _ = recordGridEnvironment(outerSize: geo.size, slots: renderSlots, slotWeights: ws,
+                mealBreakAfterRows: mealBreakAfterRows)
+
+            // 整列统一字号/中点/dash 轴/列宽 — 真实行高 + 真实可用宽度输入(双指缩行/自适应联动;
+            // timeW 需要 rowHeightAt 已知才能求整列字号, 因此移到 GeometryReader 内、rowLayout 之后)
             let headerGeo = HeaderColumnGeometry(
                 renderSlots: renderSlots, layout: headerLayout, style: headerStyle,
-                hanging: headerHanging, showX: headerShowX, centerTime: headerCenterTime, scale: scale,
-                rowHeightAt: rowHeightAt, gapH: gapH, rowHeightDp: rowHeightDp)
+                hanging: headerHanging, showX: headerShowX, centerTime: headerCenterTime,
+                hideTime: headerHideTime, scale: scale, rowHeightAt: rowHeightAt, gapH: gapH,
+                rowHeightDp: rowHeightDp, totalWidthDp: availableW, fontScale: headerFontScale,
+                widthScale: headerWidthScale)
+            let timeW = headerGeo.columnWidth
 
             // 列宽: (可用宽 − timeW − gapW*(dayCount+1)) / dayCount ← colW
             let colW = max((availableW - timeW - gapW * CGFloat(dayCount + 1)) / CGFloat(dayCount), 28)
@@ -819,7 +783,8 @@ struct CardsGridView: View {
                                 sharedPlacement: headerGeo.columnPlacements.map {
                                     $0.indices.contains(placementIndexOf(i)) ? $0[placementIndexOf(i)] : nil
                                 } ?? nil,
-                                sharedLegacyAxis: headerGeo.legacyAxis)
+                                sharedLegacyAxis: headerGeo.legacyAxis,
+                                textScale: Double(headerGeo.headerTextScale))
                                 .frame(width: timeW, height: max(rowHeightAt(i) - gapH, 0))
                                 .offset(y: yOfRows(Double(i)))
                         }
@@ -909,6 +874,18 @@ struct CardsGridView: View {
         .onChange(of: timeJson) { _ in quickAddState?.dismiss() }
         .onChange(of: visibleDays) { _ in quickAddState?.dismiss() }
         .onChange(of: rowHeightScale) { _ in quickAddState?.dismiss() }
+    }
+
+    /// 记下本次显示的外部条件供设置页预览读取。独立成方法: ViewBuilder 闭包内不能直接写赋值语句。
+    /// 写入的是普通静态量, 不会引起重新求值。
+    private func recordGridEnvironment(outerSize: CGSize, slots: [TimeSlot], slotWeights: [CGFloat],
+                                       mealBreakAfterRows: Set<Int>) {
+        let mealBandCount = mealBreakAfterRows.filter { slots.indices.contains($0) && $0 + 1 < slots.count }.count
+        let screen = UIScreen.main.bounds
+        GridEnvironment.last = GridEnvironment(
+            outerWidth: outerSize.width, outerHeight: outerSize.height, navExtra: navExtra,
+            screenWidthDp: screen.width, screenHeightDp: screen.height,
+            slots: slots, slotWeights: slotWeights, mealBandCount: mealBandCount)
     }
 
     /// 占位行展开/折叠: 键=时间串(周内多天共享同一空隙 → 同键联动展开) ← togglePlaceholder
@@ -1095,6 +1072,8 @@ private struct SingleTimeHeadCell: View {
     var sharedFont: PeriodHeaderAdaptiveFont? = nil
     var sharedPlacement: PeriodHeaderPlacement? = nil
     var sharedLegacyAxis: CGFloat? = nil
+    /// 经典布局的用户字号系数(节次栏「字号」滑杆) ← HeaderColumnGeometry.headerTextScale。
+    var textScale: Double = 1.0
 
     var body: some View {
         let headerLayout = AppPrefs.shared.getPeriodHeaderLayout()
@@ -1128,7 +1107,8 @@ private struct SingleTimeHeadCell: View {
                         scale: CGFloat(scale),
                         sharedFont: sharedFont,
                         sharedPlacement: sharedPlacement,
-                        sharedLegacyAxis: sharedLegacyAxis)
+                        sharedLegacyAxis: sharedLegacyAxis,
+                        textScale: CGFloat(textScale))
                 }
             }
         }
@@ -1171,6 +1151,8 @@ struct CourseOverlayCard: View {
     var cornerRatio: Double = 1.0
     /// 读屏时间取值用; 空串时只报星期与节次
     var timeJson: String = ""
+    /// v1.1.3 #576: 课程名/副信息的字号、行数、位置; nil = 直读 AppPrefs(真实网格), 设置页预览传显式值
+    var cardText: GridCardTextSpec? = nil
     let onClick: () -> Void
 
     /// 网格卡片靠位置表达星期与节次, 读屏需要文字版本: 星期、节次、时间、教室。
@@ -1221,35 +1203,16 @@ struct CourseOverlayCard: View {
             guard drag?.permitsCourseTap ?? true else { return }
             onClick()
         } label: {
-            Group {
-                if subText.isEmpty {
-                    // 无副信息: 课程名整体居中(原行为)
-                    Text(name)
-                        .font(.system(size: 10 * scale, weight: .semibold))
-                        .foregroundColor(effectiveFg)
-                        .strikethrough(strikethrough)
-                        .lineLimit(6)
-                        .multilineTextAlignment(.center)
-                } else {
-                    // 有副信息: 课程名在上半区居中(剩余空间), 副信息贴卡底 — 主文字不紧贴副文字
-                    VStack(spacing: 0) {
-                        Text(name)
-                            .font(.system(size: 10 * scale, weight: .semibold))
-                            .foregroundColor(effectiveFg)
-                            .strikethrough(strikethrough)
-                            .lineLimit(6)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        Text(subText)
-                            .font(.system(size: 9 * scale))
-                            .foregroundColor(effectiveFg.opacity(SleepyTheme.Alpha.highContent))
-                            .strikethrough(strikethrough)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            GridCardText(
+                name: name, sub: subText,
+                nameFont: UIFont.systemFont(ofSize: 10 * scale, weight: .semibold),
+                nameLineHeight: 13 * scale,
+                subFont: UIFont.systemFont(ofSize: 9 * scale),
+                subLineHeight: 11 * scale,
+                color: effectiveFg,
+                spec: cardText ?? AppPrefs.shared.getGridCardText(),
+                strikethrough: strikethrough)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(SleepyButtonStyle(dragSource: true))
         .accessibilityAction {

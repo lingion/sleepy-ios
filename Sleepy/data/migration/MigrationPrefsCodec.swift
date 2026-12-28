@@ -96,6 +96,8 @@ enum MigrationPrefsCodec {
         "calendar_import_reminder_minutes",
         "calendar_import_first_alarm_minutes",
         "course_color_mode",
+        "grid_name_max_lines",
+        "grid_sub_max_lines",
     ]
 
     // MARK: - 收集

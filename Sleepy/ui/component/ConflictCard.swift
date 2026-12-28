@@ -509,6 +509,8 @@ private struct ConflictCourseCard: View {
     /// issue#22: 同 groupId 全行(AUTO 模式按行序算 hue; 不传 = 退化为单行 groupRows)
     var groupRows: [CourseEntity] = []
     var dragSource = false
+    /// v1.1.3 #576: 课程名/副信息的字号、行数、位置; nil = 直读 AppPrefs
+    var cardText: GridCardTextSpec? = nil
 
     var body: some View {
         let effRows = groupRows.isEmpty ? [course] : groupRows
@@ -534,43 +536,17 @@ private struct ConflictCourseCard: View {
         }()
 
         Button(action: onClick) {
-            Group {
-                if subText.isBlank {
-                    Text(name)
-                        // ← 原版本 labelSmall.copy(SemiBold, 10sp, lineHeight 13sp)
-                        //   + textAlign = Center + align(Center)(:1016-1021): 多行逐行居中
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(effectiveFg)
-                        .strikethrough(textDecoration)
-                        .lineSpacing(1)
-                        .lineLimit(6)
-                        .minimumScaleFactor(0.6)
-                        .allowsTightening(true)
-                        .multilineTextAlignment(.center)
-                } else {
-                    VStack(spacing: 0) {
-                        Text(name)
-                            // ← 原版本 labelSmall.copy(SemiBold, 10sp, lineHeight 13sp), textAlign 默认 Start
-                            //   (有副信息分支: 无 textAlign=Center、无 align(Center),:1028-1040 —— 多行逐行左对齐)
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(effectiveFg)
-                            .strikethrough(textDecoration)
-                            .lineSpacing(1)
-                            .lineLimit(6)
-                            .minimumScaleFactor(0.6)
-                            .allowsTightening(true)
-                            .frame(maxHeight: .infinity)
-                        Text(subText)
-                            .font(SleepyTextStyle.micro())
-                            .foregroundColor(effectiveFg.opacity(SleepyTheme.Alpha.highContent))
-                            .strikethrough(textDecoration)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.7)
-                            .allowsTightening(true)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-            }
+            // ← 原版本 932c0c43c: 与 CourseOverlayCard 共用 GridCardText; 带副信息时课程名
+            //   换行后一直左对齐(middleNameAlign = .leading), 无副信息时整体居中。
+            GridCardText(
+                name: name, sub: subText,
+                nameFont: UIFont.systemFont(ofSize: 10, weight: .semibold), nameLineHeight: 13,
+                // ← SleepyTextStyle.micro() = 9pt, 与 CourseOverlayCard 同字号的 11pt 行高同口径(该文件既有惯例)
+                subFont: UIFont.systemFont(ofSize: 9), subLineHeight: 11,
+                color: effectiveFg,
+                spec: cardText ?? AppPrefs.shared.getGridCardText(),
+                middleNameAlign: subText.isBlank ? .center : .leading,
+                strikethrough: textDecoration)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(SleepyButtonStyle(dragSource: dragSource))

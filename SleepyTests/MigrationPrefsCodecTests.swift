@@ -141,6 +141,8 @@ final class MigrationPrefsCodecTests: XCTestCase {
         let intKeys = [
             "before_class_minutes", "undo_depth", "calendar_import_reminder_minutes",
             "calendar_import_first_alarm_minutes", "course_color_mode",
+            // v1.1.3 #576: 网格卡片课程名/副信息最多行数 — Android 端用 getInt 读取
+            "grid_name_max_lines", "grid_sub_max_lines",
         ]
         for key in intKeys { defaults.set(-1, forKey: key) }
         defaults.set(Int64(7), forKey: "current_selected_table_id")
