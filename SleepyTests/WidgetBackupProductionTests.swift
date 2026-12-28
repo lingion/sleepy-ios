@@ -113,9 +113,8 @@ final class WidgetBackupProductionTests: XCTestCase {
         XCTAssertEqual(actual[kind]?["labelSide"], "right")
     }
 
-    /// 用户令 2026-12-29: 安卓按小组件实例 id(纯数字 AppWidget id, 换设备后没有意义)存
-    /// mode_<id>/side_<id>, 不是 iOS 的 kind(固定的几个字符串); 这类键要被跳过, 不写出
-    /// 幻影 kind="<id>" 条目, 真实 kind 的设置照常恢复不受影响。
+    /// 安卓按小组件实例 id(纯数字)存 mode_<id>/side_<id>, 不是 iOS 的 kind(固定字符串);
+    /// 这类键要被跳过, 不写出幻影 kind="<id>" 条目, 真实 kind 的设置照常恢复。
     func testAndroidWideGridInstanceKeysAreSkippedNotWrittenAsPhantomKinds() throws {
         let database = try AppDatabase.inMemory()
         let bytes = try package(["widget_wide_grid": .init(entries: [

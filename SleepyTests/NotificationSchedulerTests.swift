@@ -678,9 +678,8 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertEqual(e.ledger, [id(7)])
     }
 
-    /// 用户令 2026-12-29 必改一: 提醒已经响过(触发时间已过去)、课还没开始时重新排程,
-    /// 不能把已经展示的横幅撤掉——它不再是 futureCandidates 的一员, 账本里的旧 id
-    /// 会被当作过期槽位 cancel(仅待触发请求), 但 cancelDelivered 不应该被调用。
+    /// 提醒已经响过、课还没开始时重新排程, 不能撤掉已经展示的横幅: 它不再是
+    /// futureCandidates 的一员, 只应 cancel(待触发请求), 不应调用 cancelDelivered。
     func testResyncDoesNotCancelAlreadyDeliveredBannerForStillUpcomingClass() async {
         // 周三(today)第 1 节 08:00 上课, 提前 10 分钟提醒 → 07:50 响; 现在 07:55: 已响, 未上课。
         let course = makeCourse(id: 7, day: 3, startNode: 1)
@@ -698,8 +697,8 @@ final class NotificationSchedulerTests: XCTestCase {
                       "重排不能撤已经展示的横幅——课还没开始, 横幅仍然有用")
     }
 
-    /// 用户令 2026-12-29 必改二: 删课时撤掉该课程的横幅, 不动其它课程的, 即便课程号
-    /// 互为前缀(课程 1 与课程 12)——匹配按标识里的 courseId 数值, 不是字符串前缀。
+    /// 删课时只撤该课程的横幅, 不动其它课程的, 即便课程号互为前缀(课程 1 与课程 12):
+    /// 匹配按标识里的 courseId 数值, 不是字符串前缀。
     func testCancelCourseAlarmsOnlyCancelsDeliveredBannerForDeletedCourse() async {
         let courseOne = makeCourse(id: 1, day: 5, startNode: 1)
         let courseTwelve = makeCourse(id: 12, day: 6, startNode: 1)

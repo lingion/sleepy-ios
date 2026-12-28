@@ -123,9 +123,8 @@ struct ExportScreen: View {
                                                 tableName: effective.name, startDate: effective.startDate,
                                                 maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
                                                 timeJson: effective.timeJson, courses: snapshot.courses,
-                                                // ← 用户令 2026-12-29: periodExport 按当天生效作息解析(对齐安卓
-                                                // ExportSource.periodTable.timeJson = it.effectiveTimeJson(date)),
-                                                // 不再传原始 timeJson。
+                                                // periodExport 按当天生效作息解析, 对齐安卓
+                                                // ExportSource.periodTable.timeJson = it.effectiveTimeJson(date)。
                                                 periodTable: snapshot.periodExport)
                                             shareSheet = ShareItem(text: link, subject: effective.name, url: nil)
                                             snackMessage = L10n.format("export_copied_hint")
@@ -149,7 +148,7 @@ struct ExportScreen: View {
                                                        maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
                                                        timeJson: table.timeJson, courses: snapshot.courses,
                                                        // issue#40 §6: 绑定了独立时间节次表时携带 P 区块(共享关系可往返)
-                                                       // ← 用户令 2026-12-29: 同上, 按当天生效作息。
+                                                       // periodExport 同样按当天生效作息解析。
                                                        periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson))
                                     }
@@ -166,7 +165,7 @@ struct ExportScreen: View {
                                                     tableName: effective.name, startDate: effective.startDate,
                                                     maxWeek: effective.maxWeek, nodesPerDay: effective.nodesPerDay,
                                                     timeJson: effective.timeJson, courses: snapshot.courses,
-                                                    // ← 用户令 2026-12-29: 同上, 按当天生效作息。
+                                                    // periodExport 同样按当天生效作息解析。
                                                     periodTable: snapshot.periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson),
                                                     subject: effective.name, url: nil)

@@ -116,10 +116,8 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
                         throw invalid(fileName, key)
                     }
                 default:
-                    // ← 用户令 2026-12-29: 安卓按小组件实例 id(纯数字 AppWidget id, 换设备
-                    // 后没有意义)存 mode_<id>/side_<id>, 与 iOS 按 kind(固定的几个字符串)
-                    // 存的粒度不对应; 值恰好是合法的 mode/side 字面量时校验也会通过, 不拒绝
-                    // 整包, 真正的幻影条目在写入侧(prepareApply)处理。
+                    // 安卓按小组件实例 id(纯数字)存 mode_<id>/side_<id>, 与 iOS 按 kind
+                    // (固定的几个字符串)存的粒度不对应, 跳过, 不当非法值拒绝整包。
                     if Self.isAndroidWideGridInstanceKey(key) { continue }
                     if key.hasPrefix("mode_") {
                         guard value.type == .STRING,
@@ -189,9 +187,8 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
             default:
                 var root: [String: [String: String]] = [:]
                 for (key, value) in entries {
-                    // ← 用户令 2026-12-29: 跳过安卓按小组件实例 id 存的 mode_<id>/side_<id>,
-                    // 不然会把数字 id 当成 kind 写出一条本机从不读取的幻影外观记录
-                    // (widget_today_appearance 的 bg_color_<编号> 已经这样处理过, 见 83509ee)。
+                    // 跳过安卓按小组件实例 id 存的 mode_<id>/side_<id>, 避免把数字 id
+                    // 当成 kind 写出一条本机从不读取的幻影外观记录。
                     if Self.isAndroidWideGridInstanceKey(key) { continue }
                     if key.hasPrefix("mode_") { root[String(key.dropFirst(5)), default: [:]]["mode"] = value.string.lowercased() }
                     else if key.hasPrefix("side_") { root[String(key.dropFirst(5)), default: [:]]["labelSide"] = value.string.lowercased() }
@@ -301,9 +298,8 @@ struct RuntimeMigrationPrefsStore: MigrationPrefsStoreProtocol {
     }
 
     /// 安卓 widget_wide_grid 按小组件实例 id 存的 mode_<id>/side_<id>
-    /// (TodayWidgetWideSettingsStore.kt: AppWidget id, 纯数字, 换设备/重装后没有意义) ——
-    /// 与 iOS 按 kind(WeekGridWideMode.widgetKind, 固定的几个字符串, 从不是纯数字)存的
-    /// 粒度不对应, 识别出来跳过, 不当成幻影 kind 写入本地 JSON。
+    /// (WeekGridWideSettingsStore.kt: AppWidget id, 纯数字) —— 与 iOS 按 kind
+    /// (WeekGridWideMode.widgetKind, 固定字符串)存的粒度不对应, 跳过。
     private static func isAndroidWideGridInstanceKey(_ key: String) -> Bool {
         func isDigits<S: StringProtocol>(_ s: S) -> Bool { !s.isEmpty && s.allSatisfy(\.isNumber) }
         for prefix in ["mode_", "side_"] {

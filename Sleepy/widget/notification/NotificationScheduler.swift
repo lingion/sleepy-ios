@@ -382,9 +382,8 @@ final class NotificationScheduler {
                     let course = parts.count == 1 ? Int64(parts[0]) : parts.count == 3 ? Int64(parts[1]) : nil
                     if let course, courseIDs.contains(course) {
                         self.alarmPort.cancel(id: id)
-                        // ← 用户令 2026-12-29: 课程本身没了, 待触发的计划与已经展示的横幅都要撤;
-                        // id 是完整标识(前缀+tableId_courseId_startEpoch 或旧版前缀+courseId),
-                        // 按courseId 数值精确匹配, 课程 1 与课程 12 不会互相误伤。
+                        // 课程本身没了, 待触发的计划与已经展示的横幅都要撤; id 按 courseId
+                        // 数值精确匹配(非字符串前缀), 课程 1 与课程 12 不会互相误伤。
                         self.alarmPort.cancelDelivered(id: id)
                         cancelled.insert(id)
                     }

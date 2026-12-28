@@ -35,9 +35,8 @@ final class ShareScheduleSheetExportTests: XCTestCase {
         XCTAssertEqual(table.hydratedWith(nil).timeJson, stale, "未绑定时原样导出, 不受影响")
     }
 
-    /// 用户令 2026-12-29: 网页分享链接必须按绑定作息表"当天生效"的作息编码(含组合季节作息),
-    /// 不是课表或作息表自身存的基准 timeJson —— 对齐安卓 ExportSource.of(date)/webLink(courses)。
-    /// 解码生成的链接验证里面确实带着这份"当天生效"的时间, 不是旧基准列。
+    /// 对齐安卓 ExportSource.of(date)/webLink(courses): 网页分享链接按绑定作息表"当天
+    /// 生效"的作息编码(含组合季节作息), 不是课表或作息表自身存的基准 timeJson。
     func testWebLinkEncodesBoundPeriodTablesCurrentSchedule() throws {
         let staleBaseline = #"[{"node":1,"start":"08:00","end":"08:45"}]"#
         // 课表自己的基准列与作息表的基准列刻意设成同一个旧值, 这样"09:30"只能来自

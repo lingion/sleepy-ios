@@ -16,9 +16,8 @@ struct ShareScheduleSheet: View {
 
     @State private var shareSheet: SharePayload? = nil
     @State private var showExportError = false
-    // ← 用户令 2026-12-29 核对安卓 v1.1.3 ExportSource.of: table.hydratedWith(bound, date) +
-    // periodTable.timeJson = it.effectiveTimeJson(date), 一律按当天生效的作息(含组合季节作息)
-    // 解析, 与「我的-导出」页 ScheduleExportSnapshot.effectiveTable/periodExport 同一基准。
+    // 对齐安卓 v1.1.3 ExportSource.of: 按当天生效的作息(含组合季节作息)解析, 与
+    // 「我的-导出」页 ScheduleExportSnapshot.effectiveTable/periodExport 同一基准。
     @State private var linkTooLarge = false
 
     private var effectiveTable: TimeTableEntity {
@@ -56,10 +55,8 @@ struct ShareScheduleSheet: View {
 
                 VStack(spacing: 0) {
                     // ← v1.1.0 #520: 网页预览分享链接在原生分享组首位。
-                    // ← 用户令 2026-12-29 更正: 这条"与安卓 Sheet 一致不带 periodTable"的旧注释已经过时——
-                    // 安卓 v1.1.3 ShareScheduleSheet.kt 的网页链接改用 source.webLink(courses),
-                    // ExportSource.webLink 传的就是水合后的 table 与 periodTable; 这里同步改用
-                    // effectiveTable/periodExport, 与原生/分享文本/JSON 三个条目保持同一基准。
+                    // 对齐安卓 v1.1.3 ShareScheduleSheet.kt 的 source.webLink(courses):
+                    // 改用 effectiveTable/periodExport, 与原生/分享文本/JSON 三个条目同一基准。
                     ShareRow(icon: "link",
                              title: L10n.format("export_web_link_title"),
                              subtitle: L10n.format("export_web_link_subtitle")) {
@@ -122,10 +119,8 @@ struct ShareScheduleSheet: View {
                              title: L10n.format("export_ics_title"),
                              subtitle: L10n.format("export_ics_subtitle")) {
                         do {
-                            // ← 用户令 2026-12-29 核对安卓 v1.1.3 ShareScheduleSheet.kt: ICS 条目同样传
-                            // source().table(水合后的当前作息), 不是原始 table; exportIcs 本身没有
-                            // periodTable 形参(本端 exportIcsOrThrow 多出的这个参数是 iOS 自己的能力,
-                            // 安卓没有对应项, 不比对、保持传原始实体不变——与 ExportScreen.swift 同款调用一致)。
+                            // 对齐安卓 ShareScheduleSheet.kt: ICS 条目传 source().table(水合后的
+                            // 当前作息); periodTable 形参是 iOS 自己的能力, 保持传原始实体。
                             let content = try ScheduleExporter.exportIcsOrThrow(effectiveTable, courses,
                                 transfers: AppPrefs.shared.getHolidayTransfers(table.id), periodTable: periodTable)
                             exportFile(ext: "ics", mime: "text/calendar", content: content)
