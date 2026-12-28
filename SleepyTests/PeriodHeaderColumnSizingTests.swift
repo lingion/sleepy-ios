@@ -91,6 +91,41 @@ final class PeriodHeaderColumnSizingTests: XCTestCase {
             "widest(10) 与 narrowest(1000) 冲突时应以 narrowest 为准, 与安卓的钳制顺序一致")
     }
 
+    // MARK: - drawnWidthAt 非等比收窄时, 按解出字号重测的实际宽度仍不该超过列宽
+
+    func testNonProportionalDrawnWidthAtStillFitsAfterShrink() {
+        // 人工构造一个不按比例收窄的 drawnWidthAt(含一个不随字号缩放的常数项, 近似
+        // iOS 系统字体缩小后字宽不严格等比的情形): width(t) = 10 + 90*t。
+        // 按 solve 原本"等比假设"算出的 shrink 会把字号缩到按此公式实测仍装不进列宽的
+        // 程度(82 > 列宽 55), 需要 solve 按新字号重新实测并继续收窄才能放得下。
+        func nonProportionalDrawnWidth(_ textScale: CGFloat) -> CGFloat {
+            10 + 90 * textScale
+        }
+        let result = PeriodHeaderColumnSizing.solve(
+            fontScale: 1, widthScale: 0.5, maxTextScale: 1,
+            minWidthDp: 0, horizontalPadDp: 0, totalWidthDp: 1000,
+            drawnWidthAt: nonProportionalDrawnWidth,
+            reservedWidthAt: { _ in 100 })
+        let actualWidth = nonProportionalDrawnWidth(result.textScale)
+        XCTAssertLessThanOrEqual(actualWidth, result.widthDp + 0.01,
+            "drawnWidthAt 不按比例收窄时, 按解出字号重测的实际宽度仍不该超过解出的列宽")
+    }
+
+    func testProportionalDrawnWidthAtUnaffectedByShrinkRefinement() {
+        // drawnWidthAt 严格等比(width(t) = 60*t)时, 重测迭代应该立即判定已经放得下,
+        // 结果与不传 drawnWidthAt(退化为按 reservedWidthAt 等比假设)完全一样。
+        let withDrawnWidthAt = PeriodHeaderColumnSizing.solve(
+            fontScale: 1, widthScale: 0.8, maxTextScale: 1,
+            minWidthDp: 46, horizontalPadDp: 6, totalWidthDp: 300,
+            drawnWidthAt: { scale in 60 * scale }, reservedWidthAt: { _ in 60 })
+        let withoutDrawnWidthAt = PeriodHeaderColumnSizing.solve(
+            fontScale: 1, widthScale: 0.8, maxTextScale: 1,
+            minWidthDp: 46, horizontalPadDp: 6, totalWidthDp: 300,
+            reservedWidthAt: { _ in 60 })
+        XCTAssertEqual(withDrawnWidthAt.widthDp, withoutDrawnWidthAt.widthDp, accuracy: 0.001)
+        XCTAssertEqual(withDrawnWidthAt.textScale, withoutDrawnWidthAt.textScale, accuracy: 0.001)
+    }
+
     // MARK: - maxTextScale
 
     func testMaxTextScaleHideTimeBranchIsHeightOverLabelLineHeight() {

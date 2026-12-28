@@ -68,7 +68,29 @@ enum PeriodHeaderColumnSizing {
         let width: CGFloat = max(min(reserved * widthScale, widest), narrowest)
         let room: CGFloat = width - horizontalPadDp
         let shrink: CGFloat = room < text ? room / text : 1
-        return Result(widthDp: width, textScale: drawn * shrink)
+        // shrink 是按"文字宽度与字号成正比"这个假设, 从 drawn 这个字号算出来的等比收缩系数。
+        // iOS 系统字体缩小后的实际字宽并不严格等比(含不随字号缩放的内边距、四舍五入等),
+        // 等比缩完的字号实际画出来可能仍然装不进列宽。有 drawnWidthAt 时按缩完的字号重新
+        // 实测, 还超出就继续缩, 直到放得下或达到迭代上限; 迭代次数固定封顶、每次都严格
+        // 不比上一次宽, 结果确定。没有传 drawnWidthAt 或本来就放得下(shrink == 1, 未进入
+        // 这段)时跳过, 结果与原来完全一样。
+        var finalShrink = shrink
+        if let drawnWidthAt, shrink < 1 {
+            for _ in 0..<8 {
+                let candidateWidth = drawnWidthAt(drawn * finalShrink)
+                let candidateText = max(candidateWidth - horizontalPadDp, 0)
+                if candidateText <= room {
+                    break
+                }
+                let nextShrink = finalShrink * room / candidateText
+                if !(nextShrink < finalShrink) {
+                    // 没有再收窄(数值精度或退化输入), 保留当前值, 不再继续, 避免死循环。
+                    break
+                }
+                finalShrink = nextShrink
+            }
+        }
+        return Result(widthDp: width, textScale: drawn * finalShrink)
     }
 
     /// 行高装得下的最大文字系数。三行布局的默认字号由行高决定([threeLineLabelSp]),
