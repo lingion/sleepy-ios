@@ -510,8 +510,8 @@
 "course_alias" = "Alias (opcional)";
 "export_native_subtitle" = "Copia completa · tamaño mínimo · ideal para migrar";
 "export_native_title" = "Nativo de Sleepy";
-"import_three_layers_dropped" = "Se omitieron asignaturas con más de dos capas superpuestas en estos días: %1$@";
-"import_three_layers_kept" = "Aviso: %1$@ tiene asignaturas superpuestas en más de dos capas. Se han conservado, pero el horario aún no puede mostrarlas en columnas";
+"import_overlap_title" = "Más de dos cursos superpuestos";
+"import_overlap_body" = "%1$@: se conservan todos. El horario muestra dos capas; toca \"+N\" para ver el resto.";
 "irregular_duration_label" = "Duración (minutos)";
 "irregular_node_new" = "Periodo %1$d (nuevo)";
 "irregular_node_new_title" = "Nuevo periodo %1$d";

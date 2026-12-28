@@ -510,8 +510,8 @@
 "course_alias" = "別名 (任意)";
 "export_native_subtitle" = "完全バックアップ · 最小サイズ · 移行に最適";
 "export_native_title" = "Sleepy ネイティブ";
-"import_three_layers_dropped" = "次の曜日は授業が3層以上重なっているため、該当する授業をスキップしました：%1$@";
-"import_three_layers_kept" = "ご注意：%1$@に3層以上重なる授業があります。授業は保持しましたが、時間割ではまだ並べて表示できません";
+"import_overlap_title" = "授業が3層以上重なっています";
+"import_overlap_body" = "%1$@：授業はすべて保持されます。時間割には2層まで表示され、残りは「+N」から確認できます。";
 "irregular_duration_label" = "連続時間（分）";
 "irregular_node_new" = "%1$d 限（新規）";
 "irregular_node_new_title" = "新規 %1$d 限";

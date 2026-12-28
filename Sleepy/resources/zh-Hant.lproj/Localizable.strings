@@ -510,8 +510,8 @@
 "course_alias" = "別名 (可選)";
 "export_native_subtitle" = "完整備份·體積最小·推薦遷移分享";
 "export_native_title" = "Sleepy 原生格式";
-"import_three_layers_dropped" = "以下日期存在超過兩層的衝突課程，已略過：%1$@";
-"import_three_layers_kept" = "提示：%1$@存在超過兩層重疊的課程，已保留（課表暫不支援分欄顯示）";
+"import_overlap_title" = "課程重疊超過兩層";
+"import_overlap_body" = "%1$@：課程都會保留，課表上直接顯示兩層，其餘點「+N」查看。";
 "irregular_duration_label" = "持續時長（分鐘）";
 "irregular_node_new" = "第 %1$d 節（新建）";
 "irregular_node_new_title" = "新建第 %1$d 節";

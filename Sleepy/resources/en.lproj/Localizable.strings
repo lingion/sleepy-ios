@@ -510,8 +510,8 @@
 "course_alias" = "Alias (optional)";
 "export_native_subtitle" = "Full backup · smallest size · recommended for migration";
 "export_native_title" = "Sleepy Native";
-"import_three_layers_dropped" = "Skipped courses with more than two overlapping layers on these days: %1$@";
-"import_three_layers_kept" = "Note: %1$@ has courses overlapping in more than two layers. They were kept, but the timetable cannot show them side by side yet";
+"import_overlap_title" = "More than two courses overlap";
+"import_overlap_body" = "%1$@: all of them are kept. The timetable shows two layers; tap \"+N\" to see the rest.";
 "irregular_duration_label" = "Duration (minutes)";
 "irregular_node_new" = "Period %1$d (new)";
 "irregular_node_new_title" = "New period %1$d";
