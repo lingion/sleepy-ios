@@ -266,11 +266,11 @@ private struct HeaderStylePreviews: View {
                     scale: metrics.scale,
                     hangingUnitsOverride: CGFloat(hangingUnits),
                     showXOverride: showX,
+                    hideTimeOverride: hideTime,
+                    centerTimeOverride: centerTime,
                     sharedFont: column.font,
                     sharedPlacement: isSelected ? column.placements?.last : nil,
                     sharedLegacyAxis: isSelected ? column.legacyAxis : nil,
-                    hideTimeOverride: hideTime,
-                    centerTimeOverride: centerTime,
                     textScale: column.size.textScale)
                 .padding(periodHeaderCardPadDp * metrics.scale)
                 .frame(width: column.size.width, height: metrics.headerCardHeight)
