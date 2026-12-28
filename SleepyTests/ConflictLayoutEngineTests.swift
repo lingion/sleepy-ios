@@ -772,9 +772,8 @@ final class ConflictLayoutEngineTests: XCTestCase {
     }
 
     /// ← 安卓 ConflictLayoutEngineTest.kt `days with hidden layers are found for courses
-    /// that have no id yet`。原 daysExceedingTwoLanes(已删除)只按节点区间整段判定, 不区分
-    /// 单双周/真实时间, 与安卓语义不符; daysWithHiddenLayers 替代之, 下面两个用例移植安卓
-    /// 原断言, 且把本用例改名以说明"预览阶段课程全部 id==0 也要能正确识别"这个核心约束。
+    /// that have no id yet`。daysWithHiddenLayers 按单双周与真实时间核验是否真正重叠,
+    /// 不只看节点区间整段; 本用例名说明核心约束: 预览阶段课程全部 id==0 时也要能正确识别。
     func testDaysWithHiddenLayersFoundForCoursesWithoutIdYet() {
         func days(_ courses: CourseEntity...) -> [Int] {
             let withoutIds = courses.map { c -> CourseEntity in var m = c; m.id = 0; return m }
