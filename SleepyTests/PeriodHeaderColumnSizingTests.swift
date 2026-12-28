@@ -76,6 +76,21 @@ final class PeriodHeaderColumnSizingTests: XCTestCase {
         XCTAssertEqual(result.textScale, PeriodHeaderColumnSizing.minTextScale, accuracy: 0.001)
     }
 
+    // MARK: - widest 与 narrowest 冲突时的钳制顺序, 必须与安卓 coerceAtMost→coerceAtLeast 一致
+
+    func testWidthClampConflictResolvesToNarrowestLikeAndroidCoerceOrder() {
+        // reservedWidthAt(1) = 10 → defaultWidth/widest 很小; reservedWidthAt(0.5) = 1000 →
+        // reserved/drawnWidth 很大, narrowest 随之很大(1000), 构造出 widest(10) < narrowest(1000)
+        // 的真实冲突。安卓 (reserved*widthScale).coerceAtMost(widest).coerceAtLeast(narrowest)
+        // 在这种冲突下以后调用的 coerceAtLeast(narrowest) 为准, 结果应该是 1000 而不是 10。
+        let result = PeriodHeaderColumnSizing.solve(
+            fontScale: 0.5, widthScale: 1, maxTextScale: 1,
+            minWidthDp: 0, horizontalPadDp: 0, totalWidthDp: 0,
+            reservedWidthAt: { scale in abs(scale - 0.5) < 0.001 ? 1000 : 10 })
+        XCTAssertEqual(result.widthDp, 1000, accuracy: 0.01,
+            "widest(10) 与 narrowest(1000) 冲突时应以 narrowest 为准, 与安卓的钳制顺序一致")
+    }
+
     // MARK: - maxTextScale
 
     func testMaxTextScaleHideTimeBranchIsHeightOverLabelLineHeight() {

@@ -62,7 +62,10 @@ enum PeriodHeaderColumnSizing {
         let widest: CGFloat = max(totalWidthDp * maxWidthFraction, defaultWidth)
         let text: CGFloat = max(drawnWidth - horizontalPadDp, 0)
         let narrowest: CGFloat = horizontalPadDp + text * min(1, minTextScale / drawn)
-        let width: CGFloat = min(max(reserved * widthScale, narrowest), widest)
+        // 安卓先 coerceAtMost(widest) 再 coerceAtLeast(narrowest): 两者冲突(宽度上限反而
+        // 小于收窄下限)时以 narrowest 为准。顺序不能反过来写成先 max 再 min, 否则冲突时
+        // 会错误地以 widest 为准。
+        let width: CGFloat = max(min(reserved * widthScale, widest), narrowest)
         let room: CGFloat = width - horizontalPadDp
         let shrink: CGFloat = room < text ? room / text : 1
         return Result(widthDp: width, textScale: drawn * shrink)
