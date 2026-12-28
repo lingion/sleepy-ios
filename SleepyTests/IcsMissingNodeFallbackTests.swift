@@ -26,8 +26,10 @@ final class IcsMissingNodeFallbackTests: XCTestCase {
                                   day: 1, startNode: 3, step: 2, startWeek: 1, endWeek: 1, type: 0,
                                   color: "#FF6750A4", id: 0)
         let text = try ScheduleExporter.exportIcsOrThrow(table, [course])
-        let dtstart = try XCTUnwrap(text.components(separatedBy: "\n").first { $0.hasPrefix("DTSTART:") })
-        let dtend = try XCTUnwrap(text.components(separatedBy: "\n").first { $0.hasPrefix("DTEND:") })
+        // 导出已改用 CRLF 换行(RFC 5545), 按 "\n" 切行会在行尾留一个 "\r",
+        // 使 hasSuffix 的时间断言失配; Swift 把 "\r\n" 当一个字符, 按它切。
+        let dtstart = try XCTUnwrap(text.components(separatedBy: "\r\n").first { $0.hasPrefix("DTSTART:") })
+        let dtend = try XCTUnwrap(text.components(separatedBy: "\r\n").first { $0.hasPrefix("DTEND:") })
         XCTAssertTrue(dtstart.hasSuffix("T080000"), "第4节缺失时开始也必须整体退回兜底, got: \(dtstart)")
         XCTAssertTrue(dtend.hasSuffix("T090000"), "第4节缺失时结束必须是兜底 09:00, got: \(dtend)")
         XCTAssertTrue(text.contains("X-SLEEPY-NO-TIME:TRUE"), "兜底时间必须标记, 回导时不得收进节次表")

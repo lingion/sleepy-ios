@@ -31,8 +31,10 @@ final class IcsNodeLookupByNumberTests: XCTestCase {
              {"node":5,"start":"14:00","end":"14:45"}]
             """
         let text = try ScheduleExporter.exportIcsOrThrow(table(timeJson), [course(startNode: 3)])
-        let dtstart = try XCTUnwrap(text.components(separatedBy: "\n").first { $0.hasPrefix("DTSTART:") })
-        let dtend = try XCTUnwrap(text.components(separatedBy: "\n").first { $0.hasPrefix("DTEND:") })
+        // 导出已改用 CRLF 换行(RFC 5545), 按 "\r\n" 切行, 否则行尾留的 "\r" 会让
+        // hasSuffix 的时间断言失配(时间本身是对的)。
+        let dtstart = try XCTUnwrap(text.components(separatedBy: "\r\n").first { $0.hasPrefix("DTSTART:") })
+        let dtend = try XCTUnwrap(text.components(separatedBy: "\r\n").first { $0.hasPrefix("DTEND:") })
         XCTAssertTrue(dtstart.hasSuffix("T100000"), "第3节应取自己的10:00, got: \(dtstart)")
         XCTAssertTrue(dtend.hasSuffix("T104500"), "第3节应取自己的10:45, got: \(dtend)")
         XCTAssertFalse(text.contains("X-SLEEPY-NO-TIME:TRUE"), "第3节作息齐全,不应标兜底")
@@ -46,8 +48,8 @@ final class IcsNodeLookupByNumberTests: XCTestCase {
              {"node":2,"start":"08:55","end":"09:40"}]
             """
         let text = try ScheduleExporter.exportIcsOrThrow(table(timeJson), [course(startNode: 1)])
-        let dtstart = try XCTUnwrap(text.components(separatedBy: "\n").first { $0.hasPrefix("DTSTART:") })
-        let dtend = try XCTUnwrap(text.components(separatedBy: "\n").first { $0.hasPrefix("DTEND:") })
+        let dtstart = try XCTUnwrap(text.components(separatedBy: "\r\n").first { $0.hasPrefix("DTSTART:") })
+        let dtend = try XCTUnwrap(text.components(separatedBy: "\r\n").first { $0.hasPrefix("DTEND:") })
         XCTAssertTrue(dtstart.hasSuffix("T080000"), "第1节应取08:00, 不是第0节的07:00, got: \(dtstart)")
         XCTAssertTrue(dtend.hasSuffix("T084500"), "第1节应取08:45, 不是第0节的07:45, got: \(dtend)")
     }
