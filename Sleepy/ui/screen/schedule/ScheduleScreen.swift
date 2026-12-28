@@ -143,12 +143,6 @@ struct ScheduleScreen: View {
                 EmptyState(onGoImport: onGoImport, onCreateTable: onCreateTable)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-            } else if !hasCourses {
-                // 有表无课: 加课/导入
-                NoCourseState(tableName: state.currentTable?.name ?? "",
-                              onAddCourse: onManualAdd, onImport: onGoImport)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
             } else {
                 ScheduleTopBar(
                     currentWeek: state.selectedWeek,
@@ -194,68 +188,80 @@ struct ScheduleScreen: View {
                     },
                     onOpenWeekJump: { showWeekJumpMenu = true })
 
-                // Segmented Switcher — 用户令 2026-09-23: 切换栏可隐藏(AppPrefs show_view_switcher,
-                // 默认 true)。隐藏只释放这根 Bar 的空间, 不改 viewMode 与启动默认页。
-                // iOS 无 changeBus: 设置页返回后父级重建 → body 重算即生效(AppPrefs.swift:349 同模式)。
-                if AppPrefs.shared.isShowViewSwitcher() {
-                    SegmentedSwitcher(
-                        options: [(ViewMode.full, L10n.format("view_full")),
-                                  (ViewMode.cards, L10n.format("view_cards"))],
-                        selected: viewMode,
-                        onSelect: { viewMode = $0 }, height: 32)
+                // ← 对齐安卓 #566 fix(schedule): 当前课表无课时保留顶栏, 仅主体区换成空态。
+                // 旧结构里 !hasCourses 与"有课"是顶栏的两个平级分支, 顶栏只挂在有课分支下;
+                // 删到最后一门课后顶栏(含撤回/切表/加课入口)整个消失, 无法撤回也无法切表。
+                if !hasCourses {
+                    // 有表无课: 加课/导入
+                    NoCourseState(tableName: state.currentTable?.name ?? "",
+                                  onAddCourse: onManualAdd, onImport: onGoImport)
                         .padding(.horizontal, 16)
-                        // ← #557: 顶栏到切换栏的间距只记一次(顶栏自身不再留底边距),
-                        // 切换栏自身不留顶部留白, 避免和顶栏的间距重复叠加。
-                        .padding(.top, ScheduleHeaderSpacing.sectionGap)
-                }
-
-                // 顶栏(隐藏切换栏时)或切换栏到课表内容的间距, 两种情形数值一致 (#557)。
-                Color.clear.frame(height: ScheduleHeaderSpacing.sectionGap)
-
-                if state.hasPeriodConflict {
-                    PeriodConflictBanner(message: L10n.format("period_conflict_detected_banner", state.periodValidation.errorMessage))
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                }
-
-                // 主体视图 — 原生分页容器切换周次
-                // v1.0.62 B5b: 翻页页数并入调休目标周 ← 原 pagerMaxWeek = state.displayMaxWeek
-                let pagerMaxWeek = max(state.displayMaxWeek, 1)
-                WeekPager(viewModel: viewModel, viewMode: viewMode, pagerMaxWeek: pagerMaxWeek,
-                          displayMode: displayMode, showDate: showDate, visibleDays: visibleDays,
-                          topOverrides: $topOverrides,
-                          onSetTopOverride: setTopOverride(key:courseId:),
-                          rotationSteps: $rotationSteps,
-                          onRotationStep: setRotationStep(key:step:),
-                          rowHeightScale: rowHeightScale,
-                          onRowHeightScaleChange: { rowHeightScale = $0 },
-                          pinchZoomEnabled: AppPrefs.shared.isGridPinchZoom(),
-                          dragEnabled: !showWeekJumpMenu && !showTableSwitcher && !showShareSheet
-                            && selectedCourse == nil && !courseDetailPresented && !floatingOccurrencePresented,
-                          quickAdd: quickAdd, quickAddEnabled: onAddAt != nil,
-                          floatingOccurrencePresented: floatingOccurrencePresented,
-                          onFloatingOccurrenceRequested: onFloatingOccurrenceRequested,
-                          onQuickAdd: { week, day, node, step in
-                              guard let table = state.currentTable else { return }
-                              onAddAt?(table.id, week, day, node, step)
-                           }) { course, page in
-                    let displayDate = state.currentTable.flatMap {
-                        CourseOccurrences.date(startDate: $0.startDate, week: page, day: course.day)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    // Segmented Switcher — 用户令 2026-09-23: 切换栏可隐藏(AppPrefs show_view_switcher,
+                    // 默认 true)。隐藏只释放这根 Bar 的空间, 不改 viewMode 与启动默认页。
+                    // iOS 无 changeBus: 设置页返回后父级重建 → body 重算即生效(AppPrefs.swift:349 同模式)。
+                    if AppPrefs.shared.isShowViewSwitcher() {
+                        SegmentedSwitcher(
+                            options: [(ViewMode.full, L10n.format("view_full")),
+                                      (ViewMode.cards, L10n.format("view_cards"))],
+                            selected: viewMode,
+                            onSelect: { viewMode = $0 }, height: 32)
+                            .padding(.horizontal, 16)
+                            // ← #557: 顶栏到切换栏的间距只记一次(顶栏自身不再留底边距),
+                            // 切换栏自身不留顶部留白, 避免和顶栏的间距重复叠加。
+                            .padding(.top, ScheduleHeaderSpacing.sectionGap)
                     }
-                    if let onCourseDetailRequested {
-                        quickAdd.dismiss()
-                        onCourseDetailRequested(ScheduleCourseDetailRequest(
-                            course: course, allCourses: detailCourses(for: page),
-                            displayDate: displayDate,
-                            table: displayDate.flatMap { state.effectiveTable(on: $0) } ?? state.effectiveCurrentTable))
-                    } else {
-                        selectedCourseWeek = page
-                        selectedCourseDate = displayDate
-                        selectedCourse = course
+
+                    // 顶栏(隐藏切换栏时)或切换栏到课表内容的间距, 两种情形数值一致 (#557)。
+                    Color.clear.frame(height: ScheduleHeaderSpacing.sectionGap)
+
+                    if state.hasPeriodConflict {
+                        PeriodConflictBanner(message: L10n.format("period_conflict_detected_banner", state.periodValidation.errorMessage))
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 8)
                     }
+
+                    // 主体视图 — 原生分页容器切换周次
+                    // v1.0.62 B5b: 翻页页数并入调休目标周 ← 原 pagerMaxWeek = state.displayMaxWeek
+                    let pagerMaxWeek = max(state.displayMaxWeek, 1)
+                    WeekPager(viewModel: viewModel, viewMode: viewMode, pagerMaxWeek: pagerMaxWeek,
+                              displayMode: displayMode, showDate: showDate, visibleDays: visibleDays,
+                              topOverrides: $topOverrides,
+                              onSetTopOverride: setTopOverride(key:courseId:),
+                              rotationSteps: $rotationSteps,
+                              onRotationStep: setRotationStep(key:step:),
+                              rowHeightScale: rowHeightScale,
+                              onRowHeightScaleChange: { rowHeightScale = $0 },
+                              pinchZoomEnabled: AppPrefs.shared.isGridPinchZoom(),
+                              dragEnabled: !showWeekJumpMenu && !showTableSwitcher && !showShareSheet
+                                && selectedCourse == nil && !courseDetailPresented && !floatingOccurrencePresented,
+                              quickAdd: quickAdd, quickAddEnabled: onAddAt != nil,
+                              floatingOccurrencePresented: floatingOccurrencePresented,
+                              onFloatingOccurrenceRequested: onFloatingOccurrenceRequested,
+                              onQuickAdd: { week, day, node, step in
+                                  guard let table = state.currentTable else { return }
+                                  onAddAt?(table.id, week, day, node, step)
+                               }) { course, page in
+                        let displayDate = state.currentTable.flatMap {
+                            CourseOccurrences.date(startDate: $0.startDate, week: page, day: course.day)
+                        }
+                        if let onCourseDetailRequested {
+                            quickAdd.dismiss()
+                            onCourseDetailRequested(ScheduleCourseDetailRequest(
+                                course: course, allCourses: detailCourses(for: page),
+                                displayDate: displayDate,
+                                table: displayDate.flatMap { state.effectiveTable(on: $0) } ?? state.effectiveCurrentTable))
+                        } else {
+                            selectedCourseWeek = page
+                            selectedCourseDate = displayDate
+                            selectedCourse = course
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
