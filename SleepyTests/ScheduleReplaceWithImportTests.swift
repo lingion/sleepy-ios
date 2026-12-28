@@ -134,6 +134,29 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
             courses: [course(0, node: 5)]), "导入课程超出导入作息覆盖的节次时拒绝写入")
     }
 
+    /// ← Android CourseUpdateRepositoryTest.rejectedReplacementLeavesTheTimetableUntouched:
+    /// 没有课程、或课程排到了导入作息覆盖不到的节次, 两种情况都必须在没有发生任何写入的
+    /// 前提下被拒绝 —— 哪怕调用方要求先备份, 校验失败也不能真的多出一张备份表;
+    /// 既然什么都没写, 撤回栈也不该多出一层可撤回的记录。
+    func testRejectedReplacementLeavesTheTimetableUntouchedAndDoesNotCreateABackupOrUndoEntry() throws {
+        let f = try fixture()
+        let beforeTable = try XCTUnwrap(f.repository.getTable(f.target))
+        let beforeCourses = try f.repository.getCourses(f.target)
+        let beforeTableCount = try f.repository.getAllTables().count
+
+        let rejections: [[CourseEntity]] = [[], [course(0, node: 9)]]
+        for courses in rejections {
+            XCTAssertThrowsError(try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
+                courses: courses, backupName: "Before import"))
+        }
+
+        XCTAssertEqual(try f.repository.getTable(f.target), beforeTable, "原课表逐字段原样保留")
+        XCTAssertEqual(try f.repository.getCourses(f.target), beforeCourses, "原课程原样保留")
+        XCTAssertEqual(try f.repository.getAllTables().count, beforeTableCount,
+            "校验失败在写入之前, 哪怕传了 backupName 也不该多出一张备份表")
+        XCTAssertFalse(f.repository.canUndo, "什么都没写入, 撤回栈不该多出一层")
+    }
+
     func testReplaceRebindsExistingSharedPeriodTableWithoutEditingIt() throws {
         let f = try fixture()
         let period = try f.repository.insertPeriodTable(PeriodTableEntity(name: "共享作息", nodesPerDay: 2,
