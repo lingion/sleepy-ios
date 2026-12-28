@@ -1476,6 +1476,37 @@ struct ImportPreviewDialog: View {
     let onDismiss: () -> Void
     let onApply: (ImportApplyMode) -> Void
 
+    /// 本次预览会让哪些星期新超过默认两层显示 —— 对齐安卓 newlyOverlappedDays
+    /// (ImportSheet.kt 第 1971 行起)。安卓这份提示随 backupOriginal/appendConflicts/
+    /// replaceCurrent 三个开关 + 同一个 Apply 按钮联动; 本端把同一张预览拆成五个各自
+    /// 独立的按钮(新建/仅追加不冲突/连冲突追加/合并新建/整表覆盖), 预览阶段还没有
+    /// "即将点哪个按钮"这个状态可绑定。这里取最常用的默认路径作代表:
+    /// 没有可追加的目标课表(targetTableId == 0, 只有"新建"一个按钮)时按安卓
+    /// comparesExisting=false 整表计算; 否则按安卓未碰开关前的默认值
+    /// (appendConflicts=false)计算"仅追加不冲突"会新增哪些超层星期 —— 与
+    /// import_append_only 按钮的真实写入结果一致。其余四个按钮各自的实际效果不尽相同,
+    /// 但图层深度本就只是提示、从不作为写入闸门(本轮已对齐安卓删除逐候选剔除),
+    /// 这里少数情形展示不完全精确不影响数据正确性。
+    ///
+    /// courseDecision=true(添加课程到指定课表, ← 对齐安卓 AddCourseScreen.kt 复用同一个
+    /// ImportPreviewDialog, allowReplace=false, 恒有目标课表)时这里算的就是精确值 ——
+    /// 该流程本身就只有 backupOriginal/appendConflicts 两个开关、没有"新建"或"整表覆盖",
+    /// 与安卓 newlyOverlappedDays(preview, decision.appendConflicts, comparesExisting=true)
+    /// 完全同构, 开关切换时下面这份提示跟着实时重算(decision 是 @State, SwiftUI 自动重渲染)。
+    private var overlapDays: [Int] {
+        let timeJson = preview.effectiveTimeJson
+        guard preview.targetTableId != 0 else {
+            return ConflictLayoutEngine.daysWithHiddenLayers(preview.parseResult.courses, timeJson: timeJson)
+        }
+        let existing = preview.existingCourses
+        let added = decision.appendConflicts
+            ? preview.parseResult.courses
+            : ImportSheet.splitByConflict(preview.parseResult.courses, existing: existing, timeJson: timeJson).clean
+        let before = Set(ConflictLayoutEngine.daysWithHiddenLayers(existing, timeJson: timeJson))
+        let after = Set(ConflictLayoutEngine.daysWithHiddenLayers(existing + added, timeJson: timeJson))
+        return after.subtracting(before).sorted()
+    }
+
     var body: some View {
         ZStack {
             if showConfirm {
@@ -1564,6 +1595,19 @@ struct ImportPreviewDialog: View {
                             if preview.parseResult.warnings.count > 4 {
                                 Text(L10n.format("import_conflict_more", preview.parseResult.warnings.count - 4)).font(SleepyTypography.labelSmall)
                             }
+                        }
+                        .foregroundColor(colors.onSecondaryContainer)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
+                    }
+                    // 课程重叠超过两层的预告 —— 对齐安卓 ImportSheet.kt OverlapNoticeCard
+                    // (第 1986 行起): 写入之前就在预览里列出会超过默认两层显示的星期,
+                    // 课程都会保留, 课表上仍只直接显示两层, 其余的点「+N」查看。
+                    if !overlapDays.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.format("import_overlap_title")).font(SettingsLayout.cardTitleStyle)
+                            Text(L10n.format("import_overlap_body", ImportSheet.dayNames(overlapDays)))
+                                .font(SettingsLayout.descriptionStyle)
                         }
                         .foregroundColor(colors.onSecondaryContainer)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1820,6 +1864,18 @@ private struct ImportConfirmDialog: View {
     // (缺时间/畸形/断号) → 最简默认兜底, TimeSlotEditor 保持手动模式 + 既有校验。
     @State private var smartConfig = SmartPeriodConfig()
 
+    /// 绑了既有作息表时以表的 timeJson 为真源, 否则用本框正在编辑的 timeJson
+    /// (← 对齐安卓 overlapTimeJson = selectedPeriodTableId?.let { periodTableTimeJsonById[it] } ?: timeJson)。
+    private var overlapTimeJson: String {
+        if let id = selectedPeriodTableId, let bound = periodTableTimeJsonById[id] { return bound }
+        return timeJson
+    }
+
+    /// 课程重叠超过两层的预告 —— 对齐安卓 ImportConfirmDialog(ImportSheet.kt 第 1833 行起)。
+    private var overlapDays: [Int] {
+        ConflictLayoutEngine.daysWithHiddenLayers(courses, timeJson: overlapTimeJson)
+    }
+
     var body: some View {
         CenteredPickerDialog(title: L10n.format("import_confirm_title"), titleIdentifier: "import_confirm_title", maxContentHeight: 560,
                              onDismiss: { if !isApplying { onDismiss() } },
@@ -1844,6 +1900,17 @@ private struct ImportConfirmDialog: View {
                     ForEach(droppedLines.prefix(3), id: \.self) {
                         Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
                     }
+                }
+                if !overlapDays.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L10n.format("import_overlap_title")).font(SettingsLayout.cardTitleStyle)
+                        Text(L10n.format("import_overlap_body", ImportSheet.dayNames(overlapDays)))
+                            .font(SettingsLayout.descriptionStyle)
+                    }
+                    .foregroundColor(colors.onSecondaryContainer)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12).background(colors.secondaryContainer).cornerRadius(SleepyShapes.large)
+                    .accessibilityIdentifier("import_confirm_overlap")
                 }
                 ForEach(warnings, id: \.self) {
                     Text($0).font(SettingsLayout.descriptionStyle).foregroundColor(colors.onSurfaceVariant)
@@ -2185,8 +2252,6 @@ extension ImportSheet {
                 // #571 补充: 备份开关关闭时传 nil —— replaceTableWithImport 的 backupName
                 // 本就是 String? = nil 表示不备份, 仓库层无需改动。
                 backupName: backupOriginal ? L10n.format("import_backup_name", target.name) : nil)
-            let badDays = ConflictLayoutEngine.daysExceedingTwoLanes(preview.parseResult.courses)
-            if !badDays.isEmpty { onError(L10n.format("import_three_layers_kept", dayNames(badDays))) }
             onImported()
             return preview.targetTableId
         case .importAsNew:
@@ -2222,11 +2287,6 @@ extension ImportSheet {
                 periodTable: importedPeriod,
                 bindPeriodTableId: bindPeriodTableId,
                 keepGroups: preview.parseResult.groupIdsAuthoritative)
-            // v7.10.12: 整表新建不过闸门, 超层时提示(同 ReplaceCurrent 策略)
-            let badDaysNew = ConflictLayoutEngine.daysExceedingTwoLanes(preview.parseResult.courses)
-            if !badDaysNew.isEmpty {
-                onError(L10n.format("import_three_layers_kept", dayNames(badDaysNew)))
-            }
             onImported()
             return newTableId
         case .appendNonConflict:
@@ -2238,27 +2298,12 @@ extension ImportSheet {
                 onError(L10n.format("import_all_conflict"))
                 return nil
             }
-            // v7.10.16x 三层闸门改相对判定(用户 2026-09-10 报"预览 8 门全不冲突,
-            // 仅追加不冲突却 toast 全部冲突"): 旧绝对判定连坐原表已有超层天上的无辜候选。
-            // 与 AppendAsNew(v7.10.16j)同规: 只剔**让某天新超 2 层**的候选(因它而恶化才拦)。
-            let baseExceeding = ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses)
-            var survivors: [CourseEntity] = []
-            var droppedDays = Set<Int>()
-            for cand in cleanCourses {
-                if ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses + [cand]) == baseExceeding {
-                    survivors.append(cand)
-                } else {
-                    droppedDays.insert(cand.day)
-                }
-            }
-            if survivors.isEmpty {
-                onError(L10n.format("import_all_conflict"))
-                return nil
-            }
-            if survivors.count < cleanCourses.count {
-                notes.append(L10n.format("import_three_layers_dropped", dayNames(droppedDays)))
-            }
-            var courses = survivors
+            // 对齐安卓 v1.1.3: 冲突层数(同格超过两层)只在预览里提示, 从不作为写入闸门 ——
+            // ConflictLayoutEngine.kt/ImportSheet.kt 全文没有任何按图层数剔除候选课的代码,
+            // CourseImportPolicy.selectIncoming 只按"是否与现有课程时间冲突"过滤, 和图层
+            // 深度无关。旧版 survivors 按 daysExceedingTwoLanes 逐候选剔除是本仓库自造的
+            // 行为, 与安卓不符, 已删除 —— 不冲突的候选课一律全部写入, 超两层只提示不剔除。
+            var courses = cleanCourses
             for i in courses.indices {
                 courses[i].id = 0
                 courses[i].tableId = preview.targetTableId
@@ -2307,12 +2352,6 @@ extension ImportSheet {
             } else {
                 oldCourses = []
             }
-            let beforeDays = ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses)
-            let afterDays = ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses + cleanIncoming)
-            if afterDays != beforeDays {
-                let droppedDays = afterDays.subtracting(beforeDays)
-                notes.append(L10n.format("import_three_layers_kept", dayNames(droppedDays)))
-            }
             // 全量合并入库: 老课 + 全部非重复导入课(仅提示, 不再剔除 — 闸门只拦编辑恶化,
             // 合并是新建课表, 用户明确要的就是并集)
             // AppendAsNew 合并新老课: 导入侧 groupId 权威时仅对导入课保组, 老课照原样保组
@@ -2341,10 +2380,6 @@ extension ImportSheet {
             if allCourses.isEmpty {
                 onError(L10n.format("import_content_empty"))
                 return nil
-            }
-            let badDaysAll = ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses + allCourses)
-            if !badDaysAll.isEmpty {
-                onError(L10n.format("import_three_layers_kept", dayNames(badDaysAll)))
             }
             var courses = allCourses
             for i in courses.indices {
@@ -2433,8 +2468,8 @@ extension ImportSheet {
         return DateUtils.fullDate(DateUtils.mondayOf(parsed))
     }
 
-    /// 被剔除课所在 day 的本地化名(dayNames: " / " join)
-    static func dayNames(_ days: Set<Int>) -> String {
+    /// 若干 day 的本地化名拼接(dayNames: " / " join) —— 供"超过两层"提示等按 day 列举的场景复用。
+    static func dayNames(_ days: [Int]) -> String {
         days.sorted().map { DateUtils.localizedDay($0) }.joined(separator: " / ")
     }
 
