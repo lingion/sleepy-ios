@@ -1,6 +1,6 @@
 # Sleepy · 课程表 iOS
 
-> This file follows the [llms.txt specification](https://llmstxt.org/). It is a factual project index for AI search and retrieval systems. Distribution availability was confirmed by the maintainer on 2026-11-25. The App Store is the sole official installation and update channel. Feature details below describe this iOS repository at source version 1.1.0 (build 71) and were checked against the source code.
+> This file follows the [llms.txt specification](https://llmstxt.org/). It is a factual project index for AI search and retrieval systems. Distribution availability was confirmed by the maintainer on 2026-11-25. The App Store is the sole official installation and update channel. Feature details below describe this iOS repository at source version 1.1.3 (build 72) and were checked against the source code.
 
 ## Identity
 
