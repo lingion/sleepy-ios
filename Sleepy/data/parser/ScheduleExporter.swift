@@ -156,6 +156,11 @@ enum ScheduleExporter {
     }
 
     /// ← exportIcs 真身: startDate 无法按 ISO yyyy-MM-dd 解析时抛 ExportError.invalidStartDate
+    /// 字段/事件结构对齐安卓 v1.1.3 #566 重做后的格式: 指定周次(type=3)逐周写单次事件并带
+    /// X-SLEEPY-WEEKS, 固定日期带 X-SLEEPY-FIXED-DATE, 教师/备注恒写 X-SLEEPY-TEACHER/NOTE
+    /// (即使为空, 与安卓逐字节对齐), 节次缺失兜底时间标 X-SLEEPY-NO-TIME。
+    /// 调休展开(transfers)与按日作息(hasDatedBells)为本端扩展, 安卓同样支持 transfers 参数,
+    /// hasDatedBells 为本端"组合作息"功能的附加触发条件。
     static func exportIcsOrThrow(_ table: TimeTableEntity, _ courses: [CourseEntity],
                                  transfers: [HolidayTransferEntry] = [], periodTable: PeriodTableEntity? = nil) throws -> String {
         var lines: [String] = []
@@ -184,148 +189,146 @@ enum ScheduleExporter {
         df.locale = Locale(identifier: "en_US_POSIX")
         df.timeZone = cal.timeZone
         df.dateFormat = "yyyyMMdd"
-        // 学期第一周周一: 本应用再导入时据此还原周号与单双周, 其他日历忽略 X- 字段
-        lines.append("X-SLEEPY-STARTDATE:\(df.string(from: start))")
+        // ← 原版本 写原始 table.startDate(非周一归一值); 周数仍按下面归一的 start 计算,
+        // 两端各自在回导时重新归一周一, 字段值保持与安卓逐字节一致。
+        lines.append("X-SLEEPY-START-DATE:\(table.startDate)")
+        lines.append("X-SLEEPY-MAX-WEEK:\(table.maxWeek)")
 
-        let exported: [CourseEntity]
-        if transfers.isEmpty && !hasDatedBells {
-            exported = courses
-        } else {
-            // Floating clocks in a weekly RRULE cannot vary by date; emit each real occurrence.
-            var days = Set(CourseOccurrences.dates(table: table, transfers: transfers))
-            for key in courses.compactMap(\.fixedDate) {
-                guard let day = CourseOccurrences.parseDate(key) else { throw ExportError.invalidStartDate(key) }
-                days.insert(day)
-            }
-            exported = days.sorted().flatMap { date in
-                CourseOccurrences.coursesForDate(date, startDate: table.startDate, maxWeek: table.maxWeek,
-                    courses: courses, transfers: transfers).map { course in
-                    var course = course
-                    course.fixedDate = HolidayTransferOps.dayKey(date)
-                    return course
-                }
-            }
+        func dateOf(_ week: Int, _ day: Int) -> Date {
+            cal.date(byAdding: .day, value: (week - 1) * 7 + (day - 1), to: start)!
         }
-        // 指定周次课(type=3)的 RRULE 表达不了离散周: 按连续周段拆成多个每周事件,
-        // 再导入时解析器把同一时段的各段合回相同的周次集合。
-        let events = exported.flatMap { course -> [(c: CourseEntity, runSuffix: String)] in
-            guard course.type == 3, course.fixedDate == nil, let weeks = course.explicitWeeks() else {
-                return [(course, "")]
-            }
-            var runs: [(Int, Int)] = []
-            for week in weeks.sorted() {
-                if let last = runs.last, week == last.1 + 1 {
-                    runs[runs.count - 1].1 = week
-                } else {
-                    runs.append((week, week))
-                }
-            }
-            return runs.map { run in
-                var part = course
-                part.type = 0
-                part.startWeek = run.0
-                part.endWeek = run.1
-                part.selectedWeeks = ""
-                return (part, runs.count > 1 ? "-w\(run.0)" : "")
-            }
-        }
-        for (c, runSuffix) in events {
-            // 单双周(type=1 单周/2 双周)按起止周奇偶选第一个实际发生周
-            let firstWeek: Int
-            switch c.type {
-            case 1: firstWeek = c.startWeek % 2 == 1 ? c.startWeek : c.startWeek + 1
-            case 2: firstWeek = c.startWeek % 2 == 0 ? c.startWeek : c.startWeek + 1
-            default: firstWeek = c.startWeek
-            }
-            // 起止周奇偶不符导致无实际发生周时跳过,避免生成错误事件
-            if c.fixedDate == nil && firstWeek > c.endWeek { continue }
 
-            // ← start.plusWeeks(firstWeek-1).plusDays(day-1)
-            let startDate: Date
-            if let fixedDate = c.fixedDate {
-                guard isIsoDateShape(fixedDate), let parsed = isoDate(fixedDate),
-                      CourseOccurrences.parseDate(fixedDate) != nil else { throw ExportError.invalidStartDate(fixedDate) }
-                startDate = parsed
-            } else {
-                startDate = cal.date(byAdding: .day, value: (firstWeek - 1) * 7 + (c.day - 1), to: start)!
-            }
-            let endDate = cal.date(byAdding: .day, value: (c.endWeek - 1) * 7 + (c.day - 1), to: start)!
-
-            // ownTime 课程用自身自定义时间,否则按节次反查
-            // ← 原 isNotBlank(): 纯空白视同缺失, 与 JSON 导出两路同一闸
+        // ← 原版本 nested `event()`: 单个 VEVENT 落盘。hasDatedBells 优先于 own(ReminderBellTimes.bounds
+        // 内部已处理 ownTime/isIrregularTime), 其次本课自定义时间, 否则按节次反查(反查失败兜底 08:00-09:00
+        // 并标 X-SLEEPY-NO-TIME)。TEACHER/NOTE 恒写(即使为空), 与安卓逐字节对齐。
+        func writeEvent(_ c: CourseEntity, date: Date, rrule: String?, uidSuffix: String, extra: [String]) throws {
+            let usesOwnTime = c.ownTime || c.isIrregularTime
+            let own = usesOwnTime && isNotBlank(c.startTime) && isNotBlank(c.endTime)
             let startTime: String
             let endTime: String
-            let usesOwnTime = c.ownTime || c.isIrregularTime
-            if hasDatedBells, let key = c.fixedDate, let period = periodTable {
+            var missing = false
+            if hasDatedBells, let period = periodTable {
+                let key = HolidayTransferOps.dayKey(date)
                 let resolved = period.timeJson(forDateKey: key)
                 let bells = bellCache[resolved] ?? ReminderBellTimes(resolved)
                 bellCache[resolved] = bells
                 let times = bells.bounds(for: c)
-                guard let start = times.start, let end = times.end, end > start else {
+                guard let s = times.start, let e = times.end, e > s else {
                     throw ExportError.invalidPeriodTime(courseName: c.courseName, date: key)
                 }
-                startTime = compactTime(ReminderBellTimes.clockText(start))
-                endTime = compactTime(ReminderBellTimes.clockText(end))
-            } else if usesOwnTime && isNotBlank(c.startTime) && isNotBlank(c.endTime) {
+                startTime = compactTime(ReminderBellTimes.clockText(s))
+                endTime = compactTime(ReminderBellTimes.clockText(e))
+            } else if own {
                 startTime = compactTime(c.startTime)
                 endTime = compactTime(c.endTime)
             } else {
                 let sIdx = c.startNode - 1
                 let eIdx = c.startNode + c.step - 2
-                startTime = (sIdx >= 0 && sIdx < nodeStartTimes.count) ? nodeStartTimes[sIdx].0 : "080000"
-                endTime = (eIdx >= 0 && eIdx < nodeStartTimes.count) ? nodeStartTimes[eIdx].1 : "090000"
+                let s = (sIdx >= 0 && sIdx < nodeStartTimes.count) ? nodeStartTimes[sIdx].0 : nil
+                let e = (eIdx >= 0 && eIdx < nodeStartTimes.count) ? nodeStartTimes[eIdx].1 : nil
+                missing = (s == nil || e == nil)
+                startTime = s ?? "080000"
+                endTime = e ?? "090000"
             }
 
-            let dtStart = "\(df.string(from: startDate))T\(startTime)"
-            let dtEnd = "\(df.string(from: startDate))T\(endTime)"
-
-            let byDay: String?
-            switch c.day {
-            case 1: byDay = "MO"
-            case 2: byDay = "TU"
-            case 3: byDay = "WE"
-            case 4: byDay = "TH"
-            case 5: byDay = "FR"
-            case 6: byDay = "SA"
-            case 7: byDay = "SU"
-            default: byDay = nil
-            }
-
-            // 单双周加 INTERVAL=2 表示隔周重复
-            let interval = (c.type == 1 || c.type == 2) ? ";INTERVAL=2" : ""
-            let until = ";UNTIL=\(df.string(from: endDate))T235959Z"
-
+            let ymd = df.string(from: date)
             lines.append("BEGIN:VEVENT")
-            // ← UID:${c.id}-${c.courseName.hashCode()}@sleepy (hashCode 用稳定 djb2 代理,Kotlin hashCode 不跨语言)
-            let dateSuffix = c.fixedDate.map { "-" + $0 } ?? ""
-            lines.append("UID:\(c.id)-\(stableHash(c.courseName))\(dateSuffix)\(runSuffix)@sleepy")
+            // ← UID:${c.id}-${c.courseName.hashCode()}$uidSuffix@sleepy (hashCode 用稳定 djb2 代理,Kotlin hashCode 不跨语言)
+            lines.append("UID:\(c.id)-\(stableHash(c.courseName))\(uidSuffix)@sleepy")
             // ← ZonedDateTime.now(UTC) 形如 2026-08-24T09:30:00.123Z[TZID 无],剔非数字保留 15 位+"Z"
             let stamp = utcStampCompact()
             lines.append("DTSTAMP:\(stamp)Z")
-            lines.append("DTSTART:\(dtStart)")
-            lines.append("DTEND:\(dtEnd)")
-            if c.fixedDate != nil {
-                // 定日与调休展开事件只有一个自然日，不生成 RRULE。
-            } else if let byDay = byDay {
-                lines.append("RRULE:FREQ=WEEKLY;BYDAY=\(byDay)\(interval)\(until)")
-            } else {
-                lines.append("RRULE:FREQ=WEEKLY\(interval)\(until)")
-            }
+            lines.append("DTSTART:\(ymd)T\(startTime)")
+            lines.append("DTEND:\(ymd)T\(endTime)")
+            if let rrule = rrule { lines.append(rrule) }
             lines.append("SUMMARY:\(escapeIcs(c.courseName))")
             if isNotBlank(c.room) { lines.append("LOCATION:\(escapeIcs(c.room))") }
-            // v7.10.16k 无损闭环: DESCRIPTION 写"第X-Y节"(字面 \n 转义换行, 与 WakeUp 格式一致:
-            // 第X - Y节\n教室\n教师)。旧版只写"老师：X", 导入端读不到节次,
-            // 只能按钟点估算 → 11-13节被估成第1节。
-            // 教室与教师行即使为空也占位, 按行读取的导入端不会把教师读成教室。
+            // DESCRIPTION 布局固定为 节次\n教室\n教师[\n时间], 空项保留空行, 与 WakeUp 按行号读取一致。
             // issue#55: ownTime 卡再追加 "\nHH:mm-HH:mm" 行(导入端按末行恢复 ownTime)。
-            let ownTimeLine = (usesOwnTime && isNotBlank(c.startTime) && isNotBlank(c.endTime))
-                ? "\\n\(c.startTime)-\(c.endTime)" : ""
+            let ownTimeLine = own ? "\\n\(c.startTime)-\(c.endTime)" : ""
             lines.append("DESCRIPTION:第\(c.startNode) - \(c.startNode + c.step - 1)节" +
-                "\\n\(isNotBlank(c.room) ? escapeIcs(c.room) : "")" +
-                "\\n\(isNotBlank(c.teacher) ? escapeIcs(c.teacher) : "")" + ownTimeLine)
-            // 备注走自定义属性, 其他日历忽略, 本应用再导入时还原
-            if isNotBlank(c.note) { lines.append("X-SLEEPY-NOTE:\(escapeIcs(c.note))") }
+                "\\n\(escapeIcs(c.room))\\n\(escapeIcs(c.teacher))" + ownTimeLine)
+            // ← 原版本 X-SLEEPY-TEACHER/NOTE 恒写(即使为空), 不按 isNotBlank 跳过
+            lines.append("X-SLEEPY-TEACHER:\(escapeIcs(c.teacher))")
+            lines.append("X-SLEEPY-NOTE:\(escapeIcs(c.note))")
+            if own { lines.append("X-SLEEPY-OWN-TIME:TRUE") }
+            // 兜底时间不是真实作息, 回导时不得收进节次表
+            if missing { lines.append("X-SLEEPY-NO-TIME:TRUE") }
+            extra.forEach { lines.append($0) }
             lines.append("END:VEVENT")
+        }
+
+        if !transfers.isEmpty || hasDatedBells {
+            // 浮动节次时间走周重复 RRULE 表达不了逐日差异(调休/按日作息) → 逐个实际发生日写单次事件。
+            // 只有本来就指定日期的课带 X-SLEEPY-FIXED-DATE 标记, 其余(含调休挪动的常规课)按
+            // 实际发生日单写, 回导时仍按 (课名,星期,节次,教师,备注) 聚合还原周次区间。
+            var days = Set(CourseOccurrences.dates(table: table, transfers: transfers))
+            for key in courses.compactMap(\.fixedDate) {
+                guard let day = CourseOccurrences.parseDate(key) else { throw ExportError.invalidStartDate(key) }
+                days.insert(day)
+            }
+            for date in days.sorted() {
+                let dateKey = HolidayTransferOps.dayKey(date)
+                let dayCourses = CourseOccurrences.coursesForDate(date, startDate: table.startDate, maxWeek: table.maxWeek,
+                    courses: courses, transfers: transfers)
+                for c in dayCourses {
+                    let extra = c.fixedDate != nil ? ["X-SLEEPY-FIXED-DATE:\(dateKey)"] : []
+                    try writeEvent(c, date: date, rrule: nil, uidSuffix: "-\(dateKey)", extra: extra)
+                }
+            }
+        } else {
+            for c in courses {
+                if let fixed = c.fixedDate {
+                    guard isIsoDateShape(fixed), let parsed = isoDate(fixed),
+                          CourseOccurrences.parseDate(fixed) != nil else { throw ExportError.invalidStartDate(fixed) }
+                    try writeEvent(c, date: parsed, rrule: nil, uidSuffix: "-\(fixed)", extra: ["X-SLEEPY-FIXED-DATE:\(fixed)"])
+                    continue
+                }
+                // 指定周次(type=3): 逐周写单次事件, 用 X-SLEEPY-WEEKS 记下周集合供本应用还原;
+                // RRULE 表达不了离散周, 其他日历应用会忽略 X- 字段但仍能看到每周各自的事件。
+                if c.type == 3, let weeks = c.explicitWeeks()?.sorted() {
+                    let marker = "X-SLEEPY-WEEKS:\(escapeIcs(encodeSelectedWeeks(weeks)))"
+                    for week in weeks {
+                        try writeEvent(c, date: dateOf(week, c.day), rrule: nil, uidSuffix: "-w\(week)", extra: [marker])
+                    }
+                    continue
+                }
+                // 单双周(type=1 单周/2 双周)按起止周奇偶选第一个实际发生周
+                let firstWeek: Int
+                switch c.type {
+                case 1: firstWeek = c.startWeek % 2 == 1 ? c.startWeek : c.startWeek + 1
+                case 2: firstWeek = c.startWeek % 2 == 0 ? c.startWeek : c.startWeek + 1
+                default: firstWeek = c.startWeek
+                }
+                // 起止周奇偶不符导致无实际发生周时跳过,避免生成错误事件
+                if firstWeek > c.endWeek { continue }
+
+                let startDate = dateOf(firstWeek, c.day)
+                let endDate = dateOf(c.endWeek, c.day)
+
+                let byDay: String?
+                switch c.day {
+                case 1: byDay = "MO"
+                case 2: byDay = "TU"
+                case 3: byDay = "WE"
+                case 4: byDay = "TH"
+                case 5: byDay = "FR"
+                case 6: byDay = "SA"
+                case 7: byDay = "SU"
+                default: byDay = nil
+                }
+
+                // 单双周加 INTERVAL=2 表示隔周重复
+                let interval = (c.type == 1 || c.type == 2) ? ";INTERVAL=2" : ""
+                let until = ";UNTIL=\(df.string(from: endDate))T235959Z"
+                let rrule: String
+                if let byDay = byDay {
+                    rrule = "RRULE:FREQ=WEEKLY;BYDAY=\(byDay)\(interval)\(until)"
+                } else {
+                    rrule = "RRULE:FREQ=WEEKLY\(interval)\(until)"
+                }
+                try writeEvent(c, date: startDate, rrule: rrule, uidSuffix: "", extra: [])
+            }
         }
         lines.append("END:VCALENDAR")
         return lines.joined(separator: "\n") + "\n"  // ← appendLine 每行带 \n
