@@ -181,10 +181,10 @@ struct PeriodHeaderSettingsScreen: View {
 
 // MARK: - 预览网格(样式选择)
 
-/// 五种样式的实时预览 — 每张卡 = 选中样式渲染一个 previewSlot(node 12, 08:00-08:45)。
-/// 视觉对齐 Compose HeaderStylePreviews: 卡片宽 = 逐样式实测(threeLineWidthDp/
-/// legacyLineWidthDp, scale=1)+ 46pt 防挤压下限, 高 52pt — "谁的内容更长谁的卡片
-/// 变宽, 禁硬钉宽"; 三行式五卡共享同一 previewFont(字号统一);
+/// 五种样式的实时预览 — 每张卡取网格当前真实列宽/行高/字号(currentGridPreviewMetrics +
+/// metrics.header(当前选中样式)), 五张卡同宽同高同字号; 未选中的样式文字放不下时由
+/// 单元格自身缩字, 选中后才按它自己解出的列宽显示, 渲染用的那一节节次取
+/// metrics.sampleSlot(网格里的最后一节, 节号通常最宽)。
 /// 选中态 primaryContainer, 未选中 surfaceContainer, 圆角 medium。
 private struct HeaderStylePreviews: View {
     @Environment(\.localWakeUpColors) private var colors
@@ -210,8 +210,8 @@ private struct HeaderStylePreviews: View {
     ]
 
     /// 五个样式选项的卡片取网格当前的列宽、行高、字号和圆角, 与网格里的节次卡片一样大;
-    /// 未选中的样式也用这个大小, 文字放不下时由单元格自行缩小, 选中后才按它自己的列宽显示
-    /// ← 原版本 HeaderStylePreviews: metrics.header(spec), 全部样式共用同一列宽, 不再各算各的。
+    /// 未选中的样式也用这个大小, 文字放不下时由单元格自行缩小, 选中后才按它自己的列宽显示;
+    /// 五个样式共用同一次 metrics.header(selectedStyle) 求解结果。
     private var metrics: GridPreviewMetrics { currentGridPreviewMetrics() }
 
     private var column: GridHeaderColumn {
@@ -283,7 +283,7 @@ private struct HeaderStylePreviews: View {
                     .foregroundColor(isSelected ? colors.onPrimaryContainer : colors.onSurfaceVariant)
             }
             .padding(6)
-            // ← 原版本 Column.width(tileContentWidth): 全部样式方块同宽, 不再各算各的。
+            // 五个样式方块同宽(tileContentWidth), 与里面的节次卡片宽度各自独立。
             .frame(width: tileContentWidth)
             .background(isSelected ? colors.primaryContainer : colors.surfaceContainer)
             .cornerRadius(SleepyShapes.medium)
