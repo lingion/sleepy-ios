@@ -216,7 +216,8 @@ struct JwImportFlow: View {
     var onActiveImportChanged: ((Bool) -> Void)? = nil
     // 下滑关闭尝试外抛回调 (当处于有进度态 interactiveDismissDisabled(true) 触发)
     var onDismissAttempt: (() -> Void)? = nil
-    var targetTableId: Int64? = nil
+    // 入口给出初始目标；恢复草稿时改成草稿原来的目标课表，因此是视图状态。
+    @State var targetTableId: Int64? = nil
     var newTableOnly = false
     var updateExistingCourses = false
     var updateRepository: ScheduleRepository? = nil
