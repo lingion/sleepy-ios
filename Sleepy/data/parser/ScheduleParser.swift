@@ -41,6 +41,20 @@ enum ScheduleParser {
         var periodTable: ParsedPeriodTable? = nil
         var importSourceJson: String = ""
         var jwSchoolSourceJson: String = ""
+        /// 输入没写、由解析端填了占位值的字段; 新建课表照用占位值, 覆盖已有课表时沿用原值。
+        /// ← 对齐安卓 ScheduleParser.ParseResult.undeclared / TableField。
+        var undeclared: Set<TableField> = []
+    }
+
+    enum TableField { case name, startDate, maxWeek }
+
+    /// 通用判定: 名称/开学日期留空就是没声明。sleepy-v1(SleepyNativeParser)额外判定
+    /// 总周数, 走自己的 undeclared 计算, 不复用这个辅助函数。
+    static func undeclaredFields(name: String?, startDate: String?) -> Set<TableField> {
+        var result: Set<TableField> = []
+        if (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { result.insert(.name) }
+        if (startDate ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { result.insert(.startDate) }
+        return result
     }
 
     /// P 区块 / tableInfo 收割产物: sourceId = 导出时的 period_tables.id(恢复共享关系的键; 0 = 无既有表可指)
@@ -512,10 +526,13 @@ enum ScheduleParser {
               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw ParseError("JSON 解析失败")
         }
-        let name = root["name"] as? String ?? "导入的课表"
-        let startDate = ((root["startDate"] as? String)
+        // 覆盖已有课表时, 没声明的字段要沿用原课表, 所以在套占位值之前先记下原始声明。
+        let rawName = root["name"] as? String
+        let name = rawName ?? "导入的课表"
+        let rawStartDate = ((root["startDate"] as? String)
             ?? ((root["tableInfo"] as? [String: Any])?["startDate"] as? String))
-            .map(normalizeFullWidth) ?? todayString()
+            .map(normalizeFullWidth)
+        let startDate = rawStartDate ?? todayString()
 
         let courses: [CourseEntity]
         if let courseDetailJsonStr = root["courseDetailJson"] as? String {
@@ -536,7 +553,9 @@ enum ScheduleParser {
 
         // 节次时间表: Sleepy 自家导出把 timeJson 放在 tableInfo.time — 往返保真
         // v1.0.56 T10: 同时收割独立作息表(混合导入自动建表+绑定)
-        return wakeUpResult(root: root, name: name, startDate: startDate, courses: courses)
+        var result = wakeUpResult(root: root, name: name, startDate: startDate, courses: courses)
+        result.undeclared = undeclaredFields(name: rawName, startDate: rawStartDate)
+        return result
     }
 
     /// ← JsonPrimitive.intOrNull: 数字或数字串→Int, 否则 nil(键缺失与非法值都 nil)
@@ -565,8 +584,11 @@ enum ScheduleParser {
               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw ParseError("JSON 解析失败")
         }
-        let name = root["name"] as? String ?? "导入的课表"
-        let startDate = (root["startDate"] as? String).map(normalizeFullWidth) ?? todayString()
+        // 覆盖已有课表时, 没声明的字段要沿用原课表, 所以在套占位值之前先记下原始声明。
+        let rawName = root["name"] as? String
+        let name = rawName ?? "导入的课表"
+        let rawStartDate = (root["startDate"] as? String).map(normalizeFullWidth)
+        let startDate = rawStartDate ?? todayString()
         // v1.0.56 T11: 纯作息 JSON(只有 tableInfo.timeList, 无 courses)是合法形态 —
         // 空课程 + periodTable 非空 → 导入端 T9 纯作息路径只建作息表
         let arr: [[String: Any]]
@@ -610,7 +632,9 @@ enum ScheduleParser {
 
         // 节次时间表: tableInfo.time(Sleepy 导出) / timeList(WakeUp 原生)
         // v1.0.56 T10: 同时收割独立作息表(混合导入自动建表+绑定)
-        return wakeUpResult(root: root, name: name, startDate: startDate, courses: courses)
+        var result = wakeUpResult(root: root, name: name, startDate: startDate, courses: courses)
+        result.undeclared = undeclaredFields(name: rawName, startDate: rawStartDate)
+        return result
     }
 
     private static func wakeUpResult(root: [String: Any], name: String, startDate: String,
@@ -809,6 +833,9 @@ enum ScheduleParser {
         if events.isEmpty {
             var empty = ParseResult(tableName: tableName, startDate: todayString(), courses: [])
             empty.droppedLines = dropped
+            // 没有事件就没有锚点, 这里的开学日期只是占位的今天, 不是真的算出来的,
+            // 与下面"周次以 anchor 起算"那条不同, 要算未声明。
+            empty.undeclared = calendarName.isEmpty ? [.name, .startDate] : [.startDate]
             return empty
         }
 
@@ -928,6 +955,10 @@ enum ScheduleParser {
             timeMap.isEmpty ? 0 : (timeMap.keys.max() ?? 0)
         )
         result.droppedLines += dropped
+        // ← 对齐安卓 undeclaredFields(calendarName, anchor.toString()): 周次是以 anchor
+        //   起算的, 开学日期不能换成原课表的值, 所以 ICS 的开学日期永远算"已声明";
+        //   只有日历没写标题时, 名称才算未声明。
+        result.undeclared = calendarName.isEmpty ? [.name] : []
         return result
     }
 
@@ -1372,6 +1403,9 @@ enum ScheduleParser {
             nodeTimes.isEmpty ? 0 : (nodeTimes.keys.max() ?? 0)
         )
         result.droppedLines += dropped + timeBlockDropped
+        // 纯文本制表符/空格格式没有名称和日期这两列, 永远算未声明, 覆盖已有课表时
+        // 必须沿用原课表的名称和开学日期, 不能写成这里的占位文案和今天的日期。
+        result.undeclared = [.name, .startDate]
         return result
     }
 
@@ -1618,6 +1652,8 @@ enum ScheduleParser {
             nodeTimes.isEmpty ? 0 : (nodeTimes.keys.max() ?? 0)
         )
         result.droppedLines += dropped
+        // CSV 没有名称和日期这两列, 永远算未声明。
+        result.undeclared = [.name, .startDate]
         return result
     }
 
@@ -1775,6 +1811,8 @@ enum ScheduleParser {
         // v7.10.16k: 课程到达节次无损上报(HTML 表头路径本身不携带作息)
         var result = lossless("导入的 HTML 课表", todayString(), courses, "", 0)
         result.droppedLines += dropped
+        // HTML 表格没有名称和日期, 永远算未声明。
+        result.undeclared = [.name, .startDate]
         return result
     }
 
