@@ -122,4 +122,22 @@ final class GridHeaderColumnTests: XCTestCase {
                                "\(layout): 收窄栏宽系数后, 解出的列宽应该跟着变小")
         }
     }
+
+    // MARK: - 预留宽度不读 centerTime, 始终按连字符轴线几何算(与安卓同一处不传 centerTime 一致)
+
+    func testCenterTimeColumnWidthNeverNarrowerThanDashAxisGeometryAtDefaultScales() {
+        let slots = makeSlots()
+        let scale: CGFloat = 1
+        let contentHeightDp = gridHeaderContentHeight(
+            slots: slots, slotWeights: Array(repeating: 1, count: slots.count), rowHeight: 56, scale: scale)
+        let column = gridHeaderColumn(
+            slots: slots, layout: "legacy", style: "arabic", hangingUnits: 0, showX: false,
+            hideTime: false, centerTime: true, scale: scale, systemFontScale: 1,
+            contentHeightDp: contentHeightDp, totalWidthDp: 1000, fontScale: 1, widthScale: 1)
+        // 按连字符轴线几何量出的宽度(centerTime=false, 即 reservedWidthAt 应该用的那个值)。
+        let dashAxisWidth = legacyTimeWidthDp(slots: slots, headerStyle: "arabic", scale: scale, showX: false,
+                                               hideTime: false, centerTime: false, textScale: 1, hiddenTimeMinWidth: 0)
+        XCTAssertGreaterThanOrEqual(column.size.width, dashAxisWidth - 0.5,
+            "时间居中、字号与栏宽都是 1 时, 列宽不该比连字符轴线量出的宽度还窄")
+    }
 }

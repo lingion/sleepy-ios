@@ -197,8 +197,11 @@ func periodHeaderColumnSize(
                                      hangingUnits: hangingUnits, showX: showX,
                                      targetLabelSp: PeriodHeaderAdaptiveFont.MAX_LABEL_SP * textScale)
         }
+        // 预留宽度(reservedWidthAt)不读 centerTime, 始终按连字符轴线几何算, 与安卓同一处
+        // 不传 centerTime(取默认值 false)一致 —— 时间居中只影响实际绘制(drawnWidthAt)的宽度,
+        // 不改变三行布局按最大字号投影那种"预留"语义的几何假设。
         return legacyTimeWidthDp(slots: slots, headerStyle: headerStyle, scale: scale, showX: showX,
-                                  hideTime: hideTime, centerTime: centerTime, textScale: textScale,
+                                  hideTime: hideTime, centerTime: false, textScale: textScale,
                                   hiddenTimeMinWidth: 0)
     }
     return PeriodHeaderColumnSize(width: result.widthDp, textScale: result.textScale)
