@@ -54,6 +54,20 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
         TimeTableEntity(name: name, startDate: startDate, maxWeek: 20, nodesPerDay: 1, timeJson: timeJson)
     }
 
+    /// 撤回必须完整还原三张表, 不是只有课表名或课程名对得上。
+    private struct FullSnapshot: Equatable {
+        let tables: [TimeTableEntity]
+        let courses: [CourseEntity]
+        let periods: [PeriodTableEntity]
+    }
+
+    private func fullSnapshot(_ f: Fixture) throws -> FullSnapshot {
+        FullSnapshot(
+            tables: try f.repository.getAllTables().sorted { $0.id < $1.id },
+            courses: try f.database.courseDao.getAllCourses().sorted { $0.id < $1.id },
+            periods: try f.repository.getAllPeriodTables().sorted { $0.id < $1.id })
+    }
+
     func testReplaceSwapsFieldsAndCoursesButKeepsIdColorAndReminder() throws {
         let f = try fixture()
         let before = try XCTUnwrap(f.repository.getTable(f.target))
@@ -180,8 +194,8 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
             JwSchoolInfo(sortKey: "Q", name: "示例大学", url: "https://jw.example.edu.cn"))
         authorized.jwSchoolSourceVerified = true
         try f.repository.updateTable(authorized)
-        let originalName = try XCTUnwrap(f.repository.getTable(f.target)).name
         let originalCourseNames = try f.repository.getCourses(f.target).map(\.courseName)
+        let before = try fullSnapshot(f)
         try f.repository.replaceTableWithImport(f.target, imported: importedTable(),
             courses: [course(0, name: "新课")], backupName: "备份名")
         XCTAssertEqual(try f.repository.getCourses(f.target).map(\.courseName), ["新课"])
@@ -195,9 +209,47 @@ final class ScheduleReplaceWithImportTests: XCTestCase {
         XCTAssertFalse(backup.jwSchoolSourceVerified)
 
         XCTAssertTrue(try f.repository.restoreLastSnapshot())
-        XCTAssertEqual(try f.repository.getTable(f.target)?.name, originalName)
-        XCTAssertEqual(try f.repository.getCourses(f.target).map(\.courseName), originalCourseNames)
+        // ← 撤回必须完整还原 time_tables/courses/period_tables 三张表,
+        //   不能只比课表名或课程名对得上; 备份表也要随撤回一起消失。
+        XCTAssertEqual(try fullSnapshot(f), before, "撤回后三张表必须逐行逐字段还原")
         XCTAssertNil(try f.repository.getAllTables().first { $0.name == "备份名" }, "撤回连备份表一起撤销")
+    }
+
+    /// 覆盖时没有指定已有作息表, 传入一张全新作息表并绑定; 撤回必须连同
+    /// 这张新插入的作息表一起撤销, 三张表恢复到覆盖之前的原样。
+    func testUndoOfReplaceThatCreatedANewPeriodTableRestoresFullState() throws {
+        let f = try fixture()
+        let before = try fullSnapshot(f)
+        let newPeriod = PeriodTableEntity(name: "新作息", nodesPerDay: 1,
+            timeJson: #"[{"node":1,"start":"09:00","end":"09:45"}]"#)
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0, name: "新课")],
+            periodTable: newPeriod)
+        let after = try XCTUnwrap(f.repository.getTable(f.target))
+        XCTAssertNotNil(after.periodTableId)
+        XCTAssertEqual(try f.repository.getAllPeriodTables().count, 1)
+
+        XCTAssertTrue(try f.repository.restoreLastSnapshot())
+        XCTAssertEqual(try fullSnapshot(f), before, "撤回必须连同新插入的作息表一起撤销")
+    }
+
+    /// 覆盖时改绑到一张已存在的共享作息表(而不是新建); 撤回必须把目标课表的
+    /// 绑定、课程与那张共享作息表本身全部还原到覆盖之前, 共享作息表不能
+    /// 被就地改写也不能被撤回连带删除(它在覆盖前就已存在于库里)。
+    func testUndoOfReplaceThatRebindsAnExistingSharedPeriodTableRestoresFullState() throws {
+        let f = try fixture()
+        let sharedPeriod = try f.repository.insertPeriodTable(PeriodTableEntity(name: "共享作息", nodesPerDay: 2,
+            timeJson: #"[{"node":1,"start":"08:00","end":"08:45"},{"node":2,"start":"09:00","end":"09:45"}]"#))
+        Sleepy.UndoManager.shared.clear()
+        let before = try fullSnapshot(f)
+        try f.repository.replaceTableWithImport(f.target, imported: importedTable(), courses: [course(0, name: "新课", node: 1)],
+            bindPeriodTableId: sharedPeriod)
+        let after = try XCTUnwrap(f.repository.getTable(f.target))
+        XCTAssertEqual(after.periodTableId, sharedPeriod)
+        XCTAssertEqual(try f.repository.getAllPeriodTables().count, 1, "改绑不新建作息表")
+
+        XCTAssertTrue(try f.repository.restoreLastSnapshot())
+        XCTAssertEqual(try fullSnapshot(f), before,
+            "撤回必须把目标课表的绑定、课程与共享作息表本身全部还原")
     }
 
     func testReplaceFiresOnDataChangedExactlyOnce() throws {
