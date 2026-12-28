@@ -45,6 +45,28 @@ final class JwCatalogueTests: XCTestCase {
         XCTAssertFalse(list[0].name.isEmpty)
     }
 
+    /// App 只打包 schools.json.lzma；改了 schools.json 却没重新压缩时，新学校不会出现在应用里。
+    func testPackedCatalogueMatchesPlainSource() throws {
+        let plainURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sleepy/resources/schools.json")
+        guard let plain = try? Data(contentsOf: plainURL) else {
+            throw XCTSkip("源文件不在盘: \(plainURL.path)")
+        }
+        let bundle = Bundle(for: JwImportViewModel.self)
+        let packed = try XCTUnwrap(
+            BundledAssetLoader.loadText(name: "schools", ext: "json", bundles: [.main, bundle]))
+        let expected = try XCTUnwrap(JSONSerialization.jsonObject(with: plain) as? NSArray)
+        let actual = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(packed.utf8)) as? NSArray)
+        XCTAssertTrue(expected.isEqual(actual), "schools.json 已改动，请重新生成 schools.json.lzma")
+    }
+
+    func testNanningNormalUsesUnifiedLoginEntry() throws {
+        let school = try XCTUnwrap(entryOf(try loadSchools(), "南宁师范大学"))
+        XCTAssertEqual(school.url, "https://sso.nnnu.edu.cn/login?service=http://jw.nnnu.edu.cn/sso.jsp")
+    }
+
     func testOnlyEntriesWithUrlAreImportable() throws {
         // #500 目录已剔除无 URL 条目，所有保留条目均带有效 URL。
         let all = try loadSchools()
