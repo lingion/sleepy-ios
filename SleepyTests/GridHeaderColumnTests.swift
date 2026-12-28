@@ -89,7 +89,12 @@ final class GridHeaderColumnTests: XCTestCase {
                                 textScale: column.size.textScale, hiddenTimeMinWidth: 0)
                             XCTAssertLessThanOrEqual(drawnWidth, column.size.width + 1.0, desc)
                         }
-                        XCTAssertGreaterThanOrEqual(column.size.width, PeriodHeaderColumnSizing.minWidthDp * scale - 0.5, desc)
+                        // 安卓 solve() 里 46(MIN_WIDTH_DP) 只是默认列宽下限, 之后还要乘 widthScale;
+                        // widthScale < 1 时列宽下限会跟着等比收窄(本例 size.width 即 widthScale)。
+                        let widthFloor = size.width >= 1
+                            ? PeriodHeaderColumnSizing.minWidthDp * scale
+                            : PeriodHeaderColumnSizing.minWidthDp * scale * size.width
+                        XCTAssertGreaterThanOrEqual(column.size.width, widthFloor - 0.5, desc)
                         XCTAssertGreaterThan(column.size.textScale, 0, desc)
                     }
                 }
