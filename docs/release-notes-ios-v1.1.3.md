@@ -87,7 +87,7 @@ Opening a timetable file from Files, Mail, or another app now asks whether to st
 ## Verification
 
 - Tests: 3343 unit cases, 12 skipped, 0 failures (Xcode 26.3, iOS Simulator, online CI).
-- IPA: unsigned Release build `Sleepy-1.1.3-72.ipa`; SHA-256 `<IPA_SHA256>`. The App Store / TestFlight build is signed and uploaded separately from the same code state.
+- IPA: unsigned Release build `Sleepy-1.1.3-72.ipa`; SHA-256 `09d61852ff5de43b15ef7cbb96033c808b95e3d7459404a83046b10436867cb7`. The App Store / TestFlight build is signed and uploaded separately from the same code state.
 - Build: version 1.1.3, build 72.
 
 ---
@@ -181,5 +181,5 @@ Opening a timetable file from Files, Mail, or another app now asks whether to st
 ## 验证
 
 - 测试：3343 项单元用例，跳过 12 项，0 失败（Xcode 26.3，iOS 模拟器，线上 CI）。
-- IPA：无签名 Release 构建 `Sleepy-1.1.3-72.ipa`，SHA-256 为 `<IPA_SHA256>`。App Store / TestFlight 构建为同一代码状态的签名包，另行上传。
+- IPA：无签名 Release 构建 `Sleepy-1.1.3-72.ipa`，SHA-256 为 `09d61852ff5de43b15ef7cbb96033c808b95e3d7459404a83046b10436867cb7`。App Store / TestFlight 构建为同一代码状态的签名包，另行上传。
 - 构建：版本 1.1.3，构建号 72。
