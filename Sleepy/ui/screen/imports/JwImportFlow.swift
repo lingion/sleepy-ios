@@ -1668,6 +1668,19 @@ struct JwImportFlow: View {
         let periodTimeRows = periodTables.map { ($0.id, $0.timeJson) }
         let effectiveRows = TimeTableUtils.effectiveRowsForConfirm(
             manualRows: configRows, bindId: configBindPeriodTableId, tables: periodTimeRows)
+        // ← 对齐安卓 JwImportConfigureStage.kt:213-219 的 missingNode 校验, 排在
+        // emptyRows/invalidRows 之前: 课程用到的节次在 effectiveRows 里没有作息时,
+        // 页内就近提示, 不要等落库交给 CourseImportPolicy.requirePeriodCoverage 把
+        // 这条提示包成「解析失败」。rebase 只改 startWeek/endWeek/type(见
+        // jw1064Weeks), 不动 startNode/endNode/startTime/endTime, 所以这里用平移前
+        // 的 parsedCourses 换算节次覆盖, 与安卓用平移后的 confirmedCourses 结果相同,
+        // 且不用把下方的日期平移提前、不改变其余错误提示的先后。
+        let missingNodeCourses = JwImportViewModel.toCourseEntities(
+            parsedCourses, tableId: 0, defaultColor: "#FF6750A4")
+        if let missing = TimeTableUtils.firstMissingCourseNode(courses: missingNodeCourses, rows: effectiveRows) {
+            confirmError = L10n.format("slot_time_required", missing)
+            return
+        }
         // ← 对齐安卓 JwImportConfigureStage.kt 的 emptyRows/invalidRows 校验, 现收敛进
         // TimeTableUtils 的两个纯函数(可单测, 与 8378aef 放宽的草稿解码对应的写入前把关)。
         if let node = TimeTableUtils.firstEmptySlotNode(effectiveRows) {
