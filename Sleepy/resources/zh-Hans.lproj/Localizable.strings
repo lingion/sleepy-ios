@@ -199,6 +199,7 @@
 "export_saved_to" = "已生成 %1$@";
 "export_copied_hint" = "已调起分享面板";
 "export_failed" = "导出失败，请重试";
+"export_link_too_large" = "课表过大，超出链接容量，请改用文件分享";
 "mine_stat_tables" = "课表数";
 "mine_stat_courses" = "课程数";
 "mine_stat_period_tables" = "作息表数";

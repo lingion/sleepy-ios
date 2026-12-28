@@ -16,6 +16,14 @@ struct ShareScheduleSheet: View {
 
     @State private var shareSheet: SharePayload? = nil
     @State private var showExportError = false
+    // ← 对齐安卓 #566 ExportSource: 绑定独立作息表时各格式都按当天生效的作息导出,
+    // 与「我的-导出」页同一基准(不含 forDateKey, 维持本文件既有"导出走原始基准时钟"的口径)。
+    @State private var linkTooLarge = false
+
+    private var effectiveTable: TimeTableEntity { table.hydratedWith(periodTable) }
+    private var periodExport: SleepyNativeExporter.PeriodTableExport? {
+        periodTable.map { .init(id: $0.id, name: $0.name, nodesPerDay: $0.nodesPerDay, timeJson: $0.timeJson) }
+    }
 
     var body: some View {
         ContentFittingSheet {
@@ -34,21 +42,29 @@ struct ShareScheduleSheet: View {
                                 maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
                                 timeJson: table.timeJson, courses: courses)
                             shareSheet = SharePayload(text: link, subject: table.name, url: nil)
-                        } catch { showExportError = true }
+                        } catch {
+                            // ← 对齐安卓 #566: 课表超出链接容量时提示改用文件分享, 不与其它失败共用泛化文案。
+                            if ExportLinkFailure.messageKey(for: error) == "export_link_too_large" {
+                                linkTooLarge = true
+                            } else {
+                                showExportError = true
+                            }
+                        }
                     }
                     .accessibilityIdentifier("share_format_web_link")
                     ShareRowDivider()
-                    // 原生分享按 Android 1.0.67 用可粘贴的带标记文本。
+                    // ← 对齐安卓 #566: 原生格式条目改为与「我的-导出」页一致的 .sleepy 文件导出
+                    // (之前只分享可粘贴文本, 写文件失败也没有任何提示)。
                     ShareRow(icon: "star",
                              title: L10n.format("export_native_title"),
                              subtitle: L10n.format("export_native_subtitle")) {
-                        shareSheet = SharePayload(
-                            text: SleepyNativeExporter.exportShareText(
-                                tableName: table.name, startDate: table.startDate,
-                                maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
-                                timeJson: table.timeJson, courses: courses, importSourceJson: table.importSourceJson,
-                                                       jwSchoolSourceJson: table.jwSchoolSourceJson),
-                            subject: table.name, url: nil)
+                        exportFile(ext: "sleepy", mime: "text/plain", content: SleepyNativeExporter.exportFile(
+                            tableName: effectiveTable.name, startDate: effectiveTable.startDate,
+                            maxWeek: effectiveTable.maxWeek, nodesPerDay: effectiveTable.nodesPerDay,
+                            timeJson: effectiveTable.timeJson, courses: courses,
+                            // issue#40 §6: 绑定了独立时间节次表时携带 P 区块(共享关系可往返)
+                            periodTable: periodExport,
+                            importSourceJson: table.importSourceJson, jwSchoolSourceJson: table.jwSchoolSourceJson))
                     }
                     .accessibilityIdentifier("share_format_native")
                     ShareRowDivider()
@@ -57,11 +73,13 @@ struct ShareScheduleSheet: View {
                              subtitle: L10n.format("export_share_subtitle")) {
                         // 分享文本与原生行使用相同的可粘贴格式。
                         //   (原版本 v1.0.61 弹层从不提供 WakeUp URL 编码 JSON 这一格式)
+                        // ← 对齐安卓 #566: 补上绑定作息表的水合, 与导出页分享文本口径一致。
                         shareSheet = SharePayload(
                             text: SleepyNativeExporter.exportShareText(
-                                tableName: table.name, startDate: table.startDate,
-                                maxWeek: table.maxWeek, nodesPerDay: table.nodesPerDay,
-                                timeJson: table.timeJson, courses: courses, importSourceJson: table.importSourceJson,
+                                tableName: effectiveTable.name, startDate: effectiveTable.startDate,
+                                maxWeek: effectiveTable.maxWeek, nodesPerDay: effectiveTable.nodesPerDay,
+                                timeJson: effectiveTable.timeJson, courses: courses,
+                                periodTable: periodExport, importSourceJson: table.importSourceJson,
                                                        jwSchoolSourceJson: table.jwSchoolSourceJson),
                             subject: table.name, url: nil)
                     }
@@ -70,8 +88,9 @@ struct ShareScheduleSheet: View {
                     ShareRow(icon: "curlybraces",
                              title: L10n.format("export_json_title"),
                              subtitle: L10n.format("export_json_subtitle")) {
+                        // ← 对齐安卓 #566: JSON 导出同样改用水合后的当前作息。
                         exportFile(ext: "json", mime: "application/json",
-                                   content: ScheduleExporter.exportWakeUpJson(table, courses))
+                                   content: ScheduleExporter.exportWakeUpJson(effectiveTable, courses))
                     }
                     .accessibilityIdentifier("share_format_json")
                     ShareRowDivider()
@@ -93,6 +112,9 @@ struct ShareScheduleSheet: View {
         .alert(L10n.t("export_failed"), isPresented: $showExportError) {
             Button(L10n.t("ok"), role: .cancel) {}
         }
+        .alert(L10n.t("export_link_too_large"), isPresented: $linkTooLarge) {
+            Button(L10n.t("ok"), role: .cancel) {}
+        }
         .sheet(item: $shareSheet) { item in
             SharePayloadSheet(text: item.text, subject: item.subject, url: item.url)
                 .onAppear {
@@ -109,6 +131,15 @@ struct ShareScheduleSheet: View {
             try Data(content.utf8).write(to: url)
             shareSheet = SharePayload(text: nil, subject: table.name, url: url)
         } catch { showExportError = true }
+    }
+}
+
+/// 分享/导出链接失败归类 — 对齐安卓 #566: 课表压缩后超出链接容量有专属文案(改用文件分享),
+/// 其余异常一律走通用导出失败文案; 抽成纯函数以便单测, 不依赖 SwiftUI 渲染。
+enum ExportLinkFailure {
+    static func messageKey(for error: Error) -> String {
+        if case SleepyShareLinkCodecError.payloadTooLarge = error { return "export_link_too_large" }
+        return "export_failed"
     }
 }
 

@@ -286,6 +286,7 @@
 "export_copied_hint" = "已叫起分享面板";
 "export_course_count" = "%1$d 門課程";
 "export_failed" = "匯出失敗，請重試";
+"export_link_too_large" = "課表過大，超出連結容量，請改用檔案分享";
 "export_ics_subtitle" = "標準 iCalendar 格式，可匯入系統日曆 / Google / Apple Calendar";
 "export_ics_title" = "ICS 日曆";
 "export_json_subtitle" = "課表與課程資訊，可被 WakeUp 課表等同類 App 直接匯入；不含別名、分組和顏色模式";

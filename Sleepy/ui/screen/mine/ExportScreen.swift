@@ -131,7 +131,8 @@ struct ExportScreen: View {
                                             shareSheet = ShareItem(text: link, subject: effective.name, url: nil)
                                             snackMessage = L10n.format("export_copied_hint")
                                         } catch {
-                                            snackMessage = L10n.format("export_failed")
+                                            // ← 对齐安卓 #566: 课表超出链接容量时提示改用文件分享, 不与其它失败共用泛化文案。
+                                            snackMessage = L10n.format(ExportLinkFailure.messageKey(for: error))
                                         }
                                     }
                                     SettingsRowDivider()
