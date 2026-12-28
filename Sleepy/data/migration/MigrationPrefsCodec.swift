@@ -325,12 +325,29 @@ enum MigrationPrefsFileMap {
     ]
     static let PERSISTED_STATE: [String] = []   // iOS 端当前无独立持久态; 预留给未来扩展
 
+    /// 只在导入时识别、iOS 自己从不导出的文件名 —— 安卓 TodayWidgetAppearanceStore 的真实
+    /// SharedPreferences 文件名(逐小组件实例的外观 + 与设备无关的 custom_bg_colors 色板)。
+    /// iOS 导出的外观文件固定叫 widget_appearance(保持与 1.1.0 双向兼容, 见 revert
+    /// 74cffd3), 不会产出这个名字; 但导入安卓包时要认得它, 否则这份文件要么被
+    /// decodeRemote 的白名单滤掉, 要么在本地导入时落进一个无用的 UserDefaults 域。
+    /// 具体键形兼容与取舍见 RuntimeMigrationPrefsStore.validate/prepareApply。
+    static let WIDGETS_IMPORT_ONLY: [String] = ["widget_today_appearance"]
+
     static func files(of: MigrationModule) -> [String] {
         switch `of` {
         case .PREFERENCES: return PREFERENCES
         case .WIDGETS: return WIDGETS
         case .PERSISTED_STATE: return PERSISTED_STATE
         default: return []
+        }
+    }
+
+    /// 导入时允许识别的文件名集合 —— 导出清单(files(of:)) 并入只读导入的名字。
+    /// decodeRemote 的白名单用这个, files(of:)/export 流程不变。
+    static func importableFiles(of: MigrationModule) -> [String] {
+        switch `of` {
+        case .WIDGETS: return WIDGETS + WIDGETS_IMPORT_ONLY
+        default: return files(of: `of`)
         }
     }
 }

@@ -254,4 +254,96 @@ final class WidgetBackupProductionTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: fileURL(name)), broken, name)
         }
     }
+
+    // MARK: - 安卓 widget_today_appearance 真实文件(逐小组件实例键 + 与设备无关的
+    // custom_bg_colors)导入: 不得失败, 逐实例键一律忽略, 本机已有逐 kind 外观不变,
+    // custom_bg_colors 并入本机自选色列表 (覆盖/合并两种导入模式都要成立)。
+
+    func testAndroidTodayAppearanceEnvelopeRestoresSafelyUnderOverwrite() throws {
+        try assertAndroidTodayAppearanceEnvelopeRestoresSafely(mode: .OVERWRITE)
+    }
+
+    func testAndroidTodayAppearanceEnvelopeRestoresSafelyUnderMerge() throws {
+        try assertAndroidTodayAppearanceEnvelopeRestoresSafely(mode: .MERGE)
+    }
+
+    private func assertAndroidTodayAppearanceEnvelopeRestoresSafely(
+        mode: MigrationExecutor.ImportMode, line: UInt = #line
+    ) throws {
+        let database = try AppDatabase.inMemory()
+        // 本机已有的逐 kind 外观 + 自选色板 —— 安卓包必须原样保留, 不能清空或覆盖。
+        WidgetAppearanceStore.write(kind, WidgetAppearance(opacity: 55, backgroundColorHex: "#E3EDF7"))
+        WidgetAppearanceStore.addCustomColor("#112233")
+        let incomingTable = MigrationDatabaseCodec.TimeTableRow(id: 1, name: "安卓课表",
+            startDate: "2026-11-02", timeJson: "[]", createdAt: 1)
+        // 安卓 TodayWidgetAppearance.kt 的真实键形状(与 iOS 的 kind 粒度完全不对应):
+        // 纯数字键 = opacity, course_marker_<编号>, remaining_capsule_<编号>,
+        // bg_color_<编号>, 外加与设备无关的 custom_bg_colors 色板。
+        let bytes = try package(["widget_today_appearance": .init(entries: [
+            "12": .init(type: .INT, number: 80),
+            "course_marker_12": .init(type: .BOOL, bool: true),
+            "remaining_capsule_12": .init(type: .BOOL, bool: false),
+            "bg_color_12": .init(type: .STRING, string: "#141619"),
+            "custom_bg_colors": .init(type: .STRING, string: "#AABBCC,#112233"),
+        ])], database: .init(timeTables: [incomingTable]))
+
+        let report = try restore(bytes, database, mode: mode)
+
+        XCTAssertTrue(report.appliedModules.contains(.DATABASE), line: line)
+        XCTAssertTrue(try database.timeTableDao.getAll().contains { $0.name == "安卓课表" },
+                      "课表必须进库", line: line)
+        XCTAssertEqual(WidgetAppearanceStore.read(kind),
+                       WidgetAppearance(opacity: 55, backgroundColorHex: "#E3EDF7"),
+                       "逐小组件实例键必须被忽略, 本机已有的逐 kind 外观不变", line: line)
+        XCTAssertEqual(Set(WidgetAppearanceStore.readCustomColors()), Set(["#112233", "#AABBCC"]),
+                       "custom_bg_colors 与设备无关, 并入本机自选色列表并去重", line: line)
+        // bg_color_12 不能被误判成 iOS 的 bg_<kind>, 写出幻影 kind。
+        let file = try JSONDecoder().decode(WidgetAppearanceFile.self,
+            from: Data(contentsOf: fileURL("widget_appearance")))
+        XCTAssertNil(file.kinds["color_12"], "bg_color_<编号> 不得被误判成 bg_<kind>", line: line)
+    }
+
+    func testAndroidTodayAppearanceEnvelopeSurvivesRemoteRestore() throws {
+        let database = try AppDatabase.inMemory()
+        WidgetAppearanceStore.addCustomColor("#112233")
+        let bytes = try package(["widget_today_appearance": .init(entries: [
+            "7": .init(type: .INT, number: 60),
+            "custom_bg_colors": .init(type: .STRING, string: "#AABBCC"),
+        ])])
+
+        let prepared = try MigrationPreparedArchive.decodeRemote(bytes)
+        XCTAssertEqual(prepared.preferences[.WIDGETS]?.files.keys.sorted(), ["widget_today_appearance"],
+                       "远端恢复的白名单必须认得安卓的真实文件名, 不能把它当平台专属文件滤掉")
+
+        _ = try MigrationExecutor.apply(prepared, mode: .MERGE, prefsStore: RuntimeMigrationPrefsStore(),
+            courseDao: database.courseDao, timeTableDao: database.timeTableDao,
+            periodTableDao: database.periodTableDao, importDraftDao: database.importDraftDao,
+            dbQueue: database.dbQueue)
+        XCTAssertEqual(Set(WidgetAppearanceStore.readCustomColors()), Set(["#112233", "#AABBCC"]))
+    }
+
+    func testAndroidCustomColorsWithUnparsableFormatIsIgnoredWithoutError() throws {
+        let database = try AppDatabase.inMemory()
+        WidgetAppearanceStore.addCustomColor("#112233")
+        let bytes = try package(["widget_today_appearance": .init(entries: [
+            "custom_bg_colors": .init(type: .STRING, string: "not,a,color,list")])])
+
+        XCTAssertNoThrow(try restore(bytes, database, mode: .MERGE))
+        XCTAssertEqual(WidgetAppearanceStore.readCustomColors(), ["#112233"],
+                       "解析不出合法颜色的 custom_bg_colors 整份忽略, 不动本机色板")
+    }
+
+    func testLegacyWidgetAppearanceFileNameStillRestoresAppearance() throws {
+        // 对齐 1.1.0: 协议键名固定是 widget_appearance (revert 74cffd3), 双向兼容。
+        let database = try AppDatabase.inMemory()
+        let bytes = try package(["widget_appearance": .init(entries: [
+            "opacity_" + kind: .init(type: .INT, number: 70),
+            "bg_" + kind: .init(type: .STRING, string: "#141619")])])
+
+        try restore(bytes, database)
+
+        let restored = WidgetAppearanceStore.read(kind)
+        XCTAssertEqual(restored.opacity, 70)
+        XCTAssertEqual(restored.backgroundColorHex, "#141619")
+    }
 }
