@@ -231,6 +231,18 @@ enum ImportFormatKey: String, Identifiable, CaseIterable {
     }
 }
 
+/// 草稿列表与教务导入是同一页面上的两个 .sheet; 用户点「恢复」时前一个还在收起动画里,
+/// 同一帧内再挂后一个 SwiftUI 可能直接吞掉, 点「恢复」后什么都不出现。
+/// 改为先记下待恢复的草稿编号关闭列表, 等列表 sheet 的 onDismiss 真正触发(收起动画
+/// 走完)后再取出编号弹教务导入页; 直接关掉列表时没有记录, 不弹出任何页面。
+enum DraftRestoreHandoff {
+    /// 取出 [pending] 的值并清空, 不论是否有值; 可单测的小纯函数, 不依赖 SwiftUI。
+    static func take(_ pending: inout String?) -> String? {
+        defer { pending = nil }
+        return pending
+    }
+}
+
 struct ImportSheet: View {
     @Environment(\.localWakeUpColors) private var colors
     @Environment(\.sleepyUIStyle) private var style
@@ -253,6 +265,9 @@ struct ImportSheet: View {
     @State private var consumedInitialImport = false
     @State private var jwPresentation: JwImportPresentation? = nil
     @State private var showDrafts = false
+    /// 待恢复的草稿编号 — showDrafts 关闭动画走完(onDismiss)后才弹教务导入页,
+    /// 避免与列表 sheet 的收起同帧抢着挂载下一个 sheet。见 DraftRestoreHandoff。
+    @State private var pendingRestoreDraftId: String? = nil
     @State private var jwActiveImport = false
     @State private var jwReturn = JwImportReturnState(origin: .importMethods)
     @State private var textExpanded = false
@@ -655,12 +670,15 @@ struct ImportSheet: View {
         // 草稿入口: 添加课表页/添加课程页返回栏右上角, 没有草稿时也显示(← 对齐安卓 #575)。
         // 恢复复用与「教务直连」入口同一套 jwPresentation 呈现 — 成功写入后自动关闭本页、
         // 取消或保留草稿仍停留, 行为与直接教务导入一致, 不需要另一套退出语义。
-        .sheet(isPresented: $showDrafts) {
+        .sheet(isPresented: $showDrafts, onDismiss: {
+            guard let draftId = DraftRestoreHandoff.take(&pendingRestoreDraftId) else { return }
+            jwPresentation = JwImportPresentation(draftId: draftId)
+        }) {
             ImportDraftSheet(
                 drafts: drafts,
                 onRestore: { draftId in
+                    pendingRestoreDraftId = draftId
                     showDrafts = false
-                    jwPresentation = JwImportPresentation(draftId: draftId)
                 },
                 onDelete: { onDeleteDraft($0) }
             )
