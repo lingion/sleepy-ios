@@ -1212,7 +1212,12 @@ private struct TableSwitcherSheet: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        CenteredPickerDialog(title: L10n.format("schedule_switch_table"), onDismiss: onDismiss) {
+        // ← 对齐安卓 #574: 选中即切换, 底部补一个「取消」按钮, 避免空按钮区留白
+        //   (两种主题弹窗共用同一按钮, 保证弹窗等高)。
+        CenteredPickerDialog(title: L10n.format("schedule_switch_table"), onDismiss: onDismiss,
+                             footer: AnyView(
+            DialogActionButtons(confirmText: L10n.t("cancel"), onConfirm: onDismiss)
+        )) {
                 VStack(spacing: 4) {
                     ForEach(tables) { table in
                         let isCurrent = table.id == selectedTableId
@@ -1230,8 +1235,10 @@ private struct TableSwitcherSheet: View {
                                         .foregroundColor(colors.primary)
                                 }
                             }
-                            .padding(.vertical, 10)
-                            .padding(.horizontal, 8)
+                            // ← 对齐安卓 #574: 垂直内距 10 改 12、水平内距 8 改 12, 补最小触控高 48dp。
+                            .padding(.vertical, 12)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 48)
                             .background(isCurrent ? colors.primaryContainer : colors.surfaceContainer)
                             .cornerRadius(SleepyShapes.small)
                         }

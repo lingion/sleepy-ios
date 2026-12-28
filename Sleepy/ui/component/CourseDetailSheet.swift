@@ -145,7 +145,8 @@ struct SheetHeader: View {
             .accessibilityIdentifier(closeIdentifier)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 16)
+        // ← 对齐安卓 #574 SleepySheetTitle: 顶部内距由 16 改 0, 上方留白改由弹层自身的
+        //   拖动条区域承担(ContentFittingSheet 已有 top=24, 不再双重叠加)。
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)

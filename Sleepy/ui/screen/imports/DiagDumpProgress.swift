@@ -87,7 +87,8 @@ struct DiagDumpProgressCard: View {
                 .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.medium)

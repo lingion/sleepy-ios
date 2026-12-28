@@ -134,7 +134,7 @@ private struct StatsCard: View {
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("mine_stat_period_tables")
         }
-        .padding(.vertical, 16)   // ← v1.1.0 卡 padding vertical=md 16
+        .padding(.vertical, 12)
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
         .background(colors.surfaceContainer)
@@ -187,11 +187,11 @@ private struct SettingsItem: View {
         Button(action: onClick) {
             HStack(spacing: 16) {
                 if uiStyle == .classic {
-                    AndroidSettingsIcon(name: icon, size: 20)
+                    AndroidSettingsIcon(name: icon, size: 18)
                         .foregroundColor(colors.onPrimaryContainer)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 28, height: 28)
                         .background(colors.primaryContainer)
-                        .cornerRadius(SleepyShapes.medium)
+                        .cornerRadius(SleepyShapes.small)
                         .accessibilityIdentifier("mine-entry-icon")
                 } else {
                     AndroidSettingsIcon(name: icon, size: 22)

@@ -196,7 +196,9 @@ struct DisplaySettingsGroup<Content: View>: View {
     }
 }
 
-// ← SettingsFooter: 轻量页脚说明(classic 水平 16 垂直 8 内距, 12sp, onSurfaceVariant)。
+// ← SettingsFooter: 轻量页脚说明(classic 水平 16 内距, 12sp, onSurfaceVariant)。
+//   对齐安卓 #574: 上下各 8 改只留顶部 8, 与下一个元素的间距交给外层容器自己的
+//   行距承担, 不再双重叠加。
 struct SettingsFooter: View {
     @Environment(\.localWakeUpColors) private var colors
     let text: String
@@ -209,7 +211,7 @@ struct SettingsFooter: View {
             .foregroundColor(colors.onSurfaceVariant)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, SettingsLayout.cardInset)
-            .padding(.vertical, 8)
+            .padding(.top, SettingsLayout.headerGap)
     }
 }
 
@@ -304,12 +306,15 @@ struct SettingsCard<Content: View>: View {
 
     var body: some View {
         // ← v1.1.0 AccordionHeader: 只有 header 可点切换, 内容不继承点击
-        //   (header padding 水平 16 垂直 8, min 48; chevron 24 随展开旋转)。
+        //   (header padding 水平 16, min 48; chevron 24 随展开旋转)。
+        //   对齐安卓 #574: 标题文字自带垂直 8 内距, 外层 Row 上下内距 8 改 2
+        //   (默认字号下 min 48 的夹制结果不变, 大字号/无障碍缩放时更准确)。
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: SettingsLayout.headerGap) {
                 Text(title)
                     .font(SettingsLayout.itemStyle)
                     .foregroundColor(colors.onSurface)
+                    .padding(.vertical, 8)
                 Spacer()
                 // 箭头随展开旋转, 与内容动画同拍
                 // ← AccordionChevron animateFloatAsState(if (expanded) 180f else 0f) 24dp
@@ -318,7 +323,7 @@ struct SettingsCard<Content: View>: View {
                     .rotationEffect(.degrees(expanded ? 180 : 0))
             }
             .padding(.horizontal, SettingsLayout.cardInset)
-            .padding(.vertical, 8)
+            .padding(.vertical, 2)
             .frame(minHeight: 48)
             .contentShape(Rectangle())
             .onTapGesture { onToggle() }
@@ -635,14 +640,16 @@ struct SettingToggleRow: View {
 // ← AboutScreen.kt InfoCard; v7.10.18 提到 SettingsCards.swift 共享, LicenseScreen 也用。
 struct InfoCard<Content: View>: View {
     @Environment(\.localWakeUpColors) private var colors
-    var inset: CGFloat = SettingsLayout.cardInset
+    var horizontalInset: CGFloat = SettingsLayout.cardInset
+    var verticalInset: CGFloat = SettingsLayout.rowInset
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content()
         }
-        .padding(inset)
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, verticalInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)

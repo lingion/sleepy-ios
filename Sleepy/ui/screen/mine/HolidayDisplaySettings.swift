@@ -9,10 +9,9 @@ struct HolidayDisplaySettings: View {
     @State private var style = AppPrefs.shared.getHolidayStyle()
     private let prefs = AppPrefs.shared
 
-    // ← v1.1.0 HolidayDisplaySettings 是 DisplaySettingsGroup(richContent=true) 内容体,
-    //   不自带卡壳(外层折叠卡/分组供面); 读写语义与控件逐项不变。
+    // 不自带卡壳 — 外层折叠卡(SettingsCard)已经供面, 这里再套一层会卡中卡。
     var body: some View {
-        DisplaySettingsGroup(richContent: true) {
+        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             SettingToggleRow(label: L10n.format("settings_holiday_holiday"),
                              subtitle: L10n.format("settings_holiday_holiday_sub"), checked: holidayGrey,
                              showTopSeparator: false) {

@@ -33,7 +33,8 @@ struct PendingPolicyBanner: View {
                         .font(SleepyTypography.labelLarge)
                         .foregroundColor(colors.primary)
                         .padding(.horizontal, style == .classic ? 12 : 0)
-                        .padding(.vertical, style == .classic ? 6 : 0)
+                        // ← 对齐安卓 #574 GlassTextButton(contentPadding): 经典样式垂直内距 6 改 8。
+                        .padding(.vertical, style == .classic ? 8 : 0)
                         .frame(minHeight: style == .classic ? 48 : nil)
                 }
                 .sleepyPlatformButtonStyle()

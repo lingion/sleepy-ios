@@ -2125,7 +2125,8 @@ struct JwParserWarningCard: View {
             }
             .foregroundColor(colors.onErrorContainer)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .background(colors.errorContainer)
             .cornerRadius(SleepyShapes.large)
             .accessibilityIdentifier("jw_parser_warning")
@@ -2497,7 +2498,8 @@ struct JwImportReportDialog: View {
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: SleepyShapes.large)
                         .fill(colors.surfaceVariant))
                 if let exportDiagnostics = onExportDiagnostics {

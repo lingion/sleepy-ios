@@ -378,7 +378,7 @@ struct JwWebViewLoginScreen: View {
                 // ← 原版本 JwImportGlassCaptureBar 的 HintCard: 玻璃主题下只剩抓取按钮,
                 // 丢了登录后该导航到哪个页面的提示文案(classic 风格一直都有), 用户在玻璃
                 // 主题下不知道下一步该干什么。补回同样两行文案, 跟随按钮一起拖动停靠。
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.format(diagnosticOnly ? "jw_diag_capture_hint" : "jw_after_login"))
                         .font(SettingsLayout.descriptionStyle)
                         .foregroundColor(colors.onSurfaceVariant)
@@ -387,12 +387,12 @@ struct JwWebViewLoginScreen: View {
                         .foregroundColor(colors.onSurface)
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.vertical, 8)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
                 .accessibilityIdentifier("jw_glass_capture_hint")
 
                 Button(action: capture) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         AndroidSettingsIcon(name: .checkCircle, size: 22)
                         Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                     }
@@ -599,7 +599,7 @@ struct JwWebViewLoginScreen: View {
     // CaptureBar
     private var captureBar: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.format(diagnosticOnly ? "jw_diag_capture_hint" : "jw_after_login"))
                     .font(SettingsLayout.descriptionStyle)
                     .foregroundColor(colors.onSurfaceVariant)
@@ -609,7 +609,7 @@ struct JwWebViewLoginScreen: View {
             }
             Spacer()
             Button(action: capture) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     AndroidSettingsIcon(name: .checkCircle, size: 24)   // ← 原 CheckCircle 默认 24dp
                     Text(L10n.format(diagnosticOnly ? "jw_diag_capture" : "jw_import_page"))
                 }
@@ -628,7 +628,8 @@ struct JwWebViewLoginScreen: View {
             .tint(webViewCoordinator == nil ? colors.onSurface.opacity(SleepyTheme.Alpha.disabledContainer) : colors.primary)
             .disabled(webViewCoordinator == nil)   // ← 原 enabled = webViewRef != null
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .background(colors.surface)
     }
 

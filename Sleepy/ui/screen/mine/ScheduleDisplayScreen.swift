@@ -33,7 +33,7 @@ struct ScheduleDisplayContent: View {
 
     var body: some View {
         // ← v1.1.0 ALL/生产顺序: gridScale → weekScale → cornerRatio → conflict
-        VStack(spacing: 8) {
+        VStack(spacing: SettingsLayout.cardGap) {
             if section == .all || section == .grid {
             DisplaySlider(
                 label: L10n.t("settings_pill_scale"), value: $gridScale,
@@ -80,7 +80,7 @@ struct ScheduleDisplayContent: View {
                     .font(SleepyTypography.labelMedium)
                     .foregroundColor(colors.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 8)
+                    .padding(.top, SettingsLayout.descriptionGap)
             }
             conflictStylePicker
             conflictStyleSlider
@@ -226,9 +226,9 @@ struct ScheduleDisplayScreen: View {
                             SettingsCard(title: L10n.format("settings_conflict_style"),
                                          expanded: expandedSections.contains("conflict"),
                                          onToggle: { toggleSection("conflict") }) {
-                                DisplaySettingsGroup(richContent: true) {
-                                    ScheduleDisplayContent(section: .conflict)
-                                }
+                                // SettingsCard 的展开内容已经自带卡面内距和背景色,
+                                // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡。
+                                ScheduleDisplayContent(section: .conflict)
                             }
                             SettingsCard(title: L10n.format("settings_appearance_holidays"),
                                          expanded: expandedSections.contains("holiday"),
@@ -485,7 +485,9 @@ struct WeekDisplaySettings: View {
     private let prefs = AppPrefs.shared
 
     var body: some View {
-        DisplaySettingsGroup(richContent: true) {
+        // SettingsCard(settings_start_view_full)已经给展开内容垫了卡面内距和背景,
+        // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡。
+        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             ScheduleDisplayContent(section: .week)
             SettingToggleRow(label: L10n.format("settings_week_two_column"),
                              checked: twoColumn, showTopSeparator: false) {
@@ -524,7 +526,9 @@ struct GridDisplaySettings: View {
     private func refreshWidgets() { WidgetCenter.shared.reloadAllTimelines() }
 
     var body: some View {
-        DisplaySettingsGroup(richContent: true) {
+        // SettingsCard(settings_start_view_cards)已经给展开内容垫了卡面内距和背景,
+        // 这里不再套 DisplaySettingsGroup 的那一层卡, 避免卡中卡。
+        VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
             ScheduleDisplayContent(section: .grid)
             VStack(alignment: .leading, spacing: SettingsLayout.controlGap) {
                 Text(L10n.format("settings_grid_sub_info"))

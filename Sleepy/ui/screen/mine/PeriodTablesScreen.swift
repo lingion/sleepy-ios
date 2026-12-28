@@ -73,7 +73,8 @@ struct PeriodTablesScreen: View {
     private func row(_ pt: PeriodTableEntity) -> some View {
         let bound = courseTables.filter { $0.periodTableId == pt.id }.count
         return HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
+            // ← 对齐安卓 #574: 组内行距 2 改 descriptionGap(4)。
+            VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                 Text(pt.name)
                     .font(SettingsLayout.contentNameStyle)
                     .foregroundColor(colors.onSurface)
@@ -110,7 +111,9 @@ struct PeriodTablesScreen: View {
             .accessibilityIdentifier("period_table_copy_\(pt.id)")
             // v1.0.56 T7: 删除键在编辑页底部, 行内只留 编辑+复制
         }
-        .padding(16)
+        // ← 对齐安卓 #574: 卡内内距从四边 16 改水平 16/垂直 12(rowInset)。
+        .padding(.horizontal, SettingsLayout.cardInset)
+        .padding(.vertical, SettingsLayout.rowInset)
         .background(colors.surfaceContainer)
         .cornerRadius(SleepyShapes.large)
     }

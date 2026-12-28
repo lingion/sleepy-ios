@@ -161,7 +161,8 @@ struct GeneralSettingsScreen: View {
                         }
                         SettingsSection(title: L10n.format("settings_editing")) {
                             UndoDepthSettingsRow()
-                                .padding(SettingsLayout.cardInset)
+                                .padding(.horizontal, SettingsLayout.cardInset)
+                                .padding(.vertical, SettingsLayout.rowInset)
                                 .background(colors.surfaceContainer)
                                 .cornerRadius(SleepyShapes.large)
                         }
@@ -616,9 +617,11 @@ private struct MigrationSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.cardGap) {
+            // ← 对齐安卓 #574: 说明行补一层 cardInset(16) 的水平内距, 与下方分组卡再拉开一级缩进。
             Text(L10n.format("settings_migration_sub"))
                 .font(SettingsLayout.descriptionStyle)
                 .foregroundColor(colors.onSurfaceVariant)
+                .padding(.horizontal, SettingsLayout.cardInset)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if uiStyle == .liquidGlass {
                 // ← glasmio: SettingsGroupedList 两 SettingsListRow(首行无线),

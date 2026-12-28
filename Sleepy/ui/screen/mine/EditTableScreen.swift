@@ -192,7 +192,7 @@ struct EditTableScreen: View {
                             withAnimation(SleepyMotionPolicy(reduceMotion: reduceMotion).defaultSpatial) { timeSlotsExpanded.toggle() }
                         } label: {
                             HStack {
-                                VStack(alignment: .leading, spacing: 0) {   // ← 原 Column 默认无间距
+                                VStack(alignment: .leading, spacing: SettingsLayout.descriptionGap) {
                                     Text(L10n.format("edit_table_time_slots"))
                                         .font(SettingsLayout.itemStyle)
                                         .foregroundColor(colors.onSurface)
