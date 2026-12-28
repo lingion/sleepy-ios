@@ -1065,6 +1065,7 @@
 
 // Android v1.0.63 THU course-page navigation and recovery.
 "jw_nav_hint_thu" = "導航到選課系統「整體課表」頁，選好學期後點「匯入此頁」";
+"jw_nav_hint_studip" = "請在個人課表選擇學期。課程按授課期間每週匯入，請核對隔週課程和停課日期。";
 "jw_err_thu_course_page" = "尚未偵測到清華大學「整體課表」的課程腳本。請登入選課系統、開啟「整體課表」、選好學期後再點「匯入此頁」";
 
 // Android v1.0.63 — explicit-target course imports.

@@ -182,6 +182,10 @@ enum JwProtocol {
     static let TYPE_WHUT = "whut"
     static let TYPE_SG_ASSET = "sg_asset"
     static let TYPE_JW_HOME = "jw_home"
+    /// Banner 个人课表。学校入口归属和登录后导入分别验证。
+    static let TYPE_BANNER = "banner"
+    /// Stud.IP 个人课表。学校入口归属和登录后导入分别验证。
+    static let TYPE_STUDIP = "studip"
     static let TYPE_CLASSIC_EAMS = "classic_eams"
     static let TYPE_KUST = "kust"
     static let TYPE_NUIT = "nuit"
@@ -393,6 +397,8 @@ enum JwProtocol {
         case TYPE_WHUT: return "武汉理工大学"
         case TYPE_SG_ASSET: return "拾光适配脚本"
         case TYPE_JW_HOME: return "教务主页"
+        case TYPE_BANNER: return "Ellucian Banner 自助服务（美/加高校）"
+        case TYPE_STUDIP: return "Stud.IP (德语区高校)"
         case TYPE_LOGIN: return "特殊登录（v1 暂不支持）"
         case TYPE_HELP: return "如何选择教务类型"
         case TYPE_MAINTAIN: return "维护中"
@@ -418,6 +424,8 @@ enum JwProtocol {
         case TYPE_EAMS5: return "eams5"
         case TYPE_CLASSIC_EAMS, TYPE_KUST, TYPE_NUIT: return "other"
         case TYPE_SEU, TYPE_ZJU, TYPE_USTC, TYPE_SCU, TYPE_NEU, TYPE_WHUT: return "other"
+        case TYPE_BANNER: return "other"
+        case TYPE_STUDIP: return "other"
         case TYPE_SG_ASSET: return "other"
         case TYPE_BJTU: return "other"
         case TYPE_YETHAN: return "other"
