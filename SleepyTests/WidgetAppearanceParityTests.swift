@@ -565,6 +565,39 @@ final class WidgetAppearanceParityTests: XCTestCase {
         }
     }
 
+    /// 节次多到只能画色条时没有课名可看, 背景变透明后色条必须还在。
+    @available(iOS 16.0, *)
+    @MainActor
+    func testWeekGridColorBandsIgnoreCourseFillAlpha() throws {
+        let sample = WidgetGallerySampleData.make()
+        var week = sample.week
+        week.themeMode = "light"
+        week.themeKey = ThemePresets.KEY_DEFAULT
+        // 补一门第 15-16 节的课, 中号小组件每节高度低于 9pt, 进入色带档
+        let late = CourseEntity(groupId: "color-band-late", tableId: -1, courseName: "Late", room: "",
+                                day: 1, startNode: 15, step: 2, startWeek: 1, endWeek: 16,
+                                color: "#D9B7EA", colorMode: 2, id: 9001)
+        let monday = week.days[0]
+        week.days[0] = DayData(date: monday.date, dayOfWeek: monday.dayOfWeek,
+                               courses: monday.courses + [late], timeJson: monday.timeJson)
+        let now = sample.today.date.addingTimeInterval(7 * 3600)
+        let prefs = AppPrefs.shared
+        let previous = prefs.isWidgetColorless()
+        defer { prefs.setWidgetColorless(previous) }
+        prefs.setWidgetColorless(true)
+        let band = rgba(UIColor(baseScheme().secondaryContainer)).prefix(3).map { Int(($0 * 255).rounded()) }
+        func bandPixels(_ appearance: WidgetAppearance?) throws -> Int {
+            try opaquePixelCount(WeekGridWidgetEntryView(entry: .init(date: now, data: week))
+                .environment(\.sleepyWidgetAppearanceOverride, appearance), now: now, matching: band)
+        }
+        let original = try bandPixels(nil)
+        XCTAssertGreaterThan(original, 200, "未设置外观时应有色条")
+        for opacity in [100, 50, 0] {
+            XCTAssertEqual(try bandPixels(WidgetAppearance(opacity: opacity)), original, accuracy: original / 20,
+                           "背景 \(opacity)% 时色条保持原色")
+        }
+    }
+
     @available(iOS 16.0, *)
     @MainActor
     private func opaquePixelCount<Content: View>(_ content: Content, now: Date,

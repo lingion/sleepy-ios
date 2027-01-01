@@ -379,10 +379,11 @@ private struct WeekGridBody: View {
                                     Group {
                                         // ← drawCourse(isDark, unifiedCourseBg, ...): 课程卡取色
                                         // 全用主题原值 (isDark/secondaryContainer 不随外观),
-                                        // 只有卡底透明度跟随外观。
+                                        // 只有卡底透明度跟随外观; 色带档没有文字和小色标,
+                                        // 色条是唯一的课程信息, 不随背景变透明。
                                         if ctx.colorBandMode {
                                             WeekGridColorBandColumn(dayData: dayData, ctx: ctx,
-                                                                    scheme: courseScheme, colorless: colorless,
+                                                                    scheme: base, colorless: colorless,
                                                                     allCourses: allCourses)
                                         } else {
                                             WeekGridDayColumn(dayData: dayData, ctx: ctx,
