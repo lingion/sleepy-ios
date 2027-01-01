@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// Canvas text is positioned by baseline; keep that geometry when using SwiftUI Text.
 struct WidgetBaselineText: View {
@@ -109,6 +110,158 @@ struct WidgetMetaLine: View {
     private var lineHeight: CGFloat { uiFont.lineHeight }
 }
 
+// MARK: - 课程色块统一取色与绘制
+
+/// 所有课程色块共用一处取色, 避免各视图对系统渲染模式各写一套分支。
+struct WidgetCoursePaint {
+    /// 色块底色 (已含固有 alpha; 灰显等叠加透明度由绘制端传入)
+    let fill: UIColor
+    let text: Color
+    /// true = 用全彩图片绘制, 透明/着色主屏下仍保留原色
+    let keepsColorWhenAccented: Bool
+
+    /// 全彩图片修饰符从 iOS 18 起才有, 旧编译器也没有这个符号
+    static var systemSupportsFullColorImage: Bool {
+#if compiler(>=6.0)
+        if #available(iOS 18.0, *) { return true }
+#endif
+        return false
+    }
+
+    @MainActor
+    static func resolve(course: CourseEntity, groupRows: [CourseEntity], scheme: WidgetScheme,
+                        colorless: Bool,
+                        supportsFullColorImage: Bool = WidgetCoursePaint.systemSupportsFullColorImage
+    ) -> WidgetCoursePaint {
+        let rows = groupRows.isEmpty ? [course] : groupRows
+        let persistedHue = CourseHueStore.hueFor(groupId: course.groupId)
+        if scheme.renderingMode == .fullColor {
+            let color = CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
+                course, groupRows: rows, isDark: scheme.isDark,
+                neutralColor: scheme.secondaryContainer, colorless: colorless,
+                persistedHue: persistedHue)
+            return WidgetCoursePaint(
+                fill: UIColor(color),
+                text: CourseColorUtil.textColorOn(bg: color, isDark: scheme.isDark,
+                                                  onSurface: scheme.onSurface),
+                keepsColorWhenAccented: false)
+        }
+        if scheme.renderingMode == .accented && supportsFullColorImage && !colorless {
+            // accented 下文字一律被系统染白, 所以固定取深色档, 不够深再压暗
+            let color = CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
+                course, groupRows: rows, isDark: true,
+                neutralColor: .gray, colorless: false, persistedHue: persistedHue)
+            return WidgetCoursePaint(fill: darkenedForWhiteText(UIColor(color)),
+                                     text: scheme.onSurface, keepsColorWhenAccented: true)
+        }
+        // 系统会把内容染成单色, 只剩 alpha 能区分课程
+        let alpha = CourseColorUtil.glassAlphaWithGroupRows(
+            course, groupRows: rows, colorless: colorless, persistedHue: persistedHue)
+        return WidgetCoursePaint(fill: UIColor(red: 1, green: 1, blue: 1, alpha: CGFloat(alpha)),
+                                 text: scheme.onSurface, keepsColorWhenAccented: false)
+    }
+
+    /// 逐步压暗到与白字对比度不低于 4.5; 结果不透明, 对比度不受壁纸影响
+    private static func darkenedForWhiteText(_ color: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        r = min(max(r, 0), 1)
+        g = min(max(g, 0), 1)
+        b = min(max(b, 0), 1)
+        func linear(_ v: CGFloat) -> CGFloat {
+            v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        while 1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05) < 4.5 {
+            r *= 0.92
+            g *= 0.92
+            b *= 0.92
+        }
+        return UIColor(red: r, green: g, blue: b, alpha: 1)
+    }
+}
+
+/// 纯色小图缓存: 只有图片能在 accented 渲染下保留原色
+private enum WidgetSolidImage {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    static func image(for color: UIColor) -> UIImage {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let key = "\(r),\(g),\(b),\(a)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        format.preferredRange = .standard
+        let size = CGSize(width: 4, height: 4)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            color.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+}
+
+struct WidgetCourseFill: View {
+    let paint: WidgetCoursePaint
+    let cornerRadius: CGFloat
+    var opacity: Double = 1
+
+    private var color: UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        paint.fill.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return paint.fill.withAlphaComponent(a * CGFloat(opacity))
+    }
+
+    var body: some View {
+        if paint.keepsColorWhenAccented {
+            fullColorFill
+        } else {
+            plainFill
+        }
+    }
+
+    private var plainFill: some View {
+        RoundedRectangle(cornerRadius: cornerRadius).fill(Color(uiColor: color))
+    }
+
+    @ViewBuilder private var fullColorFill: some View {
+#if compiler(>=6.0)
+        if #available(iOS 18.0, *) {
+            Image(uiImage: WidgetSolidImage.image(for: color))
+                .resizable()
+                .interpolation(.none)
+                .widgetAccentedRenderingMode(.fullColor)
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+                .accessibilityHidden(true)
+        } else {
+            plainFill
+        }
+#else
+        plainFill
+#endif
+    }
+}
+
+/// 课程小色标 ← drawCourse courseColorMarker 分支: 左缘 3dp 宽, 高 min(卡高*0.65, 20), 垂直居中
+struct WidgetCourseMarker: View {
+    let paint: WidgetCoursePaint
+    var opacity: Double = 1
+
+    static func height(cardHeight: CGFloat) -> CGFloat {
+        min(max(cardHeight, 0) * 0.65, 20)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            WidgetCourseFill(paint: paint, cornerRadius: 1, opacity: opacity)
+                .frame(width: 3, height: Self.height(cardHeight: geo.size.height))
+                .frame(maxHeight: .infinity, alignment: .center)
+        }
+    }
+}
+
 struct WidgetCourseCard: View {
     let course: CourseEntity
     let timeJson: String
@@ -124,24 +277,13 @@ struct WidgetCourseCard: View {
     var isGrey: Bool = false
 
     var body: some View {
-        // 统一取色入口 (决策 D3) — colorless 灰底传 secondaryContainer
-        // issue#22: 改走 *WithGroupRows 三态入口
-        // iOS 26 「透明/着色」样式 (scheme.isGlass): 课程色卡系统整组染白失层级, hue 传不到屏幕上 →
-        // 按行 hue 换算白 alpha 阶梯(CourseColorUtil.glassAlphaWithGroupRows), 用深浅区分课程取代色相区分,
-        // 文字走 onSurface 阶梯 (← WidgetBackgroundCompat)
-        let glass = scheme.isGlass
-        let bgColor = glass
-            ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(course,
-                groupRows: groupRows.isEmpty ? [course] : groupRows, colorless: colorless,
-                persistedHue: CourseHueStore.hueFor(groupId: course.groupId)))
-            : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(course,
-            groupRows: groupRows.isEmpty ? [course] : groupRows,
-            isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
-            persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
-        // 文字色亮度自适应 (决策 D5-13) — 深色自定义课色上切白字, 浅色底仍 onSurface
-        let textColor = glass ? scheme.onSurface
-            : CourseColorUtil.textColorOn(bg: bgColor, isDark: scheme.isDark,
-                                          onSurface: scheme.onSurface)
+        let paint = WidgetCoursePaint.resolve(course: course, groupRows: groupRows,
+                                              scheme: scheme, colorless: colorless)
+        // 小色标档不画整块底色, 文字直接压在小组件背景上, 所以走 onSurface
+        let marker = scheme.courseColorMarker
+        let textColor = marker ? scheme.onSurface : paint.text
+        let fillOpacity: Double = paint.keepsColorWhenAccented && isGrey ? 0.6 : 1
+        let markerOpacity: Double = isGrey ? 0.6 : 1
         let timeStr = timeString
         // ← WidgetBitmapRenderers.kt courseMetaLines (1060) + drawCourse hasMeta (112):
         // trim 后判空, 任一侧空白只画另一侧 (不再产出 " · A101" 前导分隔符)
@@ -160,10 +302,18 @@ struct WidgetCourseCard: View {
             }
         }
         .foregroundColor(textColor)
-        .padding(.horizontal, 3)
+        .padding(.leading, marker ? 8 : 3)
+        .padding(.trailing, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(bgColor)
-        .cornerRadius(8)
+        .background(Group {
+            if marker {
+                WidgetCourseMarker(paint: paint, opacity: markerOpacity)
+            } else {
+                WidgetCourseFill(paint: paint, cornerRadius: 8, opacity: fillOpacity)
+            }
+        })
+        // 色标贴着左缘, 圆角裁切会削掉它的端头
+        .clipShape(RoundedRectangle(cornerRadius: marker ? 0 : 8))
     }
 
     // ★ displayMode (决策 D5-12, 对齐 CourseTableView.LessonRow):

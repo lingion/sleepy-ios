@@ -795,26 +795,16 @@ private struct WeekGridColorBandColumn: View {
                 let barH = ctx.spanH(startIdx, step)
                 let laneX = ctx.dayW * CGFloat(rect.laneStartFraction)
                 let laneW = ctx.dayW * CGFloat(rect.laneWidthFraction)
-                // iOS 26 「透明/着色」样式保留白色阶梯；普通模式的统一底色
-                // 与 Android 同用主题 secondaryContainer，正常不再叠加淡化透明度。
-                let laneGroupRows = allCourses.filter { $0.groupId == course.groupId }.isEmpty
-                    ? [course] : allCourses.filter { $0.groupId == course.groupId }
-                // iOS 26 「透明/着色」样式: hue 传不到屏幕上 → 按行 hue 换算白 alpha 阶梯区分课程
-                let baseColor = scheme.isGlass
-                    ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(course,
-                        groupRows: laneGroupRows, colorless: colorless,
-                        persistedHue: CourseHueStore.hueFor(groupId: course.groupId)))
-                    : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
-                    course,
-                    groupRows: laneGroupRows,
-                    isDark: scheme.isDark, neutralColor: scheme.secondaryContainer,
-                    colorless: colorless,
-                    persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
-                let fillAlpha = !scheme.isGlass && colorless
-                    ? (dayData.isGrey ? 153.0 : 255.0)
-                    : (dayData.isGrey ? 120.0 : 200.0)
-                RoundedRectangle(cornerRadius: min(4, barH / 2))
-                    .fill(baseColor.opacity(fillAlpha / 255.0))
+                let paint = WidgetCoursePaint.resolve(
+                    course: course, groupRows: allCourses.filter { $0.groupId == course.groupId },
+                    scheme: scheme, colorless: colorless)
+                // accented 下保色块与白阶梯都不再额外压淡; 其余模式沿用 Android 的灰显与彩色透明度。
+                let fillOpacity: Double = scheme.renderingMode == .accented
+                    ? (dayData.isGrey ? 0.6 : 1)
+                    : (!scheme.isGlass && colorless
+                        ? (dayData.isGrey ? 153.0 : 255.0)
+                        : (dayData.isGrey ? 120.0 : 200.0)) / 255.0
+                WidgetCourseFill(paint: paint, cornerRadius: min(4, barH / 2), opacity: fillOpacity)
                     .frame(width: laneW, height: barH)
                     .offset(x: laneX, y: top)
             }
@@ -900,27 +890,19 @@ private struct WeekGridCourseCard: View {
     var isGrey: Bool = false
 
     var body: some View {
-        // 卡片背景色 — 统一入口 CourseColorUtil；统一底色与 Android 同用主题 secondaryContainer。
-        // issue#22: 改走 *WithGroupRows 三态入口
-        // iOS 26 「透明/着色」样式 (scheme.isGlass): 系统把所有不透明内容整组染白、仅保
-        // alpha → 课程色失去区分且深底白字判白与卡面同色。玻璃档改白 alpha 阶梯:
-        // 卡底 secondaryContainer(30%)、文字 onSurface(100%), 层级靠透明度 (← WidgetBackgroundCompat)
+        // 卡片背景色与文字色走 WidgetCoursePaint 统一入口; 全彩模式的文字算法本视图单独保留。
         let glass = scheme.isGlass
-        // iOS 26 「透明/着色」样式: hue 传不到屏幕上 → 按行 hue 换算白 alpha 阶梯区分课程
-        let baseColor = glass
-            ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(course,
-                groupRows: groupRows.isEmpty ? [course] : groupRows, colorless: colorless,
-                persistedHue: CourseHueStore.hueFor(groupId: course.groupId)))
-            : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
-            course, groupRows: groupRows.isEmpty ? [course] : groupRows,
-            isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
-            persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
+        let paint = WidgetCoursePaint.resolve(course: course, groupRows: groupRows,
+                                              scheme: scheme, colorless: colorless)
+        let baseColor = Color(uiColor: paint.fill)
         // 文字色: 深底白字 / 浅底近黑 (isDarkOn); 灰显文字 alpha ← 原版本 :740
-        let textColor = glass ? scheme.onSurface
+        let textColor = glass ? paint.text
             : (Self.isDarkOn(baseColor) ? Color.white : Color(0xFF1D1B20))
         // ← WidgetBitmapRenderers drawCourse :741: 灰显 × 「删除线」样式 → 删线
         let strike = isGrey && AppPrefs.shared.getHolidayStyle() == "strikethrough"
-        let fillAlpha = colorless ? (isGrey ? 153.0 : 255.0) : (isGrey ? 120.0 : 200.0)
+        let fillOpacity: Double = scheme.renderingMode == .accented
+            ? (isGrey ? 0.6 : 1)
+            : (colorless ? (isGrey ? 153.0 : 255.0) : (isGrey ? 120.0 : 200.0)) / 255.0
 
         ZStack(alignment: .topLeading) {
             // Android resets Paint.alpha to 255 before the token draw loop.
@@ -942,10 +924,7 @@ private struct WeekGridCourseCard: View {
         .frame(width: cardW, height: cardH, alignment: .topLeading)
         .background(
             // Android 统一底色正常 255、灰显 153；彩色课程正常 200、灰显 120。
-            // 玻璃档: baseColor 已按课程 hue 换算成白色阶梯 alpha, 这里统一叠加灰显淡化,
-            // 让玻璃档下不同课程、灰显与否都保留可辨识层级 (旧实现固定 secondaryContainer, 等价于关闭区分)。
-            RoundedRectangle(cornerRadius: 10)
-                .fill(baseColor.opacity(fillAlpha / 255.0))
+            WidgetCourseFill(paint: paint, cornerRadius: 10, opacity: fillOpacity)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10)

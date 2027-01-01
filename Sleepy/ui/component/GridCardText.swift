@@ -88,8 +88,9 @@ private final class GridCardTextMeasurementCache {
         let maxHeight: CGFloat
     }
 
-    /// 上限条目数, 够用一屏课程卡反复重画, 不会无限增长。
-    private let limit = 256
+    /// 上限条目数。翻页最多同时保留 8 页, 每页几十张卡各量两段文字, 上限太小会反复
+    /// 淘汰又重量; 2048 足以覆盖, 同时不会无限增长。
+    private let limit = 2048
     private var order: [Key] = []
     private var storage: [Key: GridCardTextMeasurement] = [:]
     private let lock = NSLock()
@@ -105,8 +106,14 @@ private final class GridCardTextMeasurementCache {
         defer { lock.unlock() }
         if storage.updateValue(value, forKey: key) == nil {
             order.append(key)
+            // 超限时一次淘汰最旧的一半: 逐条 removeFirst 每次都要整体搬移数组,
+            // 成批淘汰把这个开销摊薄到很多次插入上。
             if order.count > limit {
-                storage.removeValue(forKey: order.removeFirst())
+                let evicted = order.count / 2
+                for old in order.prefix(evicted) {
+                    storage.removeValue(forKey: old)
+                }
+                order.removeFirst(evicted)
             }
         }
     }

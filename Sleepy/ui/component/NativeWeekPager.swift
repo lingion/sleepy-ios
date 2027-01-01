@@ -28,6 +28,10 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
         controller.dataSource = context.coordinator
         controller.delegate = context.coordinator
         context.coordinator.controller = controller
+        // 首次 update 时视图还没进窗口, 预热会被跳过; 出现后补一个触发点。
+        (controller as? PagingController)?.onDidAppear = { [weak coordinator = context.coordinator] in
+            coordinator?.schedulePrewarm()
+        }
         if let scrollView = controller.view.subviews.compactMap({ $0 as? UIScrollView }).first {
             context.coordinator.attachFallbackPan(to: controller, scrollView: scrollView)
         } else {
@@ -67,6 +71,9 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
         private var transitionTarget: Int?
         private var transitioning = false
         private var drainScheduled = false
+        private var prewarmScheduled = false
+        /// 最近一次翻页方向(+1 向后, -1 向前), 决定先预热哪一侧。
+        private var lastPageDirection = 1
         private var active = true
 
         private var displayedWeek: Int? {
@@ -160,19 +167,23 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             let envSig = EnvSignature(environment)
             let eagerLower = max(1, requested - 1)
             let eagerUpper = min(count, requested + 1)
+            let shownWeek = displayedWeek
+            let scroll = queueScrollView
+            // 拖课钉住源页、或手指正在横移时邻页可能露出, 仍需立即刷新。
+            let neighborsMayShow = !parent.animationsEnabled
+                || scroll?.isDragging == true || scroll?.isDecelerating == true
             // Updating a root retains each page's SwiftUI identity and scroll state,
-            // while skipping rebuilds for unchanged signatures and deferring distant cached pages.
+            // while skipping rebuilds for unchanged signatures and deferring offscreen cached pages.
+            // 看不见的页只做标记, 由空闲预热逐页刷新, 避免一次重建三页卡住主线程。
             for host in Array(hosts.values) {
                 let sig = parent.pageSignature?(host.week)
                 let changed = host.needsRefresh || sig == nil || host.contentSignature != sig || host.envSignature != envSig
                 guard changed else { continue }
-                let isNearVisible = (eagerLower...eagerUpper).contains(host.week)
+                let isVisibleNow = host.week == shownWeek
                     || host.week == transitionSource || host.week == transitionTarget
-                if isNearVisible {
-                    host.needsRefresh = false
-                    host.rootView = rootView(for: host.week, visibility: host.visibility)
-                    host.contentSignature = sig
-                    host.envSignature = envSig
+                    || (neighborsMayShow && (eagerLower...eagerUpper).contains(host.week))
+                if isVisibleNow {
+                    refresh(host, contentSignature: sig, envSignature: envSig)
                 } else {
                     host.needsRefresh = true
                 }
@@ -181,6 +192,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             syncPageVisibility()
             drain()
             prune()
+            schedulePrewarm()
         }
 
         func invalidate() {
@@ -235,16 +247,21 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 .tint(environment.localWakeUpColors.primary))
         }
 
+        private func refresh(_ host: PageHost, contentSignature: AnyHashable?, envSignature: EnvSignature) {
+            host.needsRefresh = false
+            host.rootView = rootView(for: host.week, visibility: host.visibility)
+            host.markContentReplaced()
+            host.contentSignature = contentSignature
+            host.envSignature = envSignature
+        }
+
         private func host(for week: Int) -> PageHost {
             touchHost(week)
             let envSig = EnvSignature(environment)
             let sig = parent?.pageSignature?(week)
             if let existing = hosts[week] {
                 if existing.needsRefresh || sig == nil || existing.contentSignature != sig || existing.envSignature != envSig {
-                    existing.needsRefresh = false
-                    existing.rootView = rootView(for: week, visibility: existing.visibility)
-                    existing.contentSignature = sig
-                    existing.envSignature = envSig
+                    refresh(existing, contentSignature: sig, envSignature: envSig)
                 }
                 let isSelected = (week == requestedWeek)
                 if existing.visibility.isSelected != isSelected {
@@ -271,6 +288,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             transitioning = true
             transitionSource = current
             transitionTarget = target
+            if let current { lastPageDirection = target < current ? -1 : 1 }
             let direction: UIPageViewController.NavigationDirection = target < (current ?? target) ? .reverse : .forward
             let animated = current != nil && parent.animationsEnabled
                 && !environment.accessibilityReduceMotion && controller.view.window != nil
@@ -281,6 +299,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 self.transitionTarget = nil
                 self.prune()
                 self.scheduleDrain()
+                self.schedulePrewarm()
             }
             prune()
         }
@@ -293,6 +312,66 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 self.drainScheduled = false
                 self.drain()
             }
+        }
+
+        private var queueScrollView: UIScrollView? {
+            pagerScrollView ?? controller?.view.subviews.compactMap({ $0 as? UIScrollView }).first
+        }
+
+        /// 手指起手时系统才来要邻页, 现场建页加首次布局会顿一下; 这里趁空闲提前建好。
+        /// 合并到下一轮主队列执行, 不占用当前这次更新或转场收尾。
+        func schedulePrewarm() {
+            guard active, !prewarmScheduled else { return }
+            prewarmScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.prewarmScheduled = false
+                self.prewarmOnePage()
+            }
+        }
+
+        /// 每次只处理一页, 处理完再排下一轮, 让触摸事件能插进来。
+        /// 条件不满足时直接放弃, 等下一个触发点, 不自行重试。
+        private func prewarmOnePage() {
+            guard active, !transitioning, let parent, parent.animationsEnabled,
+                  environment.sleepyTabIsVisible,
+                  let view = controller?.view, view.window != nil, !view.bounds.isEmpty,
+                  let current = displayedWeek, current == requestedWeek else { return }
+            if let scroll = queueScrollView,
+               scroll.isTracking || scroll.isDragging || scroll.isDecelerating { return }
+            let size = view.bounds.size
+            for week in [current + lastPageDirection, current - lastPageDirection]
+            where (1...weekCount).contains(week) && !isWarm(week, size: size) {
+                let page = host(for: week)
+                layoutForPrewarm(page, in: view, offset: week < current ? -size.width : size.width)
+                page.prewarmedSize = size
+                prune()
+                schedulePrewarm()
+                return
+            }
+        }
+
+        /// 不在窗口里的 SwiftUI 宿主只接收根视图, 不会创建页面内的视图, 所以要短暂挂进窗口布局。
+        /// 挂载与移除在同一轮主队列内完成, 中途不会上屏; 位置取翻页时邻页本来的左右侧,
+        /// 页面期间上报的全局坐标不会盖住当前页。
+        private func layoutForPrewarm(_ page: PageHost, in container: UIView, offset: CGFloat) {
+            guard let pageView = page.view else { return }
+            let borrowed = pageView.superview == nil
+            UIView.performWithoutAnimation {
+                if borrowed {
+                    pageView.frame = container.bounds.offsetBy(dx: offset, dy: 0)
+                    container.insertSubview(pageView, at: 0)
+                }
+                pageView.setNeedsLayout()
+                pageView.layoutIfNeeded()
+                if borrowed { pageView.removeFromSuperview() }
+            }
+        }
+
+        private func isWarm(_ week: Int, size: CGSize) -> Bool {
+            guard let page = hosts[week], !page.needsRefresh, page.prewarmedSize == size else { return false }
+            return page.envSignature == EnvSignature(environment)
+                && page.contentSignature == parent?.pageSignature?(week)
         }
 
         private func prune() {
@@ -341,10 +420,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 let sig = parent?.pageSignature?(pending.week)
                 let envSig = EnvSignature(environment)
                 if pending.needsRefresh || sig == nil || pending.contentSignature != sig || pending.envSignature != envSig {
-                    pending.needsRefresh = false
-                    pending.rootView = rootView(for: pending.week, visibility: pending.visibility)
-                    pending.contentSignature = sig
-                    pending.envSignature = envSig
+                    refresh(pending, contentSignature: sig, envSignature: envSig)
                 }
                 hosts[pending.week] = pending
                 transitionTarget = pending.week
@@ -357,6 +433,9 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             guard active, let revision = interactiveRevision else { return }
             interactiveRevision = nil
             transitioning = false
+            if completed, let source = transitionSource, let week = displayedWeek, week != source {
+                lastPageDirection = week < source ? -1 : 1
+            }
             transitionSource = nil
             transitionTarget = nil
             if completed, revision == selectionRevision, let week = displayedWeek,
@@ -367,6 +446,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             }
             prune()
             scheduleDrain()
+            schedulePrewarm()
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -419,6 +499,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             transitioning = true
             transitionSource = current
             transitionTarget = target
+            lastPageDirection = target < current ? -1 : 1
             let direction: UIPageViewController.NavigationDirection = target < current ? .reverse : .forward
             let animated = parent.animationsEnabled && !environment.accessibilityReduceMotion
             controller.setViewControllers([destination], direction: direction, animated: animated) { [weak self] _ in
@@ -435,6 +516,7 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 }
                 self.prune()
                 self.scheduleDrain()
+                self.schedulePrewarm()
             }
             prune()
         }
@@ -482,6 +564,10 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             var contentSignature: AnyHashable?
             var envSignature: EnvSignature?
             var needsRefresh = false
+            /// 预热时用的页面尺寸; nil 表示还没预热过。
+            var prewarmedSize: CGSize?
+            private var needsScrollConfiguration = true
+            private var lastConfiguredSize: CGSize = .zero
             private var lastLegacyLayoutSize: CGSize = .zero
 
             init(week: Int, visibility: PageVisibilityModel, rootView: AnyView) {
@@ -509,9 +595,29 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 }
             }
 
+            /// 内容被替换后滚动视图可能重建, 下一次布局需要重新配置。
+            func markContentReplaced() {
+                needsScrollConfiguration = true
+                viewIfLoaded?.setNeedsLayout()
+            }
+
+            /// 屏外预热时做过的配置, 挂上窗口后再核对一次。
+            override func viewWillAppear(_ animated: Bool) {
+                super.viewWillAppear(animated)
+                needsScrollConfiguration = true
+                view.setNeedsLayout()
+            }
+
             override func viewDidLayoutSubviews() {
                 super.viewDidLayoutSubviews()
-                Self.disableScrollViewInsetAdjustment(in: view)
+                // 遍历整棵子视图树有开销, 只在尺寸或内容变化后做, 找到滚动视图即停。
+                if view.bounds.size != lastConfiguredSize {
+                    lastConfiguredSize = view.bounds.size
+                    needsScrollConfiguration = true
+                }
+                if needsScrollConfiguration, Self.disableScrollViewInsetAdjustment(in: view) {
+                    needsScrollConfiguration = false
+                }
                 if #unavailable(iOS 16.4) {
                     let size = view.bounds.size
                     if size != lastLegacyLayoutSize {
@@ -521,17 +627,20 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
                 }
             }
 
-            private static func disableScrollViewInsetAdjustment(in root: UIView) {
+            private static func disableScrollViewInsetAdjustment(in root: UIView) -> Bool {
+                var found = false
                 for child in root.subviews {
                     if let scroll = child as? UIScrollView {
+                        found = true
                         if scroll.contentInsetAdjustmentBehavior != .never {
                             scroll.contentInsetAdjustmentBehavior = .never
                         }
                         if !scroll.delaysContentTouches { scroll.delaysContentTouches = true }
                         if !scroll.canCancelContentTouches { scroll.canCancelContentTouches = true }
                     }
-                    disableScrollViewInsetAdjustment(in: child)
+                    if disableScrollViewInsetAdjustment(in: child) { found = true }
                 }
+                return found
             }
         }
     }
@@ -543,6 +652,12 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
 class PagingController: UIPageViewController {
     /// 排队滚动视图晚建时的补配置回调(边界回弹抑制,← overscrollEffect = null)。
     var onLayoutQueueScroll: ((UIScrollView) -> Void)?
+    var onDidAppear: (() -> Void)?
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        onDidAppear?()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

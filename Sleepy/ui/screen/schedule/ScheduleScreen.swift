@@ -982,6 +982,9 @@ private struct WeekPageGridReader<Content: View>: View {
     private final class Contribution {
         let id = UUID()
         var grids: [Int: CourseDropGrid] = [:]
+        /// 预热页在屏外完成布局但从未出现, 被淘汰时也收不到 onDisappear;
+        /// 出现之前只暂存网格, 避免留下清不掉的落点数据。
+        var appeared = false
     }
 
     var body: some View {
@@ -989,13 +992,16 @@ private struct WeekPageGridReader<Content: View>: View {
             .onPreferenceChange(CourseDropGridKey.self) { grids in
                 guard isCurrent() else { return }
                 contribution.grids = grids
+                guard contribution.appeared else { return }
                 contributions.update(contribution.id, week: week, grids: grids, drag: drag)
             }
             .onAppear {
+                contribution.appeared = true
                 guard isCurrent() else { return }
                 contributions.update(contribution.id, week: week, grids: contribution.grids, drag: drag)
             }
             .onDisappear {
+                contribution.appeared = false
                 guard isCurrent() else { return }
                 contributions.remove(contribution.id, drag: drag)
             }

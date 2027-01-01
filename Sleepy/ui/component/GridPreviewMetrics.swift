@@ -31,7 +31,7 @@ struct GridEnvironment {
     private static let lock = NSLock()
     private static var stored: GridEnvironment?
 
-    /// 真实网格每次显示都写一次(CardsGridView.body), 设置页预览读取 ← 原版本 @Volatile var last。
+    /// 真实网格显示期间写入(CardsGridView, 屏外预热页不写), 设置页预览读取 ← 原版本 @Volatile var last。
     static var last: GridEnvironment? {
         get { lock.lock(); defer { lock.unlock() }; return stored }
         set { lock.lock(); defer { lock.unlock() }; stored = newValue }

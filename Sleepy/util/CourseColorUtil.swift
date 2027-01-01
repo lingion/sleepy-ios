@@ -364,14 +364,11 @@ enum CourseColorUtil {
         }
     }
 
-    /// iOS 26 accented/vibrant 小组件渲染下, 系统把所有不透明内容整组染成单一色调,
-    /// 只保留各自的 alpha (Apple "Optimizing your widget for accented rendering mode"
-    /// 的平台行为, 自定义 RGB 和派生 hue 都传不到屏幕上, 无法在 App 侧绕过)。
-    /// 「课程小色标」在这一档下唯一还留得住的区分维度是 alpha: 同一张卡片内深浅仍然
-    /// 会被系统保留下来。把每行课程的 hue(CUSTOM 色看自身色相, AUTO/GROUP 看派生色相)
-    /// 量化成一条 alpha 阶梯, 让玻璃档下不同课程仍能靠卡底深浅分清彼此,
-    /// 而不是退化成所有课同一块白板(旧实现在这里没做任何按行区分, 等价于直接关闭了
-    /// 小色标功能)。colorless 仍回落到扁平中性档, 与非玻璃档语义一致。
+    /// accented/vibrant 渲染下系统把不透明内容染成单一色调, 只保留 alpha。
+    /// iOS 18 起 accented 可以用全彩图片保住原色 (见 WidgetCoursePaint); 本阶梯用于
+    /// 旧系统 accented、统一底色和锁屏 vibrant: 把每行课程的色相 (CUSTOM 色看自身色相,
+    /// AUTO/GROUP 看派生色相) 量化成 alpha, 靠卡底深浅区分课程。
+    /// colorless 仍回落到扁平中性档, 与非玻璃档语义一致。
     static func glassAlphaWithGroupRows(
         _ row: CourseEntity, groupRows: [CourseEntity], colorless: Bool = false,
         persistedHue: Float? = nil, steps: Int = 8, base: Double = 0.16, span: Double = 0.34

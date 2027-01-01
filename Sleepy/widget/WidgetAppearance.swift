@@ -256,9 +256,16 @@ extension WidgetScheme {
     /// ← resolveTodayScheme(base, appearance): 保留主题底色; 自定义底色时按亮度
     /// 自适应前景/按钮对比色; 0% 全透明时暖白墨色 + 文字阴影 (minimal) 保可读。
     /// appearance nil = 原样返回 (锁屏/未配置路径零改动)。
-    /// glass/vibrant 系统渲染模式自管材质, 外观不覆盖 (系统锁屏材质同口径)。
+    /// glass/vibrant 系统渲染模式自管材质, 背景与配色不覆盖 (系统锁屏材质同口径)。
+    /// accented 仍传课程小色标: 它改的是课程条画法, 与系统材质无关。
     func applyingAppearance(_ appearance: WidgetAppearance?) -> WidgetScheme {
-        guard let appearance, renderingMode == .fullColor else { return self }
+        guard let appearance else { return self }
+        if renderingMode == .accented {
+            var scheme = self
+            scheme.courseColorMarker = appearance.courseColorMarker
+            return scheme
+        }
+        guard renderingMode == .fullColor else { return self }
         let alphaFraction = appearance.backgroundOpacityFraction
         if appearance.opacity <= 0 {
             // ← opacity == 0: ink = 0xFFFFF8EB, 背景全透, 课程底色 alpha 0, minimal 阴影

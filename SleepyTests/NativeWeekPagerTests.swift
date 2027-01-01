@@ -168,6 +168,97 @@ final class NativeWeekPagerTests: XCTestCase {
         XCTAssertEqual(harness.selections.count, before, "手势结果被更新的选周请求取代后不得发布")
     }
 
+    // MARK: - 邻页预热(起手翻页不再现场建页)
+
+    /// dataSource 置空: 页面内容请求只可能来自当前页与预热, 不受系统自行取邻页干扰。
+    func testIdlePagerPrewarmsBothNeighborsWithoutPublishing() async {
+        let harness = Harness()
+        defer { harness.close() }
+        harness.controller.dataSource = nil
+        let subviewCount = harness.controller.view.subviews.count
+        harness.update(5)
+        await settleMainQueue()
+
+        XCTAssertEqual(Set(harness.builtWeeks), [4, 5, 6])
+        XCTAssertEqual(Set(harness.madeWeeks), [4, 5, 6], "邻页要在起手前完成布局, 只求值闭包不算预热")
+        XCTAssertTrue(harness.selections.isEmpty)
+        XCTAssertEqual(harness.displayedWeek, 5)
+        XCTAssertEqual(harness.controller.requests.count, 1)
+        XCTAssertEqual(harness.controller.view.subviews.count, subviewCount, "预热页布局完必须移出容器")
+        // 出现与消失回调可能晚于布局派发, 等到收敛再判定。
+        for _ in 0..<50 where harness.appearedWeeks != [5] {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            await flushMainQueue()
+        }
+        XCTAssertEqual(harness.appearedWeeks, [5], "预热过的邻页不得停留在已显示状态")
+    }
+
+    func testPrewarmStartsWithTheLastPagingDirection() async {
+        for (from, to, first, second) in [(5, 8, 9, 7), (8, 5, 4, 6)] {
+            let harness = Harness()
+            defer { harness.close() }
+            harness.controller.dataSource = nil
+            harness.update(from)
+            await settleMainQueue()
+            harness.builtWeeks.removeAll()
+            harness.update(to)
+            harness.controller.finishTransition()
+            await settleMainQueue()
+            let firstIndex = harness.builtWeeks.firstIndex(of: first)
+            let secondIndex = harness.builtWeeks.firstIndex(of: second)
+            XCTAssertNotNil(firstIndex)
+            XCTAssertNotNil(secondIndex)
+            if let firstIndex, let secondIndex { XCTAssertLessThan(firstIndex, secondIndex) }
+        }
+    }
+
+    func testPrewarmStopsAtSemesterEdges() async {
+        for (week, expected) in [(1, Set([1, 2])), (20, Set([19, 20]))] {
+            let harness = Harness()
+            defer { harness.close() }
+            harness.controller.dataSource = nil
+            harness.update(week)
+            await settleMainQueue()
+            XCTAssertEqual(Set(harness.builtWeeks), expected)
+        }
+    }
+
+    func testPrewarmSkippedWhileAnimationsDisabledOrWithoutWindow() async {
+        for (attached, animationsEnabled) in [(true, false), (false, true)] {
+            let harness = Harness(attachWindow: attached)
+            defer { harness.close() }
+            harness.controller.dataSource = nil
+            harness.update(5, animationsEnabled: animationsEnabled)
+            await settleMainQueue()
+            XCTAssertEqual(Set(harness.builtWeeks), [5])
+        }
+    }
+
+    func testRapidRequestsStillPrewarmAroundTheLastWeek() async {
+        let harness = Harness()
+        defer { harness.close() }
+        harness.controller.dataSource = nil
+        harness.update(1)
+        await settleMainQueue()
+        harness.update(2)
+        harness.update(5)
+        harness.update(9)
+        harness.controller.finishTransition()
+        await settleMainQueue()
+        harness.controller.finishTransition()
+        await settleMainQueue()
+
+        XCTAssertEqual(harness.displayedWeek, 9)
+        XCTAssertTrue(harness.builtWeeks.contains(8))
+        XCTAssertTrue(harness.builtWeeks.contains(10))
+        XCTAssertTrue(harness.selections.isEmpty)
+    }
+
+    /// 预热每轮主队列只建一页, 多让几轮直到两侧都完成。
+    private func settleMainQueue() async {
+        for _ in 0..<6 { await flushMainQueue() }
+    }
+
     private func flushMainQueue() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             DispatchQueue.main.async { continuation.resume() }
@@ -204,27 +295,51 @@ final class NativeWeekPagerTests: XCTestCase {
 
     private struct PageMarker: UIViewRepresentable {
         let week: Int
-        func makeUIView(context: Context) -> UILabel { UILabel() }
+        /// 视图真正被创建时回调, 证明该页完成了布局而不只是求值了闭包。
+        var onMake: ((Int) -> Void)?
+        func makeUIView(context: Context) -> UILabel {
+            onMake?(week)
+            return UILabel()
+        }
         func updateUIView(_ view: UILabel, context: Context) {
             view.text = String(week)
             view.accessibilityIdentifier = "native-week-pager-test-page"
         }
     }
 
+    private struct PageContent: View {
+        let week: Int
+        let onMake: (Int) -> Void
+        let onVisibility: (Int, Bool) -> Void
+        var body: some View {
+            PageMarker(week: week, onMake: onMake)
+                .onAppear { onVisibility(week, true) }
+                .onDisappear { onVisibility(week, false) }
+        }
+    }
+
     @MainActor private final class Harness {
-        typealias Pager = NativeWeekPager<PageMarker>
+        typealias Pager = NativeWeekPager<PageContent>
         let controller = TrackingPageController(transitionStyle: .scroll, navigationOrientation: .horizontal)
         let coordinator = Pager.Coordinator()
         private let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
         var selections: [Int] = []
+        /// content 闭包被请求过的周次。
+        var builtWeeks: [Int] = []
+        /// 页面视图被真正创建的周次, 按先后排列。
+        var madeWeeks: [Int] = []
+        /// 收到出现回调且尚未消失的周次。
+        var appearedWeeks: Set<Int> = []
 
-        init() {
+        init(attachWindow: Bool = true) {
             coordinator.controller = controller
             controller.delegate = coordinator
             controller.dataSource = coordinator
-            window.rootViewController = controller
-            // This dedicated window must never become the app's key window.
-            window.isHidden = false
+            if attachWindow {
+                window.rootViewController = controller
+                // This dedicated window must never become the app's key window.
+                window.isHidden = false
+            }
             controller.view.layoutIfNeeded()
             // 走生产配置路径:makeUIViewController 在排队滚动视图就绪后调
             // attachFallbackPan(含 configureQueueScroll 边界回弹抑制)。
@@ -233,10 +348,17 @@ final class NativeWeekPagerTests: XCTestCase {
             }
         }
 
-        func update(_ week: Int, maxWeek: Int = 20) {
+        func update(_ week: Int, maxWeek: Int = 20, animationsEnabled: Bool = true) {
             coordinator.update(Pager(selection: week, maxWeek: maxWeek,
+                animationsEnabled: animationsEnabled,
                 onSelect: { [weak self] in self?.selections.append($0) },
-                content: { PageMarker(week: $0) }), environment: EnvironmentValues())
+                content: { [weak self] (page: Int) -> PageContent in
+                    self?.builtWeeks.append(page)
+                    return PageContent(week: page, onMake: { [weak self] in self?.madeWeeks.append($0) },
+                        onVisibility: { [weak self] week, visible in
+                            if visible { self?.appearedWeeks.insert(week) } else { self?.appearedWeeks.remove(week) }
+                        })
+                }), environment: EnvironmentValues())
         }
 
         var displayedWeek: Int? {
