@@ -3,6 +3,7 @@
 // 并存互不影响 (升级安全锚); 作用域/alpha 公式/配色派生语义锁。
 import XCTest
 import SwiftUI
+import UIKit
 @testable import Sleepy
 
 final class WidgetAppearanceParityTests: XCTestCase {
@@ -310,6 +311,132 @@ final class WidgetAppearanceParityTests: XCTestCase {
         let applied = glass.applyingAppearance(WidgetAppearance(opacity: 0, backgroundColorHex: "#141619"))
         XCTAssertEqual(applied.bg, glass.bg)
         XCTAssertFalse(applied.minimal)
+    }
+
+    // MARK: - 课程色块取色 (系统透明/着色外观下保留课程色)
+
+    private func paintCourse(_ groupId: String, color: String = "#FF6750A4") -> CourseEntity {
+        CourseEntity(groupId: groupId, tableId: 1, courseName: groupId, day: 1,
+                     startNode: 1, step: 2, startWeek: 1, endWeek: 16, color: color)
+    }
+
+    @MainActor
+    private func paint(_ course: CourseEntity, mode: SleepyWidgetRenderingMode,
+                       colorless: Bool = false, supports: Bool = true) -> WidgetCoursePaint {
+        let scheme = resolveWidgetScheme(themeKey: ThemePresets.KEY_DEFAULT, isDark: false,
+                                         renderingMode: mode)
+        return WidgetCoursePaint.resolve(course: course, groupRows: [course], scheme: scheme,
+                                         colorless: colorless, supportsFullColorImage: supports)
+    }
+
+    private func rgba(_ color: UIColor) -> [CGFloat] {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return [r, g, b, a]
+    }
+
+    private func contrastWithWhite(_ color: UIColor) -> Double {
+        let linear = rgba(color).prefix(3).map { component -> Double in
+            let v = Double(component)
+            return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 1.05 / (0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] + 0.05)
+    }
+
+    @MainActor
+    func testAccentedPaintKeepsDistinctDarkColors() {
+        // 浅黄与浅蓝是白字看不清的自定义色, 必须被压暗; 两个默认色课程走派生色相。
+        let pairs = [
+            (paintCourse("paint-yellow", color: "#FFF2C94C"), paintCourse("paint-blue", color: "#FF9FD3F5")),
+            (paintCourse("paint-math"), paintCourse("paint-english"))
+        ]
+        for (first, second) in pairs {
+            let a = paint(first, mode: .accented)
+            let b = paint(second, mode: .accented)
+            XCTAssertNotEqual(rgba(a.fill), rgba(b.fill), "不同色相课程底色必须不同")
+            for item in [a, b] {
+                let c = rgba(item.fill)
+                XCTAssertTrue(item.keepsColorWhenAccented)
+                XCTAssertGreaterThan(c[0..<3].max()! - c[0..<3].min()!, 0.05, "不能是白色或灰色")
+                XCTAssertEqual(c[3], 1, accuracy: 0.001)
+                XCTAssertGreaterThanOrEqual(contrastWithWhite(item.fill), 4.5)
+            }
+        }
+    }
+
+    @MainActor
+    func testAccentedPaintFallsBackToAlphaLadder() {
+        let course = paintCourse("paint-ladder", color: "#FFF2C94C")
+        let expected = CourseColorUtil.glassAlphaWithGroupRows(course, groupRows: [course])
+        let cases: [(WidgetCoursePaint, Double)] = [
+            (paint(course, mode: .accented, supports: false), expected),
+            (paint(course, mode: .accented, colorless: true),
+             CourseColorUtil.glassAlphaWithGroupRows(course, groupRows: [course], colorless: true)),
+            (paint(course, mode: .vibrant), expected)
+        ]
+        for (item, alpha) in cases {
+            let c = rgba(item.fill)
+            XCTAssertFalse(item.keepsColorWhenAccented)
+            XCTAssertEqual(Array(c[0..<3]), [1, 1, 1])
+            XCTAssertEqual(Double(c[3]), alpha, accuracy: 0.001)
+        }
+    }
+
+    @MainActor
+    func testFullColorPaintKeepsCourseColor() {
+        let course = paintCourse("paint-full", color: "#FFF2C94C")
+        let item = paint(course, mode: .fullColor)
+        XCTAssertFalse(item.keepsColorWhenAccented)
+        for (actual, expected) in zip(rgba(item.fill), [242.0 / 255, 201.0 / 255, 76.0 / 255, 1]) {
+            XCTAssertEqual(Double(actual), expected, accuracy: 0.005)
+        }
+    }
+
+    @MainActor
+    func testCourseMarkerHeightFollowsCardHeight() {
+        XCTAssertEqual(WidgetCourseMarker.height(cardHeight: 20), 13, accuracy: 0.001)
+        XCTAssertEqual(WidgetCourseMarker.height(cardHeight: 60), 20, accuracy: 0.001)
+    }
+
+    func testAccentedAppearanceOnlyPassesCourseMarker() {
+        let appearance = WidgetAppearance(opacity: 0, courseColorMarker: true,
+                                          backgroundColorHex: "#141619")
+        let base = resolveWidgetScheme(themeKey: ThemePresets.KEY_DEFAULT, isDark: false,
+                                       renderingMode: .accented)
+        let applied = base.applyingAppearance(appearance)
+        XCTAssertTrue(applied.courseColorMarker)
+        XCTAssertEqual(applied.bg, base.bg)
+        XCTAssertEqual(applied.onSurface, base.onSurface)
+        XCTAssertEqual(applied.surfaceContainer, base.surfaceContainer)
+        XCTAssertEqual(applied.surfaceVariant, base.surfaceVariant)
+        XCTAssertEqual(applied.renderingMode, .accented)
+        XCTAssertFalse(applied.minimal)
+        XCTAssertNil(applied.courseFillAlpha)
+
+        let vibrant = resolveWidgetScheme(themeKey: ThemePresets.KEY_DEFAULT, isDark: false,
+                                          renderingMode: .vibrant)
+        XCTAssertFalse(vibrant.applyingAppearance(appearance).courseColorMarker)
+    }
+
+    func testOnlyCourseCardPicksCourseColorInsideWidgetSources() throws {
+        // 色块绘制点绕过统一入口, 就会在系统透明/着色外观下再次丢色。
+        let directory = repoRoot.appendingPathComponent("Sleepy/widget")
+        guard let enumerator = FileManager.default.enumerator(at: directory,
+                                                              includingPropertiesForKeys: nil) else {
+            throw XCTSkip("源文件不在盘(真机宿主?) — 源码契约需在模拟器/主机构建运行: \(directory.path)")
+        }
+        var scanned = 0
+        for case let url as URL in enumerator where url.pathExtension == "swift" {
+            scanned += 1
+            if url.lastPathComponent == "WidgetCourseCard.swift" { continue }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            for call in ["glassAlphaWithGroupRows(", "pickCourseColorSwiftUIWithGroupRows("] {
+                XCTAssertFalse(text.contains(call), "\(url.lastPathComponent) 应改用 WidgetCoursePaint: \(call)")
+            }
+        }
+        if scanned == 0 {
+            throw XCTSkip("源文件不在盘(真机宿主?) — 源码契约需在模拟器/主机构建运行: \(directory.path)")
+        }
     }
 
     // MARK: - 窗口预算: 胶囊关闭高度回收 (纯逻辑, 严格计数)

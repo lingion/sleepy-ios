@@ -333,14 +333,9 @@ private struct WeekListDayColumn: View {
                     ForEach(visible, id: \.id) { course in
                         // ★ 课程颜色背景 (对齐 WeekGrid 风格) — 统一入口 CourseColorUtil (决策 D3)
                         // issue#22: 同名课程多地点 — 用 day.courses 同 groupId 全行, 支持 AUTO/CUSTOM 按行判
-                        // iOS 26 「透明/着色」样式 (s.isGlass): 课程色被系统整组染白 →
-                        // 直接用白 alpha 底 (secondaryContainer=玻璃档 30%), 文字走 onSurface
-                        let glass = s.isGlass
-                        let bgColor = glass ? s.secondaryContainer
-                            : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
-                            course, groupRows: day.courses.filter { $0.groupId == course.groupId },
-                            isDark: s.isDark, neutralColor: s.secondaryContainer, colorless: colorless,
-                            persistedHue: CourseHueStore.hueFor(groupId: course.groupId))
+                        let paint = WidgetCoursePaint.resolve(
+                            course: course, groupRows: day.courses.filter { $0.groupId == course.groupId },
+                            scheme: s, colorless: colorless)
                         Text(CourseDisplayUtil.displayName(course, useAlias))
                             // 紧贴 Text  receiver 调 Text 级重载(ios 13+, 默认实线), 显式
                             // color: nil = 删除线随正文主色 —— 与修复前行为逐字相同;
@@ -349,15 +344,13 @@ private struct WeekListDayColumn: View {
                             // 安卓课名走 Typeface.DEFAULT 常规字重 (L899 在课程循环前重置),
                             // 与 drawCourse 的 BOLD 卡面不同 — 本渲染器是内联循环, 不继承 bold。
                             .font(.system(size: 9))
-                            .foregroundColor(glass ? s.onSurface
-                                : CourseColorUtil.textColorOn(bg: bgColor, isDark: s.isDark,
-                                                              onSurface: s.onSurface))
+                            .foregroundColor(paint.text)
                             .opacity(greyAlpha) // 安卓 applyAlpha(文字色, 153/255) (L917-920)
                             .lineLimit(1)
                             .padding(.horizontal, 2) // 文字距胶囊左/右 2dp (安卓 x+coursePad+2, 截断预算 colW-10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: 16)
-                            .background(bgColor.opacity(greyAlpha))
+                            .background(WidgetCourseFill(paint: paint, cornerRadius: 4, opacity: greyAlpha))
                             .cornerRadius(4)
                             .padding(.horizontal, 3) // 胶囊两侧内缩 3dp (安卓 x+3 ~ x+colW-3)
                     }

@@ -312,16 +312,13 @@ private struct WideCourseCard: View {
     var body: some View {
         let colorless = AppPrefs.shared.isWidgetColorless()
         let cardGroupRows = allCourses.filter { $0.groupId == card.course.groupId }
-        // iOS 26 「透明/着色」样式: hue 传不到屏幕上 → 按行 hue 换算白 alpha 阶梯区分课程
-        let base = scheme.isGlass
-            ? Color.white.opacity(CourseColorUtil.glassAlphaWithGroupRows(card.course,
-                groupRows: cardGroupRows, colorless: colorless,
-                persistedHue: CourseHueStore.hueFor(groupId: card.course.groupId)))
-            : CourseColorUtil.pickCourseColorSwiftUIWithGroupRows(
-            card.course, groupRows: cardGroupRows,
-            isDark: scheme.isDark, neutralColor: scheme.secondaryContainer, colorless: colorless,
-            persistedHue: CourseHueStore.hueFor(groupId: card.course.groupId))
-        let color = scheme.isGlass ? scheme.onSurface : foreground(base)
+        let paint = WidgetCoursePaint.resolve(course: card.course, groupRows: cardGroupRows,
+                                              scheme: scheme, colorless: colorless)
+        let color = scheme.isGlass ? paint.text : foreground(Color(uiColor: paint.fill))
+        // 单色渲染只区分灰显与否; 全彩模式沿用原透明度。
+        let fillOpacity: Double = scheme.isGlass || colorless
+            ? (card.isGrey ? 0.6 : 1)
+            : (card.isGrey ? 120.0 / 255 : 220.0 / 255)
         let inset = min(3, min(card.bounds.width, card.bounds.height) * 0.08)
         let height = max(card.bounds.height - inset * 2, 0.1)
         let hasRoom = !card.course.room.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -346,9 +343,8 @@ private struct WideCourseCard: View {
         .foregroundColor(color.opacity(card.isGrey ? 0.6 : 1))
         .padding(inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: min(6, card.bounds.height / 4))
-            .fill(scheme.isGlass ? base.opacity(card.isGrey ? 0.6 : 1) : base.opacity(
-                colorless ? (card.isGrey ? 0.6 : 1) : (card.isGrey ? 120.0 / 255 : 220.0 / 255))))
+        .background(WidgetCourseFill(paint: paint, cornerRadius: min(6, card.bounds.height / 4),
+                                     opacity: fillOpacity))
         .clipped()
     }
 
