@@ -517,13 +517,27 @@ final class WidgetAppearanceParityTests: XCTestCase {
         }
     }
 
+    /// 样例课都是自定义色, 统一底色不覆盖自定义色; 清掉后卡底才是可预期的 secondaryContainer。
+    private func unifiedColorWeek(_ week: WeekData) -> WeekData {
+        var result = week
+        result.days = week.days.map { day in
+            DayData(date: day.date, dayOfWeek: day.dayOfWeek, courses: day.courses.map { course in
+                var copy = course
+                copy.color = ""
+                copy.colorMode = CourseColorMode.GROUP
+                return copy
+            }, timeJson: day.timeJson)
+        }
+        return result
+    }
+
     /// 真实渲染六个小组件: 统一底色档下数不透明的卡底像素。
     /// 只测取色函数不够 — 视图若仍传未套外观的配色, 设置照样不生效。
     @available(iOS 16.0, *)
     @MainActor
     func testCourseFillAlphaReachesEveryProductionWidgetFace() throws {
         let sample = WidgetGallerySampleData.make()
-        var week = sample.week
+        var week = unifiedColorWeek(sample.week)
         week.themeMode = "light"
         week.themeKey = ThemePresets.KEY_DEFAULT
         let now = sample.today.date.addingTimeInterval(7 * 3600)
@@ -570,13 +584,13 @@ final class WidgetAppearanceParityTests: XCTestCase {
     @MainActor
     func testWeekGridColorBandsIgnoreCourseFillAlpha() throws {
         let sample = WidgetGallerySampleData.make()
-        var week = sample.week
+        var week = unifiedColorWeek(sample.week)
         week.themeMode = "light"
         week.themeKey = ThemePresets.KEY_DEFAULT
         // 补一门第 15-16 节的课, 中号小组件每节高度低于 9pt, 进入色带档
         let late = CourseEntity(groupId: "color-band-late", tableId: -1, courseName: "Late", room: "",
                                 day: 1, startNode: 15, step: 2, startWeek: 1, endWeek: 16,
-                                color: "#D9B7EA", colorMode: 2, id: 9001)
+                                color: "", id: 9001)
         let monday = week.days[0]
         week.days[0] = DayData(date: monday.date, dayOfWeek: monday.dayOfWeek,
                                courses: monday.courses + [late], timeJson: monday.timeJson)
