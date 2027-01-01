@@ -175,6 +175,7 @@ final class NativeWeekPagerTests: XCTestCase {
         let harness = Harness()
         defer { harness.close() }
         harness.controller.dataSource = nil
+        let subviewCount = harness.controller.view.subviews.count
         harness.update(5)
         await settleMainQueue()
 
@@ -183,6 +184,13 @@ final class NativeWeekPagerTests: XCTestCase {
         XCTAssertTrue(harness.selections.isEmpty)
         XCTAssertEqual(harness.displayedWeek, 5)
         XCTAssertEqual(harness.controller.requests.count, 1)
+        XCTAssertEqual(harness.controller.view.subviews.count, subviewCount, "预热页布局完必须移出容器")
+        // 出现与消失回调可能晚于布局派发, 等到收敛再判定。
+        for _ in 0..<50 where harness.appearedWeeks != [5] {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            await flushMainQueue()
+        }
+        XCTAssertEqual(harness.appearedWeeks, [5], "预热过的邻页不得停留在已显示状态")
     }
 
     func testPrewarmStartsWithTheLastPagingDirection() async {
@@ -299,8 +307,19 @@ final class NativeWeekPagerTests: XCTestCase {
         }
     }
 
+    private struct PageContent: View {
+        let week: Int
+        let onMake: (Int) -> Void
+        let onVisibility: (Int, Bool) -> Void
+        var body: some View {
+            PageMarker(week: week, onMake: onMake)
+                .onAppear { onVisibility(week, true) }
+                .onDisappear { onVisibility(week, false) }
+        }
+    }
+
     @MainActor private final class Harness {
-        typealias Pager = NativeWeekPager<PageMarker>
+        typealias Pager = NativeWeekPager<PageContent>
         let controller = TrackingPageController(transitionStyle: .scroll, navigationOrientation: .horizontal)
         let coordinator = Pager.Coordinator()
         private let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
@@ -309,6 +328,8 @@ final class NativeWeekPagerTests: XCTestCase {
         var builtWeeks: [Int] = []
         /// 页面视图被真正创建的周次, 按先后排列。
         var madeWeeks: [Int] = []
+        /// 收到出现回调且尚未消失的周次。
+        var appearedWeeks: Set<Int> = []
 
         init(attachWindow: Bool = true) {
             coordinator.controller = controller
@@ -331,9 +352,12 @@ final class NativeWeekPagerTests: XCTestCase {
             coordinator.update(Pager(selection: week, maxWeek: maxWeek,
                 animationsEnabled: animationsEnabled,
                 onSelect: { [weak self] in self?.selections.append($0) },
-                content: { [weak self] (page: Int) -> PageMarker in
+                content: { [weak self] (page: Int) -> PageContent in
                     self?.builtWeeks.append(page)
-                    return PageMarker(week: page, onMake: { [weak self] in self?.madeWeeks.append($0) })
+                    return PageContent(week: page, onMake: { [weak self] in self?.madeWeeks.append($0) },
+                        onVisibility: { [weak self] week, visible in
+                            if visible { self?.appearedWeeks.insert(week) } else { self?.appearedWeeks.remove(week) }
+                        })
                 }), environment: EnvironmentValues())
         }
 

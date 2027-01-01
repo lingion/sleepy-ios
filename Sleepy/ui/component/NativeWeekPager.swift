@@ -343,16 +343,28 @@ struct NativeWeekPager<Content: View>: UIViewControllerRepresentable {
             for week in [current + lastPageDirection, current - lastPageDirection]
             where (1...weekCount).contains(week) && !isWarm(week, size: size) {
                 let page = host(for: week)
-                page.loadViewIfNeeded()
-                if page.view.superview == nil {
-                    page.view.frame = CGRect(origin: .zero, size: size)
-                }
-                page.view.setNeedsLayout()
-                page.view.layoutIfNeeded()
+                layoutForPrewarm(page, in: view, offset: week < current ? -size.width : size.width)
                 page.prewarmedSize = size
                 prune()
                 schedulePrewarm()
                 return
+            }
+        }
+
+        /// 不在窗口里的 SwiftUI 宿主只接收根视图, 不会创建页面内的视图, 所以要短暂挂进窗口布局。
+        /// 挂载与移除在同一轮主队列内完成, 中途不会上屏; 位置取翻页时邻页本来的左右侧,
+        /// 页面期间上报的全局坐标不会盖住当前页。
+        private func layoutForPrewarm(_ page: PageHost, in container: UIView, offset: CGFloat) {
+            guard let pageView = page.view else { return }
+            let borrowed = pageView.superview == nil
+            UIView.performWithoutAnimation {
+                if borrowed {
+                    pageView.frame = container.bounds.offsetBy(dx: offset, dy: 0)
+                    container.insertSubview(pageView, at: 0)
+                }
+                pageView.setNeedsLayout()
+                pageView.layoutIfNeeded()
+                if borrowed { pageView.removeFromSuperview() }
             }
         }
 
