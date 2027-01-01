@@ -161,6 +161,8 @@ struct GridTextSettingsScreen: View {
                     range: 0...1, step: Double(gridTextPositionStep), initial: Double(baseline.x),
                     onChange: { draft.x = CGFloat($0) }, onCommit: commit)
             }
+            // 分组卡面本身不带内距, 由内容块自己垫, 否则滑杆贴卡片边。
+            .padding(SettingsLayout.cardInset)
         }
     }
 

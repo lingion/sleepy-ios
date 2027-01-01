@@ -395,4 +395,12 @@ final class AlignmentV110DisplaySettingsTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - 卡片文字页滑杆组内距
+
+    func testGridTextSliderGroupKeepsCardInset() throws {
+        let text = codeOnly(try source("Sleepy/ui/screen/mine/GridTextSettingsScreen.swift"))
+        XCTAssertTrue(text.contains(".padding(SettingsLayout.cardInset)"),
+                      "DisplaySettingsGroup 不带内距, 滑杆组必须自带 cardInset, 否则贴卡片边")
+    }
 }
