@@ -50,7 +50,7 @@ jobs:
     name: Build and tests
     if: github.event_name == 'pull_request' || inputs.task != 'ipa'
     runs-on: macos-15
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'ui' && 45 || 20 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'ui' && 45 || 30 }}
     env:
       CI_TASK: ${{ github.event_name == 'workflow_dispatch' && inputs.task || 'unit' }}
       UI_TEST_SELECTOR: ${{ inputs.ui_test }}
