@@ -253,6 +253,18 @@ enum WidgetAppearanceScope {
 // MARK: - 配色派生 (← WidgetBitmapRenderers.resolveTodayScheme)
 
 extension WidgetScheme {
+    /// 周网格类课程卡的配色: 取色仍用主题原值, 只跟随外观的卡底透明度;
+    /// 0% 档没有卡底可衬, 文字一并改用外观墨色。
+    func followingCourseFill(of appearance: WidgetScheme) -> WidgetScheme {
+        var scheme = self
+        scheme.courseFillAlpha = appearance.courseFillAlpha
+        if appearance.minimal {
+            scheme.minimal = true
+            scheme.onSurface = appearance.onSurface
+        }
+        return scheme
+    }
+
     /// ← resolveTodayScheme(base, appearance): 保留主题底色; 自定义底色时按亮度
     /// 自适应前景/按钮对比色; 0% 全透明时暖白墨色 + 文字阴影 (minimal) 保可读。
     /// appearance nil = 原样返回 (锁屏/未配置路径零改动)。

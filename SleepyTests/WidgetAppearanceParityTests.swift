@@ -439,6 +439,205 @@ final class WidgetAppearanceParityTests: XCTestCase {
         }
     }
 
+    // MARK: - 课程卡底透明度 (← drawCourse 的 courseFillAlpha)
+
+    /// 实际画到屏幕上的卡底 alpha
+    @MainActor
+    private func drawnAlpha(_ item: WidgetCoursePaint, opacity: Double = 1) -> Double {
+        Double(rgba(WidgetCourseFill(paint: item, cornerRadius: 4, opacity: opacity).color)[3])
+    }
+
+    @MainActor
+    private func fullColorPaint(opacity: Int?, marker: Bool = false) -> WidgetCoursePaint {
+        let course = paintCourse("paint-alpha", color: "#FFF2C94C")
+        let scheme = baseScheme().applyingAppearance(
+            opacity.map { WidgetAppearance(opacity: $0, courseColorMarker: marker) })
+        return WidgetCoursePaint.resolve(course: course, groupRows: [course], scheme: scheme,
+                                         colorless: false)
+    }
+
+    @MainActor
+    func testCourseFillAlphaReachesDrawnCard() {
+        // nil (未设置外观 / 100%) 不变; 中间值 50% → 128; 0% 全透明。
+        let cases: [(Int?, Double)] = [(nil, 1), (100, 1), (50, 128.0 / 255), (0, 0)]
+        for (opacity, expected) in cases {
+            let item = fullColorPaint(opacity: opacity)
+            let ctx = "opacity=\(String(describing: opacity))"
+            XCTAssertEqual(drawnAlpha(item), expected, accuracy: 0.003, ctx)
+            // 灰显与卡底透明度相乘 ← (fillAlpha * greyAlpha + 127) / 255
+            XCTAssertEqual(drawnAlpha(item, opacity: 0.6), expected * 0.6, accuracy: 0.003, ctx)
+            // 课程原色不被透明度污染: 文字对比与小色标都靠它
+            XCTAssertEqual(Double(rgba(item.fill)[3]), 1, accuracy: 0.001, ctx)
+        }
+    }
+
+    @MainActor
+    func testCourseMarkerIgnoresCourseFillAlpha() {
+        for opacity in [0, 50, 100] {
+            let item = fullColorPaint(opacity: opacity, marker: true)
+            let marker = WidgetCourseMarker(paint: item).markerPaint
+            XCTAssertEqual(drawnAlpha(marker), 1, accuracy: 0.001, "色标恒为课程原色, opacity=\(opacity)")
+        }
+    }
+
+    @MainActor
+    func testTransparentCardUsesAppearanceInk() {
+        // 卡底全透明后文字直接压在背景上, 不能再按课程色算对比
+        XCTAssertEqual(fullColorPaint(opacity: 0).text, WidgetAppearanceCore.color(0xFFFF_F8EB))
+        XCTAssertEqual(fullColorPaint(opacity: 50).text, fullColorPaint(opacity: nil).text)
+    }
+
+    @MainActor
+    func testSystemRenderingModesIgnoreCourseFillAlpha() {
+        let course = paintCourse("paint-system", color: "#FFF2C94C")
+        for mode in [SleepyWidgetRenderingMode.accented, .vibrant] {
+            var scheme = resolveWidgetScheme(themeKey: ThemePresets.KEY_DEFAULT, isDark: false,
+                                             renderingMode: mode)
+            let before = WidgetCoursePaint.resolve(course: course, groupRows: [course], scheme: scheme,
+                                                   colorless: false)
+            scheme.courseFillAlpha = 0
+            let after = WidgetCoursePaint.resolve(course: course, groupRows: [course], scheme: scheme,
+                                                  colorless: false)
+            XCTAssertEqual(drawnAlpha(after), drawnAlpha(before), accuracy: 0.001, "\(mode)")
+        }
+    }
+
+    func testGridCourseSchemeOnlyFollowsCourseFill() {
+        // 网格取色用主题原值, 自定义底色不得改变课程取色依据。
+        let base = baseScheme()
+        for opacity in [100, 50, 0] {
+            let applied = base.applyingAppearance(
+                WidgetAppearance(opacity: opacity, backgroundColorHex: "#141619"))
+            let scheme = base.followingCourseFill(of: applied)
+            XCTAssertEqual(scheme.courseFillAlpha, applied.courseFillAlpha)
+            XCTAssertEqual(scheme.minimal, opacity == 0)
+            XCTAssertEqual(scheme.isDark, base.isDark)
+            XCTAssertEqual(scheme.secondaryContainer, base.secondaryContainer)
+            XCTAssertEqual(scheme.onSurface, opacity == 0 ? applied.onSurface : base.onSurface)
+        }
+    }
+
+    /// 样例课都是自定义色, 统一底色不覆盖自定义色; 清掉后卡底才是可预期的 secondaryContainer。
+    private func unifiedColorWeek(_ week: WeekData) -> WeekData {
+        var result = week
+        result.days = week.days.map { day in
+            DayData(date: day.date, dayOfWeek: day.dayOfWeek, courses: day.courses.map { course in
+                var copy = course
+                copy.color = ""
+                copy.colorMode = CourseColorMode.GROUP
+                return copy
+            }, timeJson: day.timeJson)
+        }
+        return result
+    }
+
+    /// 真实渲染六个小组件: 统一底色档下数不透明的卡底像素。
+    /// 只测取色函数不够 — 视图若仍传未套外观的配色, 设置照样不生效。
+    @available(iOS 16.0, *)
+    @MainActor
+    func testCourseFillAlphaReachesEveryProductionWidgetFace() throws {
+        let sample = WidgetGallerySampleData.make()
+        var week = unifiedColorWeek(sample.week)
+        week.themeMode = "light"
+        week.themeKey = ThemePresets.KEY_DEFAULT
+        let now = sample.today.date.addingTimeInterval(7 * 3600)
+        let today = WidgetData(date: sample.today.date, courses: week.days[1].courses,
+                               timeJson: sample.today.timeJson, hasTable: true,
+                               themeKey: week.themeKey, themeMode: "light", isToday: true)
+        let twoDay = TwoDayData(days: Array(week.days[1...2]), hasTable: true,
+                                themeKey: week.themeKey, themeMode: "light")
+        func wide(_ mode: WeekGridWideMode) -> AnyView {
+            AnyView(WeekGridWideWidgetEntryView(entry: .init(date: now, data: week,
+                                                             settings: .init(mode: mode))))
+        }
+        let faces: [(String, AnyView)] = [
+            ("Today", AnyView(TodayWidgetEntryView(entry: .init(date: now, data: today)))),
+            ("TwoDay", AnyView(TwoDayWidgetEntryView(entry: .init(date: now, data: twoDay)))),
+            ("WeekList", AnyView(WeekListWidgetEntryView(entry: .init(date: now, data: week)))),
+            ("WeekGrid", AnyView(WeekGridWidgetEntryView(entry: .init(date: now, data: week)))),
+            ("WideVertical", wide(.vertical)),
+            ("WideHorizontal", wide(.horizontal))
+        ]
+        let prefs = AppPrefs.shared
+        let previous = prefs.isWidgetColorless()
+        defer { prefs.setWidgetColorless(previous) }
+        prefs.setWidgetColorless(true)
+        let card = rgba(UIColor(baseScheme().secondaryContainer)).prefix(3).map { Int(($0 * 255).rounded()) }
+        for (name, face) in faces {
+            func opaqueCardPixels(_ appearance: WidgetAppearance?) throws -> Int {
+                try opaquePixelCount(face.environment(\.sleepyWidgetAppearanceOverride, appearance),
+                                     now: now, matching: card)
+            }
+            let original = try opaqueCardPixels(nil)
+            XCTAssertGreaterThan(original, 200, "\(name) 未设置外观时卡底不透明")
+            XCTAssertEqual(try opaqueCardPixels(WidgetAppearance()), original, accuracy: original / 20,
+                           "\(name) 100% 与未设置同观感")
+            for opacity in [50, 0] {
+                XCTAssertLessThan(try opaqueCardPixels(WidgetAppearance(opacity: opacity)), original / 10,
+                                  "\(name) 卡底必须随 \(opacity)% 变透明")
+            }
+        }
+    }
+
+    /// 节次多到只能画色条时没有课名可看, 背景变透明后色条必须还在。
+    @available(iOS 16.0, *)
+    @MainActor
+    func testWeekGridColorBandsIgnoreCourseFillAlpha() throws {
+        let sample = WidgetGallerySampleData.make()
+        var week = unifiedColorWeek(sample.week)
+        week.themeMode = "light"
+        week.themeKey = ThemePresets.KEY_DEFAULT
+        // 补一门第 15-16 节的课, 中号小组件每节高度低于 9pt, 进入色带档
+        let late = CourseEntity(groupId: "color-band-late", tableId: -1, courseName: "Late", room: "",
+                                day: 1, startNode: 15, step: 2, startWeek: 1, endWeek: 16,
+                                color: "", id: 9001)
+        let monday = week.days[0]
+        week.days[0] = DayData(date: monday.date, dayOfWeek: monday.dayOfWeek,
+                               courses: monday.courses + [late], timeJson: monday.timeJson)
+        let now = sample.today.date.addingTimeInterval(7 * 3600)
+        let prefs = AppPrefs.shared
+        let previous = prefs.isWidgetColorless()
+        defer { prefs.setWidgetColorless(previous) }
+        prefs.setWidgetColorless(true)
+        let band = rgba(UIColor(baseScheme().secondaryContainer)).prefix(3).map { Int(($0 * 255).rounded()) }
+        func bandPixels(_ appearance: WidgetAppearance?) throws -> Int {
+            try opaquePixelCount(WeekGridWidgetEntryView(entry: .init(date: now, data: week))
+                .environment(\.sleepyWidgetAppearanceOverride, appearance), now: now, matching: band)
+        }
+        let original = try bandPixels(nil)
+        XCTAssertGreaterThan(original, 200, "未设置外观时应有色条")
+        for opacity in [100, 50, 0] {
+            XCTAssertEqual(try bandPixels(WidgetAppearance(opacity: opacity)), original, accuracy: original / 20,
+                           "背景 \(opacity)% 时色条保持原色")
+        }
+    }
+
+    @available(iOS 16.0, *)
+    @MainActor
+    private func opaquePixelCount<Content: View>(_ content: Content, now: Date,
+                                                 matching target: [Int]) throws -> Int {
+        let size = CGSize(width: 358, height: 169)
+        let renderer = ImageRenderer(content: content
+            .environment(\.sleepyWidgetGalleryFamily, .systemMedium)
+            .environment(\.sleepyWidgetGalleryDate, now)
+            .environment(\.colorScheme, .light)
+            .frame(width: size.width, height: size.height))
+        renderer.proposedSize = ProposedViewSize(size)
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.uiImage?.cgImage)
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        try bytes.withUnsafeMutableBytes { storage in
+            let context = try XCTUnwrap(CGContext(
+                data: storage.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return stride(from: 0, to: bytes.count, by: 4).filter { offset in
+            bytes[offset + 3] > 240 && (0..<3).allSatisfy { abs(Int(bytes[offset + $0]) - target[$0]) <= 4 }
+        }.count
+    }
+
     // MARK: - 窗口预算: 胶囊关闭高度回收 (纯逻辑, 严格计数)
     //
     // 高度选在跨行边界: Today 行 30 距 4 → n 行预算 30+34(n-1);
