@@ -595,6 +595,7 @@ struct CardsGridView: View {
     // 用户反馈 2026-09-16: 占位行展开态(会话级, 键=时间串, 周内多天共享同一空隙 → 同键联动)。
     // ← 原版本 remember(mutableStateOf) — 翻周/离开页面复位由持有方视图生命周期承担。
     @State private var expandedPlaceholders: Set<String> = []
+    @State private var environmentRecorder = EnvironmentRecorder()
 
     var body: some View {
         let scale = CGFloat(AppPrefs.shared.getGridScale())          // issue#8 0.7~1.3
@@ -696,6 +697,21 @@ struct CardsGridView: View {
             }
             let dayCounts: [Int: Int] = courses.reduce(into: [:]) { $0[$1.day, default: 0] += 1 }
             let groupRowsById = Dictionary(grouping: courses, by: \.groupId)
+            // 落点网格里与屏幕坐标无关的部分只在这里算一次: 滚动和翻页时全局坐标每帧都变,
+            // 坐标闭包里只替换 frame, 数组共享同一缓冲区, 相等比较也走快速路径。
+            let dropGridTemplate: CourseDropGrid? = publishesDropGrid
+                ? makeDropGridTemplate(
+                    days: sortedDays, timeWidth: timeW, columnWidth: colW, gap: gapW,
+                    slots: renderSlots, yOfRows: yOfRows, rowHeightAt: rowHeightAt,
+                    gapAfterRow: gapAfterRow, rowHeight: rowH, rowGap: gapH,
+                    candidateLayout: CourseDropCandidateLayout(week: currentWeek,
+                        courses: courses, timeJson: timeJson, baseSlots: baseSlots,
+                        configuration: rowConfiguration, startDate: startDate, maxWeek: dragMaxWeek,
+                        transfers: dragTransfers, allCourses: allCourses ?? courses,
+                        timeSlots: timeSlots, visibleDays: visibleDays,
+                        autoHideEmptyEvening: autoHideEmptyEvening,
+                        eveningStartMinutes: eveningStart))
+                : nil
 
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
@@ -823,29 +839,9 @@ struct CardsGridView: View {
                     }
                     .frame(width: availableW, height: gridH, alignment: .topLeading)
                     .background(GeometryReader { gridGeometry in
-                        Color.clear.preference(key: CourseDropGridKey.self, value: publishesDropGrid ? [
-                            currentWeek: CourseDropGrid(
-                                frame: gridGeometry.frame(in: .global), days: sortedDays,
-                                timeWidth: timeW, columnWidth: colW, gap: gapW,
-                                rows: renderSlots.enumerated().compactMap { index, slot in
-                                    guard !slot.isPlaceholder else { return nil }
-                                    return CourseDropGrid.Row(node: slot.nodeStart,
-                                        top: yOfRows(Double(index)),
-                                        bottom: yOfRows(Double(index + 1)) - gapAfterRow(index))
-                                }, timeRows: renderSlots.enumerated().map { index, slot in
-                                    CourseDropGrid.TimeRow(node: slot.nodeStart,
-                                        startMinute: slot.startMinutes, endMinute: slot.endMinutes,
-                                        top: yOfRows(Double(index)), height: rowHeightAt(index),
-                                        gapAfter: gapAfterRow(index))
-                                }, rowHeight: rowH, rowGap: gapH,
-                                candidateLayout: CourseDropCandidateLayout(week: currentWeek,
-                                    courses: courses, timeJson: timeJson, baseSlots: baseSlots,
-                                    configuration: rowConfiguration, startDate: startDate, maxWeek: dragMaxWeek,
-                                    transfers: dragTransfers, allCourses: allCourses ?? courses,
-                                    timeSlots: timeSlots, visibleDays: visibleDays,
-                                    autoHideEmptyEvening: autoHideEmptyEvening,
-                                    eveningStartMinutes: eveningStart))
-                        ] : [:])
+                        Color.clear.preference(key: CourseDropGridKey.self,
+                            value: placedDropGrid(dropGridTemplate,
+                                                  frame: gridGeometry.frame(in: .global)))
                     })
                     .background(CourseDragScrollProbe().allowsHitTesting(false))
                     // 双指纵向缩放行高(实验室开关默认关 = 手势不挂) ← verticalResizeGesture
@@ -874,6 +870,40 @@ struct CardsGridView: View {
         .onChange(of: timeJson) { _ in quickAddState?.dismiss() }
         .onChange(of: visibleDays) { _ in quickAddState?.dismiss() }
         .onChange(of: rowHeightScale) { _ in quickAddState?.dismiss() }
+        .onAppear {
+            environmentRecorder.visible = true
+            environmentRecorder.publishIfVisible()
+        }
+        .onDisappear { environmentRecorder.visible = false }
+    }
+
+    /// 落点网格模板: frame 先占位, 由坐标闭包按实测值替换。
+    private func makeDropGridTemplate(days: [Int], timeWidth: CGFloat, columnWidth: CGFloat, gap: CGFloat,
+                                      slots: [TimeSlot], yOfRows: (Double) -> CGFloat,
+                                      rowHeightAt: (Int) -> CGFloat, gapAfterRow: (Int) -> CGFloat,
+                                      rowHeight: CGFloat, rowGap: CGFloat,
+                                      candidateLayout: CourseDropCandidateLayout) -> CourseDropGrid {
+        let rows: [CourseDropGrid.Row] = slots.enumerated().compactMap { index, slot in
+            guard !slot.isPlaceholder else { return nil }
+            return CourseDropGrid.Row(node: slot.nodeStart,
+                top: yOfRows(Double(index)),
+                bottom: yOfRows(Double(index + 1)) - gapAfterRow(index))
+        }
+        let timeRows: [CourseDropGrid.TimeRow] = slots.enumerated().map { index, slot in
+            CourseDropGrid.TimeRow(node: slot.nodeStart,
+                startMinute: slot.startMinutes, endMinute: slot.endMinutes,
+                top: yOfRows(Double(index)), height: rowHeightAt(index),
+                gapAfter: gapAfterRow(index))
+        }
+        return CourseDropGrid(frame: .zero, days: days, timeWidth: timeWidth, columnWidth: columnWidth,
+                              gap: gap, rows: rows, timeRows: timeRows, rowHeight: rowHeight,
+                              rowGap: rowGap, candidateLayout: candidateLayout)
+    }
+
+    private func placedDropGrid(_ template: CourseDropGrid?, frame: CGRect) -> [Int: CourseDropGrid] {
+        guard var grid = template else { return [:] }
+        grid.frame = frame
+        return [currentWeek: grid]
     }
 
     /// 记下本次显示的外部条件供设置页预览读取。独立成方法: ViewBuilder 闭包内不能直接写赋值语句。
@@ -882,10 +912,22 @@ struct CardsGridView: View {
                                        mealBreakAfterRows: Set<Int>) {
         let mealBandCount = mealBreakAfterRows.filter { slots.indices.contains($0) && $0 + 1 < slots.count }.count
         let screen = UIScreen.main.bounds
-        GridEnvironment.last = GridEnvironment(
+        environmentRecorder.latest = GridEnvironment(
             outerWidth: outerSize.width, outerHeight: outerSize.height, navExtra: navExtra,
             screenWidthDp: screen.width, screenHeightDp: screen.height,
             slots: slots, slotWeights: slotWeights, mealBandCount: mealBandCount)
+        environmentRecorder.publishIfVisible()
+    }
+
+    /// 翻页器会在屏外预热邻周, 那些页也会求值 body; 只有真正显示过的页才能写给设置页预览。
+    private final class EnvironmentRecorder {
+        var latest: GridEnvironment?
+        var visible = false
+
+        func publishIfVisible() {
+            guard visible, let latest else { return }
+            GridEnvironment.last = latest
+        }
     }
 
     /// 占位行展开/折叠: 键=时间串(周内多天共享同一空隙 → 同键联动展开) ← togglePlaceholder
