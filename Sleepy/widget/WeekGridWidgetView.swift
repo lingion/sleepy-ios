@@ -240,6 +240,7 @@ private struct WeekGridBody: View {
         // bgToday/gridLine/unifiedCourseBg 保持主题原值 → 拆两份 scheme。
         let appearance = resolvedWidgetAppearance(kind: "WeekGridWidgetV19", override: appearanceOverride)
         let s = base.applyingAppearance(appearance)
+        let courseScheme = base.followingCourseFill(of: s)
         let colorless = AppPrefs.shared.isWidgetColorless()
         let referenceDate = galleryDate ?? Date()
         // issue#22: 同名课程多地点 — 跨天汇总 course 全集, 传取色入口做 AUTO/CUSTOM 按行判
@@ -377,14 +378,15 @@ private struct WeekGridBody: View {
                                 if let dayData = data.days.first(where: { $0.dayOfWeek == dow }) {
                                     Group {
                                         // ← drawCourse(isDark, unifiedCourseBg, ...): 课程卡取色
-                                        // 全用主题原值 (isDark/secondaryContainer 不随外观)。
+                                        // 全用主题原值 (isDark/secondaryContainer 不随外观),
+                                        // 只有卡底透明度跟随外观。
                                         if ctx.colorBandMode {
                                             WeekGridColorBandColumn(dayData: dayData, ctx: ctx,
-                                                                    scheme: base, colorless: colorless,
+                                                                    scheme: courseScheme, colorless: colorless,
                                                                     allCourses: allCourses)
                                         } else {
                                             WeekGridDayColumn(dayData: dayData, ctx: ctx,
-                                                              scheme: base, colorless: colorless,
+                                                              scheme: courseScheme, colorless: colorless,
                                                               allCourses: allCourses, useAlias: useAlias)
                                         }
                                     }
@@ -896,7 +898,7 @@ private struct WeekGridCourseCard: View {
                                               scheme: scheme, colorless: colorless)
         let baseColor = Color(uiColor: paint.fill)
         // 文字色: 深底白字 / 浅底近黑 (isDarkOn); 灰显文字 alpha ← 原版本 :740
-        let textColor = glass ? paint.text
+        let textColor = glass || scheme.minimal ? paint.text
             : (Self.isDarkOn(baseColor) ? Color.white : Color(0xFF1D1B20))
         // ← WidgetBitmapRenderers drawCourse :741: 灰显 × 「删除线」样式 → 删线
         let strike = isGrey && AppPrefs.shared.getHolidayStyle() == "strikethrough"
@@ -922,13 +924,14 @@ private struct WeekGridCourseCard: View {
             }
         }
         .frame(width: cardW, height: cardH, alignment: .topLeading)
+        .widgetMinimalShadow(scheme.minimal)
         .background(
             // Android 统一底色正常 255、灰显 153；彩色课程正常 200、灰显 120。
             WidgetCourseFill(paint: paint, cornerRadius: 10, opacity: fillOpacity)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(glass ? Color.white.opacity(0.08) : baseColor.opacity(80.0 / 255.0),
+                .strokeBorder(glass ? Color.white.opacity(0.08) : baseColor.opacity(80.0 / 255.0 * paint.fillAlpha),
                               lineWidth: 0.5)
         )
     }

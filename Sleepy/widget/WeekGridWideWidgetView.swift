@@ -202,12 +202,13 @@ struct WeekGridWideWidgetEntryView: View {
                 let dark = effectiveWidgetIsDark(themeMode: entry.data.themeMode, snapshotIsDark: entry.data.isDark,
                                                  envScheme: colorScheme)
                 // v1.1.0 #510 (← WeekGridWideRenderer appearanceScheme): 背景/标签/
-                // 空态文字走外观派生, 课程卡取色仍用主题原 scheme。
+                // 空态文字走外观派生, 课程卡取色仍用主题原 scheme, 只有卡底透明度跟随外观。
                 let baseScheme = resolveWidgetScheme(themeKey: entry.data.themeKey, isDark: dark,
                     renderingMode: mode, increasedContrast: contrast == .increased)
                 let appearance = resolvedWidgetAppearance(kind: entry.settings.mode.widgetKind,
                                                           override: appearanceOverride)
                 let scheme = baseScheme.applyingAppearance(appearance)
+                let courseScheme = baseScheme.followingCourseFill(of: scheme)
                 GeometryReader { proxy in
                     let geometry = WeekGridWideGeometry.make(data: entry.data, settings: entry.settings,
                         now: entry.date, size: proxy.size, fontScale: fontScale)
@@ -220,7 +221,7 @@ struct WeekGridWideWidgetEntryView: View {
                         }
                         ForEach(geometry.cards) { card in
                             WideCourseCard(card: card, allCourses: entry.data.days.flatMap(\.courses),
-                                           scheme: baseScheme, fontScale: fontScale)
+                                           scheme: courseScheme, fontScale: fontScale)
                                 .frame(width: card.bounds.width, height: card.bounds.height)
                                 .offset(x: card.bounds.minX, y: card.bounds.minY)
                         }
@@ -314,7 +315,7 @@ private struct WideCourseCard: View {
         let cardGroupRows = allCourses.filter { $0.groupId == card.course.groupId }
         let paint = WidgetCoursePaint.resolve(course: card.course, groupRows: cardGroupRows,
                                               scheme: scheme, colorless: colorless)
-        let color = scheme.isGlass ? paint.text : foreground(Color(uiColor: paint.fill))
+        let color = scheme.isGlass || scheme.minimal ? paint.text : foreground(Color(uiColor: paint.fill))
         // 单色渲染只区分灰显与否; 全彩模式沿用原透明度。
         let fillOpacity: Double = scheme.isGlass || colorless
             ? (card.isGrey ? 0.6 : 1)
@@ -343,6 +344,7 @@ private struct WideCourseCard: View {
         .foregroundColor(color.opacity(card.isGrey ? 0.6 : 1))
         .padding(inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .widgetMinimalShadow(scheme.minimal)
         .background(WidgetCourseFill(paint: paint, cornerRadius: min(6, card.bounds.height / 4),
                                      opacity: fillOpacity))
         .clipped()

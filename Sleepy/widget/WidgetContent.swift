@@ -117,7 +117,7 @@ struct WidgetScheme {
     /// colorless) 用它当「刷新所有小组件」同色灰底,WidgetBitmapRenderers.kt:87)
     let secondaryContainer: Color
     let onPrimaryContainer: Color
-    let onSurface: Color
+    var onSurface: Color
     let onSurfaceVariant: Color
     let surfaceContainer: Color
     let surfaceContainerLow: Color

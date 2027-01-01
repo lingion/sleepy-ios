@@ -350,6 +350,7 @@ private struct WeekListDayColumn: View {
                             .padding(.horizontal, 2) // 文字距胶囊左/右 2dp (安卓 x+coursePad+2, 截断预算 colW-10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: 16)
+                            .widgetMinimalShadow(s.minimal)
                             .background(WidgetCourseFill(paint: paint, cornerRadius: 4, opacity: greyAlpha))
                             .cornerRadius(4)
                             .padding(.horizontal, 3) // 胶囊两侧内缩 3dp (安卓 x+3 ~ x+colW-3)

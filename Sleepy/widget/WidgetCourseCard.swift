@@ -119,6 +119,8 @@ struct WidgetCoursePaint {
     let text: Color
     /// true = 用全彩图片绘制, 透明/着色主屏下仍保留原色
     let keepsColorWhenAccented: Bool
+    /// ← drawCourse courseFillAlpha: 整块卡底随外观变透明, 与 fill 分开存, 文字对比和小色标仍用原色
+    var fillAlpha: Double = 1
 
     /// 全彩图片修饰符从 iOS 18 起才有, 旧编译器也没有这个符号
     static var systemSupportsFullColorImage: Bool {
@@ -142,9 +144,11 @@ struct WidgetCoursePaint {
                 persistedHue: persistedHue)
             return WidgetCoursePaint(
                 fill: UIColor(color),
-                text: CourseColorUtil.textColorOn(bg: color, isDark: scheme.isDark,
+                text: scheme.minimal ? scheme.onSurface
+                    : CourseColorUtil.textColorOn(bg: color, isDark: scheme.isDark,
                                                   onSurface: scheme.onSurface),
-                keepsColorWhenAccented: false)
+                keepsColorWhenAccented: false,
+                fillAlpha: scheme.courseFillAlpha.map { Double(min(max($0, 0), 255)) / 255 } ?? 1)
         }
         if scheme.renderingMode == .accented && supportsFullColorImage && !colorless {
             // accented 下文字一律被系统染白, 所以固定取深色档, 不够深再压暗
@@ -208,10 +212,10 @@ struct WidgetCourseFill: View {
     let cornerRadius: CGFloat
     var opacity: Double = 1
 
-    private var color: UIColor {
+    var color: UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         paint.fill.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return paint.fill.withAlphaComponent(a * CGFloat(opacity))
+        return paint.fill.withAlphaComponent(a * CGFloat(opacity * paint.fillAlpha))
     }
 
     var body: some View {
@@ -249,13 +253,20 @@ struct WidgetCourseMarker: View {
     let paint: WidgetCoursePaint
     var opacity: Double = 1
 
+    /// 色标不随卡底变透明: 背景 0% 时它是唯一的课程颜色
+    var markerPaint: WidgetCoursePaint {
+        var marker = paint
+        marker.fillAlpha = 1
+        return marker
+    }
+
     static func height(cardHeight: CGFloat) -> CGFloat {
         min(max(cardHeight, 0) * 0.65, 20)
     }
 
     var body: some View {
         GeometryReader { geo in
-            WidgetCourseFill(paint: paint, cornerRadius: 1, opacity: opacity)
+            WidgetCourseFill(paint: markerPaint, cornerRadius: 1, opacity: opacity)
                 .frame(width: 3, height: Self.height(cardHeight: geo.size.height))
                 .frame(maxHeight: .infinity, alignment: .center)
         }
